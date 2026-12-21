@@ -1,0 +1,48 @@
+# Listen Together v1 (Worker BARU; jangan digabung dengan dashboard-worker.js / musicverse-b2-backup).
+# Deploy: cd cloudflare/together && npx wrangler deploy      (catat alamat workers.dev yang dicetak; itu alamat server untuk app)
+# Tahap F (login): FIREBASE_PROJECT_ID = ID proyek Firebase (publik, ada di google-services.json), dipakai memverifikasi ID token.
+# Tanpa rahasia/service account. Kosongkan/hapus = login dimatikan (semua anggota jadi tamu). Cek: GET /v1/together/health memuat "auth":true.
+name = "musicverse-together"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+FIREBASE_PROJECT_ID = "musicverse-app"
+# Akun yang diblokir (uid Firebase dipisah koma). Kosong = tidak ada. Akun ini tidak bisa masuk/membuat room apa pun.
+BLOCKED_UIDS = ""
+# Undangan push (POST /v1/together/invite): alamat Edge Function Supabase. Rahasianya: `npx wrangler secret put PUSH_SECRET`
+# (nilai SAMA dengan secret PUSH_SECRET di Supabase). Kosong = endpoint undangan mati (503).
+PUSH_URL = ""
+
+[[durable_objects.bindings]]
+name = "ROOM"
+class_name = "Room"
+
+[[durable_objects.bindings]]
+name = "DIRECTORY"
+class_name = "PublicRoomDirectory"
+
+# Chat publik (satu objek global 'global'; riwayat di SQLite). Endpoint: GET /v1/together/pchat/ws
+[[durable_objects.bindings]]
+name = "PCHAT"
+class_name = "PublicChat"
+
+# Paket Free WAJIB new_sqlite_classes (bukan new_classes).
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["PublicRoomDirectory"]
+
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["PublicChat"]
+
+# Pembatas laju GLOBAL untuk POST /v1/together/create (Map di router.js hanya per-isolate). Perlu wrangler >= 3.x terbaru.
+# Periode hanya boleh 10 atau 60 detik. 3 room per menit per IP; `namespace_id` bebas asal unik di akunmu.
+[[ratelimits]]
+name = "CREATE_LIMITER"
+namespace_id = "1001"
+simple = { limit = 3, period = 60 }

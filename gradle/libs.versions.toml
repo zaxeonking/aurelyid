@@ -1,0 +1,86 @@
+# Semua nomor versi di sini berasal dari dokumentasi resmi [W] atau perkiraan [I]; BELUM ada yang terbukti
+# lewat build nyata (Fase 6 ditulis di sandbox tanpa Gradle/jaringan). Perbaiki di SINI saat build pertama.
+# Lihat docs/migration/06-foundation.md bagian "Asumsi yang belum terbukti".
+
+[versions]
+kotlin = "2.4.21"                  # [W] Kotlin stabil terkini per dokumen 04 §2
+compose-multiplatform = "1.12.2"   # [W]
+agp = "9.1.1"                      # [I] naik dari 9.1.0: log CI menyatakan 9.1.0 maks. compileSdk 36; belum terbukti lewat build nyata
+kotlinx-coroutines = "1.11.0"       # [W] rilis stabil Mei 2026 (dipakai bersama Kotlin 2.4.x di proyek lain); belum dibuild di sini
+kotlinx-serialization = "1.10.0"   # [I] belum diverifikasi (sandbox tanpa jaringan); hanya modul json, tanpa plugin compiler
+ktor = "3.6.0"                      # [W] rilis 18 Sep 2026 (blog JetBrains); POM ktor-client-okhttp 3.6.0 memakai coroutines 1.11.0 dan stdlib 2.3.21; kompatibilitas dengan Kotlin 2.4.21 belum dibuild
+activity-compose = "1.12.0"        # [I] belum diverifikasi
+fragment = "1.8.6"                # FragmentActivity API compatibility for Activity Result lint
+work = "2.11.0"                    # [I] belum diverifikasi; bila tak ada, pakai rilis 2.10.x terbaru (CoroutineWorker ada di work-runtime sejak 2.10)
+media3 = "1.11.1"                  # [W] stabil terbaru per halaman versi AndroidX (10 Sep 2026); legacy 1.8.0 (D12-1). Belum dibuild
+spotless = "8.1.0"                 # [I] belum diverifikasi
+ktlint = "1.8.0"                   # [I] belum diverifikasi
+sqldelight = "2.3.2"                # [W] terverifikasi ada di Maven Central (16 Mar 2026). 2.4.1 yang lama TIDAK ADA (build CI #14 gagal: plugin tidak ditemukan)
+benchmark = "1.4.1"                # [I] androidx.benchmark macro; belum diverifikasi lewat build
+test-ext-junit = "1.2.1"           # [I]
+uiautomator = "2.3.0"              # [I]
+profileinstaller = "1.4.1"            # [I] Baseline Profile dipasang saat pertama jalan
+coil = "3.3.0"
+camerax = "1.4.1"                  # [I] Pemindai QR Listen Together; belum diverifikasi lewat build
+zxing = "3.5.3"                     # [I] Coil 3 (artefak io.coil-kt.coil3); belum diverifikasi lewat build. Dipilih di 21.4b (D21-15); bila tak ada, pakai 3.x terbaru
+firebase-bom = "35.2.0"
+credentials = "1.5.0"
+googleid = "1.1.1"
+coroutines-play-services = "1.10.2"
+google-services = "4.6.0"
+android-compileSdk = "37"          # Compose 1.12.1 (animation-core-android) mensyaratkan compileSdk >= 37 (checkDebugAarMetadata)
+android-targetSdk = "36"           # sengaja TIDAK ikut compileSdk; nilai lama dipertahankan
+android-minSdk = "26"              # disamakan dengan Auralys 4.3.6 (minSdk 26); sebelumnya 23. Belum diverifikasi lewat build
+
+[libraries]
+kuromoji-ipadic = { module = "com.atilika.kuromoji:kuromoji-ipadic", version = "0.9.0" }
+kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
+kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinx-coroutines" }
+kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "kotlinx-coroutines" }
+kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinx-coroutines" }
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
+ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
+ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }
+ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
+sqldelight-runtime = { module = "app.cash.sqldelight:runtime", version.ref = "sqldelight" }
+sqldelight-coroutines = { module = "app.cash.sqldelight:coroutines-extensions", version.ref = "sqldelight" }
+sqldelight-sqlite-driver = { module = "app.cash.sqldelight:sqlite-driver", version.ref = "sqldelight" }
+sqldelight-android-driver = { module = "app.cash.sqldelight:android-driver", version.ref = "sqldelight" }
+androidx-media3-exoplayer = { module = "androidx.media3:media3-exoplayer", version.ref = "media3" }
+androidx-media3-exoplayer-hls = { module = "androidx.media3:media3-exoplayer-hls", version.ref = "media3" }
+androidx-media3-inspector = { module = "androidx.media3:media3-inspector", version.ref = "media3" }
+androidx-media3-datasource-okhttp = { module = "androidx.media3:media3-datasource-okhttp", version.ref = "media3" }
+androidx-profileinstaller = { module = "androidx.profileinstaller:profileinstaller", version.ref = "profileinstaller" }
+androidx-work-runtime = { module = "androidx.work:work-runtime", version.ref = "work" }
+androidx-benchmark-macro-junit4 = { module = "androidx.benchmark:benchmark-macro-junit4", version.ref = "benchmark" }
+androidx-test-ext-junit = { module = "androidx.test.ext:junit", version.ref = "test-ext-junit" }
+androidx-test-uiautomator = { module = "androidx.test.uiautomator:uiautomator", version.ref = "uiautomator" }
+coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
+coil-network-okhttp = { module = "io.coil-kt.coil3:coil-network-okhttp", version.ref = "coil" }
+coil-gif = { module = "io.coil-kt.coil3:coil-gif", version.ref = "coil" }
+camera-core = { module = "androidx.camera:camera-core", version.ref = "camerax" }
+camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camerax" }
+camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camerax" }
+camera-view = { module = "androidx.camera:camera-view", version.ref = "camerax" }
+zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }                      # Foto profil bergerak (GIF / WebP animasi)
+androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity-compose" }
+androidx-fragment-ktx = { module = "androidx.fragment:fragment-ktx", version.ref = "fragment" }
+firebase-auth = { module = "com.google.firebase:firebase-auth" }
+firebase-firestore = { module = "com.google.firebase:firebase-firestore" }
+firebase-messaging = { module = "com.google.firebase:firebase-messaging" }
+firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebase-bom" }
+androidx-credentials = { module = "androidx.credentials:credentials", version.ref = "credentials" }
+androidx-credentials-play-services = { module = "androidx.credentials:credentials-play-services-auth", version.ref = "credentials" }
+googleid = { module = "com.google.android.libraries.identity.googleid:googleid", version.ref = "googleid" }
+kotlinx-coroutines-play-services = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-play-services", version.ref = "coroutines-play-services" }
+
+[plugins]
+kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+compose-multiplatform = { id = "org.jetbrains.compose", version.ref = "compose-multiplatform" }
+android-application = { id = "com.android.application", version.ref = "agp" }
+android-test = { id = "com.android.test", version.ref = "agp" }
+android-kmp-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
+sqldelight = { id = "app.cash.sqldelight", version.ref = "sqldelight" }
+spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
+google-services = { id = "com.google.gms.google-services", version.ref = "google-services" }

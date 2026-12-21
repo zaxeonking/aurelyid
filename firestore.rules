@@ -1,0 +1,111 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // A signed-in user may access only their own profile document.
+    match /users/{userId} {
+      allow read, delete: if request.auth != null && request.auth.uid == userId;
+      // Batas jumlah field: profil kecil, jangan jadi tempat menumpuk data sembarang.
+      allow create, update: if request.auth != null && request.auth.uid == userId && request.resource.data.keys().size() <= 40;
+    }
+
+    // ...and their own account data tree, KECUALI `shares` (indeks tautan bagikan, aturannya di bawah). Tanpa
+    // pengecualian ini aturan umum akan mengizinkan pemilik menulis indeks sembarangan dan membuka celah ambil-alih tautan.
+    // Hanya koleksi yang benar-benar dipakai klien: sync (`syncPlaylists`, `syncMeta`; lihat FirestoreAccountSyncApi) dan token push FCM (`pushDevices`; lihat push/PushRegistrar). Koleksi lain
+    // di bawah akun ditolak, jadi akun tidak bisa dipakai sebagai penyimpanan bebas. Tiap dokumen maks. 60 field.
+    match /users/{userId}/{coll}/{rest=**} {
+      allow read, delete: if request.auth != null && request.auth.uid == userId && coll in ['syncPlaylists', 'syncMeta', 'pushDevices'];
+      allow create, update: if request.auth != null && request.auth.uid == userId && coll in ['syncPlaylists', 'syncMeta', 'pushDevices']
+        && request.resource.data.keys().size() <= 60;
+    }
+
+    // Indeks tautan bagikan milik akun: `users/{uid}/shares/{kode}`. Inilah satu-satunya tempat pemilik tercatat, jadi
+    // dokumen publik `sharedPlaylists/{kode}` TIDAK memuat uid siapa pun. Dipakai untuk (1) membuktikan kepemilikan di aturan
+    // dokumen publik, (2) daftar tautan akun supaya perangkat baru menemukan tautan lama.
+    //
+    // Pasangan tidak boleh timpang: indeks hanya bisa dibuat/dihapus bersama dokumen publiknya (dalam satu transaksi/batch),
+    // dicek lewat existsAfter. Indeks TIDAK bisa dibuat untuk kode yang sudah ada, jadi akun lain tidak bisa mengaku pemilik.
+    match /users/{userId}/shares/{code} {
+      function isOwner() {
+        return request.auth != null && request.auth.uid == userId;
+      }
+      function publicDoc() {
+        return /databases/$(database)/documents/sharedPlaylists/$(code);
+      }
+      function indexFields() {
+        return ['playlistId', 'title', 'createdAt', 'updatedAt'];
+      }
+      function indexValid(d) {
+        return d.keys().hasOnly(indexFields())
+          && d.keys().hasAll(indexFields())
+          && d.playlistId is string && d.playlistId.size() <= 300
+          && d.title is string && d.title.size() >= 1 && d.title.size() <= 60
+          && d.updatedAt == request.time;
+      }
+
+      allow read: if isOwner();
+
+      allow create: if isOwner()
+        && code.matches('^u[2-9a-hjkmnp-z]{9}$')
+        && !exists(publicDoc())
+        && existsAfter(publicDoc())
+        && request.resource.data.createdAt == request.time
+        && indexValid(request.resource.data);
+
+      allow update: if isOwner()
+        && exists(publicDoc())
+        && existsAfter(publicDoc())
+        && request.resource.data.playlistId == resource.data.playlistId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && indexValid(request.resource.data);
+
+      // Boleh dihapus hanya bila dokumen publiknya ikut hilang (atau memang sudah tidak ada: membersihkan indeks yatim).
+      allow delete: if isOwner() && !existsAfter(publicDoc());
+    }
+
+    // Tautan bagikan mode AKUN (kode `u` + 9 karakter): kode = kunci baca. Siapa pun yang punya kode boleh membaca satu
+    // dokumen, tetapi TIDAK ada daftar (list ditolak). Dokumen ini tidak menyimpan pemilik; kepemilikan = adanya indeks
+    // `users/{uid}/shares/{kode}` milik akun yang menulis.
+    match /sharedPlaylists/{code} {
+      function ownerIndex() {
+        return /databases/$(database)/documents/users/$(request.auth.uid)/shares/$(code);
+      }
+      function shareFields() {
+        return ['title', 'tracks', 'count', 'createdAt', 'updatedAt'];
+      }
+      // Batas yang sama dengan klien dan SQL tanpa akun: judul 1-60, lagu 1-1000, isi maks. 400.000 karakter.
+      function shareValid(d) {
+        return d.keys().hasOnly(shareFields())
+          && d.keys().hasAll(shareFields())
+          && d.title is string && d.title.size() >= 1 && d.title.size() <= 60
+          && d.tracks is string && d.tracks.size() >= 2 && d.tracks.size() <= 400000
+          && d.count is int && d.count >= 1 && d.count <= 1000
+          && d.updatedAt == request.time;
+      }
+
+      allow get: if true;
+      allow list: if false;
+
+      allow create: if request.auth != null
+        && code.matches('^u[2-9a-hjkmnp-z]{9}$')
+        && existsAfter(ownerIndex())
+        && request.resource.data.createdAt == request.time
+        && shareValid(request.resource.data);
+
+      allow update: if request.auth != null
+        && exists(ownerIndex())
+        && existsAfter(ownerIndex())
+        && request.resource.data.createdAt == resource.data.createdAt
+        && shareValid(request.resource.data);
+
+      // Dihapus hanya bersama indeksnya (satu transaksi/batch), supaya tidak ada indeks yatim.
+      allow delete: if request.auth != null
+        && exists(ownerIndex())
+        && !existsAfter(ownerIndex());
+    }
+
+    // Deny everything else by default.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

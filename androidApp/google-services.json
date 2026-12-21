@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "729732944455",
+    "project_id": "aurely-id",
+    "storage_bucket": "aurely-id.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:729732944455:android:d1d91993ec1d9a3bd89762",
+        "android_client_info": {
+          "package_name": "id.my.aurely.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "729732944455-mh5qobg3mpuee5nmgojo2a00gga6n61u.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "id.my.aurely.app",
+            "certificate_hash": "0ffce2b63f8a0da17b1601daebd197afd997a3b3"
+          }
+        },
+        {
+          "client_id": "729732944455-m74ctvjera084j5nvguri29it6cu6m58.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCe_hhAVm9VFKYGzYHdHP462SWfxYeOxIw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "729732944455-m74ctvjera084j5nvguri29it6cu6m58.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

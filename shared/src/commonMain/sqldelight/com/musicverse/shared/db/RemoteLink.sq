@@ -1,0 +1,31 @@
+-- Tautan playlist lokal <-> playlist remote (Spotify / YouTube Music). TANPA cookie atau token: sesi login disimpan
+-- terenkripsi di Keystore (AccountSessionStore), bukan di basis data.
+-- base_keys = identitas lagu (TrackMatcher.ids) dari sinkron terakhir, dipisah baris baru.
+CREATE TABLE remote_link (
+    local_playlist_id TEXT NOT NULL,
+    provider TEXT NOT NULL,
+    remote_id TEXT NOT NULL,
+    remote_name TEXT NOT NULL,
+    direction TEXT NOT NULL,
+    base_keys TEXT NOT NULL DEFAULT '',
+    last_synced_at INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (local_playlist_id, provider)
+);
+
+selectAllLinks:
+SELECT local_playlist_id, provider, remote_id, remote_name, direction, base_keys, last_synced_at
+FROM remote_link ORDER BY local_playlist_id, provider;
+
+selectLink:
+SELECT local_playlist_id, provider, remote_id, remote_name, direction, base_keys, last_synced_at
+FROM remote_link WHERE local_playlist_id = :localId AND provider = :provider;
+
+upsertLink:
+INSERT OR REPLACE INTO remote_link (local_playlist_id, provider, remote_id, remote_name, direction, base_keys, last_synced_at)
+VALUES (:localId, :provider, :remoteId, :remoteName, :direction, :baseKeys, :lastSyncedAt);
+
+deleteLink:
+DELETE FROM remote_link WHERE local_playlist_id = :localId AND provider = :provider;
+
+deleteLinksOfPlaylist:
+DELETE FROM remote_link WHERE local_playlist_id = :localId;

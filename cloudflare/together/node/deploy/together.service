@@ -1,0 +1,21 @@
+[Unit]
+Description=Aurely together
+After=network.target
+
+[Service]
+User=together
+WorkingDirectory=/opt/together/node
+EnvironmentFile=/etc/together.env
+Environment=DATA_DIR=/var/lib/together
+ExecStart=/usr/bin/node --disable-warning=ExperimentalWarning server.js
+StateDirectory=together
+Restart=always
+RestartSec=2
+LimitNOFILE=65536
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

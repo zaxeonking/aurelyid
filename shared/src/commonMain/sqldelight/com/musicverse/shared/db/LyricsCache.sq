@@ -1,0 +1,31 @@
+-- Cache lirik persisten (`native/lyricsCache.ts`, IndexedDB `musicverse-lyrics`): hasil JSON per kunci lagu.
+-- Entri menyimpan tanda pengaturan (`signature`); LRU 500 entri, kedaluwarsa 30 hari diperiksa saat baca.
+CREATE TABLE lyrics_cache (
+    cache_key TEXT NOT NULL PRIMARY KEY,
+    saved_at INTEGER NOT NULL,
+    signature TEXT NOT NULL,
+    result_json TEXT NOT NULL
+);
+
+CREATE INDEX lyrics_cache_saved_at ON lyrics_cache (saved_at, cache_key);
+
+selectEntry:
+SELECT saved_at, signature, result_json FROM lyrics_cache WHERE cache_key = :cacheKey;
+
+upsert:
+INSERT OR REPLACE INTO lyrics_cache (cache_key, saved_at, signature, result_json)
+VALUES (:cacheKey, :savedAt, :signature, :resultJson);
+
+touch:
+UPDATE lyrics_cache SET saved_at = :savedAt WHERE cache_key = :cacheKey;
+
+countAll:
+SELECT count(*) FROM lyrics_cache;
+
+trimOldest:
+DELETE FROM lyrics_cache WHERE cache_key IN (
+    SELECT cache_key FROM lyrics_cache ORDER BY saved_at, cache_key LIMIT :n
+);
+
+clearAll:
+DELETE FROM lyrics_cache;

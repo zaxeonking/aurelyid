@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12+: splash sistem = layar polos #121212 tanpa ikon (sama dengan legacy); logo beranimasi digambar Compose
+         (splash/MvSplash.kt) tepat setelahnya, jadi tidak ada kedipan atau logo ganda. -->
+    <style name="Theme.MusicVerse" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/mv_splash_bg</item>
+        <item name="android:windowSplashScreenBackground">@color/mv_splash_bg</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/mv_splash_empty</item>
+    </style>
+</resources>

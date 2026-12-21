@@ -1,0 +1,357 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:tools="http://schemas.android.com/tools">
+
+  <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+  <!-- Putar di perangkat lain (DLNA/UPnP): MulticastLock sementara selama pencarian SSDP. Izin normal (otomatis diberikan). -->
+  <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+  <!-- Fase 12 [I]: layanan pemutaran foreground (tipe mediaPlayback), wake lock, notifikasi media (Android 13+).
+       <service> PlaybackService dideklarasikan di bawah (irisan 12.5). -->
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <!-- Fase 16.7: unduhan di latar belakang = foreground tipe dataSync lewat WorkManager (Android 14+ butuh izin ini). -->
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <!-- Fase 16.6: folder "Lokal" membaca audio perangkat lewat MediaStore. Android 13+ izin audio khusus; 12 ke bawah izin
+       baca penyimpanan. Salinan ke Music/MusicVerse (MediaStore, berkas milik app) tidak butuh izin. -->
+  <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+  <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+  <!-- Pemutar & lirik melayang: HANYA diminta lewat layar izin Android setelah pengguna menyalakan fitur ini (Pengaturan > Pemutaran). -->
+  <!-- Fase 24.10: tombol "Pasang" di Pengaturan > Pembaruan membuka installer sistem. -->
+  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+  <!-- Pemindai QR Listen Together: diminta HANYA saat pengguna mengetuk "Scan QR code"; bingkai dianalisis di perangkat. -->
+  <uses-permission android:name="android.permission.CAMERA" />
+  <uses-feature android:name="android.hardware.camera" android:required="false" />
+
+  <application
+    android:name=".MusicVerseApp"
+    android:fullBackupContent="@xml/backup_rules"
+    android:dataExtractionRules="@xml/data_extraction_rules"
+    android:networkSecurityConfig="@xml/network_security_config"
+    android:label="Aurely"
+    android:icon="@mipmap/ic_launcher_amoled"
+    android:roundIcon="@mipmap/ic_launcher_amoled"
+    android:theme="@style/Theme.MusicVerse">
+    <!-- Fase 20: singleTask = tautan musicverse:// dan ketukan notifikasi masuk lewat onNewIntent (tanpa salinan
+         Activity). configChanges = putar layar, ubah ukuran jendela (desktop/lipat/layar terbagi), mode gelap, dan
+         papan ketik fisik TIDAK membuat Activity dibuat ulang; Compose menyesuaikan sendiri. adjustResize dibutuhkan
+         imePadding() di API < 30. -->
+    <activity
+      android:name=".MainActivity"
+      android:exported="true"
+      android:launchMode="singleTask"
+      android:windowSoftInputMode="adjustResize"
+      android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density">
+      <!-- Pintu LAUNCHER ada di <activity-alias> MvIcon_* di bawah (ikon ikut tema), bukan di sini. -->
+      <!-- Tautan dalam: musicverse://library, musicverse://search?view=mood&id=x, musicverse://settings/theme, dst.
+           (lihat RouteCodec). Rute hanya memilih layar; tidak ada tautan yang memicu aksi (impor, unduh, putar). -->
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="musicverse" />
+      </intent-filter>
+      <!-- Tautan bagikan playlist: https://musicverseid.vercel.app/p/<kode> (SHARE_WEB_BASE). autoVerify = tautan langsung
+           membuka app TANPA pilihan, tetapi baru berlaku bila web menyajikan /.well-known/assetlinks.json dengan
+           SHA-256 sertifikat penanda tangan app (lihat web-share/README). Tanpa itu tautan tetap terbuka di peramban,
+           yang punya tombol "Buka di Aurely" (musicverse://p/<kode>). Hanya jalur /p/ dan /t/ yang ditangkap.
+           /t/<kode> = tautan gabung Listen Together: hanya membuka lembar Dengar bareng dengan kode terisi. -->
+      <intent-filter android:autoVerify="true">
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="https" />
+        <data android:host="musicverseid.vercel.app" />
+        <data android:pathPrefix="/p/" />
+        <data android:pathPrefix="/t/" />
+      </intent-filter>
+    </activity>
+
+    <!-- Ikon peluncur ikut tema (legacy setup-android.mjs): SATU alias per preset tema kecuali `verse`, id sama dengan `LauncherIconIds`.
+         Bawaan: hanya "amoled" (hitam + logo putih, sama dengan android:icon aplikasi) yang menyala; `LauncherIcons` menyalakan alias lain
+         saat pengguna memilih "Ikon aplikasi ikut tema". `verse` tanpa alias (keputusan K3/D25-6). -->
+    <activity-alias
+      android:name=".MvIcon_hijau"
+      android:targetActivity=".MainActivity"
+      android:enabled="false"
+      android:exported="true"
+      android:icon="@mipmap/ic_launcher_hijau"
+      android:roundIcon="@mipmap/ic_launcher_hijau"
+      android:label="@string/app_name">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
+    <activity-alias
+      android:name=".MvIcon_biru"
+      android:targetActivity=".MainActivity"
+      android:enabled="false"
+      android:exported="true"
+      android:icon="@mipmap/ic_launcher_biru"
+      android:roundIcon="@mipmap/ic_launcher_biru"
+      android:label="@string/app_name">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
+    <activity-alias
+      android:name=".MvIcon_ungu"
+      android:targetActivity=".MainActivity"
+      android:enabled="false"
+      android:exported="true"
+      android:icon="@mipmap/ic_launcher_ungu"
+      android:roundIcon="@mipmap/ic_launcher_ungu"
+      android:label="@string/app_name">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
+    <activity-alias
+      android:name=".MvIcon_mawar"
+      android:targetActivity=".MainActivity"
+      android:enabled="false"
+      android:exported="true"
+      android:icon="@mipmap/ic_launcher_mawar"
+      android:roundIcon="@mipmap/ic_launcher_mawar"
+      android:label="@string/app_name">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
+    <activity-alias
+      android:name=".MvIcon_oranye"
+      android:targetActivity=".MainActivity"
+      android:enabled="false"
+      android:exported="true"
+      android:icon="@mipmap/ic_launcher_oranye"
+      android:roundIcon="@mipmap/ic_launcher_oranye"
+      android:label="@string/app_name">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
+    <activity-alias
+      android:name=".MvIcon_laut"
+      android:targetActivity=".MainActivity"
+      android:enabled="false"
+      android:exported="true"
+      android:icon="@mipmap/ic_launcher_laut"
+      android:roundIcon="@mipmap/ic_launcher_laut"
+      android:label="@string/app_name">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
+    <activity-alias
+      android:name=".MvIcon_merah"
+      android:targetActivity=".MainActivity"
+      android:enabled="false"
+      android:exported="true"
+      android:icon="@mipmap/ic_launcher_merah"
+      android:roundIcon="@mipmap/ic_launcher_merah"
+      android:label="@string/app_name">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
+    <activity-alias
+      android:name=".MvIcon_hutan"
+      android:targetActivity=".MainActivity"
+      android:enabled="false"
+      android:exported="true"
+      android:icon="@mipmap/ic_launcher_hutan"
+      android:roundIcon="@mipmap/ic_launcher_hutan"
+      android:label="@string/app_name">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
+    <activity-alias
+      android:name=".MvIcon_sakura"
+      android:targetActivity=".MainActivity"
+      android:enabled="false"
+      android:exported="true"
+      android:icon="@mipmap/ic_launcher_sakura"
+      android:roundIcon="@mipmap/ic_launcher_sakura"
+      android:label="@string/app_name">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
+    <activity-alias
+      android:name=".MvIcon_kopi"
+      android:targetActivity=".MainActivity"
+      android:enabled="false"
+      android:exported="true"
+      android:icon="@mipmap/ic_launcher_kopi"
+      android:roundIcon="@mipmap/ic_launcher_kopi"
+      android:label="@string/app_name">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
+    <activity-alias
+      android:name=".MvIcon_neon"
+      android:targetActivity=".MainActivity"
+      android:enabled="false"
+      android:exported="true"
+      android:icon="@mipmap/ic_launcher_neon"
+      android:roundIcon="@mipmap/ic_launcher_neon"
+      android:label="@string/app_name">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
+    <activity-alias
+      android:name=".MvIcon_emas"
+      android:targetActivity=".MainActivity"
+      android:enabled="false"
+      android:exported="true"
+      android:icon="@mipmap/ic_launcher_emas"
+      android:roundIcon="@mipmap/ic_launcher_emas"
+      android:label="@string/app_name">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
+    <activity-alias
+      android:name=".MvIcon_malam"
+      android:targetActivity=".MainActivity"
+      android:enabled="false"
+      android:exported="true"
+      android:icon="@mipmap/ic_launcher_malam"
+      android:roundIcon="@mipmap/ic_launcher_malam"
+      android:label="@string/app_name">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
+    <activity-alias
+      android:name=".MvIcon_batu"
+      android:targetActivity=".MainActivity"
+      android:enabled="false"
+      android:exported="true"
+      android:icon="@mipmap/ic_launcher_batu"
+      android:roundIcon="@mipmap/ic_launcher_batu"
+      android:label="@string/app_name">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
+    <activity-alias
+      android:name=".MvIcon_amoled"
+      android:targetActivity=".MainActivity"
+      android:enabled="true"
+      android:exported="true"
+      android:icon="@mipmap/ic_launcher_amoled"
+      android:roundIcon="@mipmap/ic_launcher_amoled"
+      android:label="@string/app_name">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
+
+    <!-- Pembuka-ulang sesudah ikon diganti: proses sendiri supaya tetap hidup walau ROM menutup proses utama (RelaunchActivity). -->
+    <activity
+      android:name=".appearance.RelaunchActivity"
+      android:exported="false"
+      android:process=":relaunch"
+      android:excludeFromRecents="true"
+      android:taskAffinity=""
+      android:launchMode="singleTask"
+      android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+
+    <!-- Fase 12.5: pemutar latar belakang. Tidak diekspor: hanya PlaybackHost dan tombol notifikasi (PendingIntent
+         milik aplikasi) yang memanggilnya. Android Auto (service telusur media yang diekspor) = Fase 25. -->
+    <service
+      android:name=".playback.PlaybackService"
+      android:exported="false"
+      android:foregroundServiceType="mediaPlayback" />
+
+
+    <!-- Fase 16.7: layanan foreground milik WorkManager diberi tipe dataSync (D16-1). -->
+    <service
+      android:name="androidx.work.impl.foreground.SystemForegroundService"
+      android:foregroundServiceType="dataSync"
+      tools:node="merge" />
+
+    <!-- Tombol Jeda/Lanjutkan di notifikasi unduhan (PendingIntent milik app), tidak diekspor. -->
+    <!-- Tombol "Salin error" di notifikasi crash: hanya menghidupkan proses; MusicVerseApp menyalin laporannya. -->
+    <receiver
+      android:name=".CrashCopyReceiver"
+      android:exported="false" />
+
+    <receiver
+      android:name=".download.DownloadActionReceiver"
+      android:exported="false" />
+
+    <!-- Tombol Pulihkan/Nanti di notifikasi "cadangan punya data lebih banyak" (alur sync sesudah login). -->
+    <receiver
+      android:name=".sync.LoginSyncActionReceiver"
+      android:exported="false" />
+
+    <!-- Tombol Terima/Tambah/Tolak di notifikasi permintaan masuk dan saran lagu Listen Together (host). -->
+    <receiver
+      android:name=".together.TogetherRequestActionReceiver"
+      android:exported="false" />
+    <!-- Kartu "Sedang diputar" dibagikan lewat URI berkas sementara (cache/share), bukan jalur berkas mentah. -->
+    <provider
+        android:name="androidx.core.content.FileProvider"
+        android:authorities="${applicationId}.share"
+        android:exported="false"
+        android:grantUriPermissions="true">
+      <meta-data
+          android:name="android.support.FILE_PROVIDER_PATHS"
+          android:resource="@xml/share_paths" />
+    </provider>
+    <!-- Fase 24.10: APK pembaruan diberikan ke installer sistem lewat URI sementara. -->
+    <provider
+        android:name="com.musicverse.app.update.UpdateFileProvider"
+        android:authorities="${applicationId}.updatefileprovider"
+        android:exported="false"
+        android:grantUriPermissions="true">
+      <meta-data
+          android:name="android.support.FILE_PROVIDER_PATHS"
+          android:resource="@xml/mv_update_file_paths" />
+    </provider>
+    <!-- WorkManager dibuat saat pertama dipakai (MusicVerseApp : Configuration.Provider), bukan saat proses mulai. -->
+    <provider
+        android:name="androidx.startup.InitializationProvider"
+        android:authorities="${applicationId}.androidx-startup"
+        android:exported="false"
+        tools:node="merge">
+      <meta-data
+          android:name="androidx.work.WorkManagerInitializer"
+          android:value="androidx.startup"
+          tools:node="remove" />
+    </provider>
+    <!-- Push FCM: pesan data-only dari server (Supabase Edge Function `send-push`); lihat docs/supabase/PUSH-SETUP.md. -->
+    <service android:name=".push.MvMessagingService" android:exported="false">
+      <intent-filter>
+        <action android:name="com.google.firebase.MESSAGING_EVENT" />
+      </intent-filter>
+    </service>
+    <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_musicverse" />
+    <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="mv_push_announcements" />
+  </application>
+
+</manifest>

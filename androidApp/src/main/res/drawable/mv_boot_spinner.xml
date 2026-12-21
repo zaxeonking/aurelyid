@@ -1,0 +1,258 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Spinner "Orbit EQ" sesudah splash (pemasangan baru / habis pembaruan), lihat welcome/BootLoader.kt.
+  - Cincin luar: busur komet yang berputar dengan ujung depan & belakang saling kejar (panjang berubah-ubah).
+  - Cincin dalam: dua busur pendek berputar BERLAWANAN arah.
+  - Satelit: titik kecil mengorbit di luar cincin sambil berkedip pelan.
+  - Tengah: empat batang logo MusicVerse berdenyut seperti equalizer (bertahap), di atas halo yang "bernapas".
+  Satu warna (#FFF) supaya bisa di-tint dengan aksen tema. Semua animasi = properti yang didukung RenderThread
+  (rotation, scale, trimPath*, pathData, fillAlpha), jadi tetap mulus walau thread utama sibuk menyusun aplikasi.
+-->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="120dp"
+            android:height="120dp"
+            android:viewportWidth="120"
+            android:viewportHeight="120">
+            <group
+                android:name="halo"
+                android:pivotX="60"
+                android:pivotY="60">
+                <path
+                    android:fillAlpha="0.12"
+                    android:fillColor="#FFFFFFFF"
+                    android:pathData="M60,30 A30,30 0 1,1 60,90 A30,30 0 1,1 60,30 Z" />
+            </group>
+            <group
+                android:name="inner"
+                android:pivotX="60"
+                android:pivotY="60">
+                <path
+                    android:pathData="M60,22 A38,38 0 1,1 60,98 A38,38 0 1,1 60,22"
+                    android:strokeAlpha="0.55"
+                    android:strokeColor="#FFFFFFFF"
+                    android:strokeLineCap="round"
+                    android:strokeWidth="2.5"
+                    android:trimPathEnd="0.2" />
+                <path
+                    android:pathData="M60,22 A38,38 0 1,1 60,98 A38,38 0 1,1 60,22"
+                    android:strokeAlpha="0.55"
+                    android:strokeColor="#FFFFFFFF"
+                    android:strokeLineCap="round"
+                    android:strokeWidth="2.5"
+                    android:trimPathEnd="0.2"
+                    android:trimPathOffset="0.5" />
+            </group>
+            <group
+                android:name="outer"
+                android:pivotX="60"
+                android:pivotY="60">
+                <path
+                    android:name="outerArc"
+                    android:pathData="M60,10 A50,50 0 1,1 60,110 A50,50 0 1,1 60,10"
+                    android:strokeColor="#FFFFFFFF"
+                    android:strokeLineCap="round"
+                    android:strokeWidth="4"
+                    android:trimPathEnd="0.6"
+                    android:trimPathStart="0.1" />
+            </group>
+            <group
+                android:name="orbit"
+                android:pivotX="60"
+                android:pivotY="60"
+                android:rotation="40">
+                <path
+                    android:name="moon"
+                    android:fillColor="#FFFFFFFF"
+                    android:pathData="M60,1 A3,3 0 1,1 60,7 A3,3 0 1,1 60,1 Z" />
+            </group>
+            <path
+                android:name="bar1"
+                android:pathData="M48.66,57 L48.66,67"
+                android:strokeColor="#FFFFFFFF"
+                android:strokeLineCap="round"
+                android:strokeWidth="5" />
+            <path
+                android:name="bar2"
+                android:pathData="M56.22,52 L56.22,72"
+                android:strokeColor="#FFFFFFFF"
+                android:strokeLineCap="round"
+                android:strokeWidth="5" />
+            <path
+                android:name="bar3"
+                android:pathData="M63.78,50 L63.78,74"
+                android:strokeColor="#FFFFFFFF"
+                android:strokeLineCap="round"
+                android:strokeWidth="5" />
+            <path
+                android:name="bar4"
+                android:pathData="M71.34,55 L71.34,69"
+                android:strokeColor="#FFFFFFFF"
+                android:strokeLineCap="round"
+                android:strokeWidth="5" />
+        </vector>
+    </aapt:attr>
+
+    <target android:name="halo">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator
+                    android:duration="1100"
+                    android:interpolator="@android:interpolator/fast_out_slow_in"
+                    android:propertyName="scaleX"
+                    android:repeatCount="-1"
+                    android:repeatMode="reverse"
+                    android:valueFrom="0.88"
+                    android:valueTo="1.1"
+                    android:valueType="floatType" />
+                <objectAnimator
+                    android:duration="1100"
+                    android:interpolator="@android:interpolator/fast_out_slow_in"
+                    android:propertyName="scaleY"
+                    android:repeatCount="-1"
+                    android:repeatMode="reverse"
+                    android:valueFrom="0.88"
+                    android:valueTo="1.1"
+                    android:valueType="floatType" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <target android:name="inner">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="1300"
+                android:interpolator="@android:interpolator/linear"
+                android:propertyName="rotation"
+                android:repeatCount="-1"
+                android:valueFrom="360"
+                android:valueTo="0"
+                android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+
+    <target android:name="outer">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="1600"
+                android:interpolator="@android:interpolator/linear"
+                android:propertyName="rotation"
+                android:repeatCount="-1"
+                android:valueFrom="0"
+                android:valueTo="360"
+                android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+
+    <!-- Ujung belakang (0..0,34) dan depan (0,42..0,9) beda periode: busur memanjang-memendek tanpa pernah terbalik. -->
+    <target android:name="outerArc">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator
+                    android:duration="1300"
+                    android:interpolator="@android:interpolator/fast_out_slow_in"
+                    android:propertyName="trimPathStart"
+                    android:repeatCount="-1"
+                    android:repeatMode="reverse"
+                    android:valueFrom="0"
+                    android:valueTo="0.34"
+                    android:valueType="floatType" />
+                <objectAnimator
+                    android:duration="900"
+                    android:interpolator="@android:interpolator/fast_out_slow_in"
+                    android:propertyName="trimPathEnd"
+                    android:repeatCount="-1"
+                    android:repeatMode="reverse"
+                    android:valueFrom="0.42"
+                    android:valueTo="0.9"
+                    android:valueType="floatType" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <target android:name="orbit">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="2800"
+                android:interpolator="@android:interpolator/linear"
+                android:propertyName="rotation"
+                android:repeatCount="-1"
+                android:valueFrom="40"
+                android:valueTo="400"
+                android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+
+    <target android:name="moon">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="700"
+                android:interpolator="@android:interpolator/fast_out_slow_in"
+                android:propertyName="fillAlpha"
+                android:repeatCount="-1"
+                android:repeatMode="reverse"
+                android:valueFrom="1"
+                android:valueTo="0.35"
+                android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+
+    <!-- Equalizer: tiap batang pendek <-> tinggi di sekitar garis tengah y=62, periode & jeda mulai beda-beda. -->
+    <target android:name="bar1">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="420"
+                android:interpolator="@android:interpolator/fast_out_slow_in"
+                android:propertyName="pathData"
+                android:repeatCount="-1"
+                android:repeatMode="reverse"
+                android:valueFrom="M48.66,60 L48.66,64"
+                android:valueTo="M48.66,53 L48.66,71"
+                android:valueType="pathType" />
+        </aapt:attr>
+    </target>
+    <target android:name="bar2">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="520"
+                android:interpolator="@android:interpolator/fast_out_slow_in"
+                android:propertyName="pathData"
+                android:repeatCount="-1"
+                android:repeatMode="reverse"
+                android:startOffset="90"
+                android:valueFrom="M56.22,58 L56.22,66"
+                android:valueTo="M56.22,49 L56.22,75"
+                android:valueType="pathType" />
+        </aapt:attr>
+    </target>
+    <target android:name="bar3">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="460"
+                android:interpolator="@android:interpolator/fast_out_slow_in"
+                android:propertyName="pathData"
+                android:repeatCount="-1"
+                android:repeatMode="reverse"
+                android:startOffset="180"
+                android:valueFrom="M63.78,59 L63.78,65"
+                android:valueTo="M63.78,48 L63.78,76"
+                android:valueType="pathType" />
+        </aapt:attr>
+    </target>
+    <target android:name="bar4">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="380"
+                android:interpolator="@android:interpolator/fast_out_slow_in"
+                android:propertyName="pathData"
+                android:repeatCount="-1"
+                android:repeatMode="reverse"
+                android:startOffset="270"
+                android:valueFrom="M71.34,60 L71.34,64"
+                android:valueTo="M71.34,52 L71.34,72"
+                android:valueType="pathType" />
+        </aapt:attr>
+    </target>
+</animated-vector>

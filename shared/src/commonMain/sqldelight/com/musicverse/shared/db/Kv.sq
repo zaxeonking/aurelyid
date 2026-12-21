@@ -1,0 +1,17 @@
+-- Kunci-nilai teks: pengaturan, penanda, data mentah dari impor legacy, penanda internal (awalan `mv2:`). D10-2 (c).
+CREATE TABLE kv (
+    item_key TEXT NOT NULL PRIMARY KEY,
+    item_value TEXT NOT NULL
+);
+
+selectValue:
+SELECT item_value FROM kv WHERE item_key = :itemKey;
+
+upsert:
+INSERT OR REPLACE INTO kv (item_key, item_value) VALUES (:itemKey, :itemValue);
+
+deleteKey:
+DELETE FROM kv WHERE item_key = :itemKey;
+
+selectKeys:
+SELECT item_key FROM kv WHERE substr(item_key, 1, :prefixLength) = :prefix ORDER BY item_key;

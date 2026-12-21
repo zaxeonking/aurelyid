@@ -1,0 +1,26 @@
+# Baseline Profile tulisan tangan (aturan wildcard; AGP/R8 mengubahnya jadi assets/dexopt/baseline.prof saat build
+# release/preview). Format: [HSP][L]kelas->metode. H=hot, S=startup, P=post-startup. Ini perkiraan; profil hasil ukur
+# (modul macrobenchmark + BaselineProfileRule) selalu lebih tepat dan sebaiknya menggantikan ini.
+
+# Kode aplikasi: layar, desain sistem, pemutar.
+HSPLcom/musicverse/app/**->**(**)**
+Lcom/musicverse/app/**;
+HSPLcom/musicverse/shared/**->**(**)**
+Lcom/musicverse/shared/**;
+
+# Compose: komposisi, daftar malas, animasi, gambar, dan teks yang dipakai hampir semua halaman.
+HSPLandroidx/compose/runtime/**->**(**)**
+HSPLandroidx/compose/ui/**->**(**)**
+HSPLandroidx/compose/foundation/lazy/**->**(**)**
+HSPLandroidx/compose/foundation/gestures/**->**(**)**
+HSPLandroidx/compose/foundation/layout/**->**(**)**
+HSPLandroidx/compose/foundation/text/**->**(**)**
+HSPLandroidx/compose/animation/**->**(**)**
+HSPLandroidx/compose/material3/**->**(**)**
+Landroidx/compose/**;
+
+# Pemuat gambar sampul dan navigasi.
+HSPLcoil3/**->**(**)**
+Lcoil3/**;
+HSPLandroidx/navigation/**->**(**)**
+HSPLandroidx/lifecycle/**->**(**)**

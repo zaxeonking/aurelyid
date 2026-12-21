@@ -1,0 +1,71 @@
+-- Koleksi (`musicverse:library:v1`, maks. 30). Lagu disimpan per playlist (salinan, seperti legacy): ID lagu
+-- legacy bukan ID global (O1), jadi tidak ada tabel lagu bersama.
+CREATE TABLE saved_playlist (
+    id TEXT NOT NULL PRIMARY KEY,
+    position INTEGER NOT NULL,
+    url TEXT NOT NULL,
+    title TEXT NOT NULL,
+    cover_url TEXT,
+    author TEXT,
+    saved_at INTEGER NOT NULL
+);
+
+CREATE TABLE saved_playlist_track (
+    playlist_id TEXT NOT NULL REFERENCES saved_playlist (id),
+    position INTEGER NOT NULL,
+    track_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    artist_text TEXT NOT NULL,
+    album TEXT NOT NULL,
+    duration_seconds INTEGER,
+    cover_url TEXT,
+    external_url TEXT,
+    isrc TEXT,
+    PRIMARY KEY (playlist_id, position)
+);
+
+insertPlaylist:
+INSERT INTO saved_playlist (id, position, url, title, cover_url, author, saved_at)
+VALUES (:id, :position, :url, :title, :coverUrl, :author, :savedAt);
+
+insertTrack:
+INSERT INTO saved_playlist_track (playlist_id, position, track_id, title, artist_text, album, duration_seconds, cover_url, external_url, isrc)
+VALUES (:playlistId, :position, :trackId, :title, :artistText, :album, :durationSeconds, :coverUrl, :externalUrl, :isrc);
+
+deleteAllTracks:
+DELETE FROM saved_playlist_track;
+
+deleteAllPlaylists:
+DELETE FROM saved_playlist;
+
+countPlaylists:
+SELECT count(*) FROM saved_playlist;
+
+existsPlaylist:
+SELECT count(*) FROM saved_playlist WHERE id = :id;
+
+maxPlaylistPosition:
+SELECT coalesce(max(position), -1) FROM saved_playlist;
+
+selectPlaylists:
+SELECT id, url, title, cover_url, author, saved_at FROM saved_playlist ORDER BY saved_at DESC, position ASC;
+
+selectPlaylistTracks:
+SELECT track_id, title, artist_text, album, duration_seconds, cover_url, external_url, isrc
+FROM saved_playlist_track WHERE playlist_id = :playlistId ORDER BY position;
+
+selectSavedAt:
+SELECT saved_at FROM saved_playlist WHERE id = :id;
+
+updatePlaylist:
+UPDATE saved_playlist SET url = :url, title = :title, cover_url = :coverUrl, author = :author, saved_at = :savedAt
+WHERE id = :id;
+
+minPlaylistPosition:
+SELECT coalesce(min(position), 0) FROM saved_playlist;
+
+deleteTracksOf:
+DELETE FROM saved_playlist_track WHERE playlist_id = :playlistId;
+
+deletePlaylist:
+DELETE FROM saved_playlist WHERE id = :id;
