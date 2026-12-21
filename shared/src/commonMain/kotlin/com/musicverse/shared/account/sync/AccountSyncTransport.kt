@@ -7,7 +7,7 @@ import kotlinx.serialization.json.JsonElement
 /**
  * Lapisan angkut sync akun yang dipakai [AccountCloudSyncEngine]. Bentuk baris sengaja sama dengan tabel Supabase
  * (`mv_playlists`, `mv_playlist_tracks`, `mv_followed_artists`, `mv_user_settings`) supaya logika merge tidak berubah.
- * Implementasi: [SupabaseAccountSyncApi] (lama) dan [FirestoreAccountSyncApi] (6.1.1, mengikuti login Firebase).
+ * Implementasi: [FirestoreAccountSyncApi] (mengikuti login Firebase).
  */
 interface AccountSyncTransport {
     suspend fun fetchPlaylists(): AppResult<JsonElement>

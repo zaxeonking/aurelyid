@@ -6,7 +6,6 @@ import com.google.firebase.messaging.FirebaseMessaging
 import com.musicverse.app.BuildConfig
 import com.musicverse.app.MusicVerseApp
 import com.musicverse.app.firebase.MusicVerseFirebase
-import com.musicverse.shared.core.result.Outcome
 import com.musicverse.shared.search.artistNameKey
 import java.security.MessageDigest
 import java.util.Locale
@@ -17,14 +16,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 
 /**
  * Mendaftarkan perangkat ke FCM dan mencatat tokennya di backend:
- *  - Supabase (proyek Guest/Share, RPC `register_push_device`): SEMUA perangkat, termasuk tamu tanpa akun.
  *  - Firestore `users/{uid}/pushDevices/{installId}`: hanya saat login Firebase, supaya push khusus akun bisa ditujukan.
- * Siaran (pengumuman) tidak butuh token tersimpan: perangkat berlangganan topik FCM [TOPIC_ANNOUNCEMENTS].
+ * Tamu tanpa akun tidak dicatat di mana pun. Siaran (pengumuman) tidak butuh token tersimpan: perangkat berlangganan topik FCM [TOPIC_ANNOUNCEMENTS].
  * Semua langkah best-effort: gagal = diam dan dicoba lagi pada pembukaan app/pergantian akun berikutnya.
  */
 class PushRegistrar(
@@ -137,29 +133,9 @@ class PushRegistrar(
         if (!force && last == key && now - lastAt < WEEK_MS) return
         if (force && last == key) return
         scope.launch(Dispatchers.IO) {
-            val okSb = registerSupabase(token)
-            val okFs = if (uid == null) true else registerFirestore(uid, token)
-            if (okSb && okFs) prefs.edit().putString(KEY_LAST_SYNC, key).putLong(KEY_LAST_SYNC_AT, now).apply()
+            val ok = uid == null || registerFirestore(uid, token)
+            if (ok) prefs.edit().putString(KEY_LAST_SYNC, key).putLong(KEY_LAST_SYNC_AT, now).apply()
         }
-    }
-
-    private suspend fun registerSupabase(token: String): Boolean {
-        val url = BuildConfig.SUPABASE_SHARE_URL.trimEnd('/')
-        val key = BuildConfig.SUPABASE_SHARE_KEY
-        if (url.isEmpty() || key.isEmpty()) return true // belum dikonfigurasi = bukan galat
-        val body =
-            buildJsonObject {
-                put("p_install_id", installId)
-                put("p_token", token)
-                put("p_locale", Locale.getDefault().toLanguageTag().take(16))
-                put("p_app_version", BuildConfig.VERSION_NAME.take(32))
-            }
-        return app.apiHttp.postJson(
-            url = "$url/rest/v1/rpc/register_push_device",
-            jsonBody = body.toString(),
-            timeoutMs = 15_000L,
-            extraHeaders = mapOf("apikey" to key, "Accept" to "application/json"),
-        ) is Outcome.Ok
     }
 
     private suspend fun registerFirestore(uid: String, token: String): Boolean =
@@ -178,16 +154,6 @@ class PushRegistrar(
         }.getOrDefault(false)
 
     private suspend fun unregister() {
-        val url = BuildConfig.SUPABASE_SHARE_URL.trimEnd('/')
-        val key = BuildConfig.SUPABASE_SHARE_KEY
-        if (url.isNotEmpty() && key.isNotEmpty()) {
-            app.apiHttp.postJson(
-                url = "$url/rest/v1/rpc/unregister_push_device",
-                jsonBody = buildJsonObject { put("p_install_id", installId) }.toString(),
-                timeoutMs = 15_000L,
-                extraHeaders = mapOf("apikey" to key, "Accept" to "application/json"),
-            )
-        }
         val uid = runCatching { MusicVerseFirebase.auth.currentUser?.uid }.getOrNull() ?: return
         runCatching {
             MusicVerseFirebase.firestore.collection("users").document(uid)
@@ -222,7 +188,7 @@ class PushRegistrar(
             return "artist_x${hex.take(16)}"
         }
 
-        /** `share_<kode>`; hanya kode tanpa akun yang sah (10 karakter, awalan `a`) karena pemicu server ada di Supabase. */
+        /** `share_<kode>`; hanya kode tanpa akun yang sah (10 karakter, awalan `a`) karena pemicu hanya ada di server Aurely. */
         fun shareTopic(code: String): String? =
             code.lowercase().takeIf { com.musicverse.shared.share.isValidShareCode(it) && it.startsWith('a') }?.let { "share_$it" }
     }

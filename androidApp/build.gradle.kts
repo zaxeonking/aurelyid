@@ -35,17 +35,6 @@ if (kyzzBaseUrl.isNotEmpty() && !Regex("""https://[^\s"\\]+""").matches(kyzzBase
     throw GradleException("KYZZ_BASE_URL harus URL https:// tanpa spasi, tanda kutip, atau garis miring terbalik")
 }
 
-// Bagikan playlist tanpa akun (Supabase): URL proyek + kunci PUBLIK. Kunci rahasia/service_role ditolak di sini supaya
-// tidak sengaja ikut masuk ke APK. Kosong = fitur bagikan mengembalikan MvError.Unsupported.
-val supabaseShareUrl: String = buildConfigValue("SUPABASE_SHARE_URL").orEmpty()
-if (supabaseShareUrl.isNotEmpty() && !Regex("""https://[A-Za-z0-9.-]+\.supabase\.co""").matches(supabaseShareUrl)) {
-    throw GradleException("SUPABASE_SHARE_URL harus berbentuk https://<proyek>.supabase.co (tanpa garis miring penutup)")
-}
-val supabaseShareKey: String = buildConfigValue("SUPABASE_SHARE_KEY").orEmpty()
-if (supabaseShareKey.isNotEmpty() && !Regex("sb_publishable_[0-9A-Za-z_-]{20,}").matches(supabaseShareKey)) {
-    throw GradleException("SUPABASE_SHARE_KEY harus kunci PUBLIK berawalan sb_publishable_ (jangan kunci rahasia atau service_role)")
-}
-
 // Worker R2 (backup + hapus total data akun). Kosong = langkah hapus data R2 dilewati (Worker belum di-deploy).
 val backupApiUrl: String = buildConfigValue("BACKUP_API_URL").orEmpty().trimEnd('/')
 if (backupApiUrl.isNotEmpty() && !Regex("""https://[^\s"\\]+""").matches(backupApiUrl)) {
@@ -58,15 +47,6 @@ if (togetherApiUrl.isNotEmpty() && !Regex("""https://[^\s"\\?#]+""").matches(tog
     throw GradleException("TOGETHER_API_URL harus berbentuk https://... (alamat Worker musicverse-together, tanpa ? atau #)")
 }
 
-// Supabase Account (login) terpisah dari proyek Guest/Share. Keduanya hanya memakai publishable key.
-val supabaseAccountUrl: String = buildConfigValue("SUPABASE_ACCOUNT_URL").orEmpty()
-if (supabaseAccountUrl.isNotEmpty() && !Regex("""https://[A-Za-z0-9.-]+\.supabase\.co""").matches(supabaseAccountUrl)) {
-    throw GradleException("SUPABASE_ACCOUNT_URL harus berbentuk https://<proyek>.supabase.co")
-}
-val supabaseAccountKey: String = buildConfigValue("SUPABASE_ACCOUNT_KEY").orEmpty()
-if (supabaseAccountKey.isNotEmpty() && !Regex("sb_publishable_[0-9A-Za-z_-]{20,}").matches(supabaseAccountKey)) {
-    throw GradleException("SUPABASE_ACCOUNT_KEY harus kunci PUBLIK sb_publishable_ (jangan secret/service_role)")
-}
 
 // Fase 9.5 (D9-4): hash persisted-query API partner Spotify tidak ditanam di kode. Kosong = jalur partner dilewati.
 fun hashConfigValue(name: String): String {
@@ -113,12 +93,8 @@ android {
         buildConfigField("String", "YTM_API_KEY", "\"$ytmApiKey\"")
         buildConfigField("String", "YTM_SUGGEST_API_KEY", "\"$ytmSuggestApiKey\"")
         buildConfigField("String", "KYZZ_BASE_URL", "\"$kyzzBaseUrl\"")
-        buildConfigField("String", "SUPABASE_SHARE_URL", "\"$supabaseShareUrl\"")
-        buildConfigField("String", "SUPABASE_SHARE_KEY", "\"$supabaseShareKey\"")
         buildConfigField("String", "BACKUP_API_URL", "\"$backupApiUrl\"")
         buildConfigField("String", "TOGETHER_API_URL", "\"$togetherApiUrl\"")
-        buildConfigField("String", "SUPABASE_ACCOUNT_URL", "\"$supabaseAccountUrl\"")
-        buildConfigField("String", "SUPABASE_ACCOUNT_KEY", "\"$supabaseAccountKey\"")
     }
 
     buildFeatures {

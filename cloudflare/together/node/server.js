@@ -1,5 +1,6 @@
 // Server dengar bareng + chat untuk VPS. Aturan aplikasi tetap di ../src (sama dengan versi Cloudflare).
-import { mkdirSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { createServer, STATUS_CODES } from 'node:http';
 import { register } from 'node:module';
 import { join, resolve } from 'node:path';
@@ -7,6 +8,8 @@ import { pathToFileURL } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { WebSocketServer } from 'ws';
 import { createHost, installGlobals } from './platform.js';
+import { createPusher, sameSecret } from './push.js';
+import { createShareStore } from './share.js';
 
 register('./loader.js', import.meta.url);
 installGlobals();
@@ -61,6 +64,16 @@ export async function start({ port = 8787, host: bind = '127.0.0.1', dataDir = '
     PUSH_SECRET: vars.PUSH_SECRET ?? '',
     CREATE_LIMITER: rateLimiter(3, 60_000),
   };
+  // Push: aktif bila berkas service account Firebase ada. Room memanggil jalur /v1/together/push di server ini sendiri.
+  let pusher = null;
+  const accountFile = vars.FCM_SERVICE_ACCOUNT_FILE || '/etc/together-fcm.json';
+  try {
+    pusher = createPusher(JSON.parse(readFileSync(accountFile, 'utf8')));
+    env.PUSH_SECRET ||= randomBytes(32).toString('hex');
+    env.PUSH_URL = `http://127.0.0.1:${port}/v1/together/push`;
+  } catch (e) {
+    console.warn('push nonaktif:', e.code ?? e.message);
+  }
   const platform = createHost(resolve(dataDir), env);
   env.ROOM = platform.namespace('room', Room, { evict: true });
   env.DIRECTORY = platform.namespace('directory', PublicRoomDirectory);
@@ -72,6 +85,20 @@ export async function start({ port = 8787, host: bind = '127.0.0.1', dataDir = '
     env.ROOM.cell(name).evictIfEmpty();
   }
 
+  const shares = createShareStore(resolve(dataDir), {
+    onUpdate(code, title) {
+      pusher?.({
+        type: 'share_updated',
+        title: 'Playlist diperbarui',
+        body: `${title} punya perubahan baru`,
+        route: `https://aurely.my.id/p/${code}`,
+        to: { topic: `share_${code}` },
+      }).catch((e) => console.error('push share', e.message));
+    },
+  });
+  shares.sweep();
+  const sweepTimer = setInterval(() => shares.sweep(), 6 * 3_600_000);
+  sweepTimer.unref();
   const hits = new Map();
   const invHits = new Map();
   const publicUrl = vars.PUBLIC_URL?.replace(/\/+$/, '');
@@ -89,6 +116,45 @@ export async function start({ port = 8787, host: bind = '127.0.0.1', dataDir = '
   const server = createServer(async (req, res) => {
     try {
       let body;
+      const sharePath = /^\/v1\/together\/share\/(save|get|update|revoke)$/.exec((req.url ?? '').split('?')[0]);
+      if (sharePath) {
+        // Bagikan tanpa akun: GET /get?code=... atau POST JSON (maks. 400k, sama dengan batas nginx).
+        let raw = '';
+        if (req.method === 'POST') {
+          const chunks = [];
+          let size = 0;
+          for await (const chunk of req) {
+            size += chunk.length;
+            if (size > 400_000) {
+              res.writeHead(413, { 'content-type': 'application/json', connection: 'close' }).end('{"ok":false,"error":"too_large"}');
+              return;
+            }
+            chunks.push(chunk);
+          }
+          raw = Buffer.concat(chunks).toString('utf8');
+        }
+        let input = {};
+        try {
+          input = req.method === 'POST' ? JSON.parse(raw || '{}') : Object.fromEntries(new URL(req.url, 'http://x').searchParams);
+        } catch { /* badan rusak: diperlakukan kosong, jadi ditolak validasi */ }
+        const ip = req.headers['x-real-ip'] ?? req.socket.remoteAddress ?? 'unknown';
+        const out = shares.handle(sharePath[1], input, String(ip));
+        res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(out));
+        return;
+      }
+      if (req.method === 'POST' && req.url === '/v1/together/push') {
+        const reply = (status, obj) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(obj));
+        if (!pusher || !sameSecret(req.headers['x-push-secret'], env.PUSH_SECRET)) return reply(401, { error: 'unauthorized' });
+        let raw = '';
+        for await (const chunk of req) {
+          raw += chunk;
+          if (raw.length > 20_000) return reply(413, { error: 'too_large' });
+        }
+        let input;
+        try { input = JSON.parse(raw); } catch { return reply(400, { error: 'bad_json' }); }
+        const out = await pusher(input);
+        return reply(out.status, out.body);
+      }
       if (req.method === 'POST') {
         const chunks = [];
         let size = 0;
@@ -149,6 +215,7 @@ export async function start({ port = 8787, host: bind = '127.0.0.1', dataDir = '
     if (platform.stopping) return;
     platform.stopping = true;
     clearInterval(heartbeat);
+    clearInterval(sweepTimer);
     server.close();
     for (const cell of env.ROOM.cells.values()) await cell.instance.announceRestart(5000);
     for (const ws of wss.clients) ws.close(1012, 'restart');

@@ -6,6 +6,6 @@
   "dependencies": { "ws": "^8.18.0" },
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning server.js",
-    "test": "node --disable-warning=ExperimentalWarning --test test/server.test.js"
+    "test": "node --disable-warning=ExperimentalWarning --test test/server.test.js test/share.test.js test/push.test.js"
   }
 }

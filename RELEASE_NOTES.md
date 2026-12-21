@@ -1,3 +1,7 @@
-Aurely 6.0.2
+Aurely 6.0.5
 
-Tautan bagikan dan ajakan dengar bareng sekarang memakai aurely.my.id.
+Notifikasi kini dikirim dari server Aurely, bukan Supabase.
+
+Aurely 6.0.4
+
+Tautan bagikan tanpa akun kini disimpan di server Aurely (api.aurely.my.id), bukan Supabase. Tautan lama dari Supabase tidak terbuka lagi.

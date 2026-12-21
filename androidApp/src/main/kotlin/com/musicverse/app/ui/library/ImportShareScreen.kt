@@ -51,7 +51,7 @@ private const val PREVIEW_ROWS = 8
  * yang sama dengan sheet pengirim, daftar sebagian lagu, "Simpan ke Pustaka" (satu-satunya yang mengubah data) dan
  * "Putar dulu" (tanpa menyimpan). Sesudah tersimpan tombol berubah jadi "Buka playlist".
  */
-/** Jeda pemeriksaan ulang tautan selama layar terbuka (batas baca Supabase 600/jam per IP: 15 dtk = 240/jam). */
+/** Jeda pemeriksaan ulang tautan selama layar terbuka (15 dtk = 240/jam; server membatasi lewat nginx, 10 req/dtk per IP). */
 private const val RECHECK_MS = 15_000L
 
 @Composable

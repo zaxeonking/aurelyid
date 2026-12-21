@@ -60,8 +60,6 @@ import com.musicverse.shared.data.remote.SpotifySourceApi
 import com.musicverse.shared.data.remote.WordLyricsApi
 import com.musicverse.shared.data.remote.YoutubeApi
 import com.musicverse.shared.data.remote.createApiHttpClient
-import com.musicverse.shared.account.auth.SupabaseAccountAuth
-import com.musicverse.shared.account.auth.AndroidAccountAuthSessionStore
 import com.musicverse.shared.account.sync.AccountCloudSyncEngine
 import com.musicverse.shared.search.FollowedArtistStore
 import com.musicverse.shared.data.storage.BackupExporter
@@ -276,21 +274,9 @@ class MusicVerseApp : Application(), SingletonImageLoader.Factory, androidx.work
     // Fase 9: satu HttpClient dipakai bersama semua klien API; dibuat saat pertama dipakai, hidup selama proses.
     val apiEndpoints: ApiEndpoints by lazy { apiEndpointsFromBuildConfig() }
     val apiHttp: ApiHttp by lazy { ApiHttp(createApiHttpClient()) }
-    /** Account Auth is separate from provider cookies and the Guest/Share Supabase project. */
-    val accountAuthSessions by lazy { AndroidAccountAuthSessionStore(this) }
-    val accountAuth: SupabaseAccountAuth by lazy {
-        SupabaseAccountAuth(
-            http = apiHttp,
-            projectUrl = BuildConfig.SUPABASE_ACCOUNT_URL,
-            publishableKey = BuildConfig.SUPABASE_ACCOUNT_KEY,
-            sessions = accountAuthSessions,
-            nowEpochSeconds = { systemClock().nowMs() / 1000L },
-        )
-    }
     /**
      * Sync akun (Playlist, artis diikuti, pengaturan) lewat FIRESTORE dan login Firebase (6.1.1). Sebelumnya terkunci ke
-     * sesi Supabase email/password yang tidak dipakai login Google, sehingga tidak pernah jalan. Supabase tinggal untuk
-     * Guest/Share; `accountAuth`/`SupabaseAccountSyncApi` dibiarkan ada (tidak dipakai di sini).
+     * sesi email/password lama yang tidak dipakai login Google, sehingga tidak pernah jalan.
      */
     val accountCloudSync: AccountCloudSyncEngine by lazy {
         val fb = com.musicverse.app.firebase.MusicVerseFirebase
@@ -369,17 +355,16 @@ class MusicVerseApp : Application(), SingletonImageLoader.Factory, androidx.work
     val kyzzApi: KyzzApi by lazy { KyzzApi(apiHttp, apiEndpoints) }
 
     /**
-     * Bagikan tautan playlist: SATU pintu, dua database. Belum login = database TANPA AKUN (Supabase, kode `a...`);
+     * Bagikan tautan playlist: SATU pintu, dua database. Belum login = database TANPA AKUN (server Aurely, kode `a...`);
      * sudah login Google = database AKUN (Firestore, kode `u...`, permanen dan dikelola dari perangkat mana pun).
      * Tombolnya sama; tautan lama dari mode mana pun tetap terbuka.
      */
     val shareService: com.musicverse.shared.share.ShareService by lazy {
         com.musicverse.shared.share.ShareService(
             anonymous =
-                com.musicverse.shared.data.remote.SupabaseShareBackend(
+                com.musicverse.shared.data.remote.AurelyShareBackend(
                     apiHttp,
-                    BuildConfig.SUPABASE_SHARE_URL,
-                    BuildConfig.SUPABASE_SHARE_KEY,
+                    BuildConfig.TOGETHER_API_URL,
                     com.musicverse.shared.share.ShareMode.Anonymous,
                 ),
             // Login Google = tautan permanen di Firestore, terikat ke akun (dikelola dari perangkat mana pun).
@@ -1206,7 +1191,7 @@ class MusicVerseApp : Application(), SingletonImageLoader.Factory, androidx.work
                             launch { runCatching { counts["recent"] = libraryRepository.recent().first().size.toLong() } }
                             launch {
                                 runCatching {
-                                    accountAuthSessions.read()?.userId?.let { profileAvatarStore.load(it) }
+                                    com.musicverse.app.firebase.MusicVerseFirebase.auth.currentUser?.uid?.let { profileAvatarStore.load(it) }
                                 }
                             }
                         }

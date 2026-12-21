@@ -21,33 +21,29 @@ import kotlinx.serialization.json.put
 private const val SHARE_TIMEOUT_MS = 15_000L
 
 /**
- * Klien bagikan ke satu proyek Supabase lewat fungsi RPC (`/rest/v1/rpc/<nama>`; skema: `docs/supabase/anon-share-schema.sql`).
- * Hanya kunci PUBLIK (`sb_publishable_...`) yang boleh dipakai di sini, dikirim lewat header `apikey` SAJA (kunci publik
- * bukan JWT, jadi TIDAK ditaruh di `Authorization`). Kosong = [MvError.Unsupported]. Satu kelas untuk kedua mode: yang
- * beda hanya proyek (URL + kunci) dan [mode].
+ * Klien bagikan tautan playlist TANPA AKUN ke server Aurely sendiri (`<baseUrl>/v1/together/share/<fungsi>`; kode server:
+ * `cloudflare/together/node/share.js`). Tanpa kunci apa pun: token kelola dibuat server dan dikirim SEKALI ke pembuat tautan.
+ * Kosong / bukan https = [MvError.Unsupported].
  *
  * Server selalu menjawab HTTP 200 dengan `{"ok":...}`; galat server dibawa sebagai [MvError.BadResponse] berkode
  * [ShareErrors]. Simpan TIDAK diulang otomatis (bisa membuat tautan ganda).
  */
-class SupabaseShareBackend(
+class AurelyShareBackend(
     private val http: ApiHttp,
     private val baseUrl: String?,
-    private val publishableKey: String?,
     override val mode: ShareMode,
 ) : ShareBackend {
     private fun base(): String? = baseUrl?.trim()?.trimEnd('/')?.takeIf { it.startsWith("https://") }
-
-    private fun key(): String? = publishableKey?.trim()?.takeIf { it.isNotEmpty() }
 
     override suspend fun create(
         playlist: SharedPlaylist,
         playlistId: String,
     ): AppResult<ShareReceipt> =
         rpc(
-            "save_shared_playlist",
+            "save",
             buildJsonObject {
-                put("p_title", playlist.title)
-                put("p_tracks", playlist.tracksJson())
+                put("title", playlist.title)
+                put("tracks", playlist.tracksJson())
             },
         ) { obj ->
             val code = text(obj, "code")
@@ -56,7 +52,7 @@ class SupabaseShareBackend(
         }
 
     override suspend fun fetch(code: String): AppResult<SharedPlaylist> =
-        rpc("get_shared_playlist", buildJsonObject { put("p_code", code) }) { obj ->
+        rpc("get", buildJsonObject { put("code", code) }) { obj ->
             val title = text(obj, "title")
             val parsed = title?.let { parseSharedPlaylist(it, obj["tracks"]) }
             if (parsed == null) bad() else Outcome.Ok(parsed)
@@ -68,12 +64,12 @@ class SupabaseShareBackend(
         playlist: SharedPlaylist,
     ): AppResult<Unit> =
         rpc(
-            "update_shared_playlist",
+            "update",
             buildJsonObject {
-                put("p_code", code)
-                put("p_token", manageToken)
-                put("p_title", playlist.title)
-                put("p_tracks", playlist.tracksJson())
+                put("code", code)
+                put("token", manageToken)
+                put("title", playlist.title)
+                put("tracks", playlist.tracksJson())
             },
         ) { Outcome.Ok(Unit) }
 
@@ -82,10 +78,10 @@ class SupabaseShareBackend(
         manageToken: String,
     ): AppResult<Unit> =
         rpc(
-            "revoke_shared_playlist",
+            "revoke",
             buildJsonObject {
-                put("p_code", code)
-                put("p_token", manageToken)
+                put("code", code)
+                put("token", manageToken)
             },
         ) { Outcome.Ok(Unit) }
 
@@ -102,15 +98,14 @@ class SupabaseShareBackend(
         onOk: (JsonObject) -> AppResult<T>,
     ): AppResult<T> {
         val url = base() ?: return Outcome.Err(MvError.Unsupported)
-        val apiKey = key() ?: return Outcome.Err(MvError.Unsupported)
         val text =
             when (
                 val sent =
                     http.postJson(
-                        url = "$url/rest/v1/rpc/$function",
+                        url = "$url/v1/together/share/$function",
                         jsonBody = body.toString(),
                         timeoutMs = SHARE_TIMEOUT_MS,
-                        extraHeaders = mapOf("apikey" to apiKey, "Accept" to "application/json"),
+                        extraHeaders = mapOf("Accept" to "application/json"),
                     )
             ) {
                 is Outcome.Err -> return sent
