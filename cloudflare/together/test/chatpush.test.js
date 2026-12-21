@@ -8,7 +8,7 @@ test('chatMessage: bentuk pesan, teks dibersihkan dan dipotong, rute tautan room
   assert.equal(m.title, 'Budi · Santai');
   assert.ok(m.body.length <= 120);
   assert.ok(!/[\u0000-\u001f]/.test(m.body));
-  assert.equal(m.route, 'https://musicverseid.vercel.app/t/ABCDEF');
+  assert.equal(m.route, 'https://aurely.my.id/t/ABCDEF');
   assert.deepEqual(m.to, { uids: ['u1'] });
   assert.equal(chatMessage({ code: 'ABCDEF', fromName: '', text: 'x', roomTitle: '', uid: 'u1' }).title, 'Seseorang');
 });

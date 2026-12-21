@@ -17,7 +17,7 @@ import { findLine, fitLog, newMessageId, quoteOf, randomHex8 } from './chat-line
 import { normalizeRoomCode } from './protocol.js';
 
 // Tautan gabung room: `https://.../t/<kode>` atau `musicverse://t/<kode>` (sama dengan `parseTogetherLink` di klien).
-const ROOM_LINK = /(?:https:\/\/[^\s/]+|musicverse:\/)\/t\/([a-z2-9]{6})(?![a-z0-9])/i;
+const ROOM_LINK = /(?:https:\/\/[^\s/]+|(?:aurely|musicverse):\/)\/t\/([a-z2-9]{6})(?![a-z0-9])/i;
 
 /** Kode room dari tautan gabung di teks atau lampiran pesan, atau null. */
 export function roomCodeOf(text, att) {

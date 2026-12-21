@@ -1,7 +1,7 @@
 package com.musicverse.shared.share
 
 /** Alamat web tautan bagikan (situs MusicVerse di Vercel). Halaman `/p/<kode>` = rencana web, bukan tugas aplikasi ini. */
-const val SHARE_WEB_BASE: String = "https://musicverseid.vercel.app"
+const val SHARE_WEB_BASE: String = "https://aurely.my.id"
 
 /**
  * Mode bagikan. Awalan huruf pertama kode menentukan DATABASE mana yang ditanya penerima, jadi penerima tidak perlu
@@ -46,10 +46,10 @@ fun isValidShareCode(code: String): Boolean =
 
 fun shareWebUrl(code: String): String = "$SHARE_WEB_BASE/p/$code"
 
-fun shareAppLink(code: String): String = "musicverse://p/$code"
+fun shareAppLink(code: String): String = "aurely://p/$code"
 
 /**
- * Kode dari tautan bagikan: `https://musicverseid.vercel.app/p/<kode>`, `musicverse://p/<kode>`, atau `/p/<kode>`.
+ * Kode dari tautan bagikan: `https://aurely.my.id/p/<kode>`, `musicverse://p/<kode>`, atau `/p/<kode>`.
  * Query, fragmen, dan garis miring penutup diabaikan; huruf besar diterima (kode selalu huruf kecil). Null bila bukan
  * tautan bagikan yang sah (host lain ditolak).
  */
@@ -60,6 +60,7 @@ fun parseShareLink(raw: String): String? {
     text = text.trimEnd('/')
     val path =
         when {
+            text.startsWith("aurely://", ignoreCase = true) -> text.substring("aurely://".length)
             text.startsWith("musicverse://", ignoreCase = true) -> text.substring("musicverse://".length)
             text.startsWith("$SHARE_WEB_BASE/", ignoreCase = true) -> text.substring(SHARE_WEB_BASE.length + 1)
             text.startsWith("/") -> text.substring(1)

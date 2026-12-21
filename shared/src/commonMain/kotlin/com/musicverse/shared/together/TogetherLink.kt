@@ -3,7 +3,7 @@ package com.musicverse.shared.together
 import com.musicverse.shared.share.SHARE_WEB_BASE
 
 /**
- * Tautan gabung Listen Together (tahap E butir 6): `https://musicverseid.vercel.app/t/<kode>` (halaman web `api/t.mjs`, juga
+ * Tautan gabung Listen Together (tahap E butir 6): `https://aurely.my.id/t/<kode>` (halaman web `api/t.mjs`, juga
  * App Links ke app) dan `musicverse://t/<kode>`. Murni. Tautan HANYA membuka lembar Dengar bareng dengan kode terisi;
  * bergabung tetap butuh ketukan pengguna (tautan tidak pernah memicu aksi sendiri).
  */
@@ -20,6 +20,7 @@ fun parseTogetherLink(raw: String): String? {
     text = text.trimEnd('/')
     val path =
         when {
+            text.startsWith("aurely://", ignoreCase = true) -> text.substring("aurely://".length)
             text.startsWith("musicverse://", ignoreCase = true) -> text.substring("musicverse://".length)
             text.startsWith("$SHARE_WEB_BASE/", ignoreCase = true) -> text.substring(SHARE_WEB_BASE.length + 1)
             text.startsWith("/") -> text.substring(1)

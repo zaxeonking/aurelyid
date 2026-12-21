@@ -1,5 +1,3 @@
-Aurely 6.0.0
+Aurely 6.0.2
 
-Rilis pertama Aurely.
-
-Aurely dipasang sebagai aplikasi baru, terpisah dari MusicVerse. Data dari aplikasi lama tidak ikut otomatis, jadi buat backup dulu sebelum pindah.
+Tautan bagikan dan ajakan dengar bareng sekarang memakai aurely.my.id.

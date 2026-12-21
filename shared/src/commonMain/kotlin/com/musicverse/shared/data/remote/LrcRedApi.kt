@@ -21,7 +21,7 @@ import kotlin.math.abs
 internal const val LRC_RED_BASE_URL = "https://lrc.red"
 
 /** lrc.red meminta User-Agent yang mengenali aplikasi beserta kontak. */
-private val LRC_RED_HEADERS = mapOf("User-Agent" to "MusicVerse-Android (https://musicverseid.vercel.app; zaxeon5@gmail.com)")
+private val LRC_RED_HEADERS = mapOf("User-Agent" to "MusicVerse-Android (https://aurely.my.id; zaxeon5@gmail.com)")
 
 /**
  * lrc.red: `GET /s/{ISRC}.ttml`; tanpa ISRC, `GET /search.json?q=` lalu TTML dari ISRC hasil yang cocok.

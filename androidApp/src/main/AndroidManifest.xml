@@ -53,9 +53,10 @@
         <action android:name="android.intent.action.VIEW" />
         <category android:name="android.intent.category.DEFAULT" />
         <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="aurely" />
         <data android:scheme="musicverse" />
       </intent-filter>
-      <!-- Tautan bagikan playlist: https://musicverseid.vercel.app/p/<kode> (SHARE_WEB_BASE). autoVerify = tautan langsung
+      <!-- Tautan bagikan playlist: https://aurely.my.id/p/<kode> (SHARE_WEB_BASE). autoVerify = tautan langsung
            membuka app TANPA pilihan, tetapi baru berlaku bila web menyajikan /.well-known/assetlinks.json dengan
            SHA-256 sertifikat penanda tangan app (lihat web-share/README). Tanpa itu tautan tetap terbuka di peramban,
            yang punya tombol "Buka di Aurely" (musicverse://p/<kode>). Hanya jalur /p/ dan /t/ yang ditangkap.
@@ -65,7 +66,7 @@
         <category android:name="android.intent.category.DEFAULT" />
         <category android:name="android.intent.category.BROWSABLE" />
         <data android:scheme="https" />
-        <data android:host="musicverseid.vercel.app" />
+        <data android:host="aurely.my.id" />
         <data android:pathPrefix="/p/" />
         <data android:pathPrefix="/t/" />
       </intent-filter>

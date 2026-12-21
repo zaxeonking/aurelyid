@@ -4,7 +4,7 @@
 export const INVITE_LIMIT = { perHour: 10, windowMs: 3_600_000, maxTracked: 2000 };
 export const MAX_INVITE_UIDS = 5;
 const UID_RE = /^[A-Za-z0-9_-]{1,128}$/;
-export const WEB_BASE = 'https://musicverseid.vercel.app';
+export const WEB_BASE = 'https://aurely.my.id';
 
 /** true = boleh mengirim undangan untuk room [code]. Rem kasar per isolate (sama seperti allowCreate); `hits` disuntik agar bisa diuji. */
 export function allowInvite(code, now, hits, cfg = INVITE_LIMIT) {

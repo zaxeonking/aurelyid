@@ -28,8 +28,8 @@ class ShareCodeTest {
 
     @Test
     fun tautanDibacaDariSemuaBentuk() {
-        assertEquals(code, parseShareLink("https://musicverseid.vercel.app/p/$code"))
-        assertEquals(code, parseShareLink("  https://musicverseid.vercel.app/p/$code/?utm=x#y "))
+        assertEquals(code, parseShareLink("https://aurely.my.id/p/$code"))
+        assertEquals(code, parseShareLink("  https://aurely.my.id/p/$code/?utm=x#y "))
         assertEquals(code, parseShareLink("musicverse://p/$code"))
         assertEquals(code, parseShareLink("/p/$code"))
         assertEquals(code, parseShareLink("MUSICVERSE://P/${code.uppercase()}"))
@@ -41,14 +41,14 @@ class ShareCodeTest {
         assertNull(parseShareLink("musicverse://library"))
         assertNull(parseShareLink("musicverse://p/"))
         assertNull(parseShareLink("musicverse://p/$code/extra"))
-        assertNull(parseShareLink("https://musicverseid.vercel.app/x/$code"))
+        assertNull(parseShareLink("https://aurely.my.id/x/$code"))
         assertNull(parseShareLink(code))
     }
 
     @Test
     fun tautanDibangunDariKode() {
-        assertEquals("https://musicverseid.vercel.app/p/$code", shareWebUrl(code))
-        assertEquals("musicverse://p/$code", shareAppLink(code))
+        assertEquals("https://aurely.my.id/p/$code", shareWebUrl(code))
+        assertEquals("aurely://p/$code", shareAppLink(code))
     }
 
     @Test

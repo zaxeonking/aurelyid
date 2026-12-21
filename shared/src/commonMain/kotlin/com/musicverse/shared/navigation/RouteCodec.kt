@@ -8,7 +8,10 @@ package com.musicverse.shared.navigation
  * lewat [RouteCodec.parseOrHome]).
  */
 object RouteCodec {
-    const val SCHEME = "musicverse"
+    const val SCHEME = "aurely"
+
+    /** Skema lama, tetap diterima (pintasan, notifikasi, tautan yang sudah tersebar). */
+    const val LEGACY_SCHEME = "musicverse"
 
     fun parse(raw: String): AppRoute? {
         var text = raw.trim()
@@ -34,7 +37,8 @@ object RouteCodec {
         val colon = text.indexOf(':')
         // Hanya skema musicverse yang dikenal; "https://..." dan skema lain ditolak (bukan tugas aplikasi ini).
         if (colon > 0 && !text.startsWith("/") && !text.substring(0, colon).contains('/')) {
-            if (!text.substring(0, colon).equals(SCHEME, ignoreCase = true)) return null
+            val scheme = text.substring(0, colon).lowercase()
+            if (scheme != SCHEME && scheme != LEGACY_SCHEME) return null
             return text.substring(colon + 1)
         }
         return text

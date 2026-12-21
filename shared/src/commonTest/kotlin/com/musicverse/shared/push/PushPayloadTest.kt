@@ -45,7 +45,7 @@ class PushPayloadTest {
     @Test
     fun pesanChatRoomDikenal_ruteTautanRoomDiterima() {
         val p = PushPayloadParser.parse(
-            mapOf("type" to "together_chat", "title" to "Budi · Santai", "body" to "halo", "route" to "https://musicverseid.vercel.app/t/ABCDEF", "uid" to "u1"),
+            mapOf("type" to "together_chat", "title" to "Budi · Santai", "body" to "halo", "route" to "https://aurely.my.id/t/ABCDEF", "uid" to "u1"),
         )
         assertEquals(PushType.TogetherChat, p?.type)
         assertEquals("halo", p?.body)

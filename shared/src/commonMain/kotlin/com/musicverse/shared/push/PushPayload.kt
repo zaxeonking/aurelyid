@@ -49,7 +49,7 @@ object PushPayloadParser {
 
     fun isSafeRoute(raw: String): Boolean {
         if (raw.length > 512) return false
-        return RouteCodec.parse(raw) != null && raw.startsWith("${RouteCodec.SCHEME}://", ignoreCase = true) ||
+        return RouteCodec.parse(raw) != null && listOf(RouteCodec.SCHEME, RouteCodec.LEGACY_SCHEME).any { raw.startsWith("$it://", ignoreCase = true) } ||
             parseShareLink(raw) != null ||
             parseTogetherLink(raw) != null
     }

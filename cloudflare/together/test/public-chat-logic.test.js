@@ -252,10 +252,10 @@ test('report: dibatasi per akun per jam', () => {
 
 test('roomCodeOf: mengenali tautan web dan musicverse://, mengabaikan yang lain', async () => {
   const { roomCodeOf } = await import('../src/public-chat-logic.js');
-  assert.equal(roomCodeOf('', { url: 'https://musicverseid.vercel.app/t/abc234' }), 'abc234');
+  assert.equal(roomCodeOf('', { url: 'https://aurely.my.id/t/abc234' }), 'abc234');
   assert.equal(roomCodeOf('ayo musicverse://t/ABC234 sini'), 'abc234');
   assert.equal(roomCodeOf('https://contoh.id/lagu/abc234'), null);
-  assert.equal(roomCodeOf('https://musicverseid.vercel.app/t/abc2345x'), null); // lebih panjang dari 6 = bukan kode
+  assert.equal(roomCodeOf('https://aurely.my.id/t/abc2345x'), null); // lebih panjang dari 6 = bukan kode
   assert.equal(roomCodeOf('halo semua'), null);
 });
 
@@ -263,7 +263,7 @@ test('tautan gabung ke room yang sama: kedua kali dalam jangka batas ditolak roo
   const chat = newChat();
   login(chat, 'c1', 'u1', 'Dewi');
   login(chat, 'c2', 'u2', 'Budi');
-  const link = { url: 'https://musicverseid.vercel.app/t/abc234' };
+  const link = { url: 'https://aurely.my.id/t/abc234' };
   const r1 = chat.handle('c1', { t: 'chat', text: 'Dengar bareng', att: link }, T0 + 1000);
   assert.equal(bcast(r1, 'chat').length, 1);
   const r2 = chat.handle('c2', { t: 'chat', text: 'Gabung ya', att: link }, T0 + 2000);
@@ -276,8 +276,8 @@ test('tautan gabung ke room yang sama: kedua kali dalam jangka batas ditolak roo
 test('tautan gabung: sesudah jangka batas lewat boleh dikirim lagi; room lain tidak terpengaruh', () => {
   const chat = newChat();
   login(chat, 'c1', 'u1', 'Dewi');
-  const a = { url: 'https://musicverseid.vercel.app/t/abc234' };
-  const b = { url: 'https://musicverseid.vercel.app/t/xyz789' };
+  const a = { url: 'https://aurely.my.id/t/abc234' };
+  const b = { url: 'https://aurely.my.id/t/xyz789' };
   assert.equal(bcast(chat.handle('c1', { t: 'chat', text: 'A', att: a }, T0), 'chat').length, 1);
   assert.equal(bcast(chat.handle('c1', { t: 'chat', text: 'B', att: b }, T0 + 4000), 'chat').length, 1);
   const later = T0 + PCHAT.roomShareMs + 1000;

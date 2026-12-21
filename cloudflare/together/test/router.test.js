@@ -211,7 +211,7 @@ test('invite: host sah -> memanggil send-push per uid dengan rahasia di header',
   const sent = JSON.parse(calls[0].init.body);
   assert.equal(sent.type, 'together_invite');
   assert.deepEqual(sent.to, { uids: ['u1'] });
-  assert.match(sent.route, /^https:\/\/musicverseid\.vercel\.app\/t\/[A-Z0-9]{6}$/i);
+  assert.match(sent.route, /^https:\/\/aurely\.my\.id\/t\/[A-Z0-9]{6}$/i);
   assert.equal(sent.title, 'Budi mengajak dengar bareng');
 });
 
