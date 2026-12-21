@@ -1,0 +1,71 @@
+
+name: Cleanup Old Workflow Runs
+
+on:
+  workflow_run:
+    workflows: ["*"]
+    types:
+      - completed
+
+  schedule:
+    - cron: "0 0 * * *"
+
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  cleanup:
+    name: Keep Latest 30 Runs
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Delete old workflow runs
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const maxRuns = 30;
+
+            const runs = await github.paginate(
+              github.rest.actions.listWorkflowRunsForRepo,
+              {
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                per_page: 100
+              }
+            );
+
+            // Hanya hitung workflow yang sudah selesai.
+            const completedRuns = runs
+              .filter(run => run.status === "completed")
+              .sort((a, b) =>
+                new Date(b.created_at) - new Date(a.created_at)
+              );
+
+            const oldRuns = completedRuns.slice(maxRuns);
+
+            core.info(`Total completed runs: ${completedRuns.length}`);
+            core.info(`Runs to delete: ${oldRuns.length}`);
+
+            for (const run of oldRuns) {
+              try {
+                await github.rest.actions.deleteWorkflowRun({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  run_id: run.id
+                });
+
+                core.info(
+                  `Deleted run #${run.run_number} (${run.name})`
+                );
+              } catch (error) {
+                core.warning(
+                  `Failed to delete run #${run.run_number}: ${error.message}`
+                );
+              }
+            }
+
+            core.info("Workflow cleanup completed.");
+            

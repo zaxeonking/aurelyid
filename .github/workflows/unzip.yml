@@ -1,0 +1,125 @@
+name: Unzip project
+
+# Cara kerja:
+# 1. Upload zip proyek ke root repo (atau folder incoming/) lewat GitHub web/HP.
+# 2. Zip diekstrak dulu ke folder sementara (kalau gagal, repo tidak disentuh).
+# 3. Semua berkas di repo DIHAPUS, kecuali .git dan .github (workflows).
+# 4. Isi zip disalin ke root repo, zip sumbernya ikut terhapus, lalu di-commit.
+# 5. Build APK dipicu otomatis (commit dari GITHUB_TOKEN tidak memicu apk.yml sendiri).
+#
+# Catatan:
+# - Folder tunggal paling atas di dalam zip (mis. MusicVerse/) dibuang otomatis.
+# - .github/ dari zip TIDAK ditimpa: GITHUB_TOKEN tidak boleh mengubah workflow.
+#   Kalau perlu, ubah berkas workflow lewat editor GitHub secara manual.
+# - Kalau ada beberapa zip, diproses urut nama; yang namanya lebih besar menimpa yang lebih kecil.
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - '*.zip'
+      - 'incoming/*.zip'
+  workflow_dispatch:
+    inputs:
+      zip:
+        description: 'Path zip di repo (kosong = semua *.zip di root dan incoming/)'
+        required: false
+        default: ''
+      build:
+        description: 'Picu build APK setelah unzip'
+        type: boolean
+        required: false
+        default: true
+
+concurrency:
+  group: unzip-project
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Hapus semua kecuali zip dan workflows, lalu ekstrak
+        id: extract
+        env:
+          ZIP_INPUT: ${{ github.event.inputs.zip }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+
+          if [ -n "${ZIP_INPUT:-}" ]; then
+            zips=("$ZIP_INPUT")
+          else
+            zips=(*.zip incoming/*.zip)
+          fi
+          if [ ${#zips[@]} -eq 0 ]; then
+            echo "Tidak ada zip untuk diproses."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          sudo apt-get install -y -qq rsync unzip >/dev/null
+
+          IFS=$'\n' zips=($(printf '%s\n' "${zips[@]}" | sort)); unset IFS
+
+          # 1) Ekstrak semua zip ke staging dulu. Gagal di sini = repo belum berubah.
+          stage="$RUNNER_TEMP/stage"; rm -rf "$stage"; mkdir -p "$stage"
+          for z in "${zips[@]}"; do
+            [ -f "$z" ] || { echo "::error::Zip tidak ditemukan: $z"; exit 1; }
+            echo "==> $z"
+            tmp="$RUNNER_TEMP/x"; rm -rf "$tmp"; mkdir -p "$tmp"
+            unzip -q -o "$z" -d "$tmp"
+            rm -rf "$tmp/__MACOSX"
+
+            src="$tmp"
+            entries=("$tmp"/* "$tmp"/.[!.]*)
+            if [ ${#entries[@]} -eq 1 ] && [ -d "${entries[0]}" ]; then
+              src="${entries[0]}"
+              echo "Folder pembungkus dibuang: $(basename "$src")"
+            fi
+            if [ -d "$src/.github/workflows" ]; then
+              echo "::notice::.github/workflows di dalam zip dilewati (GITHUB_TOKEN tidak boleh mengubah workflow)."
+            fi
+            rsync -a --exclude='.git/' --exclude='.github/' --exclude='.DS_Store' "$src"/ "$stage"/
+          done
+
+          if [ -z "$(ls -A "$stage")" ]; then
+            echo "::error::Zip kosong setelah diekstrak. Repo tidak diubah."
+            exit 1
+          fi
+
+          # 2) Hapus semuanya kecuali .git dan .github (zip sumber ikut terhapus).
+          find . -mindepth 1 -maxdepth 1 ! -name '.git' ! -name '.github' -exec rm -rf {} +
+
+          # 3) Salin isi zip ke root repo.
+          rsync -a "$stage"/ ./
+
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Tidak ada perubahan."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Commit dan push
+        if: steps.extract.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "Unzip proyek (otomatis)"
+          git push
+
+      - name: Picu build APK (hanya atas perintah Unzip)
+        if: steps.extract.outputs.changed == 'true' && github.event.inputs.build != 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run apk.yml --ref "${{ github.ref_name }}" -f build_from_unzip=true
