@@ -15,6 +15,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -122,7 +123,7 @@ private fun MyCode(mine: String) {
         ) {
             ProfileAvatar(photoUrl = Friends.myPhoto().ifEmpty { null }, name = name, size = 56.dp, description = name)
             BasicText(name, style = MvTheme.type.sectionTitle.copy(color = c.ink))
-            profile?.username?.let { BasicText("@$it", style = MvTheme.type.caption.copy(color = c.inkMuted)) }
+            Friends.shownUsername(mine, profile?.username)?.let { BasicText("@$it", style = MvTheme.type.caption.copy(color = c.inkMuted)) }
             if (qr != null) {
                 Image(qr.asImageBitmap(), contentDescription = stringResource(R.string.qr_mine), modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(MvTheme.shapes.card))
             }
@@ -272,9 +273,11 @@ internal fun ColumnScope.FriendPerson(fid: String, links: List<FriendLink>) {
             BasicText(stringResource(note ?: R.string.friends_no_result), style = MvTheme.type.body.copy(color = c.inkMuted))
             return@Column
         }
-        ProfileAvatar(photoUrl = found.photo, name = found.label, size = 88.dp, description = found.label)
-        BasicText(found.label, style = MvTheme.type.sectionTitle.copy(color = c.ink))
-        if (found.username.isNotBlank()) BasicText("@${found.username}", style = MvTheme.type.caption.copy(color = c.inkMuted))
+        Box(Modifier.clip(CircleShape).clickable { profileTarget.value = ProfileTarget(fid, found.label, found.photo) }) {
+            ProfileAvatar(photoUrl = found.photo, name = found.label, size = 88.dp, description = found.label)
+        }
+        BasicText(found.label, style = MvTheme.type.sectionTitle.copy(color = c.ink), modifier = Modifier.profileTap(fid, found.label, found.photo))
+        if (found.username.isNotBlank()) BasicText("@${found.username}", style = MvTheme.type.caption.copy(color = c.inkMuted), modifier = Modifier.profileTap(fid, found.label, found.photo))
         val link = links.firstOrNull { it.fid == fid }
         when {
             link == null -> MvPill(text = stringResource(R.string.friends_add), onClick = { Friends.request(fid, found.label, found.photo) })

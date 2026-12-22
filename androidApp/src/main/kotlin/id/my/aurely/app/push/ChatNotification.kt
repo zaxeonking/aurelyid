@@ -20,6 +20,7 @@ import id.my.aurely.app.MainActivity
 import id.my.aurely.app.R
 import id.my.aurely.app.appearance.AppearancePrefs
 import id.my.aurely.app.friends.Friends
+import id.my.aurely.app.notify.NotificationInbox
 import id.my.aurely.shared.push.PushPayloadParser
 import id.my.aurely.shared.push.PushType
 import java.net.URL
@@ -77,6 +78,41 @@ object ChatNotification {
         lines.add(line("me$now", true, shown, now))
         save(context, fid, lines)
         post(context, fid, alert = false)
+    }
+
+    /**
+     * Pesan [mid] dihapus pengirimnya: buang barisnya dari notifikasi (dan halaman Notifikasi). Memblokir (jaringan).
+     * Baris cadangan "push..." tidak punya ID pesan, jadi ikut dibuang lalu diisi ulang dari pesan yang masih ada.
+     */
+    @Synchronized
+    fun retract(context: Context, fid: String, mid: String) {
+        val before = load(context, fid)
+        val (removed, lines) = before.partition { it.optString("key") == mid || it.optString("key").startsWith("push") }
+        val kept = lines.toMutableList()
+        if (removed.isNotEmpty()) {
+            val known = kept.map { it.optString("key") }.toHashSet()
+            Friends.unreadFrom(fid)
+                .filter { it.first != mid && it.first !in known }
+                .forEach { kept.add(line(it.first, false, it.second, it.third)) }
+            kept.sortBy { it.optLong("at") }
+        }
+        val last = kept.lastOrNull { !it.optBoolean("me") }
+        NotificationInbox.retract(
+            context,
+            PushPayloadParser.FRIEND_ROUTE + fid,
+            last?.optString("text"),
+            removed.map { it.optString("text") }.toSet(),
+        )
+        if (removed.isEmpty()) return
+        val nm = context.getSystemService(NotificationManager::class.java) ?: return
+        val showing = nm.activeNotifications.any { it.tag == tag && it.id == idOf(fid) }
+        if (last == null) {
+            dismiss(context, fid)
+        } else {
+            save(context, fid, kept)
+            // Hanya perbarui yang masih tampil; jangan memunculkan lagi notifikasi yang sudah ditutup.
+            if (showing) post(context, fid, alert = false)
+        }
     }
 
     fun dismiss(context: Context, fid: String) {

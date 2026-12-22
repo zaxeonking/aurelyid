@@ -5,7 +5,6 @@
 
 import { DurableObject } from 'cloudflare:workers';
 import { verifyFirebaseIdToken } from './auth.js';
-import { sendChatPushes } from './chatpush.js';
 import { newRoomCode, normalizeRoomCode, parseClientMessage } from './protocol.js';
 import { LIMITS, RoomLogic } from './room-logic.js';
 import { newHostToken, newShortId, randomBytes, sha256Hex, timingSafeEqual } from './util.js';
@@ -406,7 +405,6 @@ export class Room extends DurableObject {
         }
       }
     }
-    if (res.pushes?.length) this.#pushChat(res.pushes);
     if (res.wipe) {
       await this.#wipe();
       return;
@@ -414,17 +412,6 @@ export class Room extends DurableObject {
     if (res.saveRoom) this.#save();
     await this.#publishDirectory();
     await this.#reschedule();
-  }
-
-  /** Kirim push pesan chat tanpa menunggu (gagal = diam; chat di dalam room tidak boleh terhambat). */
-  #pushChat(pushes) {
-    if (!this.code) return;
-    const job = sendChatPushes({ env: this.env, code: this.code, pushes }).catch(() => {});
-    try {
-      this.ctx.waitUntil(job);
-    } catch {
-      // promise tetap berjalan selama permintaan ini hidup
-    }
   }
 
   /** Satu alarm: yang paling awal antara tenggat room dan tenggat soket yang belum `hello`. */

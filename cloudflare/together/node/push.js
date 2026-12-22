@@ -3,7 +3,7 @@
 // Token perangkat akun dibaca dari Firestore users/{uid}/pushDevices; server tidak menyimpan token.
 import { createSign, timingSafeEqual } from 'node:crypto';
 
-const TYPES = new Set(['announcement', 'together_invite', 'together_chat', 'share_updated', 'artist_release', 'friend_request', 'friend_accept', 'friend_message']);
+const TYPES = new Set(['announcement', 'together_invite', 'together_chat', 'share_updated', 'artist_release', 'friend_request', 'friend_accept', 'friend_message', 'friend_retract']);
 const ROUTE_RE = /^(aurely:\/\/|https:\/\/aurely\.my\.id\/(p|t)\/)/i;
 const UID_RE = /^[A-Za-z0-9_-]{1,128}$/;
 const MAX_UIDS = 100;
@@ -83,7 +83,9 @@ export function createPusher(account, { fetchImpl = fetch, now = () => Date.now(
     if (route && !ROUTE_RE.test(route)) return bad('invalid_route');
     const room = String(p?.room ?? '').trim();
     if (room && !/^[A-Za-z0-9-]{4,16}$/.test(room)) return bad('invalid_room');
-    const data = { type, title, body, ...(route ? { route } : {}), ...(room ? { room } : {}) };
+    const mid = String(p?.mid ?? '').trim();
+    if (mid && !/^[A-Za-z0-9]{1,40}$/.test(mid)) return bad('invalid_mid');
+    const data = { type, title, body, ...(route ? { route } : {}), ...(room ? { room } : {}), ...(mid ? { mid } : {}), ...(p?.invite === '1' ? { invite: '1' } : {}) };
     const { topic, uids } = p.to ?? {};
     const useTopic = typeof topic === 'string';
     if (useTopic && !/^[a-zA-Z0-9-_.~%]{1,900}$/.test(topic)) return bad('invalid_topic');

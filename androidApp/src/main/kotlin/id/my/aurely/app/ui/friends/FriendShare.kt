@@ -1,6 +1,7 @@
 package id.my.aurely.app.ui.friends
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -60,14 +61,18 @@ internal fun FriendPicker(action: String, onPick: (FriendLink) -> Unit) {
     ) {
         links.filter { it.accepted }.forEach { link ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ProfileAvatar(photoUrl = link.photo, name = link.name, size = 36.dp, description = link.name)
-                BasicText(
-                    link.name,
-                    style = MvTheme.type.bodyMedium.copy(color = c.ink),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
+                ProfileTap(link.fid, link.name, link.photo) {
+                    ProfileAvatar(photoUrl = link.photo, name = link.name, size = 36.dp, description = link.name)
+                }
+                Box(Modifier.weight(1f)) {
+                    BasicText(
+                        link.name,
+                        style = MvTheme.type.bodyMedium.copy(color = c.ink),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.profileTap(link.fid, link.name, link.photo),
+                    )
+                }
                 val sent = link.pair in done
                 MvPill(
                     text = if (sent) stringResource(R.string.friends_sent) else action,

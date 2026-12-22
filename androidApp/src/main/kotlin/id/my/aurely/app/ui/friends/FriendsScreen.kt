@@ -1,5 +1,16 @@
 package id.my.aurely.app.ui.friends
 
+import id.my.aurely.app.designsystem.mvTap
+import id.my.aurely.app.designsystem.mvPlace
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.key
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
+import android.content.Context
+import android.content.ClipboardManager
+import android.content.ClipData
 import android.text.format.DateFormat
 import android.text.format.DateUtils
 import android.view.ViewGroup
@@ -77,6 +88,7 @@ fun FriendsHost() {
     LaunchedEffect(Unit) { Friends.start(context) }
     val screen by Friends.screen.collectAsState()
     screen?.let { FriendsDialog(it) }
+    FriendProfileHost()
 }
 
 @Composable
@@ -141,6 +153,11 @@ private fun FriendsDialog(target: String) {
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 }
+                val depth = if (target.isEmpty()) 0 else if (target == "find") 1 else 2
+                val lastDepth = remember { intArrayOf(depth) }
+                val slide = remember(target) { (if (depth >= lastDepth[0]) 48 else -48).also { lastDepth[0] = depth } }
+                key(target) {
+                Column(Modifier.weight(1f).fillMaxWidth().friendEnter(x = slide, y = 0, scale = 1f)) {
                 if (chat != null) {
                     Chat(chat)
                 } else if (collabId != null) {
@@ -155,6 +172,8 @@ private fun FriendsDialog(target: String) {
                         "collab" -> CollabHome()
                         else -> FriendList(links)
                     }
+                }
+                }
                 }
             }
         }
@@ -177,19 +196,25 @@ private fun ColumnScope.FriendList(links: List<FriendLink>) {
     val cleared by Friends.cleared.collectAsState()
     LaunchedEffect(friends.map { it.pair }) { friends.forEach { Friends.loadCleared(it.pair) } }
     val chats = friends.filter { it.lastAtMs > (cleared[it.pair] ?: 0L) }
+    val listState = rememberLazyListState()
+    // Tombol cari menyingkir saat menggulir ke bawah, kembali saat ke atas.
+    val fabShown = !listState.canScrollBackward || listState.lastScrolledBackward || !listState.canScrollForward
+    val fab by animateFloatAsState(if (fabShown) 1f else 0f, spring(dampingRatio = 0.6f, stiffness = 420f), label = "fab")
     Box(Modifier.weight(1f).fillMaxWidth()) {
         LazyColumn(
-            Modifier.fillMaxSize().padding(horizontal = 16.dp),
+            state = listState,
+            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
             contentPadding = PaddingValues(bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (chats.isEmpty()) {
                 item { BasicText(stringResource(R.string.friends_no_chats), style = MvTheme.type.body.copy(color = c.inkMuted)) }
             }
-            items(chats, key = { it.pair }) { link ->
+            itemsIndexed(chats, key = { _, it -> it.pair }) { index, link ->
                 val listening = link.playing.isNotEmpty() && System.currentTimeMillis() - link.playingAtMs < LISTENING_FRESH_MS
                 val visible = link.lastAtMs > (cleared[link.pair] ?: 0L)
-                val preview = if (listening) stringResource(R.string.friends_listening, link.playing) else if (visible) link.lastText else ""
+                val preview = if (listening) stringResource(R.string.friends_listening, link.playing) else if (!visible) "" else if (Friends.lastHidden(link)) stringResource(R.string.friends_deleted_msg) else link.lastText
+                Box(mvPlace().friendEnter(index).friendScrollFx(listState, link.pair)) {
                 ChatListRow(
                     link = link,
                     preview = preview,
@@ -198,18 +223,24 @@ private fun ColumnScope.FriendList(links: List<FriendLink>) {
                     onClick = { Friends.screen.value = link.fid },
                     onLongClick = { held = link.pair },
                 )
+                }
             }
         }
         friends.firstOrNull { it.pair == held }?.let { FriendSheet(it, onDismiss = { held = null }, onRemoved = {}) }
         // Tombol pojok kanan bawah: buka halaman cari teman. Titik = ada permintaan masuk.
-        Box(Modifier.align(Alignment.BottomEnd).padding(20.dp)) {
+        Box(
+            Modifier.align(Alignment.BottomEnd).padding(20.dp).friendEnter(index = 5, scale = 0.4f).graphicsLayer {
+                translationY = (1f - fab) * 110.dp.toPx()
+                rotationZ = (1f - fab) * 45f
+            },
+        ) {
             Box(
-                Modifier.size(56.dp).clip(CircleShape).background(c.veil(0.12f)).clickable { Friends.screen.value = "find" },
+                Modifier.size(56.dp).mvTap(0.86f, onClick = { Friends.screen.value = "find" }).clip(CircleShape).background(c.veil(0.12f)),
                 contentAlignment = Alignment.Center,
             ) {
                 MvIcon(PlayerIcons.Users, contentDescription = stringResource(R.string.friends_find), tint = c.ink, size = 26.dp)
             }
-            if (links.any { it.incoming }) Box(Modifier.align(Alignment.TopEnd).size(14.dp).clip(CircleShape).background(c.accent))
+            if (links.any { it.incoming }) Box(Modifier.align(Alignment.TopEnd).size(14.dp).friendPulse().clip(CircleShape).background(c.accent))
         }
     }
 }
@@ -229,33 +260,39 @@ private fun ChatListRow(
     val infos by Friends.infos.collectAsState()
     LaunchedEffect(link.fid) { Friends.requestInfo(link.fid) }
     val info = infos[link.fid]
-    val title = info?.second?.let(::listenerTitleOf)
+    val title = info?.let { listenerTitleOf(it.second ?: 0) }
     val fire = shownStreak(link.streak, link.streakDay)
     Row(
         Modifier.fillMaxWidth().clip(MvTheme.shapes.card).combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        ProfileAvatar(photoUrl = link.photo, name = link.name, size = 56.dp, description = link.name)
+        ProfileTap(link.fid, link.name, link.photo) {
+            ProfileAvatar(photoUrl = link.photo, name = link.name, size = 56.dp, description = link.name)
+        }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BasicText(
-                    (if (pinned) "\uD83D\uDCCC " else "") + link.name,
-                    style = MvTheme.type.bodyMedium.copy(color = c.ink, fontWeight = FontWeight.Bold),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
+                Box(Modifier.weight(1f)) {
+                    BasicText(
+                        (if (pinned) "\uD83D\uDCCC " else "") + link.name,
+                        style = MvTheme.type.bodyMedium.copy(color = c.ink, fontWeight = FontWeight.Bold),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.profileTap(link.fid, link.name, link.photo, onLongClick),
+                    )
+                }
                 if (link.lastAtMs > 0) BasicText(chatTime(link.lastAtMs), style = MvTheme.type.caption.copy(color = c.inkFaint))
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 title?.let { TitleBadge(it) }
-                BasicText(
-                    info?.first?.let { "@$it" } ?: "#${link.fid}",
-                    style = MvTheme.type.caption.copy(color = c.inkFaint),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
+                info?.first?.let {
+                    BasicText(
+                        "@$it",
+                        style = MvTheme.type.caption.copy(color = c.inkFaint),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false).profileTap(link.fid, link.name, link.photo, onLongClick),
+                    )
+                }
                 if (fire > 0) BasicText("\uD83D\uDD25 $fire", style = MvTheme.type.caption.copy(color = c.ink))
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -334,11 +371,12 @@ private fun FriendRow(
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     actions: @Composable () -> Unit,
-) = PersonRow(link.name, link.photo, subtitle, onClick, onLongClick, actions)
+) = PersonRow(link.fid, link.name, link.photo, subtitle, onClick, onLongClick, actions)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PersonRow(
+    fid: String,
     name: String,
     photo: String?,
     subtitle: String,
@@ -357,11 +395,19 @@ private fun PersonRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        ProfileAvatar(photoUrl = photo, name = name, size = 40.dp, description = name)
+        ProfileTap(fid, name, photo) {
+            ProfileAvatar(photoUrl = photo, name = name, size = 40.dp, description = name)
+        }
         Column(Modifier.weight(1f)) {
-            BasicText(name, style = MvTheme.type.bodyMedium.copy(color = c.ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(name, style = MvTheme.type.bodyMedium.copy(color = c.ink), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.profileTap(fid, name, photo, onLongClick))
             if (subtitle.isNotEmpty()) {
-                BasicText(subtitle, style = MvTheme.type.caption.copy(color = c.inkMuted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                BasicText(
+                    subtitle,
+                    style = MvTheme.type.caption.copy(color = c.inkMuted),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = if (subtitle.startsWith("@")) Modifier.profileTap(fid, name, photo, onLongClick) else Modifier,
+                )
             }
         }
         actions()
@@ -403,11 +449,26 @@ internal fun Field(value: String, hint: String, modifier: Modifier, onChange: (S
 private fun MyIdLine(mine: String) {
     val c = MvTheme.colors
     val profile by Friends.profile.collectAsState()
-    SelectionContainer {
-        Column {
-            profile?.username?.let { BasicText("@$it", style = MvTheme.type.bodyMedium.copy(color = c.ink)) }
-            BasicText(stringResource(R.string.friends_my_code, mine), style = MvTheme.type.caption.copy(color = c.inkMuted))
+    val context = LocalContext.current
+    var copied by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().clip(MvTheme.shapes.card).background(c.veil(0.08f)).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            BasicText(stringResource(R.string.friends_id_label), style = MvTheme.type.caption.copy(color = c.inkMuted))
+            SelectionContainer { BasicText(mine, style = MvTheme.type.bodyMedium.copy(color = c.ink)) }
+            Friends.shownUsername(mine, profile?.username)?.let { BasicText("@$it", style = MvTheme.type.caption.copy(color = c.inkMuted)) }
         }
+        MvPill(
+            text = stringResource(if (copied) R.string.friends_copied else R.string.friends_copy),
+            onClick = {
+                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                clipboard?.setPrimaryClip(ClipData.newPlainText("id", mine))
+                copied = true
+            },
+        )
     }
 }
 
@@ -456,13 +517,19 @@ private fun ColumnScope.FindFriends(links: List<FriendLink>) {
                 item { me?.let { MyIdLine(it) } }
             }
             items(matches, key = { "friend:" + it.fid }) { link ->
-                PersonRow(link.name, link.photo, "", onClick = { Friends.screen.value = link.fid }, onLongClick = { held = link.pair }) {
+                PersonRow(link.fid, link.name, link.photo, "", onClick = { Friends.screen.value = link.fid }, onLongClick = { held = link.pair }) {
                     MvPill(text = stringResource(R.string.friends_chat), onClick = { Friends.screen.value = link.fid })
                 }
             }
             items(others, key = { it.fid }) { person ->
                 val link = links.firstOrNull { it.fid == person.fid }
-                PersonRow(person.label, person.photo, if (person.username.isNotBlank() && person.name.isNotBlank()) "@${person.username}" else "") {
+                PersonRow(
+                    person.fid,
+                    person.label,
+                    person.photo,
+                    if (person.username.isNotBlank() && person.name.isNotBlank()) "@${person.username}" else "",
+                    onClick = { profileTarget.value = ProfileTarget(person.fid, person.label, person.photo) },
+                ) {
                     when {
                         link == null -> MvPill(text = stringResource(R.string.friends_add), onClick = { Friends.request(person.fid, person.label, person.photo) })
                         link.incoming -> MvPill(text = stringResource(R.string.friends_accept), onClick = { Friends.accept(link) })

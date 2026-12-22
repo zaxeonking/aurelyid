@@ -130,6 +130,17 @@ service cloud.firestore {
     }
 
     // Profil akun: hanya bisa dibuka satu per satu (ID sudah diketahui), tidak bisa didaftar.
+    match /profiles/{fid} {
+      allow get: if request.auth != null;
+      allow delete: if request.auth != null && fid == myFid();
+      allow create, update: if request.auth != null && fid == myFid()
+        && request.resource.data.keys().hasOnly(['name', 'photo', 'points', 'data'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80
+        && request.resource.data.photo is string && request.resource.data.photo.size() <= 500
+        && request.resource.data.points is int
+        && request.resource.data.data is string && request.resource.data.data.size() <= 20000;
+    }
+
     match /directory/{fid} {
       allow get: if request.auth != null;
       allow delete: if request.auth != null && fid == myFid();
@@ -249,6 +260,13 @@ service cloud.firestore {
             && request.resource.data.streak == (resource.data.get('streakDay', 0) == request.resource.data.streakDay - 1
               ? resource.data.get('streak', 0) + 1 : 1)));
 
+      // Sedang mengetik: hanya entri sendiri, boleh dihapus.
+      allow update: if isMember(resource.data.members)
+        && resource.data.status == 'accepted'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['typing'])
+        && request.resource.data.get('typing', {}).diff(resource.data.get('typing', {})).affectedKeys().hasOnly([myFid()])
+        && (!(myFid() in request.resource.data.get('typing', {})) || request.resource.data.typing[myFid()] == request.time);
+
       // Tolak, batalkan, atau hapus teman.
       allow delete: if isMember(resource.data.members);
 
@@ -266,7 +284,26 @@ service cloud.firestore {
           && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 500
           && request.resource.data.at == request.time
           && !blockedBetween(link().members);
+        // Hapus untuk semua: hanya pengirimnya, paling lama 3 menit sejak terkirim (jam server).
+        allow delete: if isMember(link().members) && link().status == 'accepted'
+          && resource.data.from == myFid()
+          && request.time < resource.data.at + duration.value(3, 'm');
+        // Kutipan pesanku yang barusan dihapus: hanya teks kutipannya yang boleh dikosongkan.
+        allow update: if isMember(link().members) && link().status == 'accepted'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ref'])
+          && resource.data.get('kind', '') == ''
+          && request.resource.data.ref == resource.data.ref.split(',"text":')[0] + ',"text":""}'
+          && resource.data.ref.split(',"text":')[0].matches('.*"from":"' + myFid() + '"')
+          && !existsAfter(/databases/$(database)/documents/friends/$(pair)/messages/$(resource.data.ref.split('"')[3]));
       }
+
+      // Cuplikan setelah pesan terakhirku dihapus: waktunya tidak berubah.
+      allow update: if isMember(resource.data.members)
+        && resource.data.status == 'accepted'
+        && resource.data.get('lastFrom', '') == myFid()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastText', 'lastKind', 'lastRef'])
+        && request.resource.data.lastKind == '' && request.resource.data.lastRef == ''
+        && request.resource.data.lastText is string && request.resource.data.lastText.size() <= 120;
     }
 
     // ===== Playlist kolaborasi =====

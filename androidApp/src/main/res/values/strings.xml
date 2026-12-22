@@ -2226,6 +2226,9 @@
   <string name="friends_mute">Mute Conversation</string>
   <string name="friends_unmute">Unmute Conversation</string>
   <string name="friends_copy_id">Copy ID</string>
+  <string name="friends_id_label">Your ID</string>
+  <string name="friends_copy">Copy</string>
+  <string name="friends_copied">Copied</string>
   <string name="friends_clear">Delete chat</string>
   <string name="friends_back">Cancel</string>
   <string name="friends_unfriend_title">Remove %1$s as a friend?</string>
@@ -2301,4 +2304,11 @@
   <string name="friends_reply_failed">Not sent. Open the app to try again.</string>
   <string name="friends_me">You</string>
   <string name="friends_mute_action">Mute</string>
+  <string name="friends_delete_me">Delete for me</string>
+  <string name="friends_delete_all">Delete for everyone</string>
+  <string name="friends_delete_me_title">Delete this message for you?</string>
+  <string name="friends_delete_all_title">Delete this message for everyone?</string>
+  <string name="friends_delete_me_body">It only disappears from this phone.</string>
+  <string name="friends_delete_all_body">The message disappears from both sides of this chat.</string>
+  <string name="friends_deleted_msg">Message deleted</string>
 </resources>

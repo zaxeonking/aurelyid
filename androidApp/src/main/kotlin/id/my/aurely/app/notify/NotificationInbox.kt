@@ -45,6 +45,21 @@ object NotificationInbox {
         write(context, (listOf(item) + read(context).filter { it.key != key }).take(MAX))
     }
 
+    /** Pesan dihapus pengirim: entri [key] memakai [body] yang tersisa (null = buang), juga salinan dari bilah notifikasi. */
+    @Synchronized
+    fun retract(context: Context, key: String, body: String?, removed: Set<String>) {
+        write(
+            context,
+            read(context).mapNotNull {
+                when {
+                    it.key == key -> body?.let { text -> it.copy(body = text) }
+                    it.key.startsWith("bar:") && it.body in removed -> null
+                    else -> it
+                }
+            },
+        )
+    }
+
     @Synchronized
     fun clear(context: Context) {
         prefs(context).edit().putLong(KEY_CLEARED, System.currentTimeMillis()).apply()

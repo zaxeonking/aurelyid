@@ -49,3 +49,17 @@ test('tujuan tidak sah dan banjir ditolak', async () => {
   for (let i = 0; i < 41; i++) last = await f.notify('uidA', b);
   assert.equal(last.status, 429);
 });
+
+test('cabut notifikasi hanya untuk pesan yang sudah dihapus', async () => {
+  const docs = { [`friends/${pair}`]: friend({ status: s('accepted') }), [`pushTargets/${b}`]: { uid: s('uidB') } };
+  const gone = fake(docs);
+  await createFriends('p', gone.send).retract('uidA', b, 'm1', true);
+  assert.equal(gone.pushed[0].type, 'friend_retract');
+  assert.equal(gone.pushed[0].mid, 'm1');
+  assert.equal(gone.pushed[0].invite, '1');
+
+  const still = fake({ ...docs, [`friends/${pair}/messages/m1`]: { text: s('halo') } });
+  await createFriends('p', still.send).retract('uidA', b, 'm1');
+  assert.equal(still.pushed.length, 0);
+  assert.equal((await createFriends('p', still.send).retract('uidA', b, '../x')).status, 400);
+});

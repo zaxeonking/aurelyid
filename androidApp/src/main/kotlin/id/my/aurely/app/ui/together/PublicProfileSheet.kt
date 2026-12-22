@@ -123,14 +123,17 @@ internal fun PublicProfileSheet(
     // @ dari server dibuat dari nama tampil, bukan username yang bisa dicari: ganti dengan username asli.
     var username by remember(line.fromId) { mutableStateOf<String?>(null) }
     LaunchedEffect(line.fromId) { id.my.aurely.app.friends.Friends.publicUsername(line.fromId) { username = it } }
-    val profile = (entry as? PublicProfileEntry.Found)?.profile?.copy(handle = username)
+    // Server chat belum punya ringkasannya: pakai yang dikirim HP-nya sendiri (profiles/{ID}).
+    var stored by remember(line.fromId) { mutableStateOf<PublicProfile?>(null) }
+    LaunchedEffect(line.fromId) { id.my.aurely.app.friends.loadProfile(line.fromId) { stored = it?.profile } }
+    val profile = ((entry as? PublicProfileEntry.Found)?.profile ?: stored)?.copy(handle = username)
     ProfileSheet(
         name = profile?.name ?: line.name,
         photoUrl = profile?.avatar ?: line.avatar,
         localUri = null,
         face = line.face,
         profile = profile,
-        loading = entry == null || entry is PublicProfileEntry.Loading,
+        loading = profile == null && (entry == null || entry is PublicProfileEntry.Loading),
         canBlock = canBlock,
         onBlock = onBlock,
         onEdit = null,

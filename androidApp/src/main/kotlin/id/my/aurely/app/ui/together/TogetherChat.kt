@@ -730,7 +730,7 @@ private fun ChatBubble(
                         if (mine) {
                             null
                         } else {
-                            { SenderHeader(line.name, info?.first, info?.second, host) }
+                            { SenderHeader(line.name, info?.first, info?.second, host, onAvatarClick) { menuOpen = true } }
                         },
                 )
             }
@@ -817,7 +817,9 @@ private fun BubbleBody(
 
 /** Nama, @username, dan gelar pengirim, sama seperti di chat pribadi. */
 @Composable
-private fun SenderHeader(name: String, username: String?, points: Int?, host: Boolean) {
+@OptIn(ExperimentalFoundationApi::class)
+private fun SenderHeader(name: String, username: String?, points: Int?, host: Boolean, onOpen: (() -> Unit)?, onLongClick: () -> Unit) {
+    val tap = if (onOpen != null) Modifier.combinedClickable(onClick = onOpen, onLongClick = onLongClick) else Modifier
     val c = MvTheme.colors
     val title = points?.let(::listenerTitleOf)
     Column(Modifier.padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -827,10 +829,10 @@ private fun SenderHeader(name: String, username: String?, points: Int?, host: Bo
                 style = MvTheme.type.bodyMedium.copy(color = if (host) c.accent else title?.tint() ?: c.ink, fontWeight = FontWeight.Bold),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
+                modifier = Modifier.weight(1f, fill = false).then(tap),
             )
             username?.let {
-                BasicText("@$it", style = MvTheme.type.caption.copy(color = c.inkFaint), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                BasicText("@$it", style = MvTheme.type.caption.copy(color = c.inkFaint), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = tap)
             }
         }
         title?.let { TitleBadge(it) }
@@ -891,6 +893,8 @@ internal fun ChatMessageMenu(
     onCopy: (() -> Unit)?,
     onReport: (() -> Unit)?,
     onBlock: (() -> Unit)?,
+    onDeleteForMe: (() -> Unit)? = null,
+    onDeleteForAll: (() -> Unit)? = null,
     preview: @Composable () -> Unit,
 ) {
     val c = MvTheme.colors
@@ -932,6 +936,8 @@ internal fun ChatMessageMenu(
                 Column(Modifier.width(236.dp).mvPopupSurface(card).clip(card).padding(vertical = 6.dp)) {
                     onReply?.let { act -> MenuRow(stringResource(R.string.together_chat_reply), ReplyIcon, false) { onDismiss(); act() } }
                     onCopy?.let { act -> MenuRow(stringResource(R.string.together_chat_copy), CopyIcon, false) { onDismiss(); act() } }
+                    onDeleteForMe?.let { act -> MenuRow(stringResource(R.string.friends_delete_me), DeleteIcon, false) { onDismiss(); act() } }
+                    onDeleteForAll?.let { act -> MenuRow(stringResource(R.string.friends_delete_all), DeleteIcon, true) { onDismiss(); act() } }
                     onReport?.let { act -> MenuRow(stringResource(R.string.together_chat_report), ReportIcon, false) { onDismiss(); act() } }
                     onBlock?.let { act -> MenuRow(stringResource(R.string.together_chat_block, blockName), BlockIcon, true) { onDismiss(); act() } }
                 }
@@ -939,6 +945,8 @@ internal fun ChatMessageMenu(
         }
     }
 }
+
+private val DeleteIcon = mvStrokeIcon("ChatDelete", "M4 7 L20 7 M9 7 L9 4 L15 4 L15 7 M6 7 L7 21 L17 21 L18 7")
 
 @Composable
 private fun MenuRow(

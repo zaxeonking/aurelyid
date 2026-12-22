@@ -1,5 +1,12 @@
 package id.my.aurely.app.ui.friends
 
+import id.my.aurely.app.designsystem.mvTap
+import id.my.aurely.app.designsystem.mvPlace
+import id.my.aurely.app.designsystem.MvReveal
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
 import id.my.aurely.app.ui.together.ScrollToLatestButton
 import androidx.compose.runtime.derivedStateOf
 import android.text.format.DateFormat
@@ -100,7 +107,7 @@ import kotlinx.coroutines.delay
 
 private val SendIcon = mvStrokeIcon("FriendSend", "M3 4 L21 12 L3 20 L6 12 Z M6 12 L13 12")
 
-/** Identitas teman di gelembung. [points] null = gelarnya belum diketahui. */
+/** Identitas pengirim di gelembung. [points] null = gelarnya belum diketahui. */
 private data class Speaker(
     val name: String,
     val username: String?,
@@ -118,11 +125,14 @@ internal fun ChatHeader(link: FriendLink, onBack: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MvIconButton(ShellIcons.ArrowLeft, stringResource(R.string.action_close), onClick = onBack)
-            ProfileAvatar(photoUrl = link.photo, name = link.name, size = 42.dp, description = link.name)
-            Column(Modifier.weight(1f)) {
+            val openProfile = { profileTarget.value = ProfileTarget(link.fid, link.name, link.photo) }
+            Box(Modifier.clip(CircleShape).clickable(onClick = openProfile)) {
+                ProfileAvatar(photoUrl = link.photo, name = link.name, size = 42.dp, description = link.name)
+            }
+            Column(Modifier.weight(1f).clickable(onClick = openProfile)) {
                 BasicText(link.name, style = MvTheme.type.sectionTitle.copy(color = c.ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val sub = listOfNotNull(username?.let { "@$it" }, if (fire > 0) "\uD83D\uDD25 $fire" else null).joinToString("  ")
-                if (sub.isNotEmpty()) BasicText(sub, style = MvTheme.type.caption.copy(color = c.inkMuted), maxLines = 1)
+                val sub = listOfNotNull(username?.let { "@$it" } ?: "#${link.fid}", if (fire > 0) "\uD83D\uDD25 $fire" else null).joinToString("  ")
+                BasicText(sub, style = MvTheme.type.caption.copy(color = c.inkMuted), maxLines = 1)
             }
             MvIconButton(PlayerIcons.MoreVertical, stringResource(R.string.together_chat_message_options), onClick = { menu = !menu })
         }
@@ -182,18 +192,21 @@ internal fun FriendSheet(link: FriendLink, onDismiss: () -> Unit, onRemoved: () 
                 ) {
                     Box(Modifier.align(Alignment.CenterHorizontally).size(width = 36.dp, height = 4.dp).clip(CircleShape).background(c.veil(0.25f)))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        ProfileAvatar(photoUrl = link.photo, name = link.name, size = 52.dp, description = link.name)
+                        ProfileTap(link.fid, link.name, link.photo) {
+                            ProfileAvatar(photoUrl = link.photo, name = link.name, size = 52.dp, description = link.name)
+                        }
                         BasicText(
                             username?.let { "@$it" } ?: link.name,
                             style = MvTheme.type.sectionTitle.copy(color = c.ink),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.profileTap(link.fid, link.name, link.photo),
                         )
                     }
                     SheetGroup {
                         SheetRow(ProfileIcon, stringResource(R.string.friends_profile)) {
                             onDismiss()
-                            Friends.screen.value = "person:" + link.fid
+                            profileTarget.value = ProfileTarget(link.fid, link.name, link.photo)
                         }
                         SheetRow(UnfriendIcon, stringResource(R.string.friends_unfriend)) { askUnfriend = true }
                     }
@@ -298,7 +311,7 @@ internal fun ColumnScope.Chat(link: FriendLink) {
         Friends.markRead(link)
     }
 
-    // Hanya untuk dikirim ke teman; pesan sendiri tidak menampilkan profil.
+    // Poin dan identitasku: untuk gelembungku sendiri dan dikirim ke teman.
     val own = rememberOwnProfile("", null)
     val myPoints = listenerScore(own.libSongs, own.totalPlays)
     LaunchedEffect(myPoints) { if (myPoints > 0) Friends.publishPoints(myPoints) }
@@ -307,10 +320,14 @@ internal fun ColumnScope.Chat(link: FriendLink) {
     LaunchedEffect(link.fid) {
         Friends.publicInfo(link.fid) { username, points ->
             theirUsername = username
-            theirPoints = points
+            theirPoints = points ?: 0
         }
     }
     val them = Speaker(link.name, theirUsername, link.photo, theirPoints)
+    val myFid by Friends.me.collectAsState()
+    val myProfile by Friends.profile.collectAsState()
+    val myUsername = Friends.shownUsername(myFid.orEmpty(), myProfile?.username)
+    val self = Speaker(Friends.myName(), myUsername, null, myPoints)
 
     BasicText(
         stringResource(R.string.friends_safety_note),
@@ -326,7 +343,10 @@ internal fun ColumnScope.Chat(link: FriendLink) {
     val cleared by Friends.cleared.collectAsState()
     LaunchedEffect(link.pair) { Friends.loadCleared(link.pair) }
     val clearedAt = cleared[link.pair] ?: 0L
-    val newestFirst = messages.asReversed().filter { it.atMs > clearedAt }
+    val hiddenAll by Friends.hidden.collectAsState()
+    LaunchedEffect(link.pair) { Friends.loadHidden(link.pair) }
+    val hiddenIds = hiddenAll[link.pair].orEmpty()
+    val newestFirst = messages.asReversed().filter { it.atMs > clearedAt && it.id !in hiddenIds }
     // Daftar terbalik: indeks 0 = terbaru. Turun otomatis kalau pesannya milikku atau aku masih di dekat dasar;
     // kalau sedang membaca yang lama, cukup dihitung di tombol panah.
     var lastSeen by remember(link.pair) { mutableStateOf<String?>(null) }
@@ -344,6 +364,14 @@ internal fun ColumnScope.Chat(link: FriendLink) {
         }
     }
     LaunchedEffect(atBottom) { if (atBottom) unseen = 0 }
+    // Pesan yang sedang dibalas ternyata dihapus: batalkan balasannya supaya teksnya tidak terkutip lagi.
+    LaunchedEffect(messages) {
+        val target = replyTo ?: return@LaunchedEffect
+        if (messages.none { it.id == target.id } && target.atMs >= (messages.firstOrNull()?.atMs ?: 0L)) replyTo = null
+    }
+    // Hanya pesan yang tiba sesudah chat dibuka yang "meletup", sekali saja (menggulir tidak mengulangnya).
+    val openedAt = remember(link.pair) { System.currentTimeMillis() }
+    val popped = remember(link.pair) { mutableSetOf<String>() }
     Box(Modifier.weight(1f).fillMaxWidth()) {
         LazyColumn(
             Modifier.fillMaxSize().padding(horizontal = 12.dp),
@@ -354,7 +382,14 @@ internal fun ColumnScope.Chat(link: FriendLink) {
             itemsIndexed(newestFirst, key = { _, m -> m.id }) { index, m ->
                 val day = DateFormat.format("dd MMM yyyy", m.atMs).toString()
                 val older = newestFirst.getOrNull(index + 1)
-                Column(Modifier.fillMaxWidth()) {
+                val fresh = remember(m.id) { m.atMs >= openedAt - 2_000 && popped.add(m.id) }
+                Column(
+                    mvPlace().fillMaxWidth().friendEnter(
+                        y = if (fresh) 28 else 10,
+                        scale = if (fresh) 0.6f else 0.97f,
+                        origin = TransformOrigin(if (m.mine) 1f else 0f, 1f),
+                    ),
+                ) {
                     if (older == null || DateFormat.format("dd MMM yyyy", older.atMs).toString() != day) {
                         BasicText(
                             day,
@@ -366,6 +401,8 @@ internal fun ColumnScope.Chat(link: FriendLink) {
                         m,
                         link,
                         them,
+                        self,
+                        myFid.orEmpty(),
                         onReply = { replyTo = m },
                         onQuoteClick = { mid ->
                             val at = newestFirst.indexOfFirst { it.id == mid }
@@ -381,6 +418,34 @@ internal fun ColumnScope.Chat(link: FriendLink) {
             }
         }
     }
+    // Kirim tanda mengetik tiap 2,5 dtk selagi mengetik; hapus setelah 3 dtk diam, pesan terkirim, atau chat ditutup.
+    val typingSent = remember(link.pair) { longArrayOf(0L) }
+    fun stopTyping() {
+        if (typingSent[0] == 0L) return
+        typingSent[0] = 0L
+        Friends.setTyping(link, false)
+    }
+    LaunchedEffect(link.pair, text) {
+        if (text.isBlank()) return@LaunchedEffect stopTyping()
+        val now = System.currentTimeMillis()
+        if (now - typingSent[0] >= 2_500) {
+            typingSent[0] = now
+            Friends.setTyping(link, true)
+        }
+        delay(3_000)
+        stopTyping()
+    }
+    DisposableEffect(link.pair) { onDispose { stopTyping() } }
+    // Sisi penerima: tanda yang tidak diperbarui (mis. app teman mati) hilang sendiri.
+    var theyType by remember(link.pair) { mutableStateOf(false) }
+    LaunchedEffect(link.typingAtMs) {
+        if (link.typingAtMs > 0 && kotlin.math.abs(System.currentTimeMillis() - link.typingAtMs) < 120_000) {
+            theyType = true
+            delay(7_000)
+        }
+        theyType = false
+    }
+    MvReveal(theyType) { TypingDots() }
     replyTo?.let { target ->
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -395,20 +460,26 @@ internal fun ColumnScope.Chat(link: FriendLink) {
             BasicText("\u2715", style = MvTheme.type.body.copy(color = c.inkMuted), modifier = Modifier.clickable { replyTo = null }.padding(10.dp))
         }
     }
+    // Tombol kirim membesar begitu ada teks.
+    val sendScale by animateFloatAsState(if (text.isBlank()) 0.86f else 1f, spring(dampingRatio = 0.45f, stiffness = 500f), label = "send")
     Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
         Field(text, stringResource(R.string.together_chat_input_hint), Modifier.weight(1f)) { text = it.take(500) }
         Box(
             Modifier
                 .padding(start = 8.dp)
                 .size(48.dp)
-                .clip(CircleShape)
-                .background(c.accent)
-                .clickable {
+                .graphicsLayer {
+                    scaleX = sendScale
+                    scaleY = sendScale
+                }
+                .mvTap(0.82f, onClick = {
                     if (Friends.send(link, text, replyTo)) {
                         text = ""
                         replyTo = null
                     }
-                },
+                })
+                .clip(CircleShape)
+                .background(c.accent),
             contentAlignment = Alignment.Center,
         ) {
             MvIcon(SendIcon, contentDescription = stringResource(R.string.together_chat_send), tint = c.bg, size = 22.dp)
@@ -416,13 +487,15 @@ internal fun ColumnScope.Chat(link: FriendLink) {
     }
 }
 
-/** Pesan teman: foto, nama, gelar. Pesan sendiri: isi saja. Jam di sisi dalam gelembung. */
+/** Semua pesan: nama, ID, gelar (teman juga foto). Jam di sisi dalam gelembung. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MessageRow(
     m: DirectMessage,
     link: FriendLink,
     who: Speaker,
+    self: Speaker,
+    myFid: String,
     onReply: () -> Unit,
     onQuoteClick: (String) -> Unit,
 ) {
@@ -433,7 +506,21 @@ private fun MessageRow(
     val scope = rememberCoroutineScope()
     val currentReply by rememberUpdatedState(onReply)
     var menuOpen by remember { mutableStateOf(false) }
+    var askDeleteMe by remember { mutableStateOf(false) }
+    var askDeleteAll by remember { mutableStateOf(false) }
     var drag by remember { mutableStateOf(0f) }
+    // Tombol "Hapus untuk semua" hilang begitu lewat batas, juga kalau menu atau dialognya sedang terbuka.
+    var canDeleteAll by remember(m.id) { mutableStateOf(false) }
+    LaunchedEffect(m.id, m.atMs, menuOpen, askDeleteAll) {
+        if (!menuOpen && !askDeleteAll) return@LaunchedEffect
+        val left = m.atMs + Friends.DELETE_ALL_WINDOW_MS - System.currentTimeMillis()
+        canDeleteAll = m.mine && left > 0
+        if (canDeleteAll) {
+            delay(left)
+            canDeleteAll = false
+        }
+        askDeleteAll = false
+    }
     val thresholdPx = with(LocalDensity.current) { 56.dp.toPx() }
     val swipe =
         Modifier.pointerInput(m.id) {
@@ -464,7 +551,9 @@ private fun MessageRow(
             if (m.mine) {
                 TimeLabel(time)
             } else {
-                ProfileAvatar(photoUrl = who.photo, name = who.name, size = 34.dp, description = who.name)
+                Box(Modifier.clip(CircleShape).clickable { profileTarget.value = ProfileTarget(link.fid, who.name, who.photo) }) {
+                    ProfileAvatar(photoUrl = who.photo, name = who.name, size = 34.dp, description = who.name)
+                }
             }
             Column(
                 Modifier
@@ -482,25 +571,28 @@ private fun MessageRow(
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                // Pesan sendiri hanya isi pesan.
-                if (!m.mine) {
-                    val title = who.points?.let(::listenerTitleOf)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        BasicText(
-                            who.name,
-                            style = MvTheme.type.bodyMedium.copy(color = title?.tint() ?: c.accent, fontWeight = FontWeight.Bold),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                        who.username?.let {
-                            BasicText("@$it", style = MvTheme.type.caption.copy(color = c.inkFaint), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                    title?.let { TitleBadge(it) }
+                val sender = if (m.mine) self else who
+                val senderFid = if (m.mine) myFid else link.fid
+                val title = sender.points?.let(::listenerTitleOf)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    BasicText(
+                        sender.name,
+                        style = MvTheme.type.bodyMedium.copy(color = title?.tint() ?: c.accent, fontWeight = FontWeight.Bold),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false).profileTap(senderFid, sender.name, sender.photo) { menuOpen = true },
+                    )
+                    BasicText(
+                        sender.username?.let { "@$it" } ?: "#$senderFid",
+                        style = MvTheme.type.caption.copy(color = c.inkFaint),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.profileTap(senderFid, sender.name, sender.photo) { menuOpen = true },
+                    )
                 }
+                title?.let { TitleBadge(it) }
                 m.reply?.let { quote ->
-                    ReplyQuote(name = quoteName.orEmpty(), text = quote.text, kind = null, onClick = { onQuoteClick(quote.mid) })
+                    ReplyQuote(name = quoteName.orEmpty(), text = quote.text.ifEmpty { stringResource(R.string.friends_deleted_msg) }, kind = null, onClick = { onQuoteClick(quote.mid) })
                 }
                 BasicText(m.text, style = MvTheme.type.body.copy(color = c.ink))
                 if (m.kind == "song") {
@@ -524,6 +616,32 @@ private fun MessageRow(
         }
     }
 
+    val deletedText = stringResource(R.string.friends_deleted_msg)
+    if (askDeleteMe) {
+        DeleteConfirm(
+            R.string.friends_delete_me_title,
+            R.string.friends_delete_me_body,
+            R.string.friends_delete_me,
+            onConfirm = {
+                askDeleteMe = false
+                Friends.deleteForMe(link, m)
+            },
+            onDismiss = { askDeleteMe = false },
+        )
+    }
+    if (askDeleteAll) {
+        DeleteConfirm(
+            R.string.friends_delete_all_title,
+            R.string.friends_delete_all_body,
+            R.string.friends_delete_all,
+            onConfirm = {
+                askDeleteAll = false
+                Friends.deleteForAll(link, m, deletedText)
+            },
+            onDismiss = { askDeleteAll = false },
+        )
+    }
+
     if (menuOpen) {
         ChatMessageMenu(
             mine = m.mine,
@@ -536,6 +654,8 @@ private fun MessageRow(
             },
             onReport = null,
             onBlock = null,
+            onDeleteForMe = { askDeleteMe = true },
+            onDeleteForAll = if (canDeleteAll) ({ askDeleteAll = true }) else null,
             preview = {
                 BasicText(
                     m.text,
@@ -550,6 +670,18 @@ private fun MessageRow(
             },
         )
     }
+}
+
+@Composable
+private fun DeleteConfirm(title: Int, body: Int, confirm: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    MvConfirmDialog(
+        title = stringResource(title),
+        message = stringResource(body),
+        confirmText = stringResource(confirm),
+        dismissText = stringResource(R.string.friends_back),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+    )
 }
 
 @Composable

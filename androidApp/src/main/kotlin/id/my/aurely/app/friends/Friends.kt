@@ -66,6 +66,8 @@ data class FriendLink(
     val sharingMine: Boolean = false,
     val streak: Long = 0L,
     val streakDay: Long = 0L,
+    /** Kapan teman terakhir memberi tanda sedang mengetik; 0 = tidak. */
+    val typingAtMs: Long = 0L,
 ) {
     val unread: Boolean get() = accepted && !lastFromMe && lastAtMs > myReadAtMs
 }
@@ -179,6 +181,7 @@ object Friends {
         muted.value = prefs()?.getStringSet(KEY_MUTED, emptySet())?.toSet().orEmpty()
         runCatching { AurelyFirebase.auth.addAuthStateListener(::onAuth) }
         publishListening()
+        app?.let { a -> scope.launch { syncOwnProfile(a) } }
     }
 
     private fun prefs() = app?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -287,6 +290,7 @@ object Friends {
             myReadAtMs = timeOf(d, "read.$mine"),
             playing = d.getString("playing.$other.text").orEmpty().take(200),
             playingAtMs = timeOf(d, "playing.$other.at"),
+            typingAtMs = timeOf(d, "typing.$other"),
             sharingMine = d.get("playing.$mine") != null,
             streak = d.getLong("streak") ?: 0L,
             streakDay = d.getLong("streakDay") ?: 0L,
@@ -484,11 +488,68 @@ object Friends {
                 }
     }
 
+    /** Tanda "sedang mengetik" di dokumen pertemanan. Gagal = diam (hanya hiasan). */
+    fun setTyping(link: FriendLink, on: Boolean) {
+        val mine = me.value ?: return
+        doc(link.pair).update("typing.$mine", if (on) FieldValue.serverTimestamp() else FieldValue.delete())
+            .addOnFailureListener { Log.w(TAG, "Typing status failed", it) }
+    }
+
     fun closeChat() {
         chatReg?.remove()
         chatReg = null
         chatFid = null
         messages.value = emptyList()
+    }
+
+    /** "Hapus untuk saya": ID pesan yang disembunyikan per pasangan, di HP ini saja. */
+    val hidden = MutableStateFlow<Map<String, Set<String>>>(emptyMap())
+
+    fun loadHidden(pair: String) {
+        hidden.value = hidden.value + (pair to prefs()?.getStringSet("hidden_$pair", emptySet())?.toSet().orEmpty())
+    }
+
+    /** true = pesan terakhir di daftar chat sudah dihapus untuk saya. */
+    fun lastHidden(link: FriendLink): Boolean = link.lastAtMs > 0 && prefs()?.getLong("hidden_last_${link.pair}", 0L) == link.lastAtMs
+
+    fun deleteForMe(link: FriendLink, message: DirectMessage) {
+        val next = hidden.value[link.pair].orEmpty() + message.id
+        hidden.value = hidden.value + (link.pair to next)
+        val edit = prefs()?.edit()?.putStringSet("hidden_${link.pair}", next)
+        if (messages.value.lastOrNull()?.id == message.id) edit?.putLong("hidden_last_${link.pair}", link.lastAtMs)
+        edit?.apply()
+    }
+
+    /** "Hapus untuk semua" hanya berlaku selama ini sejak terkirim (firestore.rules menegakkannya dengan jam server). */
+    const val DELETE_ALL_WINDOW_MS = 3 * 60_000L
+
+    private val quoteRef = Regex("""^\{"mid":"[A-Za-z0-9]{1,40}","from":"[0-9a-f]{12}","text":.*\}$""", RegexOption.DOT_MATCHES_ALL)
+
+    /**
+     * "Hapus untuk semua": hanya pesan sendiri yang belum lewat [DELETE_ALL_WINDOW_MS]. Sekaligus mengosongkan teks
+     * kutipan di balasan yang mengutipnya, lalu meminta server mencabut notifikasinya di HP teman.
+     * [placeholder] jadi cuplikan di daftar chat bila itu pesan terakhir.
+     */
+    fun deleteForAll(link: FriendLink, message: DirectMessage, placeholder: String) {
+        if (!message.mine || System.currentTimeMillis() - message.atMs >= DELETE_ALL_WINDOW_MS) return
+        failed.value = false
+        val chat = doc(link.pair)
+        // Satu batch: kalau server menolak (mis. sudah lewat batas), tidak ada yang berubah sebagian.
+        val batch = AurelyFirebase.firestore.batch()
+        batch.delete(chat.collection("messages").document(message.id))
+        messages.value
+            .filter { it.id != message.id && it.reply?.mid == message.id && quoteRef.matches(it.ref) }
+            .take(15) // rules membatasi jumlah pemeriksaan dalam satu batch
+            .forEach {
+                batch.update(chat.collection("messages").document(it.id), "ref", it.ref.substringBefore(",\"text\":") + ",\"text\":\"\"}")
+            }
+        if (messages.value.lastOrNull()?.id == message.id) {
+            // Waktu (lastAt) sengaja tidak diubah: tidak menaikkan chat atau menandainya belum dibaca lagi.
+            batch.update(chat, mapOf("lastText" to placeholder, "lastKind" to "", "lastRef" to ""))
+        }
+        batch.commit()
+            .addOnSuccessListener { retract(link.fid, message) }
+            .addOnFailureListener(::report)
     }
 
     fun send(link: FriendLink, text: String, replyTo: DirectMessage? = null): Boolean {
@@ -653,7 +714,7 @@ object Friends {
     /** Username publik [fid] yang benar-benar bisa dicari. Null = belum punya, akun privat, atau gagal dibaca. */
     fun publicUsername(fid: String, done: (String?) -> Unit) {
         db().collection("directory").document(fid).get()
-            .addOnSuccessListener { done(it.getString("username")) }
+            .addOnSuccessListener { done(shownUsername(fid, it.getString("username"))) }
             .addOnFailureListener { done(null) }
     }
 
@@ -708,14 +769,20 @@ object Friends {
         db().collection("directory").document(fid).get()
             .addOnSuccessListener {
                 infoLoading.remove(fid)
-                infos.value = infos.value + (fid to (it.getString("username") to it.getLong("points")?.toInt()))
+                val username = shownUsername(fid, it.getString("username"))
+                val points = it.getLong("points")?.toInt()
+                loadProfile(fid) { p -> infos.value = infos.value + (fid to (username to (p?.points ?: points))) }
             }
             .addOnFailureListener { infoLoading.remove(fid) }
     }
 
     fun publicInfo(fid: String, done: (String?, Int?) -> Unit) {
         db().collection("directory").document(fid).get()
-            .addOnSuccessListener { done(it.getString("username"), it.getLong("points")?.toInt()) }
+            .addOnSuccessListener {
+                val username = shownUsername(fid, it.getString("username"))
+                val points = it.getLong("points")?.toInt()
+                loadProfile(fid) { p -> done(username, p?.points ?: points) }
+            }
             .addOnFailureListener { done(null, null) }
     }
 
@@ -723,10 +790,13 @@ object Friends {
     fun ownUsername(done: (String?) -> Unit) {
         val uid = AurelyFirebase.auth.currentUser?.uid ?: return done(null)
         db().collection("handles").document(fidOf(uid)).get()
-            .addOnSuccessListener { done(it.getString("username")) }
+            .addOnSuccessListener { done(shownUsername(fidOf(uid), it.getString("username"))) }
             .addOnFailureListener { done(null) }
     }
 
+
+    /** Username untuk ditampilkan: bawaan "user<ID>" (atau kosong) disembunyikan karena cuma mengulang ID. */
+    fun shownUsername(fid: String, raw: String?): String? = raw?.takeUnless { it.isBlank() || it == "user$fid" }
 
     /** Dari nama akun (bukan email); kalau sudah dipakai, ditambah potongan ID. */
     private fun usernameChoices(fid: String): List<String> {
@@ -745,7 +815,7 @@ object Friends {
     private fun personOf(d: DocumentSnapshot) =
         Person(
             fid = d.id,
-            username = d.getString("username").orEmpty(),
+            username = shownUsername(d.id, d.getString("username")).orEmpty(),
             name = d.getString("name").orEmpty(),
             photo = d.getString("photo")?.takeIf { it.startsWith("https://") },
         )
@@ -756,7 +826,13 @@ object Friends {
         val q = raw.trim().lowercase()
         if (!isCode(q) || q == mine) return done(emptyList())
         db().collection("directory").document(q).get()
-            .addOnSuccessListener { done(listOf(if (it.exists()) personOf(it) else Person(q, "", "", null))) }
+            .addOnSuccessListener {
+                if (it.exists()) {
+                    done(listOf(personOf(it)))
+                } else {
+                    loadProfile(q) { p -> done(listOf(Person(q, "", p?.name.orEmpty(), p?.photo))) }
+                }
+            }
             .addOnFailureListener { e ->
                 report(e)
                 done(emptyList())
@@ -764,16 +840,22 @@ object Friends {
     }
 
     /** Minta server mengirim notifikasi ke [fid] (isinya diambil server dari Firestore). Gagal = diam. */
-    private fun ping(fid: String) {
+    private fun ping(fid: String) = callServer("notify", JSONObject().put("to", fid))
+
+    /** Minta server mencabut notifikasi pesan yang sudah dihapus di HP [fid]. Gagal = diam. */
+    private fun retract(fid: String, message: DirectMessage) =
+        callServer("retract", JSONObject().put("to", fid).put("mid", message.id).put("invite", message.kind == "invite"))
+
+    private fun callServer(action: String, payload: JSONObject) {
         val base = BuildConfig.TOGETHER_API_URL.trimEnd('/')
         if (base.isEmpty()) return
         AurelyFirebase.auth.currentUser?.getIdToken(false)?.addOnSuccessListener { result ->
             val token = result.token ?: return@addOnSuccessListener
             val request =
                 Request.Builder()
-                    .url("$base/v1/together/friends/notify")
+                    .url("$base/v1/together/friends/$action")
                     .header("Authorization", "Bearer $token")
-                    .post("{\"to\":\"$fid\"}".toRequestBody("application/json".toMediaType()))
+                    .post(payload.toString().toRequestBody("application/json".toMediaType()))
                     .build()
             http.newCall(request).enqueue(
                 object : Callback {

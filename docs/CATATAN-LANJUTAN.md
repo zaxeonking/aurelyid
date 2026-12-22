@@ -1,4 +1,4 @@
-# Catatan rincian & lanjutan (per 22 Des 2026, versi 6.0.15, sampai V3.38)
+# Catatan rincian & lanjutan (per 22 Des 2026, versi 6.0.15, sampai V3.39)
 
 Baca `CATATAN-KESALAHAN.md` sebelum mengubah kode.
 Gaya ngobrol: santai (gua/lu), singkat.
@@ -7,14 +7,14 @@ Gaya ngobrol: santai (gua/lu), singkat.
 
 | Bagian | Berkas | Catatan |
 | --- | --- | --- |
-| App | `Aurely-6_0_15-v3_38.zip` | Semua perubahan sejak v3.12 belum pernah di-compile |
+| App | `Aurely-6_0_15-v3_39.zip` | Semua perubahan sejak v3.12 belum pernah di-compile |
 | Rules | `firestore.rules` (versi V3.33) | Belum di-publish (sejauh catatan ini) |
 | Server | `server-v3_8.zip` | Sudah jalan, tidak berubah |
-| Web | `aurely-web-v3_15.zip` (dari v3_12; cek beda dengan v3_13) | Belum di-deploy (sejauh catatan ini) |
+| Web | `aurely-web-v3_16.zip` (dari v3_12; cek beda dengan v3_13) | Belum di-deploy (sejauh catatan ini) |
 
 Jangan pakai zip v3.23 - v3.27: ada nama string ganda `friends_you`, build pasti gagal. Sudah dibetulkan di v3.28.
 
-## Perubahan V3.22 - V3.38
+## Perubahan V3.22 - V3.39
 
 - **3.22** Menu samping: Listen Together ikon headphone, Friends tetap ikon dua orang (`HomeHeader.kt`, `PlayerIcons.kt`).
 - **3.23** Daftar chat lebih detail: foto besar, nama, lencana gelar, @username/#ID, streak, pesan terakhir, centang, "Kamu:", jam, titik belum dibaca. Tombol kanan bawah jadi ikon teman. Tanpa centang biru dan tanpa tab Global/Clan/Teman.
@@ -37,15 +37,29 @@ Jangan pakai zip v3.23 - v3.27: ada nama string ganda `friends_you`, build pasti
 
 - **3.38** Perbaikan build: `import AppearancePrefs` di `ChatNotification.kt`.
 
+- **3.39** Username bawaan `user<ID>` disembunyikan; ID di halaman Teman jadi kartu dengan tombol Salin. Belum di-compile.
+
 ## Langkah berikutnya (urut)
 
-- [ ] 1. Build v3.38 di GitHub Actions. Kalau merah, kirim log; catat sebabnya di `CATATAN-KESALAHAN.md`.
+- [ ] 1. Build v3.39 di GitHub Actions. Kalau merah, kirim log; catat sebabnya di `CATATAN-KESALAHAN.md`.
 - [ ] 2. Publish `firestore.rules` di Firebase Console.
-- [ ] 3. Deploy `aurely-web-v3_15.zip` ke Vercel.
+- [ ] 3. Deploy `aurely-web-v3_16.zip` ke Vercel.
 - [x] 4. Kebijakan privasi web hanya ada versi Indonesia (dicek di v3_12); teksnya sudah diperbarui.
 - [ ] 5. Pasang di 2 HP, 2 akun, lalu tes.
 
 Catatan: setelah rules di-publish, pencarian teman di APK lama akan gagal. Pasang APK baru di kedua HP.
+
+- **3.40** Gelar selalu tampil (tanpa poin = gelar terendah). Gelembung sendiri ikut menampilkan nama, ID/@username, dan gelar; header chat menampilkan #ID kalau tak ada username. Belum di-compile.
+
+- **3.41** Ketuk profil (kepala chat, foto di gelembung, menu Profile, hasil cari, halaman QR/link) membuka lembar profil yang sama dengan chat Together (`ui/friends/FriendProfile.kt`). Statistik hanya ada kalau orang itu pernah membuka chat publik Together. Belum di-compile.
+
+- **3.42** Profil dikirim otomatis ke `profiles/{ID}` saat app dibuka (`friends/ProfileSync.kt`), tidak lagi bergantung pada chat publik. Perlu publish rules baru dan perbarui server (`friends.js`, hapus akun ikut menghapus `profiles`). Privasi web belum disamakan. Belum di-compile.
+
+- **3.43** Foto orang di daftar chat, daftar teman, cari, menu teman, "Kirim ke", dan playlist bareng membuka lembar profil; chat publik memakai `profiles` kalau server belum punya. Anggota dan chat room Together BELUM (server belum mengirim ID akun). Belum di-compile.
+
+- **3.44** Nama dan @username ikut membuka lembar profil. Belum di-compile.
+
+- **3.45** Tahan pesan di chat pribadi: Hapus untuk saya, Hapus untuk semua (pesan sendiri), dengan konfirmasi. Perlu publish rules baru. Belum di-compile.
 
 ## Daftar tes
 

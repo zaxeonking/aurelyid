@@ -264,6 +264,9 @@
   <string name="friends_mute">Mute Conversation</string>
   <string name="friends_unmute">Unmute Conversation</string>
   <string name="friends_copy_id">Copy ID</string>
+  <string name="friends_id_label">ID kamu</string>
+  <string name="friends_copy">Salin</string>
+  <string name="friends_copied">Tersalin</string>
   <string name="friends_clear">Hapus chat</string>
   <string name="friends_back">Batal</string>
   <string name="friends_unfriend_title">Unfriend %1$s?</string>
@@ -339,4 +342,11 @@
   <string name="friends_reply_failed">Gagal terkirim. Buka app buat coba lagi.</string>
   <string name="friends_me">Anda</string>
   <string name="friends_mute_action">Senyapkan</string>
+  <string name="friends_delete_me">Hapus untuk saya</string>
+  <string name="friends_delete_all">Hapus untuk semua</string>
+  <string name="friends_delete_me_title">Hapus pesan ini untukmu?</string>
+  <string name="friends_delete_all_title">Hapus pesan ini untuk semua?</string>
+  <string name="friends_delete_me_body">Hanya hilang di HP ini.</string>
+  <string name="friends_delete_all_body">Pesan hilang dari chat kalian berdua.</string>
+  <string name="friends_deleted_msg">Pesan dihapus</string>
 </resources>

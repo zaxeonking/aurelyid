@@ -1,6 +1,7 @@
 package id.my.aurely.app.push
 
 import android.app.ActivityManager
+import android.app.NotificationManager
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import id.my.aurely.app.AurelyApp
@@ -18,6 +19,7 @@ class MvMessagingService : FirebaseMessagingService() {
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
+        if (message.data["type"] == "friend_retract") return retract(message.data)
         val payload = PushPayloadParser.parse(message.data) ?: return
         // Push khusus akun: buang bila akun yang masuk di perangkat ini berbeda (mis. token lama sisa akun sebelumnya).
         if (payload.uid != null) {
@@ -28,9 +30,8 @@ class MvMessagingService : FirebaseMessagingService() {
         if (friend != null && (payload.type == PushType.FriendMessage || payload.room != null)) {
             id.my.aurely.app.friends.Friends.markDelivered(friend)
         }
-        // Chat room: server tidak tahu siapa yang sedang melihat layar, jadi app yang menahannya saat tampil di depan.
-        // (Memutar musik lewat layanan latar = importance 125, BUKAN foreground 100, jadi tetap diberi tahu.)
-        if (payload.type == PushType.TogetherChat && isAppInForeground()) return
+        // Chat room dan publik tidak memunculkan notifikasi (juga bila server lama masih mengirimnya).
+        if (payload.type == PushType.TogetherChat) return
         // Chat teman yang sedang terbuka di layar tidak perlu notifikasi.
         val openFriend = id.my.aurely.app.friends.Friends.screen.value
         if (payload.type == PushType.FriendMessage && isAppInForeground() && payload.route == PushPayloadParser.FRIEND_ROUTE + openFriend) return
@@ -38,6 +39,19 @@ class MvMessagingService : FirebaseMessagingService() {
         val chatPush = payload.type == PushType.FriendMessage || payload.type == PushType.TogetherInvite
         if (chatPush && friend != null && id.my.aurely.app.friends.Friends.isMuted(applicationContext, friend)) return
         PushNotifier.show(applicationContext, payload, message.messageId)
+    }
+
+    /** Cabut notifikasi pesan yang dihapus pengirim. Tidak menampilkan apa pun. */
+    private fun retract(data: Map<String, String>) {
+        val signedIn = runCatching { AurelyFirebase.auth.currentUser?.uid }.getOrNull()
+        if (data["uid"] != null && data["uid"] != signedIn) return
+        val route = data["route"]?.takeIf { PushPayloadParser.isSafeRoute(it) && it.startsWith(PushPayloadParser.FRIEND_ROUTE) } ?: return
+        val mid = data["mid"]?.takeIf { it.isNotEmpty() } ?: return
+        // Ajakan Dengar Bareng punya notifikasi sendiri (lihat PushNotifier.show).
+        if (data["invite"] == "1") {
+            getSystemService(NotificationManager::class.java)?.cancel(PushType.TogetherInvite.wire, route.hashCode())
+        }
+        ChatNotification.retract(applicationContext, route.removePrefix(PushPayloadParser.FRIEND_ROUTE), mid)
     }
 
     private fun isAppInForeground(): Boolean {

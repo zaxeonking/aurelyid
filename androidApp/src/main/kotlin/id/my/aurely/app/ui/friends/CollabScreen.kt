@@ -115,7 +115,11 @@ private fun ColumnScope.Inside(list: CollabList, mine: String) {
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            list.members.forEach { ProfileAvatar(photoUrl = list.photos[it]?.ifEmpty { null }, name = list.names[it].orEmpty(), size = 32.dp, description = list.names[it].orEmpty()) }
+            list.members.forEach {
+                val photo = list.photos[it]?.ifEmpty { null }
+                val name = list.names[it].orEmpty()
+                ProfileTap(it, name, photo) { ProfileAvatar(photoUrl = photo, name = name, size = 32.dp, description = name) }
+            }
             val fire = shownStreak(list.streak, list.streakDay)
             if (fire > 0) BasicText("\uD83D\uDD25 $fire", style = MvTheme.type.bodyMedium.copy(color = c.ink), modifier = Modifier.padding(start = 8.dp))
         }
@@ -148,7 +152,11 @@ private fun ColumnScope.Inside(list: CollabList, mine: String) {
             items(plays, key = { it.id }) { play ->
                 Column {
                     BasicText(play.title, style = MvTheme.type.body.copy(color = c.ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    BasicText("${list.names[play.by].orEmpty()} · ${DateFormat.format("d MMM HH:mm", play.atMs)}", style = MvTheme.type.caption.copy(color = c.inkMuted))
+                    BasicText(
+                        "${list.names[play.by].orEmpty()} · ${DateFormat.format("d MMM HH:mm", play.atMs)}",
+                        style = MvTheme.type.caption.copy(color = c.inkMuted),
+                        modifier = Modifier.profileTap(play.by, list.names[play.by].orEmpty(), list.photos[play.by]?.ifEmpty { null }),
+                    )
                 }
             }
         } else {
@@ -158,7 +166,9 @@ private fun ColumnScope.Inside(list: CollabList, mine: String) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    ProfileAvatar(photoUrl = list.photos[item.by]?.ifEmpty { null }, name = list.names[item.by] ?: "?", size = 28.dp, description = list.names[item.by] ?: "?")
+                    val byName = list.names[item.by] ?: "?"
+                    val byPhoto = list.photos[item.by]?.ifEmpty { null }
+                    ProfileTap(item.by, byName, byPhoto) { ProfileAvatar(photoUrl = byPhoto, name = byName, size = 28.dp, description = byName) }
                     Column(Modifier.weight(1f)) {
                         BasicText(item.track.title, style = MvTheme.type.bodyMedium.copy(color = c.ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         BasicText(item.track.artistText, style = MvTheme.type.caption.copy(color = c.inkMuted), maxLines = 1, overflow = TextOverflow.Ellipsis)

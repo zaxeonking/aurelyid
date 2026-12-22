@@ -207,7 +207,7 @@ export async function start({ port = 8787, host: bind = '127.0.0.1', dataDir = '
         res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(out));
         return;
       }
-      if (req.method === 'POST' && req.url === '/v1/together/friends/notify') {
+      if (req.method === 'POST' && (req.url === '/v1/together/friends/notify' || req.url === '/v1/together/friends/retract')) {
         const reply = (status, obj) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(obj));
         if (!friends) return reply(503, { error: 'push_not_configured' });
         const uid = await uidOf(req);
@@ -219,7 +219,9 @@ export async function start({ port = 8787, host: bind = '127.0.0.1', dataDir = '
         }
         let input;
         try { input = JSON.parse(raw); } catch { return reply(400, { error: 'bad_json' }); }
-        const out = await friends.notify(uid, input?.to);
+        const out = req.url.endsWith('/retract')
+          ? await friends.retract(uid, input?.to, input?.mid, input?.invite === true)
+          : await friends.notify(uid, input?.to);
         return reply(out.status, out.body);
       }
       if (req.method === 'POST' && req.url === '/v1/together/push') {
