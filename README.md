@@ -38,7 +38,8 @@ gradle :androidApp:assembleDebug
 Nilai bawaan di repo ini mengarah ke layanan milik Aurely. Kalau kamu membuat versi sendiri, ganti dulu:
 
 - `androidApp/google-services.json` dan `google-services-dev.json`: proyek Firebase kamu
-- `gradle.properties`: `TOGETHER_API_URL`, `BACKUP_API_URL`, dan alamat penyedia lain
+- `TOGETHER_API_URL` dan `BACKUP_API_URL`: alamat server sendiri, diisi di GitHub Actions Variables (kosong = fitur server mati)
+- `gradle.properties`: alamat penyedia lain
 - `firestore.rules`: deploy ke proyek Firebase kamu
 
 ### Rilis lewat GitHub Actions
