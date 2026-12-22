@@ -83,7 +83,7 @@ internal fun PlaylistPeople(collab: CollabList?, onClick: () -> Unit) {
         )
         if (collab != null && collab.members.size >= 2) {
             val fire = shownStreak(collab.streak, collab.streakDay)
-            BasicText(if (fire > 0) "\\uD83D\\uDD25 $fire" else "\\uD83D\\uDD25", style = MvTheme.type.bodyMedium.copy(color = c.ink))
+            BasicText(if (fire > 0) "\uD83D\uDD25 $fire" else "\uD83D\uDD25", style = MvTheme.type.bodyMedium.copy(color = c.ink))
         }
     }
 }
@@ -117,7 +117,7 @@ internal fun PeopleSheet(playlistId: String, onAdd: () -> Unit) {
                     val songs = tracks.count { t -> t.by == it }
                     val role = if (owner) stringResource(R.string.collab_owner) else null
                     val count = if (collab != null) stringResource(R.string.library_track_count, songs) else null
-                    BasicText(listOfNotNull(role, count).joinToString(" \\u2022 "), style = MvTheme.type.caption.copy(color = c.inkMuted))
+                    BasicText(listOfNotNull(role, count).joinToString(" \u2022 "), style = MvTheme.type.caption.copy(color = c.inkMuted))
                 }
             }
         }
@@ -142,7 +142,7 @@ internal fun InviteSheet(playlistId: String, name: String, tracks: List<Track>) 
             BasicText(name, style = MvTheme.type.sectionTitle.copy(color = c.ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
             BasicText(stringResource(R.string.collab_by, Friends.myName()), style = MvTheme.type.caption.copy(color = c.inkMuted))
             tracks.take(4).forEach {
-                BasicText("${it.title} \\u00B7 ${it.artistText}", style = MvTheme.type.caption.copy(color = c.ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                BasicText("${it.title} \u00B7 ${it.artistText}", style = MvTheme.type.caption.copy(color = c.ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         BasicText(stringResource(R.string.collab_invite_hint), style = MvTheme.type.caption.copy(color = c.inkMuted))
@@ -210,7 +210,7 @@ internal fun CollabHistorySheet(collabId: String) {
             Column {
                 BasicText(it.title, style = MvTheme.type.body.copy(color = c.ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 BasicText(
-                    "${current?.names?.get(it.by).orEmpty()} \\u00B7 ${DateFormat.format("d MMM HH:mm", it.atMs)}",
+                    "${current?.names?.get(it.by).orEmpty()} \u00B7 ${DateFormat.format("d MMM HH:mm", it.atMs)}",
                     style = MvTheme.type.caption.copy(color = c.inkMuted),
                 )
             }
