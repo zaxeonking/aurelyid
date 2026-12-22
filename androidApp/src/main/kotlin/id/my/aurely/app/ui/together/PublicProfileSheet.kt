@@ -70,6 +70,7 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import androidx.core.view.WindowCompat
+import id.my.aurely.app.designsystem.MvOverlayHost
 import id.my.aurely.app.R
 import id.my.aurely.app.designsystem.MvIcon
 import id.my.aurely.app.designsystem.MvLoadingDots
@@ -131,6 +132,16 @@ internal fun PublicProfileSheet(
         onBlock = onBlock,
         onEdit = null,
         onDismiss = onDismiss,
+        friendAction = {
+            if (canBlock) {
+                id.my.aurely.app.ui.friends.FriendAction(
+                    fid = line.fromId,
+                    name = profile?.name ?: line.name,
+                    photo = profile?.avatar ?: line.avatar,
+                    onBlocked = onBlock,
+                )
+            }
+        },
     )
 }
 
@@ -150,6 +161,7 @@ internal fun ProfileSheet(
     onBlock: () -> Unit,
     onEdit: (() -> Unit)?,
     onDismiss: () -> Unit,
+    friendAction: @Composable () -> Unit = {},
 ) {
     val c = MvTheme.colors
     val density = LocalDensity.current
@@ -165,7 +177,9 @@ internal fun ProfileSheet(
         target: Float,
         velocity: Float = 0f,
     ) {
-        animate(sheetY, target, initialVelocity = velocity, animationSpec = motion) { v, _ -> sheetY = v }
+        // Menutup: berhenti begitu sisa geraknya di bawah 1 px, supaya Dialog tidak tertahan oleh ekor pegas.
+        val spec = if (target >= offscreenPx) spring(dampingRatio = 0.9f, stiffness = 420f, visibilityThreshold = 1f) else motion
+        animate(sheetY, target, initialVelocity = velocity, animationSpec = spec) { v, _ -> sheetY = v }
     }
 
     suspend fun close() {
@@ -256,89 +270,95 @@ internal fun ProfileSheet(
             if (window != null) {
                 window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                 WindowCompat.setDecorFitsSystemWindows(window, false)
+                // Gelap bawaan jendela dimatikan: cukup scrim sendiri, yang memudar mengikuti lembar.
+                window.setDimAmount(0f)
             }
         }
         val scrim = (1f - sheetY / offscreenPx).coerceIn(0f, 1f)
         val noRipple = remember { MutableInteractionSource() }
-        Box(Modifier.fillMaxSize()) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.5f * scrim))
-                    .clickable(interactionSource = noRipple, indication = null) { scope.launch { close() } }
-                    .semantics { contentDescription = closeLabel },
-            )
-            val corner = lerp(0.dp, 28.dp, (sheetY / peekPx).coerceIn(0f, 1f))
-            val shape = RoundedCornerShape(topStart = corner, topEnd = corner)
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { translationY = sheetY }
-                    .clip(shape)
-                    .background(c.bg)
-                    .nestedScroll(nested),
-            ) {
-                SheetHeader(
-                    canBlock = canBlock,
-                    blockLabelName = handle ?: name,
-                    onBlock = {
-                        onBlock()
-                        scope.launch { close() }
-                    },
-                    onDrag = { dy -> if (!closing) sheetY = (sheetY + dy).coerceAtLeast(0f) },
-                    onDragStopped = { v -> if (!closing) settle(v) },
+        // Host sendiri: sheet yang dibuka dari dalam profil (mis. daftar gelar) tampil di jendela ini, bukan di belakangnya.
+        MvOverlayHost(recedeBackground = false) {
+            Box(Modifier.fillMaxSize()) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.5f * scrim))
+                        .clickable(interactionSource = noRipple, indication = null) { scope.launch { close() } }
+                        .semantics { contentDescription = closeLabel },
                 )
+                val corner = lerp(0.dp, 28.dp, (sheetY / peekPx).coerceIn(0f, 1f))
+                val shape = RoundedCornerShape(topStart = corner, topEnd = corner)
                 Column(
                     Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp),
+                        .fillMaxSize()
+                        .graphicsLayer { translationY = sheetY }
+                        .clip(shape)
+                        .background(c.bg)
+                        .nestedScroll(nested),
                 ) {
-                    if (profile != null) {
-                        // Kartu yang sama dengan kartu identitas di atas halaman Pengaturan, berisi angka milik orang ini dari server.
-                        id.my.aurely.app.ui.image.IdentityCardContent(
-                            name = name,
-                            photoUrl = photoUrl,
-                            localUri = localUri,
-                            songs = profile.libSongs,
-                            playlists = profile.libLists,
-                            likes = profile.libLikes,
-                            plays = profile.totalPlays,
-                            topArtist = profile.topArtist,
-                            onEdit = onEdit?.let { edit ->
-                                {
-                                    edit()
-                                    scope.launch { close() }
-                                }
-                            },
-                        )
-                        profile.handle?.let { h ->
-                            val since = profile.sinceMs
-                            val month = if (since > 0L) remember(since) { SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(Date(since)) } else null
-                            BasicText(
-                                if (month != null) "@$h  ·  " + stringResource(R.string.together_profile_joined, month) else "@$h",
-                                style = MvTheme.type.caption.copy(color = c.inkMuted),
-                                modifier = Modifier.padding(top = 10.dp),
+                    SheetHeader(
+                        canBlock = canBlock,
+                        blockLabelName = handle ?: name,
+                        onBlock = {
+                            onBlock()
+                            scope.launch { close() }
+                        },
+                        onDrag = { dy -> if (!closing) sheetY = (sheetY + dy).coerceAtLeast(0f) },
+                        onDragStopped = { v -> if (!closing) settle(v) },
+                    )
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp),
+                    ) {
+                        if (profile != null) {
+                            // Kartu yang sama dengan kartu identitas di atas halaman Pengaturan, berisi angka milik orang ini dari server.
+                            id.my.aurely.app.ui.image.IdentityCardContent(
+                                name = name,
+                                photoUrl = photoUrl,
+                                localUri = localUri,
+                                songs = profile.libSongs,
+                                playlists = profile.libLists,
+                                likes = profile.libLikes,
+                                plays = profile.totalPlays,
+                                topArtist = profile.topArtist,
+                                onEdit = onEdit?.let { edit ->
+                                    {
+                                        edit()
+                                        scope.launch { close() }
+                                    }
+                                },
                             )
+                            profile.handle?.let { h ->
+                                val since = profile.sinceMs
+                                val month = if (since > 0L) remember(since) { SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(Date(since)) } else null
+                                BasicText(
+                                    if (month != null) "@$h  ·  " + stringResource(R.string.together_profile_joined, month) else "@$h",
+                                    style = MvTheme.type.caption.copy(color = c.inkMuted),
+                                    modifier = Modifier.padding(top = 10.dp),
+                                )
+                            }
+                        } else {
+                            ProfileIdentity(name = name, photoUrl = photoUrl, localUri = localUri, face = face, profile = null)
                         }
-                    } else {
-                        ProfileIdentity(name = name, photoUrl = photoUrl, localUri = localUri, face = face, profile = null)
+                        friendAction()
+                        Spacer(Modifier.height(20.dp))
+                        when {
+                            profile != null -> ProfileBody(profile)
+                            loading ->
+                                Box(Modifier.fillMaxWidth().padding(top = 28.dp), contentAlignment = Alignment.Center) { MvLoadingDots() }
+                            else ->
+                                BasicText(
+                                    stringResource(R.string.together_profile_none),
+                                    style = MvTheme.type.caption.copy(color = c.inkMuted, textAlign = TextAlign.Center),
+                                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                                )
+                        }
+                        // Ruang bawah: bilah navigasi + selisih intip, supaya baris terakhir tidak tertutup saat lembar turun.
+                        Spacer(Modifier.windowInsetsPadding(WindowInsets.navigationBars).height(PEEK_DP.dp))
                     }
-                    Spacer(Modifier.height(20.dp))
-                    when {
-                        profile != null -> ProfileBody(profile)
-                        loading ->
-                            Box(Modifier.fillMaxWidth().padding(top = 28.dp), contentAlignment = Alignment.Center) { MvLoadingDots() }
-                        else ->
-                            BasicText(
-                                stringResource(R.string.together_profile_none),
-                                style = MvTheme.type.caption.copy(color = c.inkMuted, textAlign = TextAlign.Center),
-                                modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
-                            )
-                    }
-                    // Ruang bawah: bilah navigasi + selisih intip, supaya baris terakhir tidak tertutup saat lembar turun.
-                    Spacer(Modifier.windowInsetsPadding(WindowInsets.navigationBars).height(PEEK_DP.dp))
                 }
             }
         }

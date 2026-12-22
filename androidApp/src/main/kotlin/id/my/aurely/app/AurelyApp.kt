@@ -297,6 +297,13 @@ class AurelyApp : Application(), SingletonImageLoader.Factory, androidx.work.Con
                     playLog = playLogRepository,
                     store = keyValueStore,
                 ),
+            onMarksChanged = {
+                libraryModel.reloadPodcasts()
+                libraryModel.reloadAlbums()
+                userPlaylistRepository.restoreEpisodeIds(
+                    id.my.aurely.shared.library.PodcastPlaylistStore(keyValueStore).read(),
+                )
+            },
         )
     }
     val nexaApi: NexaApi by lazy { NexaApi(apiHttp, apiEndpoints) }
@@ -820,6 +827,7 @@ class AurelyApp : Application(), SingletonImageLoader.Factory, androidx.work.Con
             importHealth = importHealthState,
             podcasts = id.my.aurely.shared.library.PodcastPlaylistStore(keyValueStore),
             albums = id.my.aurely.shared.library.AlbumPlaylistStore(keyValueStore),
+            onMarksChanged = { appScope.launch { if (isFirebaseSignedIn()) accountCloudSyncScheduler.requestImmediate() } },
         )
     }
 

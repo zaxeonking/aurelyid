@@ -96,6 +96,9 @@ private val Legal =
         HubEntry(SettingsSection.Terms, SettingsIcons.FileText, R.string.settings_hint_terms),
     )
 
+/** Diminta dari laci Beranda: buka Pengaturan lalu langsung tampilkan lembar profil (sekali pakai). */
+internal var openMyProfileRequest by androidx.compose.runtime.mutableStateOf(false)
+
 /**
  * Halaman induk `/settings` (legacy `SettingsPage`): daftar kategori + kelompok "Tentang". Tombol "Tutorial" legacy
  * BELUM ada (tutorial belum dipindahkan), jadi sengaja tidak ditampilkan.
@@ -116,6 +119,12 @@ fun SettingsHubScreen(
     var flowFor by remember { mutableStateOf<SyncProvider?>(null) }
     var showAccountPage by remember { mutableStateOf(false) }
     var showMyProfile by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(openMyProfileRequest) {
+        if (openMyProfileRequest) {
+            openMyProfileRequest = false
+            showMyProfile = true
+        }
+    }
     var cardAnimating by remember { mutableStateOf(false) }
     val hubContext = androidx.compose.ui.platform.LocalContext.current
     val authModel = remember(hubContext) { (hubContext.applicationContext as? id.my.aurely.app.AurelyApp)?.accountAuthModel }
@@ -177,6 +186,7 @@ fun SettingsHubScreen(
                 onBlock = {},
                 onEdit = { if (authModel != null) showAccountPage = true else onOpen(SettingsSection.Accounts) },
                 onDismiss = { showMyProfile = false },
+                friendAction = { id.my.aurely.app.ui.friends.MyFriendProfile() },
             )
         }
         val music = listOf(SettingsSection.Downloads, SettingsSection.Playback, SettingsSection.Playlist, SettingsSection.Equalizer)

@@ -41,7 +41,10 @@ class MainActivity : ComponentActivity() {
         // (legacy `applyThemeBackground`). Belum ada catatan (pembukaan pertama) = latar bawaan tema jendela.
         AppearancePrefs.savedBg(this)?.let { window.setBackgroundDrawable(ColorDrawable(it)) }
         // Setelah rotasi/pemulihan proses intent lama masih ada; jangan diproses ulang (state navigasi dipulihkan).
-        if (savedInstanceState == null) pendingLink = linkFrom(intent)
+        if (savedInstanceState == null) {
+            pendingLink = linkFrom(intent)
+            openNotification(intent)
+        }
         (application as AurelyApp).audioPermissionRequester.attach(audioPermission)
         // Fase 12.6: pulihkan antrean/posisi terakhir (paused, tanpa notifikasi) setelah proses mati atau app ditutup.
         setContent {
@@ -65,9 +68,27 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         pendingLink = linkFrom(intent)
+        openNotification(intent)
         // Mengetuk tautan yang SAMA saat layarnya sudah terbuka tidak memicu pemuatan ulang di layar (kodenya tak berubah):
         // periksa ulang ke server dari sini supaya tautan yang sudah dicabut langsung ketahuan.
         (pendingLink?.route as? AppRoute.ImportShare)?.let { (application as AurelyApp).importShareModel.recheck(it.code) }
+    }
+
+    private fun openNotification(intent: Intent?) {
+        // Dibuka ulang dari daftar aplikasi terkini = jangan tampilkan detail lama lagi.
+        if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        intent.getStringExtra(id.my.aurely.app.push.PushNotifier.EXTRA_FRIEND)
+            ?.takeIf { id.my.aurely.app.friends.Friends.isCode(it) }
+            ?.let { id.my.aurely.app.friends.Friends.screen.value = it }
+        if (intent.action == Intent.ACTION_VIEW) {
+            intent.dataString?.let(id.my.aurely.app.friends.Collabs::parseLink)?.let(id.my.aurely.app.friends.Collabs::invited)
+        }
+        intent.getStringExtra(id.my.aurely.app.push.PushNotifier.EXTRA_JOIN_ROOM)?.let {
+            id.my.aurely.app.friends.Friends.joinRequest.value = it
+        }
+        intent.getStringExtra(id.my.aurely.app.notify.NotificationInbox.EXTRA_KEY)?.let {
+            id.my.aurely.app.notify.NotificationInbox.request.value = it
+        }
     }
 
     /**
@@ -80,7 +101,7 @@ class MainActivity : ComponentActivity() {
         // dikenali di sini lewat parseShareLink (host dibatasi ke situs Aurely). Hanya MEMBUKA layar impor.
         val togetherCode = if (intent.action == Intent.ACTION_VIEW) intent.dataString?.let(::parseTogetherLink) else null
         val route =
-            if (intent.action == Intent.ACTION_VIEW && togetherCode == null) {
+            if (intent.action == Intent.ACTION_VIEW && togetherCode == null && intent.dataString?.let(id.my.aurely.app.friends.Collabs::parseLink) == null) {
                 intent.dataString?.let { raw ->
                     parseShareLink(raw)?.let { AppRoute.ImportShare(it) } ?: RouteCodec.parse(raw)
                 }

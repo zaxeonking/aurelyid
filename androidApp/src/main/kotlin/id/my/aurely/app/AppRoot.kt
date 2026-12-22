@@ -150,6 +150,8 @@ fun AppRoot(
         ) {
         // MvOverlayHost membungkus WelcomeGate: halaman sambutan memakai IdentityCard, yang chip gelarnya butuh LocalMvOverlays.
         MvOverlayHost {
+        id.my.aurely.app.ui.home.NotificationsHost()
+        id.my.aurely.app.ui.friends.FriendsHost()
         id.my.aurely.app.welcome.WelcomeGate(app = app) {
             val nav = rememberMvNavController(NavFeatures.Android, app.sessionSnapshot)
             val (player, playerActions) = rememberShellPlayer(app.playbackHost)
@@ -205,6 +207,18 @@ fun AppRoot(
                     nav.openOverlay(Overlay.FullPlayer)
                 }
                 onLinkConsumed()
+            }
+
+            val joinRoom by id.my.aurely.app.friends.Friends.joinRequest.collectAsState()
+            LaunchedEffect(joinRoom) {
+                val code = joinRoom ?: return@LaunchedEffect
+                id.my.aurely.app.friends.Friends.joinRequest.value = null
+                // Sedang di room lain: jangan dikeluarkan diam-diam, cukup buka halamannya.
+                if (!app.togetherModel.inSession) {
+                    app.togetherModel.dismiss()
+                    app.togetherModel.joinRoom(code)
+                }
+                nav.openLink(AppRoute.Together)
             }
 
             // Sampul lagu aktif untuk mini player, disc/gelembung, dan pemutar penuh. Sebelumnya slot ini tidak diisi

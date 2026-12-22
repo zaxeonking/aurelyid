@@ -68,6 +68,7 @@
         <data android:host="aurely.my.id" />
         <data android:pathPrefix="/p/" />
         <data android:pathPrefix="/t/" />
+        <data android:pathPrefix="/c/" />
       </intent-filter>
     </activity>
 

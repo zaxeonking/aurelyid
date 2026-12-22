@@ -10,6 +10,7 @@ import { WebSocketServer } from 'ws';
 import { createHost, installGlobals } from './platform.js';
 import { createPusher, sameSecret } from './push.js';
 import { createShareStore } from './share.js';
+import { createFriends } from './friends.js';
 import backupWorker from './backup-worker.js';
 
 register('./loader.js', import.meta.url);
@@ -19,6 +20,7 @@ const { PublicRoomDirectory } = await import('../src/directory.js');
 const { PublicChat } = await import('../src/public-chat.js');
 const { handleRequest, MAX_CREATE_BODY_BYTES } = await import('../src/router.js');
 const { LIMITS } = await import('../src/room-logic.js');
+const { verifyFirebaseIdToken } = await import('../src/auth.js');
 
 /** Pengganti binding rate limit: 3 room per menit per IP. */
 function rateLimiter(limit, periodMs) {
@@ -85,9 +87,12 @@ export async function start({ port = 8787, host: bind = '127.0.0.1', dataDir = '
   };
   // Push: aktif bila berkas service account Firebase ada. Room memanggil jalur /v1/together/push di server ini sendiri.
   let pusher = null;
+  let friends = null;
   const accountFile = vars.FCM_SERVICE_ACCOUNT_FILE || '/etc/together-fcm.json';
   try {
-    pusher = createPusher(JSON.parse(readFileSync(accountFile, 'utf8')));
+    const account = JSON.parse(readFileSync(accountFile, 'utf8'));
+    pusher = createPusher(account);
+    friends = createFriends(account.project_id, pusher);
     env.PUSH_SECRET ||= randomBytes(32).toString('hex');
     env.PUSH_URL = `http://127.0.0.1:${port}/v1/together/push`;
   } catch (e) {
@@ -135,6 +140,12 @@ export async function start({ port = 8787, host: bind = '127.0.0.1', dataDir = '
   }
 
   /** Badan dibaca penuh (maks. sesuai batas Worker + sedikit sisa), lalu diserahkan ke backup-worker.js. */
+  async function uidOf(req) {
+    const token = /^Bearer\s+(.+)$/i.exec(req.headers.authorization ?? '')?.[1];
+    if (!token || !env.FIREBASE_PROJECT_ID) return null;
+    try { return (await verifyFirebaseIdToken(token, env.FIREBASE_PROJECT_ID)).uid; } catch { return null; }
+  }
+
   async function handleBackup(req, res) {
     const reply = (status, obj) => res.writeHead(status, { 'content-type': 'application/json', connection: 'close' }).end(JSON.stringify(obj));
     const limit = Math.max(Number(backupEnv.MAX_BACKUP_BYTES || 10485760), Number(backupEnv.MAX_AVATAR_BYTES || 6291456)) + 4096;
@@ -157,6 +168,11 @@ export async function start({ port = 8787, host: bind = '127.0.0.1', dataDir = '
     const url = new URL(req.url.replace(/^\/+/, '/'), publicUrl ?? `http://${req.headers.host ?? 'localhost'}`);
     const body = size ? Buffer.concat(chunks) : undefined;
     const out = await backupWorker.fetch(new Request(url, { method: req.method, headers, body }), backupEnv);
+    // Akun/data akun terhapus: pertemanan, chat, username, dan daftar publik ikut dibuang.
+    if (friends && req.method === 'DELETE' && out.ok && /^\/v1\/(account|account-data)$/.test(url.pathname)) {
+      const uid = await uidOf(req);
+      if (uid) await friends.cleanup(uid).catch((e) => console.error('friends cleanup', e.message));
+    }
     res.writeHead(out.status, Object.fromEntries(out.headers));
     res.end(Buffer.from(await out.arrayBuffer()));
   }
@@ -190,6 +206,21 @@ export async function start({ port = 8787, host: bind = '127.0.0.1', dataDir = '
         const out = shares.handle(sharePath[1], input, String(ip));
         res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(out));
         return;
+      }
+      if (req.method === 'POST' && req.url === '/v1/together/friends/notify') {
+        const reply = (status, obj) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(obj));
+        if (!friends) return reply(503, { error: 'push_not_configured' });
+        const uid = await uidOf(req);
+        if (!uid || (env.BLOCKED_UIDS ?? '').split(',').includes(uid)) return reply(401, { error: 'unauthorized' });
+        let raw = '';
+        for await (const chunk of req) {
+          raw += chunk;
+          if (raw.length > 500) return reply(413, { error: 'too_large' });
+        }
+        let input;
+        try { input = JSON.parse(raw); } catch { return reply(400, { error: 'bad_json' }); }
+        const out = await friends.notify(uid, input?.to);
+        return reply(out.status, out.body);
       }
       if (req.method === 'POST' && req.url === '/v1/together/push') {
         const reply = (status, obj) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(obj));

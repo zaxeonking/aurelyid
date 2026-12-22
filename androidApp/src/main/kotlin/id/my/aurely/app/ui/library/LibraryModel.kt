@@ -43,6 +43,8 @@ class LibraryModel(
     private val podcasts: PodcastPlaylistStore,
     /** Tanda "album" pada playlist buatan (kv): album tampil di halaman Album, bukan di daftar Playlist. */
     private val albums: id.my.aurely.shared.library.AlbumPlaylistStore,
+    /** Tanda podcast/album diubah pengguna: minta sync akun. */
+    private val onMarksChanged: () -> Unit = {},
 ) {
     val saved: Flow<List<SavedPlaylist>> get() = library.savedPlaylists()
     val recent: Flow<List<RecentPlay>> get() = library.recent()
@@ -76,6 +78,7 @@ class LibraryModel(
             val next = podcastIdsWith(podcasts.read(), id, podcast)
             podcasts.write(next)
             podcastIdsState.value = next
+            onMarksChanged()
         }
     }
 
@@ -120,6 +123,7 @@ class LibraryModel(
             val next = albumIdsWith(albums.read(), id, album)
             albums.write(next)
             albumIdsState.value = next
+            onMarksChanged()
         }
     }
 

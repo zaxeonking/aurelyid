@@ -122,10 +122,7 @@ internal class TogetherRequestNotifier(
             PendingIntent.getActivity(
                 app,
                 nid * 4,
-                Intent(app, MainActivity::class.java)
-                    .setAction(Intent.ACTION_VIEW)
-                    .setData(Uri.parse(DEEP_LINK))
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                id.my.aurely.app.notify.NotificationInbox.detailIntent(app, "together:$key"),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
 
@@ -149,6 +146,7 @@ internal class TogetherRequestNotifier(
             ),
         ).build()
 
+        id.my.aurely.app.notify.NotificationInbox.add(app, "together:$key", title, text, "aurely://together")
         val builder =
             Notification
                 .Builder(app, CHANNEL_ID)

@@ -1,3 +1,9 @@
+Aurely 6.0.14
+
+Teman dan chat pribadi: username dan ID, Cari teman, profil publik atau privat, dan notifikasi walau app ditutup.
+
+Tanda podcast dan album sekarang ikut sinkron akun antar perangkat. Daftar gelar tidak lagi terbuka di belakang layar profil, dan layar profil lebih cepat tertutup. Halaman Notifikasi baru, dan folder Lokal di Unduhan tidak lagi bergeser saat dibuka.
+
 Aurely 6.0.13
 
 Seluruh nama lama dihapus. Data lokal, setelan, dan cadangan dari versi sebelumnya tidak terbaca; masuk akun lagi untuk memulihkan yang tersinkron.

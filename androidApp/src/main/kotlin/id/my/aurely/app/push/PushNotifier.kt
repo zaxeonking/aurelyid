@@ -8,13 +8,12 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
-import id.my.aurely.app.MainActivity
 import id.my.aurely.app.R
 import id.my.aurely.shared.push.PushPayload
+import id.my.aurely.shared.push.PushPayloadParser
 import id.my.aurely.shared.push.PushType
 
 /**
@@ -28,6 +27,10 @@ object PushNotifier {
     const val CH_CHAT = "mv_push_together_chat"
     const val CH_SHARE = "mv_push_share"
     const val CH_ARTIST = "mv_push_artist"
+    const val CH_FRIENDS = "mv_push_friends"
+    const val EXTRA_FRIEND = "id.my.aurely.app.extra.FRIEND"
+
+    const val EXTRA_JOIN_ROOM = "id.my.aurely.app.extra.JOIN_ROOM"
 
     fun ensureChannels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -42,6 +45,7 @@ object PushNotifier {
         make(CH_CHAT, R.string.push_channel_together_chat, NotificationManager.IMPORTANCE_DEFAULT)
         make(CH_SHARE, R.string.push_channel_share, NotificationManager.IMPORTANCE_DEFAULT)
         make(CH_ARTIST, R.string.push_channel_artist, NotificationManager.IMPORTANCE_DEFAULT)
+        make(CH_FRIENDS, R.string.friends_title, NotificationManager.IMPORTANCE_HIGH)
     }
 
     private fun channelOf(type: PushType): String =
@@ -51,28 +55,42 @@ object PushNotifier {
             PushType.TogetherChat -> CH_CHAT
             PushType.ShareUpdated -> CH_SHARE
             PushType.ArtistRelease -> CH_ARTIST
+            PushType.FriendRequest, PushType.FriendAccept, PushType.FriendMessage -> CH_FRIENDS
         }
 
     fun show(context: Context, payload: PushPayload, messageId: String?) {
+        // Dicatat dulu: tetap muncul di halaman Notifikasi walau izin notifikasi sistem ditolak.
+        val friendFid = payload.route?.takeIf { it.startsWith(PushPayloadParser.FRIEND_ROUTE) }?.removePrefix(PushPayloadParser.FRIEND_ROUTE)
+        val inboxKey = if (payload.type == PushType.TogetherChat || friendFid != null) payload.route ?: payload.type.wire else messageId ?: System.nanoTime().toString()
+        id.my.aurely.app.notify.NotificationInbox.add(context, inboxKey, payload.title, payload.body, payload.route, payload.uid)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
             return
         }
         ensureChannels(context)
-        val open =
-            Intent(context, MainActivity::class.java).apply {
-                // Rute sudah divalidasi PushPayloadParser; MainActivity.linkFrom menerjemahkannya (singleTask -> onNewIntent).
-                payload.route?.let {
-                    action = Intent.ACTION_VIEW
-                    data = Uri.parse(it)
-                }
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            }
         // Chat: satu notifikasi per room (kunci = rute), pesan baru menggantikan yang lama supaya bilah notifikasi tidak penuh.
-        val key = if (payload.type == PushType.TogetherChat) payload.route ?: payload.type.wire else messageId ?: System.nanoTime().toString()
-        val id = key.hashCode()
-        val pending = PendingIntent.getActivity(context, id, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val id = inboxKey.hashCode()
+        // Notifikasi teman langsung membuka halaman Teman/chat-nya.
+        val tap =
+            if (friendFid != null) {
+                Intent(context, id.my.aurely.app.MainActivity::class.java)
+                    .setAction("id.my.aurely.app.OPEN_FRIEND")
+                    .putExtra(EXTRA_FRIEND, friendFid)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            } else {
+                id.my.aurely.app.notify.NotificationInbox.detailIntent(context, inboxKey)
+            }
+        val pending = PendingIntent.getActivity(context, id, tap, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val join =
+            payload.room?.let { code ->
+                val intent =
+                    Intent(context, id.my.aurely.app.MainActivity::class.java)
+                        .setAction("id.my.aurely.app.JOIN_ROOM")
+                        .putExtra(EXTRA_JOIN_ROOM, code)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                PendingIntent.getActivity(context, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            }
         val n =
             NotificationCompat.Builder(context, channelOf(payload.type))
                 .setSmallIcon(R.drawable.ic_stat_aurely)
@@ -87,10 +105,12 @@ object PushNotifier {
                 .setCategory(
                     when (payload.type) {
                         PushType.TogetherInvite -> NotificationCompat.CATEGORY_SOCIAL
-                        PushType.TogetherChat -> NotificationCompat.CATEGORY_MESSAGE
+                        PushType.TogetherChat, PushType.FriendMessage -> NotificationCompat.CATEGORY_MESSAGE
+                        PushType.FriendRequest, PushType.FriendAccept -> NotificationCompat.CATEGORY_SOCIAL
                         else -> NotificationCompat.CATEGORY_RECOMMENDATION
                     },
                 )
+                .apply { if (join != null) addAction(0, context.getString(R.string.friends_join), join) }
                 .build()
         context.getSystemService(NotificationManager::class.java)?.notify(payload.type.wire, id, n)
     }

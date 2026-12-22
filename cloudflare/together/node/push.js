@@ -3,7 +3,7 @@
 // Token perangkat akun dibaca dari Firestore users/{uid}/pushDevices; server tidak menyimpan token.
 import { createSign, timingSafeEqual } from 'node:crypto';
 
-const TYPES = new Set(['announcement', 'together_invite', 'together_chat', 'share_updated', 'artist_release']);
+const TYPES = new Set(['announcement', 'together_invite', 'together_chat', 'share_updated', 'artist_release', 'friend_request', 'friend_accept', 'friend_message']);
 const ROUTE_RE = /^(aurely:\/\/|https:\/\/aurely\.my\.id\/(p|t)\/)/i;
 const UID_RE = /^[A-Za-z0-9_-]{1,128}$/;
 const MAX_UIDS = 100;
@@ -50,6 +50,7 @@ export function createPusher(account, { fetchImpl = fetch, now = () => Date.now(
   async function deliver(at, target, data) {
     const invite = data.type === 'together_invite';
     const chat = data.type === 'together_chat';
+    const friend = data.type.startsWith('friend_');
     const res = await call(at, `https://fcm.googleapis.com/v1/projects/${project}/messages:send`, {
       method: 'POST',
       body: JSON.stringify({
@@ -57,8 +58,8 @@ export function createPusher(account, { fetchImpl = fetch, now = () => Date.now(
           ...target,
           data,
           android: {
-            priority: invite || chat ? 'HIGH' : 'NORMAL',
-            ttl: invite ? '120s' : chat ? '300s' : '86400s',
+            priority: invite || chat || friend ? 'HIGH' : 'NORMAL',
+            ttl: invite ? (data.room ? '600s' : '120s') : chat ? '300s' : '86400s',
             ...(chat ? { collapse_key: 'together_chat' } : {}),
           },
         },
@@ -72,7 +73,7 @@ export function createPusher(account, { fetchImpl = fetch, now = () => Date.now(
   }
 
   /** Mengembalikan { status, body } untuk jawaban HTTP. */
-  return async function send(p) {
+  async function send(p) {
     const type = String(p?.type ?? '');
     const title = String(p?.title ?? '').trim().slice(0, 80);
     const body = String(p?.body ?? '').trim().slice(0, 240);
@@ -80,7 +81,9 @@ export function createPusher(account, { fetchImpl = fetch, now = () => Date.now(
     const bad = (error) => ({ status: 400, body: { error } });
     if (!TYPES.has(type) || !title) return bad('invalid_message');
     if (route && !ROUTE_RE.test(route)) return bad('invalid_route');
-    const data = { type, title, body, ...(route ? { route } : {}) };
+    const room = String(p?.room ?? '').trim();
+    if (room && !/^[A-Za-z0-9-]{4,16}$/.test(room)) return bad('invalid_room');
+    const data = { type, title, body, ...(route ? { route } : {}), ...(room ? { room } : {}) };
     const { topic, uids } = p.to ?? {};
     const useTopic = typeof topic === 'string';
     if (useTopic && !/^[a-zA-Z0-9-_.~%]{1,900}$/.test(topic)) return bad('invalid_topic');
@@ -115,5 +118,8 @@ export function createPusher(account, { fetchImpl = fetch, now = () => Date.now(
       }
     }
     return { status: 200, body: count };
-  };
+  }
+  /** Panggilan Google API berotorisasi (dipakai friends.js). */
+  send.api = async (url, init) => call(await accessToken(), url, init);
+  return send;
 }

@@ -187,17 +187,20 @@ fun DownloadsScreen(
                     nowPlaying = nowPlaying,
                 )
             }
-            item(key = "local-gap") { androidx.compose.foundation.layout.Spacer(Modifier.height(24.dp)) }
-            localFolderItems(
-                state = localState,
-                ui = localUi,
-                model = local,
-                deniedAfterAsk = deniedAfterAsk,
-                gutter = gutter,
-                playTracks = actions.playTracks,
-                onRowMenu = menu::showLocal,
-                nowPlaying = nowPlaying,
-            )
+            // Folder Lokal menunggu data unduhan: kalau digambar duluan, ia terdorong turun saat bagian di atasnya muncul.
+            if (s != null) {
+                item(key = "local-gap") { androidx.compose.foundation.layout.Spacer(Modifier.height(24.dp)) }
+                localFolderItems(
+                    state = localState,
+                    ui = localUi,
+                    model = local,
+                    deniedAfterAsk = deniedAfterAsk,
+                    gutter = gutter,
+                    playTracks = actions.playTracks,
+                    onRowMenu = menu::showLocal,
+                    nowPlaying = nowPlaying,
+                )
+            }
         }
         MvTopNotice(posted, onDismiss = model::dismissNotice) { p ->
             NoticeBar(

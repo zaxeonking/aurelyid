@@ -103,6 +103,248 @@ service cloud.firestore {
         && !existsAfter(ownerIndex());
     }
 
+    // ===== Pertemanan + chat pribadi =====
+    // Identitas = id tampilan chat publik (12 hex pertama SHA-256 "pchat:<uid>", sama dengan cloudflare/together/src/public-chat.js).
+    // Dihitung di sini dari sesi masuk, jadi tidak bisa dipalsukan dan uid asli tidak pernah disimpan atau terlihat pengguna lain.
+    function myFid() {
+      return hashing.sha256('pchat:' + request.auth.uid).toHexString().lower()[0:12];
+    }
+
+    // Username unik. Dibaca satu per satu (cari persis), tidak bisa didaftar; tidak bisa ditimpa orang lain.
+    match /usernames/{name} {
+      allow get: if request.auth != null;
+      allow create: if request.auth != null && name.matches('^[a-z0-9._]{3,20}$')
+        && request.resource.data.keys().hasOnly(['fid'])
+        && request.resource.data.fid == myFid();
+      allow delete: if request.auth != null && resource.data.fid == myFid();
+    }
+
+    // Pengaturan profil milik sendiri (username + publik/privat).
+    match /handles/{fid} {
+      allow read, delete: if request.auth != null && fid == myFid();
+      allow create, update: if request.auth != null && fid == myFid()
+        && request.resource.data.keys().hasOnly(['username', 'public'])
+        && request.resource.data.public is bool
+        && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.username)).data.fid == fid;
+    }
+
+    // Daftar akun PUBLIK saja. Akun privat tidak punya dokumen di sini.
+    match /directory/{fid} {
+      allow read: if request.auth != null;
+      allow delete: if request.auth != null && fid == myFid();
+      allow create, update: if request.auth != null && fid == myFid()
+        && request.resource.data.keys().hasOnly(['username', 'name', 'photo'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80
+        && request.resource.data.photo is string && request.resource.data.photo.size() <= 500
+        && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.username)).data.fid == fid;
+    }
+
+    // Tujuan push: hanya pemilik yang menulis, tidak seorang pun membaca (server membaca lewat service account).
+    match /pushTargets/{fid} {
+      allow delete: if request.auth != null && fid == myFid();
+      allow create, update: if request.auth != null && fid == myFid()
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid;
+    }
+
+    // Daftar blokir: hanya pemiliknya yang membaca/menulis.
+    match /blocks/{owner}/list/{target} {
+      allow read, delete: if request.auth != null && owner == myFid();
+      allow create, update: if request.auth != null && owner == myFid()
+        && target.matches('^[0-9a-f]{12}$') && target != owner
+        && request.resource.data.keys().hasOnly(['name'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80;
+    }
+
+    match /friends/{pair} {
+      function isMember(m) {
+        return request.auth != null && myFid() in m;
+      }
+      function blockedBetween(m) {
+        return exists(/databases/$(database)/documents/blocks/$(m[0])/list/$(m[1]))
+          || exists(/databases/$(database)/documents/blocks/$(m[1])/list/$(m[0]));
+      }
+      function shortText(map, key, max) {
+        return map.get(key, '') is string && map.get(key, '').size() <= max;
+      }
+      function labelsValid(d) {
+        return d.names is map && d.names.keys().hasOnly(d.members)
+          && d.photos is map && d.photos.keys().hasOnly(d.members)
+          && shortText(d.names, d.members[0], 80) && shortText(d.names, d.members[1], 80)
+          && shortText(d.photos, d.members[0], 500) && shortText(d.photos, d.members[1], 500);
+      }
+
+      allow read: if isMember(resource.data.members);
+
+      // Permintaan baru.
+      allow create: if isMember(request.resource.data.members)
+        && request.resource.data.keys().hasOnly(['members', 'from', 'status', 'names', 'photos', 'createdAt', 'updatedAt'])
+        && request.resource.data.members.size() == 2
+        && request.resource.data.members[0] < request.resource.data.members[1]
+        && pair == request.resource.data.members[0] + '_' + request.resource.data.members[1]
+        && request.resource.data.from == myFid()
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time
+        && labelsValid(request.resource.data)
+        && !blockedBetween(request.resource.data.members);
+
+      // Terima: hanya pihak yang DIMINTA; nama/foto yang boleh diubah hanya miliknya sendiri.
+      allow update: if isMember(resource.data.members)
+        && resource.data.status == 'pending' && resource.data.from != myFid()
+        && request.resource.data.status == 'accepted'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'names', 'photos', 'updatedAt'])
+        && request.resource.data.names.diff(resource.data.names).affectedKeys().hasOnly([myFid()])
+        && request.resource.data.photos.diff(resource.data.photos).affectedKeys().hasOnly([myFid()])
+        && labelsValid(request.resource.data)
+        && !blockedBetween(resource.data.members);
+
+      // Cuplikan pesan terakhir.
+      allow update: if isMember(resource.data.members)
+        && resource.data.status == 'accepted'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastText', 'lastFrom', 'lastAt', 'lastKind', 'lastRef'])
+        && request.resource.data.get('lastKind', '') in ['', 'song', 'invite', 'collab']
+        && request.resource.data.get('lastRef', '') is string && request.resource.data.get('lastRef', '').size() <= 20
+        && request.resource.data.lastFrom == myFid()
+        && request.resource.data.lastText is string && request.resource.data.lastText.size() <= 120
+        && request.resource.data.lastAt == request.time
+        && !blockedBetween(resource.data.members);
+
+      // Centang: tiap anggota hanya boleh mengisi waktu sampai/baca miliknya sendiri.
+      function onlyMine(field) {
+        return request.resource.data.get(field, {}).diff(resource.data.get(field, {})).affectedKeys().hasOnly([myFid()]);
+      }
+      function stamped(field) {
+        return !request.resource.data.diff(resource.data).affectedKeys().hasAny([field])
+          || (onlyMine(field) && request.resource.data[field][myFid()] == request.time);
+      }
+      allow update: if isMember(resource.data.members)
+        && resource.data.status == 'accepted'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['delivered', 'read'])
+        && stamped('delivered') && stamped('read');
+
+      // Lagi dengerin apa: hanya entri sendiri, boleh dihapus.
+      allow update: if isMember(resource.data.members)
+        && resource.data.status == 'accepted'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['playing'])
+        && onlyMine('playing')
+        && (!(myFid() in request.resource.data.playing)
+          || (request.resource.data.playing[myFid()].keys().hasOnly(['text', 'at'])
+            && request.resource.data.playing[myFid()].text is string
+            && request.resource.data.playing[myFid()].text.size() <= 200
+            && request.resource.data.playing[myFid()].at == request.time));
+
+      // Streak chat.
+      allow update: if isMember(resource.data.members)
+        && resource.data.status == 'accepted'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['act', 'streak', 'streakDay'])
+        && request.resource.data.act.diff(resource.data.get('act', {})).affectedKeys().hasOnly([myFid()])
+        && request.resource.data.act[myFid()] == int((request.time.toMillis() + 25200000) / 86400000)
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['streak', 'streakDay'])
+          || (request.resource.data.streakDay == request.resource.data.act[myFid()]
+            && resource.data.get('streakDay', 0) != request.resource.data.streakDay
+            && request.resource.data.act.keys().hasAll(resource.data.members)
+            && request.resource.data.act.values().hasOnly([request.resource.data.streakDay])
+            && request.resource.data.streak == (resource.data.get('streakDay', 0) == request.resource.data.streakDay - 1
+              ? resource.data.get('streak', 0) + 1 : 1)));
+
+      // Tolak, batalkan, atau hapus teman.
+      allow delete: if isMember(resource.data.members);
+
+      match /messages/{message} {
+        function link() {
+          return get(/databases/$(database)/documents/friends/$(pair)).data;
+        }
+        allow read: if isMember(link().members) && link().status == 'accepted';
+        allow create: if isMember(link().members) && link().status == 'accepted'
+          && request.resource.data.keys().hasOnly(['from', 'text', 'at', 'kind', 'ref'])
+          && request.resource.data.get('kind', '') in ['', 'song', 'invite', 'collab']
+          && request.resource.data.get('ref', '') is string && request.resource.data.get('ref', '').size() <= 1500
+          && request.resource.data.from == myFid()
+          && request.resource.data.text is string
+          && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 500
+          && request.resource.data.at == request.time
+          && !blockedBetween(link().members);
+      }
+    }
+
+    // ===== Playlist kolaborasi =====
+    match /collabs/{id} {
+      function me() { return myFid(); }
+      function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+      function friendOfOwner() {
+        return get(/databases/$(database)/documents/friends/$(me() < resource.data.owner
+          ? me() + '_' + resource.data.owner : resource.data.owner + '_' + me())).data.status == 'accepted';
+      }
+      function today() { return int((request.time.toMillis() + 25200000) / 86400000); }
+
+      // Id acak 20 karakter = kunci undangan: boleh dibaca satuan, daftar hanya untuk anggota.
+      allow get: if request.auth != null;
+      allow list: if request.auth != null && myFid() in resource.data.members;
+
+      allow create: if request.auth != null
+        && request.resource.data.owner == myFid()
+        && request.resource.data.members == [myFid()]
+        && request.resource.data.keys().hasOnly(['owner', 'name', 'members', 'names', 'photos', 'keys', 'act', 'streak', 'streakDay'])
+        && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 60
+        && request.resource.data.streak == 0;
+
+      // Gabung: harus sudah berteman dengan pemilik.
+      allow update: if request.auth != null && !(myFid() in resource.data.members)
+        && resource.data.members.size() < 10
+        && changed().hasOnly(['members', 'names', 'photos'])
+        && request.resource.data.members == resource.data.members.concat([myFid()])
+        && request.resource.data.names.diff(resource.data.names).affectedKeys().hasOnly([myFid()])
+        && request.resource.data.photos.diff(resource.data.photos).affectedKeys().hasOnly([myFid()])
+        && friendOfOwner();
+
+      // Keluar.
+      allow update: if request.auth != null && myFid() in resource.data.members && myFid() != resource.data.owner
+        && changed().hasOnly(['members', 'names', 'photos', 'act'])
+        && request.resource.data.members == resource.data.members.removeAll([myFid()])
+        && request.resource.data.names.diff(resource.data.names).affectedKeys().hasOnly([myFid()])
+        && request.resource.data.photos.diff(resource.data.photos).affectedKeys().hasOnly([myFid()]);
+
+      // Daftar kunci lagu.
+      allow update: if request.auth != null && myFid() in resource.data.members
+        && changed().hasOnly(['keys']) && request.resource.data.keys.size() <= 200;
+
+      // Streak playlist: naik hanya bila SEMUA anggota sudah memutar hari ini.
+      allow update: if request.auth != null && myFid() in resource.data.members
+        && changed().hasOnly(['act', 'streak', 'streakDay'])
+        && request.resource.data.act.diff(resource.data.act).affectedKeys().hasOnly([myFid()])
+        && request.resource.data.act[myFid()] == today()
+        && (!changed().hasAny(['streak', 'streakDay'])
+          || (resource.data.members.size() >= 2
+            && request.resource.data.streakDay == today() && resource.data.streakDay != today()
+            && request.resource.data.act.keys().hasAll(resource.data.members)
+            && request.resource.data.act.values().hasOnly([today()])
+            && request.resource.data.streak == (resource.data.streakDay == today() - 1 ? resource.data.streak + 1 : 1)));
+
+      allow delete: if request.auth != null && resource.data.owner == myFid();
+
+      match /tracks/{key} {
+        function parent() { return get(/databases/$(database)/documents/collabs/$(id)).data; }
+        allow read: if request.auth != null && myFid() in parent().members;
+        allow create: if request.auth != null && myFid() in parent().members
+          && request.resource.data.keys().hasOnly(['by', 'data', 'at'])
+          && request.resource.data.by == myFid()
+          && request.resource.data.data is string && request.resource.data.data.size() <= 1500
+          && request.resource.data.at == request.time;
+        allow delete: if request.auth != null && (resource.data.by == myFid() || parent().owner == myFid());
+      }
+
+      match /plays/{play} {
+        function parent() { return get(/databases/$(database)/documents/collabs/$(id)).data; }
+        allow read: if request.auth != null && myFid() in parent().members;
+        allow create: if request.auth != null && myFid() in parent().members
+          && request.resource.data.keys().hasOnly(['by', 'title', 'at'])
+          && request.resource.data.by == myFid()
+          && request.resource.data.title is string && request.resource.data.title.size() <= 200
+          && request.resource.data.at == request.time;
+        allow delete: if request.auth != null && parent().owner == myFid();
+      }
+    }
+
     // Deny everything else by default.
     match /{document=**} {
       allow read, write: if false;

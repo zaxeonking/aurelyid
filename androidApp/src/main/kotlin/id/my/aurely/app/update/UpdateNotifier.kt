@@ -41,14 +41,14 @@ internal class UpdateNotifier(
             PendingIntent.getActivity(
                 app,
                 REQUEST_CODE,
-                Intent(app, MainActivity::class.java)
-                    .setAction(Intent.ACTION_VIEW)
-                    .setData(Uri.parse(DEEP_LINK))
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                id.my.aurely.app.notify.NotificationInbox.detailIntent(app, "update:${release.version}"),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
         val summary = app.getString(R.string.update_notif_text, release.version, installed)
         val highlight = releaseHighlight(release.notes)
+        id.my.aurely.app.notify.NotificationInbox.add(
+            app, "update:${release.version}", app.getString(R.string.update_notif_title), summary, DEEP_LINK,
+        )
         val builder =
             Notification
                 .Builder(app, CHANNEL_ID)

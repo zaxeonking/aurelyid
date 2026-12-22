@@ -54,6 +54,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -120,7 +121,7 @@ import id.my.aurely.shared.navigation.SettingsSection
  * sleep timer dan lonceng; di bawahnya kolom cari kapsul (pintu ke tab Jelajah) dan tombol filter bulat.
  *
  * Dengan sengaja BELUM: sleep timer ([onSleepTimer] null = tombol disembunyikan, D21-17; lembarnya milik Fase 23),
- * isi lonceng (pembaruan aplikasi/"Fitur baru" = Fase 24, jadi hanya "Tidak ada notifikasi baru" dan tanpa titik),
+ * titik belum dibaca di lonceng (isinya di [NotificationsScreen]),
  * serta `focus`/mode `track|artist` pada `/search` (D21-16: [AppRoute.Search] belum membawanya; 21.5).
  */
 /** Kepala Beranda dipecah dua supaya kolom cari bisa jadi `stickyHeader` sendiri: [Top] = avatar/sapaan/ikon, [Search] = kolom cari. */
@@ -148,7 +149,6 @@ fun HomeHeader(
     // foto laci memudar di atas avatar yang sama (tempat + ukuran persis sama), jadi tidak ada kedip kosong atau gambar dobel.
     var drawerPhotoShown by remember { mutableStateOf(false) }
     var avatarRect by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
-    var bell by remember { mutableStateOf(false) }
     // Menempel: tanpa latar (kolom cari melayang di atas isi) dan jarak atas/bawah merapat, semuanya beranimasi.
     val stuckTop by animateDpAsState(if (stuck) 12.dp else 16.dp, if (MvTheme.motion.reduce) snap() else spring(dampingRatio = 0.92f, stiffness = 420f), label = "searchTop")
     val stuckBottom by animateDpAsState(if (stuck) 8.dp else 0.dp, if (MvTheme.motion.reduce) snap() else spring(dampingRatio = 0.92f, stiffness = 420f), label = "searchBottom")
@@ -229,80 +229,16 @@ fun HomeHeader(
                     icon = HomeIcons.Bell,
                     contentDescription = stringResource(R.string.home_notifications),
                     onClick = {
-                        bell = !bell
+                        id.my.aurely.app.notify.NotificationInbox.request.value = ""
                     },
                     tint = c.ink,
                 )
-                HomePopover(open = bell, onClose = { bell = false }, label = stringResource(R.string.home_notifications)) {
-                    Column(
-                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Bloub(BloubMood.Idle, size = 44.dp, eye = c.card, playful = true)
-                        BasicText(
-                            stringResource(R.string.home_notifications_empty),
-                            style = MvTheme.type.body.copy(color = c.inkMuted, textAlign = androidx.compose.ui.text.style.TextAlign.Center),
-                        )
-                    }
-                }
             }
 
         }
     }
     if (drawer) {
         HomeMenuDrawer(features = features, current = currentRoute, anchor = avatarRect, onNavigate = onNavigate, onTutorial = onTutorial, onPhotoShown = { drawerPhotoShown = it }, onClose = { drawer = false; drawerPhotoShown = false })
-    }
-}
-
-/**
- * Kartu kecil di bawah tombol (legacy `Popover`): lebar 288 dp, membesar dari pojok kanan-atas (200 ms, pegas),
- * ketuk di luar menutup. Ketukan di luar DITELAN popup, jadi mengetuk tombol pemicu hanya menutup (tidak membuka lagi).
- */
-@Composable
-private fun HomePopover(
-    open: Boolean,
-    onClose: () -> Unit,
-    label: String,
-    content: @Composable () -> Unit,
-) {
-    if (!open) return
-    val c = MvTheme.colors
-    val shape = MvTheme.shapes.card
-    val motion = MvTheme.motion
-    val progress = remember { Animatable(0f) }
-    val fade = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        id.my.aurely.app.designsystem.awaitFirstDraw()
-        launch { fade.animateTo(1f, tween(motion.ms(120))) }
-        progress.animateTo(1f, if (motion.reduce) tween(0) else id.my.aurely.app.designsystem.MochyMotion.snappy())
-    }
-    Popup(
-        alignment = Alignment.TopEnd,
-        offset = IntOffset(0, 8),
-        onDismissRequest = onClose,
-        properties = PopupProperties(focusable = true),
-    ) {
-        Box(
-            Modifier.graphicsLayer {
-                val s = 0.85f + 0.15f * progress.value
-                scaleX = s
-                scaleY = s
-                transformOrigin = TransformOrigin(1f, 0f)
-                alpha = fade.value.coerceIn(0.01f, 1f)
-            },
-        ) {
-            Column(
-                Modifier
-                    .width(288.dp)
-                    .shadow(24.dp, shape, ambientColor = Color.Black.copy(alpha = 0.5f), spotColor = Color.Black.copy(alpha = 0.5f))
-                    .clip(shape)
-                    .mvSurface(MvSurfaceRole.Raised, shape, floating = true, overlay = true)
-                    .border(1.dp, c.line, shape)
-                    .padding(8.dp)
-                    .semantics { contentDescription = label },
-            ) { content() }
-        }
     }
 }
 
@@ -583,6 +519,16 @@ private fun HomeMenuDrawer(
                         close()
                     },
                 )
+                val friendsLabel = stringResource(R.string.friends_title)
+                val friendLinks by id.my.aurely.app.friends.Friends.links.collectAsState()
+                val unreadChat = friendLinks.any { it.unread }
+                entries.add(
+                    minOf(3, entries.size),
+                    DrawerEntry(id.my.aurely.app.ui.player.PlayerIcons.Users, friendsLabel, false, false, null, dot = unreadChat, onClick = {
+                        id.my.aurely.app.friends.Friends.screen.value = ""
+                        close()
+                    }),
+                )
                 val scrub = remember { DrawerScrub() }
                 val listScroll = rememberScrollState()
                 val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
@@ -657,7 +603,8 @@ private fun HomeMenuDrawer(
                             // Akun DI ATAS (menimpa avatar Beranda): foto + nama + email + panah.
                             if (features.settings) {
                                 DrawerProfileRow(profile = id.my.aurely.app.ui.image.rememberDisplayProfile(), expand = expandNow, avatarSize = avatarSizeDp, startPad = avatarPadDp) {
-                                    onNavigate(AppRoute.Settings(SettingsSection.Profile)); close()
+                                    id.my.aurely.app.ui.settings.openMyProfileRequest = true
+                                    onNavigate(AppRoute.Settings()); close()
                                 }
                             } else {
                                 Box(Modifier.height(PROFILE_ROW_DP.dp))
@@ -689,6 +636,7 @@ private fun HomeMenuDrawer(
                                             expand = expandNow,
                                             onPlaced = { scrub.coords[i] = it },
                                             onClick = e.onClick,
+                                            dot = e.dot,
                                         )
                                     }
                                 }
@@ -778,6 +726,7 @@ private fun DrawerProfileRow(
     avatarSize: androidx.compose.ui.unit.Dp,
     startPad: androidx.compose.ui.unit.Dp,
     onClick: () -> Unit,
+    dot: Boolean = false,
 ) {
     val c = MvTheme.colors
     val source = remember { MutableInteractionSource() }
@@ -880,7 +829,7 @@ private fun Modifier.drawerSwipeToClose(
         onDragStopped = { velocity -> onStopped(velocity) },
     )
 
-private class DrawerEntry(val icon: ImageVector, val label: String, val active: Boolean, val muted: Boolean, val section: Int?, val onClick: () -> Unit)
+private class DrawerEntry(val icon: ImageVector, val label: String, val active: Boolean, val muted: Boolean, val section: Int?, val onClick: () -> Unit, val dot: Boolean = false)
 
 /** Status geser-tahan laci: butir yang sedang disorot (-1 = tidak ada) dan koordinat tiap butir (untuk pencarian butir di bawah jari). */
 private class DrawerScrub {
@@ -1029,7 +978,11 @@ private fun DrawerRow(
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        MvIcon(icon, null, tint = iconTint, size = 24.dp)
+        // Titik putih menempel di ikon supaya tetap terlihat saat laci diciutkan.
+        Box {
+            MvIcon(icon, null, tint = iconTint, size = 24.dp)
+            if (dot) Box(Modifier.align(Alignment.TopEnd).size(8.dp).background(textTint, androidx.compose.foundation.shape.CircleShape))
+        }
         BasicText(
             label,
             style = MvTheme.type.bodyMedium.copy(fontSize = 16.sp, color = textTint),

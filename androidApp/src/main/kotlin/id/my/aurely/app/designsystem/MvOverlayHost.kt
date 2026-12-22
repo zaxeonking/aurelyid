@@ -192,11 +192,14 @@ private val SheetMaxWidth = 448.dp
 fun MvOverlayHost(
     modifier: Modifier = Modifier,
     controller: MvOverlayController = remember { MvOverlayController() },
+    /** false untuk host di dalam Dialog: tidak ikut menggerakkan halaman di belakang (counter global). */
+    recedeBackground: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     // Card stack (nomor 3): halaman di belakang mengecil + sudutnya membulat MENGIKUTI sheet teratas dan jari
     // (bukan sekadar nyala/mati). Dibaca `mvRecede()` di fase gambar, jadi tanpa recomposition per frame.
     LaunchedEffect(controller) {
+        if (!recedeBackground) return@LaunchedEffect
         snapshotFlow { controller.entries.maxOfOrNull { it.presence } ?: 0f }
             .collect { MvChromeCounters.sheetProgress = it }
     }

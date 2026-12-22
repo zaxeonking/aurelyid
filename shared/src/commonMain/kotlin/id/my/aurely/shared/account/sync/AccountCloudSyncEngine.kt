@@ -11,6 +11,10 @@ import id.my.aurely.shared.domain.playlist.trackIdentity
 import id.my.aurely.shared.domain.repository.UserPlaylistRepository
 import id.my.aurely.shared.domain.track.Track
 import id.my.aurely.shared.domain.track.TrackId
+import id.my.aurely.shared.library.ALBUM_PLAYLISTS_KEY
+import id.my.aurely.shared.library.PODCAST_PLAYLISTS_KEY
+import id.my.aurely.shared.library.parseAlbumIds
+import id.my.aurely.shared.library.parsePodcastIds
 import id.my.aurely.shared.search.FollowedArtist
 import id.my.aurely.shared.search.FollowedArtistStore
 import id.my.aurely.shared.search.artistNameKey
@@ -43,6 +47,8 @@ class AccountCloudSyncEngine(
     private val nowMs: () -> Long,
     /** Sync log pemutaran (Listening Recap); null = tidak ikut sync. */
     private val playLogSync: PlayLogCloudSync? = null,
+    /** Dipanggil bila sync mengubah tanda podcast/album di perangkat ini. */
+    private val onMarksChanged: suspend () -> Unit = {},
 ) {
     /** Satu siklus pada satu waktu (worker latar dan alur login tidak boleh berjalan bersamaan). */
     private val lock = Mutex()
@@ -308,8 +314,29 @@ class AccountCloudSyncEngine(
             }
             if (winner != null) winners[key] = winner
         }
+        // Tanda podcast/album digabung per id, bukan "satu nilai menang" seperti pengaturan.
+        val markBases = linkedMapOf<String, String>()
+        var marksChanged = false
+        for ((key, parse) in MARK_SETTINGS) {
+            val localRaw = settingsStore.get(key)
+            val cloudRaw = cloud[key]
+            if (localRaw == null && cloudRaw == null) continue
+            val baseKey = "$MARKS_BASE_PREFIX$uid:$key"
+            val localIds = localRaw?.let(parse)
+            val merged = mergeMarks(localIds, cloudRaw?.let(parse), parse(settingsStore.get(baseKey)))
+            val encoded = JsonArray(merged.map { JsonPrimitive(it) }).toString()
+            if (merged != localIds.orEmpty()) {
+                when (val result = settingsStore.set(key, encoded)) {
+                    is Outcome.Err -> return result
+                    is Outcome.Ok -> marksChanged = true
+                }
+            }
+            winners[key] = encoded
+            markBases[baseKey] = encoded
+        }
+        if (marksChanged) onMarksChanged()
         for ((key, value) in winners) {
-            if (local[key] != value) when (val result = settingsStore.set(key, value)) {
+            if (key !in MARK_SETTINGS && local[key] != value) when (val result = settingsStore.set(key, value)) {
                 is Outcome.Err -> return result
                 is Outcome.Ok -> Unit
             }
@@ -323,6 +350,13 @@ class AccountCloudSyncEngine(
         when (val result = api.upsertSettings(rows)) {
             is Outcome.Err -> return result
             is Outcome.Ok -> Unit
+        }
+        // Dasar gabungan baru disimpan hanya sesudah unggah berhasil.
+        for ((key, value) in markBases) {
+            when (val result = settingsStore.set(key, value)) {
+                is Outcome.Err -> return result
+                is Outcome.Ok -> Unit
+            }
         }
         val snapshot = buildJsonObject {
             winners.forEach { (key, value) -> put(key, buildJsonObject { put("local", value); put("cloud", value) }) }
@@ -378,6 +412,12 @@ class AccountCloudSyncEngine(
     private companion object {
         const val SETTINGS_SNAPSHOT_KEY = "mv:account-sync:settings-snapshot:v1"
         const val SNAPSHOT_KEY_PREFIX = "mv:account-sync:snapshot:v1:"
+        /** Awalan `mv2:` di luar daftar cadangan: dasar gabungan tidak boleh pindah lewat Backup. */
+        const val MARKS_BASE_PREFIX = "mv2:account-marks-base:v1:"
+        val MARK_SETTINGS: Map<String, (String?) -> Set<String>> = mapOf(
+            PODCAST_PLAYLISTS_KEY to ::parsePodcastIds,
+            ALBUM_PLAYLISTS_KEY to ::parseAlbumIds,
+        )
         val ALLOWED_SETTINGS = listOf(
             "aurely:theme:v2", "aurely:theme:v1", "aurely:theme:saved:v1",
             "aurely:reduce-motion:v1", "aurely:appearance:v1",
