@@ -24,3 +24,9 @@ Tujuannya supaya kesalahan yang sama tidak terulang. Tambahkan entri baru tiap b
 | File | Masalah | Sebab | Perbaikan (V3.28) |
 | --- | --- | --- | --- |
 | `res/values*/strings.xml` | String `friends_you` ganda (build akan gagal di penggabungan resource) | Menambah string tanpa mencari nama yang sudah ada | Ganti jadi `friends_you_prefix`. Selalu `grep` nama string sebelum menambah |
+
+### 22 Des 2026, build V3 merah (`compileReleaseKotlin`), ChatNotification
+
+| File | Pesan error | Sebab | Perbaikan (V3.38) |
+| --- | --- | --- | --- |
+| `push/ChatNotification.kt` | `Unresolved reference 'AppearancePrefs'` | File baru memakai objek dari paket lain tanpa `import` | Tambah `import id.my.aurely.app.appearance.AppearancePrefs`. File baru: cek semua `import`-nya |

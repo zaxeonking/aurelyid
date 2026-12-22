@@ -44,7 +44,7 @@ object LegalDocs {
                                         "No sign-up or login. We do not ask for your name, email, or phone number to use the app.",
                                         "Your playlists, play history, settings, and downloaded songs are stored on your device. Copies go to a server only as described in section 4, when you use an account or a sharing feature.",
                                         "There are no ads, analytics SDKs, or automatic error reporting in the app.",
-                                        "To search for and play songs, the app talks directly to third-party services (for example YouTube and Spotify). Those services can see your IP address and the requests you send. Details are in section 4.",
+                                        "To search for and play songs, the app talks directly to third-party services. Those services can see your IP address and the requests you send. Details are in section 4.",
                                     ),
                                 ),
                             ),
@@ -89,12 +89,11 @@ object LegalDocs {
                                 ),
                                 LegalBlock.Bullets(
                                     listOf(
-                                        "Spotify (open.spotify.com, api.spotify.com, api-partner.spotify.com): the playlist or song links you paste and your search keywords, to fetch the title, artist, duration, and cover. Audio from Spotify is not used.",
-                                        "YouTube Music and YouTube (music.youtube.com, www.youtube.com): the song title and artist for searching, and requests to play or download audio.",
-                                        "Lyrics sources: LRCLIB (lrclib.net), NetEase Cloud Music (music.163.com), and lyrics.ovh. What is sent: the song title, artist, and duration.",
-                                        "iTunes Search (itunes.apple.com) and MusicBrainz (musicbrainz.org): title and artist, to match songs whose titles are in a different script and for song suggestions.",
-                                        "Backup metadata service (api.nexadev.my.id): Spotify links, only if fetching directly from Spotify fails.",
-                                        "Third-party backup audio source (app.kyzznekoo.my.id): Spotify song links. This feature is OFF by default and only becomes active if you turn it on in download settings.",
+                                        "Music, audio, video, podcast, and metadata services: your search keywords, links you paste, and song titles and artists, to search, play, or download and to fetch cover art.",
+                                        "Lyrics services: song title, artist, and duration.",
+                                        "Song matching services: title and artist, to match songs whose titles are in a different script and for song suggestions.",
+                                        "Backup metadata service: links you paste, only if fetching them directly fails.",
+                                        "Third-party backup audio source: song links. This feature is OFF by default and only becomes active if you turn it on in download settings.",
                                         "GitHub (github.com, api.github.com): checking for and downloading app updates. GitHub receives your IP address as with any ordinary web request.",
                                         "Google Fonts (fonts.googleapis.com, fonts.gstatic.com): loading display fonts when you are online. Google receives your IP address. Without internet, the app uses system fonts.",
                                         "Aurely account and sync (Google Firebase: Google Sign-In, Firebase Authentication, and Cloud Firestore): only if you sign in. Your email address, name, profile photo address, playlists, followed artists, some settings, and your play history (the source of Listening Recap) are stored under your account ID, and only your account can read them. Deleting your account removes them.",
@@ -250,7 +249,7 @@ object LegalDocs {
                                     "All songs, lyrics, and covers belong to their respective creators, labels, or rights holders. We do not grant you a license to that content.",
                                 ),
                                 LegalBlock.Paragraph(
-                                    "You are responsible for making sure the way you use the app, including playing, downloading, and saving songs for offline listening, complies with the copyright law that applies where you are and with the terms of service of the sources (for example YouTube and Spotify). These rules can differ between countries and can change.",
+                                    "You are responsible for making sure the way you use the app, including playing, downloading, and saving songs for offline listening, complies with the copyright law that applies where you are and with the terms of service of the sources. These rules can differ between countries and can change.",
                                 ),
                                 LegalBlock.Paragraph(
                                     "Rights holders who believe there has been an infringement can contact us through the contact in section 12, naming the song or content concerned. We will respond reasonably.",
@@ -266,7 +265,7 @@ object LegalDocs {
                                     "Aurely depends on services we do not control. Those services can change, block requests, or stop at any time, and that can cause some or all features (search, playback, downloads, lyrics) to fail without notice. We do not guarantee that any particular song can always be found or played.",
                                 ),
                                 LegalBlock.Paragraph(
-                                    "Aurely is not affiliated with, endorsed by, or sponsored by Spotify, Google, YouTube, Apple, NetEase, or any other service mentioned. All those names and brands belong to their respective owners.",
+                                    "Aurely is an independent app and is not affiliated with Apple, Google, or any music service. All names and brands belong to their respective owners.",
                                 ),
                             ),
                     ),

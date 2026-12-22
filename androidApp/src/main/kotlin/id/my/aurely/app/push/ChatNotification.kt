@@ -18,6 +18,7 @@ import androidx.core.app.RemoteInput
 import androidx.core.graphics.drawable.IconCompat
 import id.my.aurely.app.MainActivity
 import id.my.aurely.app.R
+import id.my.aurely.app.appearance.AppearancePrefs
 import id.my.aurely.app.friends.Friends
 import id.my.aurely.shared.push.PushPayloadParser
 import id.my.aurely.shared.push.PushType

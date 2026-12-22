@@ -1,4 +1,4 @@
-# Catatan rincian & lanjutan (per 22 Des 2026, versi 6.0.15, sampai V3.35)
+# Catatan rincian & lanjutan (per 22 Des 2026, versi 6.0.15, sampai V3.38)
 
 Baca `CATATAN-KESALAHAN.md` sebelum mengubah kode.
 Gaya ngobrol: santai (gua/lu), singkat.
@@ -7,14 +7,14 @@ Gaya ngobrol: santai (gua/lu), singkat.
 
 | Bagian | Berkas | Catatan |
 | --- | --- | --- |
-| App | `Aurely-6_0_15-v3_35.zip` | Semua perubahan sejak v3.12 belum pernah di-compile |
+| App | `Aurely-6_0_15-v3_38.zip` | Semua perubahan sejak v3.12 belum pernah di-compile |
 | Rules | `firestore.rules` (versi V3.33) | Belum di-publish (sejauh catatan ini) |
 | Server | `server-v3_8.zip` | Sudah jalan, tidak berubah |
-| Web | `aurely-web-v3_14.zip` (dari v3_12; cek beda dengan v3_13) | Belum di-deploy (sejauh catatan ini) |
+| Web | `aurely-web-v3_15.zip` (dari v3_12; cek beda dengan v3_13) | Belum di-deploy (sejauh catatan ini) |
 
 Jangan pakai zip v3.23 - v3.27: ada nama string ganda `friends_you`, build pasti gagal. Sudah dibetulkan di v3.28.
 
-## Perubahan V3.22 - V3.35
+## Perubahan V3.22 - V3.38
 
 - **3.22** Menu samping: Listen Together ikon headphone, Friends tetap ikon dua orang (`HomeHeader.kt`, `PlayerIcons.kt`).
 - **3.23** Daftar chat lebih detail: foto besar, nama, lencana gelar, @username/#ID, streak, pesan terakhir, centang, "Kamu:", jam, titik belum dibaca. Tombol kanan bawah jadi ikon teman. Tanpa centang biru dan tanpa tab Global/Clan/Teman.
@@ -31,11 +31,17 @@ Jangan pakai zip v3.23 - v3.27: ada nama string ganda `friends_you`, build pasti
 - **3.34** Versi naik ke 6.0.15 (`VERSION`, `RELEASE_NOTES.md`).
 - **3.35** Unfriend dan Hapus chat minta konfirmasi dulu (Batal / lanjut) di menu teman (`FriendChat.kt`). Belum di-compile.
 
+- **3.36** Web tidak lagi menyebut nama layanan musik/lirik; footer pakai pernyataan independen. (Privasi app menyusul di 3.37.)
+
+- **3.37** Terms dan privasi di app (`LegalDocs.kt`) tidak lagi menyebut nama layanan musik/lirik. Belum di-compile.
+
+- **3.38** Perbaikan build: `import AppearancePrefs` di `ChatNotification.kt`.
+
 ## Langkah berikutnya (urut)
 
-- [ ] 1. Build v3.35 di GitHub Actions. Kalau merah, kirim log; catat sebabnya di `CATATAN-KESALAHAN.md`.
+- [ ] 1. Build v3.38 di GitHub Actions. Kalau merah, kirim log; catat sebabnya di `CATATAN-KESALAHAN.md`.
 - [ ] 2. Publish `firestore.rules` di Firebase Console.
-- [ ] 3. Deploy `aurely-web-v3_14.zip` ke Vercel.
+- [ ] 3. Deploy `aurely-web-v3_15.zip` ke Vercel.
 - [x] 4. Kebijakan privasi web hanya ada versi Indonesia (dicek di v3_12); teksnya sudah diperbarui.
 - [ ] 5. Pasang di 2 HP, 2 akun, lalu tes.
 
