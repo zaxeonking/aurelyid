@@ -10,6 +10,7 @@ import { WebSocketServer } from 'ws';
 import { createHost, installGlobals } from './platform.js';
 import { createPusher, sameSecret } from './push.js';
 import { createShareStore } from './share.js';
+import backupWorker from './backup-worker.js';
 
 register('./loader.js', import.meta.url);
 installGlobals();
@@ -55,6 +56,24 @@ function markHostsAway(file) {
   }
 }
 
+/** Rute cadangan cloud, foto profil, dan akun (Backblaze B2). Logikanya = backup-worker.js (sama dengan Worker Cloudflare). */
+const BACKUP_ROUTE = /^\/v1\/(backup|backup\/info|avatar|account-data|account|passkey\/[a-z/]+)$/;
+
+/** null bila B2 belum diisi: rute di atas lalu tidak aktif dan jatuh ke router dengar bareng (404). */
+function backupEnvFrom(vars, accountFile) {
+  const need = ['B2_ENDPOINT', 'B2_BUCKET', 'B2_KEY_ID', 'B2_APP_KEY'];
+  if (need.some((k) => !vars[k])) return null;
+  const env = { FIREBASE_PROJECT_ID: vars.FIREBASE_PROJECT_ID ?? '' };
+  for (const k of [...need, 'B2_REGION', 'ALLOWED_ORIGINS', 'MAX_BACKUP_BYTES', 'MAX_AVATAR_BYTES', 'PASSKEY_ORIGINS', 'PASSKEY_RP_ID', 'PASSKEY_SECRET']) {
+    if (vars[k]) env[k] = vars[k];
+  }
+  // Hapus akun dan passkey butuh service account Firebase (peran Authentication Admin); berkas yang sama dengan push.
+  try {
+    env.FIREBASE_SERVICE_ACCOUNT = vars.FIREBASE_SERVICE_ACCOUNT || readFileSync(vars.FIREBASE_SERVICE_ACCOUNT_FILE || accountFile, 'utf8');
+  } catch { /* tanpa itu hanya passkey/hapus akun yang nonaktif */ }
+  return env;
+}
+
 export async function start({ port = 8787, host: bind = '127.0.0.1', dataDir = './data', vars = process.env } = {}) {
   mkdirSync(dataDir, { recursive: true });
   const env = {
@@ -74,6 +93,8 @@ export async function start({ port = 8787, host: bind = '127.0.0.1', dataDir = '
   } catch (e) {
     console.warn('push nonaktif:', e.code ?? e.message);
   }
+  const backupEnv = backupEnvFrom(vars, accountFile);
+  if (!backupEnv) console.warn('cadangan cloud nonaktif: B2_* belum diisi');
   const platform = createHost(resolve(dataDir), env);
   env.ROOM = platform.namespace('room', Room, { evict: true });
   env.DIRECTORY = platform.namespace('directory', PublicRoomDirectory);
@@ -113,8 +134,36 @@ export async function start({ port = 8787, host: bind = '127.0.0.1', dataDir = '
     return handleRequest(new Request(url, { method: req.method, headers, body }), env, { hits, invHits });
   }
 
+  /** Badan dibaca penuh (maks. sesuai batas Worker + sedikit sisa), lalu diserahkan ke backup-worker.js. */
+  async function handleBackup(req, res) {
+    const reply = (status, obj) => res.writeHead(status, { 'content-type': 'application/json', connection: 'close' }).end(JSON.stringify(obj));
+    const limit = Math.max(Number(backupEnv.MAX_BACKUP_BYTES || 10485760), Number(backupEnv.MAX_AVATAR_BYTES || 6291456)) + 4096;
+    if (Number(req.headers['content-length'] || 0) > limit) return reply(413, { error: 'too_large' });
+    const chunks = [];
+    let size = 0;
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      for await (const chunk of req) {
+        size += chunk.length;
+        if (size > limit) return reply(413, { error: 'too_large' });
+        chunks.push(chunk);
+      }
+    }
+    const headers = new Headers();
+    for (const [k, v] of Object.entries(req.headers)) {
+      if (typeof v === 'string' && !k.startsWith(':') && !['host', 'connection', 'content-length', 'transfer-encoding'].includes(k)) headers.set(k, v);
+    }
+    // Pengganti pemeriksaan Content-Length di Worker: ukuran sebenarnya sudah dibatasi di atas.
+    if (size) headers.set('content-length', String(size));
+    const url = new URL(req.url.replace(/^\/+/, '/'), publicUrl ?? `http://${req.headers.host ?? 'localhost'}`);
+    const body = size ? Buffer.concat(chunks) : undefined;
+    const out = await backupWorker.fetch(new Request(url, { method: req.method, headers, body }), backupEnv);
+    res.writeHead(out.status, Object.fromEntries(out.headers));
+    res.end(Buffer.from(await out.arrayBuffer()));
+  }
+
   const server = createServer(async (req, res) => {
     try {
+      if (backupEnv && BACKUP_ROUTE.test((req.url ?? '').split('?')[0])) return await handleBackup(req, res);
       let body;
       const sharePath = /^\/v1\/together\/share\/(save|get|update|revoke)$/.exec((req.url ?? '').split('?')[0]);
       if (sharePath) {

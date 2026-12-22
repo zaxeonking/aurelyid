@@ -2,14 +2,14 @@
 
 Status: DITULIS, belum dikompilasi/dijalankan/diuji (sandbox tanpa Gradle dan jaringan). SQL belum dijalankan di Supabase.
 Tahap ini = fondasi (database + logika + klien). BELUM ada: tombol "Bagikan tautan" di menu playlist, layar "Impor dari tautan",
-penanganan tautan `musicverse://p/<kode>` (rute + intent-filter), halaman web `/p/<kode>` di Vercel, dan mode akun.
+penanganan tautan `aurely://p/<kode>` (rute + intent-filter), halaman web `/p/<kode>` di Vercel, dan mode akun.
 
 ## Rancangan
 - SATU tombol bagikan; logikanya dua mode (`ShareService`): login = database login, belum login = database tanpa akun.
-  Akun MusicVerse belum ada, jadi `isLoggedIn = { false }` dan database login `null` (tombol tidak perlu berubah nanti).
+  Akun Aurely belum ada, jadi `isLoggedIn = { false }` dan database login `null` (tombol tidak perlu berubah nanti).
 - Awalan kode = mode: `a` tanpa akun, `u` login. Penerima memilih database dari awalan, tanpa login. Tautan lama tetap
   terbuka walau pembuat login/keluar. Kode 10 karakter (awalan + 9 dari 31 huruf/angka tanpa i, l, o, 0, 1).
-- Tautan: `https://musicverseid.vercel.app/p/<kode>` dan `musicverse://p/<kode>` (`ShareCode.kt`, `parseShareLink`).
+- Tautan: `https://aurely.my.id/p/<kode>` dan `aurely://p/<kode>` (`ShareCode.kt`, `parseShareLink`).
 - Token kelola: dibuat server saat simpan, dikirim SEKALI, di database hanya hash SHA-256. Disimpan di perangkat pembuat
   (`ShareReceiptStore`, kunci `mv2:shareReceipts:v1`, TIDAK ikut Cadangan supaya token tidak bocor lewat berkas cadangan).
   Dipakai untuk memperbarui/mencabut tautan sendiri (`ShareService.update/revoke`). Pulihkan cadangan = tautan lama tak bisa
@@ -34,7 +34,7 @@ URL + kunci publik sudah di `gradle.properties` (`SUPABASE_SHARE_URL`, `SUPABASE
 Baru: `docs/supabase/anon-share-schema.sql`; `shared/.../share/` (`ShareCode`, `SharedPlaylist`, `ShareBackend`,
 `ShareReceiptStore`, `ShareService`); `shared/.../data/remote/SupabaseShareBackend.kt`; tes `ShareCodeTest`,
 `SharedPlaylistTest`, `ShareServiceTest`.
-Diubah: `gradle.properties`, `androidApp/build.gradle.kts` (BuildConfig), `MusicVerseApp.kt` (`shareService`).
+Diubah: `gradle.properties`, `androidApp/build.gradle.kts` (BuildConfig), `AurelyApp.kt` (`shareService`).
 Lagu berkas perangkat (`local:`) tidak ikut dibagikan (dihitung di `skippedLocal`).
 
 ## Uji
@@ -43,5 +43,5 @@ benar dan salah, serta lewat batas laju.
 
 ## Langkah berikutnya (usul)
 1. Jalankan SQL, build, dan tes. 2. Tombol "Bagikan tautan" di menu kartu playlist + lembar bagikan Android.
-3. Rute `p/<kode>` di `RouteCodec` + intent-filter `musicverse://p` + layar impor (pakai pencegah playlist kembar).
-4. Halaman web `/p/<kode>` di Vercel (judul, jumlah lagu, tombol Buka di MusicVerse, cadangan unduh APK).
+3. Rute `p/<kode>` di `RouteCodec` + intent-filter `aurely://p` + layar impor (pakai pencegah playlist kembar).
+4. Halaman web `/p/<kode>` di Vercel (judul, jumlah lagu, tombol Buka di Aurely, cadangan unduh APK).

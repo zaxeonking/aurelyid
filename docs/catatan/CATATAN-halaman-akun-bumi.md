@@ -4,12 +4,12 @@ Belum dikompilasi / diuji di HP (tidak ada Android SDK di lingkungan ini). Tolon
 
 ## Alur
 1. Pengaturan > kotak **Account** (di atas judul "Settings"), lebih besar sedikit dari baris pengaturan.
-   - Belum masuk: kiri = profil bawaan MusicVerse (logo di lingkaran aksen), kanan = "Sign-in / Sign-up" + "with Google".
+   - Belum masuk: kiri = profil bawaan Aurely (logo di lingkaran aksen), kanan = "Sign-in / Sign-up" + "with Google".
    - Sudah masuk: foto + nama + email.
 2. Ketuk kotak -> **Halaman Akun** (latar Bumi, warna ikut tema):
    - Sudah masuk: foto profil tengah atas -> username -> kotak ganti username (Ganti / Simpan / Batal) -> kotak **Sign out**
      -> (kartu passkey bila layanan siap) -> teks merah **Remove account** (tanpa kotak, tetap ada dialog konfirmasi).
-   - Belum masuk: logo MusicVerse tengah atas -> kotak Sign-in / Sign-up.
+   - Belum masuk: logo Aurely tengah atas -> kotak Sign-in / Sign-up.
 3. Ketuk Sign-in -> **layar masuk penuh** (menutup seluruh layar, latar Bumi di dasar) -> "Lanjutkan dengan Google"
    -> Google menampilkan lembar izin nama/email/foto -> sukses -> kembali ke Halaman Akun yang sudah berisi profil untuk diedit.
 
@@ -18,7 +18,7 @@ Belum dikompilasi / diuji di HP (tidak ada Android SDK di lingkungan ini). Tolon
   bintang berkedip. Memakai warna tema (laut = accentDeep, daratan = accent, halo = accent, tepi = coral). "Kurangi gerakan" = diam.
 - BARU `ui/settings/AccountScreen.kt` : Halaman Akun (logika foto/ganti nama/keluar/hapus akun/passkey dipindah dari kartu lama, tidak diubah).
 - UBAH `ui/settings/AccountGoogleLoginScreen.kt` : tema Bumi, teks izin, tombol "Lanjutkan dengan Google". Login Credential Manager + Firebase TIDAK diubah.
-- UBAH `ui/settings/SettingsHubScreen.kt` : kotak Account lebih besar, logo MusicVerse sebagai profil bawaan, membuka AccountScreen.
+- UBAH `ui/settings/SettingsHubScreen.kt` : kotak Account lebih besar, logo Aurely sebagai profil bawaan, membuka AccountScreen.
 - UBAH `ui/settings/AccountSyncScreen.kt` : kartu akun lama dihapus (pindah ke AccountScreen); diganti pintu masuk ke halaman Akun
   (laci Beranda > profil tetap berfungsi lewat layar ini).
 

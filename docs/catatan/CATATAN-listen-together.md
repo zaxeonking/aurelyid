@@ -1,6 +1,6 @@
 # Listen Together: rencana lengkap + tahap kerja (28 Nov 2026)
 
-Status: **HANYA RENCANA. Belum ada kode.** Ditulis dari pembacaan `musicverse-6-1-8-rev12.zip` (VERSION 6.1.0).
+Status: **HANYA RENCANA. Belum ada kode.** Ditulis dari pembacaan `aurely-6-1-8-rev12.zip` (VERSION 6.1.0).
 Menggantikan bagian "Listen Together (ditunda)" di `CATATAN-rencana-akun-supabase-bagikan.md` (bagian 5). Isi bagian itu tetap benar
 sebagai latar; yang baru di sini: server dipilih, protokol ditetapkan, tahap kerja dipecah.
 
@@ -32,7 +32,7 @@ Di luar cakupan: obrolan, suara/voice chat, siaran audio dari satu ponsel, akun 
 - T-2 (sebelum B): nama pengguna di room. Usul: tanpa akun = "Tamu" + 4 karakter acak (bisa diubah, maks. 24 karakter); dengan akun = nama dari profil.
 - T-3 (sebelum C): tamu tanpa lagu itu (tidak bisa di-resolve) lompat otomatis atau menunggu? Usul: menunggu + pesan, lagu berikutnya lanjut.
 - T-4 (sebelum D): koreksi drift kecil dengan `setSpeed` (mis. 1.03x) atau cukup `seekTo`? Usul: mulai `seekTo` saja.
-- T-5 (sebelum E): domain/nama Worker. Usul: Worker BARU terpisah dari `musicverse-b2-backup` (lihat bagian 7.5).
+- T-5 (sebelum E): domain/nama Worker. Usul: Worker BARU terpisah dari `aurely-b2-backup` (lihat bagian 7.5).
 
 ## 3. Batas gratis Cloudflare dan anggaran **[W]**
 
@@ -153,7 +153,7 @@ cloudflare/together/
 
 ### 7.2 `wrangler.toml` (sketsa)
 ```
-name = "musicverse-together"
+name = "aurely-together"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
 
@@ -182,7 +182,7 @@ Free plan WAJIB `new_sqlite_classes` **[W]**.
   rem kasar **[I]**. Hati-hati: setiap panggilan DO tambahan memakan jatah 100.000 request/hari.
 
 ### 7.5 Pemasangan
-- Worker lama (`musicverse-b2-backup`) dipasang dengan menempel `dashboard-worker.js` (lihat `CATATAN-termux-deploy-dan-rollback.md`).
+- Worker lama (`aurely-b2-backup`) dipasang dengan menempel `dashboard-worker.js` (lihat `CATATAN-termux-deploy-dan-rollback.md`).
   DO butuh **migrasi kelas** yang umumnya dikerjakan lewat `wrangler deploy` **[I: cek apakah `deploy.sh` Termux bisa mengirim metadata migrasi]**.
 - Karena itu pakai Worker BARU: tidak mengganggu backup/avatar/passkey yang sudah jalan.
 - Alamat Worker dimasukkan ke app lewat `BuildConfig`/pengaturan seperti alamat backup yang sudah ada **[I: cari konstantanya]**.
@@ -191,18 +191,18 @@ Free plan WAJIB `new_sqlite_classes` **[W]**.
 
 ### 8.1 Berkas baru (usul)
 ```
-shared/src/commonMain/kotlin/com/musicverse/shared/together/
+shared/src/commonMain/kotlin/id/my/aurely/shared/together/
   TogetherProtocol.kt     data class pesan + encode/decode (JsonElement defensif, tanpa plugin @Serializable; sama dengan gaya SharedPlaylist.kt) [K]
   TogetherClock.kt        penghitung offset (murni, bertes)
   TogetherSync.kt         hitung target posisi + keputusan koreksi drift (murni, bertes)
   TogetherSession.kt      status sesi: Idle/Connecting/InRoom(role, members)/Error (StateFlow)
   TogetherController.kt   penghubung: dengar PlaybackCoordinator (host) / terapkan state (tamu)
-shared/src/commonTest/kotlin/com/musicverse/shared/together/   (repo memakai commonTest; dijalankan lewat :shared:testAndroidHostTest)
+shared/src/commonTest/kotlin/id/my/aurely/shared/together/   (repo memakai commonTest; dijalankan lewat :shared:testAndroidHostTest)
   TogetherClockTest.kt, TogetherSyncTest.kt, TogetherProtocolTest.kt, TogetherSessionTest.kt, (nanti) TogetherControllerTest.kt
-androidApp/src/main/kotlin/com/musicverse/app/together/
+androidApp/src/main/kotlin/id/my/aurely/app/together/
   OkHttpTogetherTransport.kt   WebSocket OkHttp, sambung ulang dengan backoff
   TogetherModel.kt             ViewModel/model UI
-androidApp/src/main/kotlin/com/musicverse/app/ui/together/
+androidApp/src/main/kotlin/id/my/aurely/app/ui/together/
   TogetherSheet.kt             lembar: Buat room / Gabung dengan kode / daftar anggota / Keluar
 ```
 Gaya proyek: logika murni di `commonMain` + tes; Android hanya perekat. Port `TogetherTransport` (antarmuka) di `commonMain`
@@ -238,7 +238,7 @@ supaya `TogetherController` bisa dites dengan transport palsu, seperti `Playback
   - Belum di room: **Buat room** | **Gabung** (kolom kode 6 karakter, tempel dari papan klip).
   - Di room: kode besar + tombol **Salin** / **Bagikan** (lembar bagikan Android), daftar anggota (host bertanda), **Keluar** (host: "Tutup room").
   - Tamu tidak sinkron: tombol **Sinkron lagi**.
-- Tautan gabung (tahap lanjut): `https://musicverseid.vercel.app/t/<kode>` -> `musicverse://t/<kode>` (butuh App Links; `CATATAN-rencana-akun-supabase-bagikan.md` bagian 3-4).
+- Tautan gabung (tahap lanjut): `https://aurely.my.id/t/<kode>` -> `aurely://t/<kode>` (butuh App Links; `CATATAN-rencana-akun-supabase-bagikan.md` bagian 3-4).
 - String: tambahkan EN + ID (`values/strings.xml`, `values-in/strings.xml`) dengan awalan `together_`.
 - Tidak memakai kata "Cast" di UI ini (sudah dipakai DLNA).
 
@@ -401,12 +401,12 @@ hanya menambah, tidak membongkar.
 
 ### Berkas
 ```
-shared/src/commonMain/kotlin/com/musicverse/shared/together/
+shared/src/commonMain/kotlin/id/my/aurely/shared/together/
   TogetherProtocol.kt   pesan klien/server, TogetherTrack/State/Member, encode(), decodeServerMessage(), normalizeRoomCode, cleanMemberName
   TogetherClock.kt      MonotonicClock, ClockSample, TogetherClock (sampel RTT terkecil)
   TogetherSync.kt       targetPositionMs, acceptSeq, DriftCorrector/SyncDecision, GuestStep + guestStepsFor
   TogetherSession.kt    TogetherIdentity, TogetherStatus, reduceTogetherStatus
-shared/src/commonTest/kotlin/com/musicverse/shared/together/
+shared/src/commonTest/kotlin/id/my/aurely/shared/together/
   TogetherProtocolTest.kt, TogetherClockTest.kt, TogetherSyncTest.kt, TogetherSessionTest.kt   (~55 tes)
 cloudflare/together/
   package.json, src/protocol.js, test/protocol.test.js   (12 tes, lulus)
@@ -449,7 +449,7 @@ sandbox tanpa wrangler/workerd, hanya `node --check` untuk sintaks. Kotlin tahap
 
 ### Berkas baru (semua di `cloudflare/together/`)
 ```
-wrangler.toml          Worker "musicverse-together", DO "ROOM", migrasi new_sqlite_classes = ["Room"]
+wrangler.toml          Worker "aurely-together", DO "ROOM", migrasi new_sqlite_classes = ["Room"]
 src/index.js           pintu masuk: export Room + fetch -> router
 src/router.js          POST /v1/together/create, GET /v1/together/ws?code=, GET /v1/together/health (tanpa API Cloudflare, dites dengan env palsu)
 src/room-logic.js      SEMUA aturan room, murni: hello, peran, state+seq, batas laju, grace host, kedaluwarsa, snapshot/restore
@@ -462,7 +462,7 @@ test/room-logic.test.js, test/router.test.js
 ### Keputusan kecil di tahap B (ubah bila tidak cocok)
 - **T-2:** klien membuat nama ("Tamu" + 4 karakter acak, bisa diubah, maks. 24); server hanya membersihkan, kosong jadi "Tamu".
 - **Kode room tanpa awalan** (sesuai `newRoomCode` Kotlin yang sudah ada). Bentrok kode ditangani: `Room.init` mengembalikan false, router mencoba kode lain (maks. 3 kali).
-- **T-5:** Worker baru `musicverse-together`, terpisah dari `musicverse-b2-backup`.
+- **T-5:** Worker baru `aurely-together`, terpisah dari `aurely-b2-backup`.
 - **Host token:** dibuat router, hanya hash SHA-256 yang disimpan di Room; token dikembalikan sekali di respons `create`.
 - **Kosong 10 menit** diterapkan sebagai: host belum pernah tersambung dalam 10 menit sejak dibuat = room dihapus. Setelah host pernah hadir, host hilang > 60 dtk = `closed host_left` (anggota tak berhost tidak ditahan 10 menit).
 - **Batas laju** memakai token bucket: tamu rata-rata 2 pesan/dtk **dengan lonjakan 6** (supaya 5 sampel `sync` saat masuk tidak terbuang; bagian 3 hanya menulis "2/dtk"), host 5 state/dtk.
@@ -502,17 +502,17 @@ Tahap C (klien): `TogetherTransport` + `OkHttpTogetherTransport`, `TogetherContr
 
 ### Berkas baru
 ```
-shared/src/commonMain/kotlin/com/musicverse/shared/together/
+shared/src/commonMain/kotlin/id/my/aurely/shared/together/
   TogetherTransport.kt      port: TogetherTransport (createRoom + open), TogetherSocket, TogetherSocketListener, TogetherPlayer, CreateRoomResult
   TogetherController.kt     host + tamu, sambung ulang (backoff 1-2-4-8-15 dtk), sinkron jam (5 sampel + tiap 60 dtk), koreksi drift, keluar-sinkron
   TogetherIdentityStore.kt  deviceId acak + nama "Tamu XXXX" di KeyValueStore (mv2:together:device:v1, mv2:together:name:v1)
-androidApp/src/main/kotlin/com/musicverse/app/together/
+androidApp/src/main/kotlin/id/my/aurely/app/together/
   OkHttpTogetherTransport.kt  OkHttp WebSocket + POST create (org.json), ping protokol tiap 25 dtk
   TogetherModel.kt            pemegang per proses: adaptor PlaybackHost -> TogetherPlayer, fungsi untuk UI tahap D
 ```
 ### Berkas lama yang diubah (kecil)
 - `PlaybackHost.kt`: + `fun castActive()` (dibaca dari `engine.castState`).
-- `MusicVerseApp.kt`: + `val togetherModel by lazy` (belum dipakai UI mana pun; tahap D).
+- `AurelyApp.kt`: + `val togetherModel by lazy` (belum dipakai UI mana pun; tahap D).
 - `androidApp/build.gradle.kts`: + `TOGETHER_API_URL` (validasi https, `buildConfigField`).
 - `gradle.properties`: + `TOGETHER_API_URL=` (KOSONG; isi setelah deploy Worker. Kosong = `Failed("unconfigured")`).
 Tidak ada dependensi baru.
@@ -545,7 +545,7 @@ Tidak ada dependensi baru.
 5. Format: `./gradlew spotlessApply` bila `spotlessCheck` mengeluh.
 
 ### Berikutnya
-Tahap D: `TogetherSheet` + tombol "Dengar bareng" di pemutar penuh (pakai `MusicVerseApp.togetherModel`), banner "Menyambung ulang"/"Tidak sinkron . Sinkron lagi"/"Lagu tidak tersedia",
+Tahap D: `TogetherSheet` + tombol "Dengar bareng" di pemutar penuh (pakai `AurelyApp.togetherModel`), banner "Menyambung ulang"/"Tidak sinkron . Sinkron lagi"/"Lagu tidak tersedia",
 string EN/ID (`together_`), kunci Cast saat `inSession`, paragraf privasi di `LegalDocs.kt`. Sebelum uji dua ponsel: deploy Worker tahap B dan isi `TOGETHER_API_URL`.
 Tes `TogetherController` (transport/pemutar palsu) masih utang; disarankan ditulis sebelum rilis.
 
@@ -557,7 +557,7 @@ Tes `TogetherController` (transport/pemutar palsu) masih utang; disarankan ditul
 **Ditulis, BELUM dikompilasi, tanpa tes** (sama dengan tahap C). Uji dua ponsel (bagian 14) belum: butuh Worker terpasang + `TOGETHER_API_URL` terisi.
 
 ### Berkas baru
-- `androidApp/src/main/kotlin/com/musicverse/app/ui/together/TogetherSheet.kt`
+- `androidApp/src/main/kotlin/id/my/aurely/app/ui/together/TogetherSheet.kt`
   - `TogetherSheetContent`: Idle/Ended/Failed = Buat room, kolom kode + Gabung, Tempel kode (ambil 6 karakter dari pesan bagikan), ubah nama.
     Connecting = "Membuat room..."/"Masuk ke room ABC DEF..." + Keluar. Reconnecting = kode + Keluar/Tutup.
     InRoom = kode besar "ABC DEF", Salin, Bagikan (lembar bagikan Android), status host/tamu, koneksi lemah, lagu tidak tersedia,
@@ -762,7 +762,7 @@ DAN penyesuaian kecepatan untuk selisih kecil.
 sekilas `api/t.mjs` dengan permintaan palsu (bukan tes resmi).
 
 ### Bentuk tautan
-`https://musicverseid.vercel.app/t/<kode>` (juga `musicverse://t/<kode>`). Kode = kode room 6 karakter yang sama. Tautan **hanya membuka lembar
+`https://aurely.my.id/t/<kode>` (juga `aurely://t/<kode>`). Kode = kode room 6 karakter yang sama. Tautan **hanya membuka lembar
 Dengar bareng dengan kode terisi**; pengguna tetap mengetuk Gabung (aturan proyek: tautan tidak memicu aksi). Bila sudah di room / sedang menyambung,
 tautan diabaikan (lembar menampilkan room itu; tautan tidak memindahkan pengguna).
 
@@ -775,13 +775,13 @@ tautan diabaikan (lembar menampilkan room itu; tautan tidak memindahkan pengguna
 
 ### Risiko / periksa
 1. `intent.dataString?.let(::parseTogetherLink)` (referensi fungsi top-level ke `(String) -> String?`).
-2. App Links: verifikasi per host, jadi `/t/` ikut terverifikasi bila `/p/` sudah. Tanpa verifikasi, tautan terbuka di peramban dan tombol "Buka di MusicVerse" yang bekerja.
+2. App Links: verifikasi per host, jadi `/t/` ikut terverifikasi bila `/p/` sudah. Tanpa verifikasi, tautan terbuka di peramban dan tombol "Buka di Aurely" yang bekerja.
 3. Tautan ketuk saat lembar Dengar bareng lain sudah terbuka: lembar kedua bertumpuk; belum ditangani.
 4. Kode di tautan tidak diperiksa ke server (room bisa sudah bubar): pengguna baru tahu saat Gabung (`bad_code`).
 5. Room hanya hidup selama host ada; tautan lama membuka lembar dengan kode mati (pesan galat standar saat Gabung).
 
 ### Uji manual
-1. Buka `https://.../t/abc234` di Chrome Android: halaman tampil; "Buka di MusicVerse" membuka app dengan lembar Dengar bareng, kolom kode terisi, belum bergabung.
+1. Buka `https://.../t/abc234` di Chrome Android: halaman tampil; "Buka di Aurely" membuka app dengan lembar Dengar bareng, kolom kode terisi, belum bergabung.
 2. Ketuk Gabung: masuk seperti biasa. Dengan app sudah di room: tautan tidak mengubah apa pun.
 3. Bagikan dari room: teks berisi tautan + kode; tempel ke WhatsApp, ketuk tautan.
 4. `/t/salah!` = 404 halaman "Tautan tidak valid".
@@ -937,14 +937,14 @@ DITULIS, belum dikompilasi/dijalankan di perangkat dan TIDAK ADA tes yang dijala
 - `protocol.js`: `hello.idToken` diteruskan (panjang maks. `MAX_TOKEN_CHARS` = 4096, lebih = `auth`); `deviceId` dilarang memuat `:` (awalan `u:` dipakai server untuk kunci akun); `publicMember` memuat `acct` dan `avatar`.
 - `room.js`: memanggil `verifyFirebaseIdToken` hanya untuk `hello` pada soket yang belum `joined`.
 - `room-logic.js`: `LIMITS.account` (hanya batas laju per anggota; saran lagu 0,5/dtk lonjakan 5, lainnya sama dengan tamu); `hostUid`; lampiran soket menyimpan `uid` dan `avatar` (tetap di bawah 2 KB).
-- `router.js`: `health` memuat `auth: true` bila variabel terisi. `wrangler.toml`: `[vars] FIREBASE_PROJECT_ID = "musicverse-app"` (ID proyek itu publik).
+- `router.js`: `health` memuat `auth: true` bila variabel terisi. `wrangler.toml`: `[vars] FIREBASE_PROJECT_ID = "aurely-id"` (ID proyek itu publik).
 - Tes lama `protocol.test.js` ("idToken diabaikan") diubah sesuai perilaku baru (tidak dijalankan). Tes baru untuk fase F BELUM ditulis.
 
 ### 31.3 Klien
 - `TogetherSession.kt`: `TogetherAccountInfo(displayName, photoUrl)` dan `TogetherIdentity.withAccount(info)`. KDoc `TogetherIdentity` diperbarui: `memberId` TETAP `deviceId` (bukan `uid` seperti rencana bagian 17.1), karena server membaca `uid` dari token terverifikasi, bukan dari klaim klien, dan membuka room dari dua ponsel milik satu akun tidak boleh saling menggantikan.
 - `TogetherController.kt`: parameter `idToken: suspend (forceRefresh) -> String?`; `handleOpen` kini mengambil token lalu mengirim `hello` (di coroutine); `onAuthRejected()` (coba ulang sekali); `FAIL_AUTH`; `TogetherConfig.tokenTimeoutMs`.
 - `TogetherModel.kt`: parameter `account` (StateFlow profil) dan `idToken`; `useAccount` + `setUseAccount()` (disimpan di `mv2:together:useAccount:v1`; bawaan hidup); identitas dihitung tiap sambungan.
-- `MusicVerseApp.kt`: `account` = `accountAuthModel.ui` dipetakan (nama: displayName, lalu bagian depan email) dan `idToken` = `FirebaseAuth.currentUser.getIdToken(force)`.
+- `AurelyApp.kt`: `account` = `accountAuthModel.ui` dipetakan (nama: displayName, lalu bagian depan email) dan `idToken` = `FirebaseAuth.currentUser.getIdToken(force)`.
 - `ui/together/TogetherScreen.kt`: halaman mulai menampilkan baris akun (foto + nama depan + keterangan) menggantikan kolom nama + emoji, dengan tautan "Masuk sebagai tamu saja" / "Pakai akunku (Nama)". `MemberAvatar`: foto profil (cincin aksen untuk host) + centang kecil untuk `acct`.
 - String baru (en + in): `together_acct_hint`, `together_acct_use_guest`, `together_acct_use_account`, `together_acct_badge`, `together_fail_auth`. `LegalDocs.kt`: satu kalimat tentang akun di bagian Listen Together (bahasa Inggris saja, seperti dokumen lainnya).
 
@@ -954,7 +954,7 @@ DITULIS, belum dikompilasi/dijalankan di perangkat dan TIDAK ADA tes yang dijala
 - **Saran lagu lebih longgar** untuk akun (batas laju per anggota).
 
 ### 31.5 Keterbatasan / hal yang perlu diketahui
-- Foto yang dilihat anggota lain = foto dari token Firebase (foto Google). Foto kustom yang diunggah di profil MusicVerse ada di R2 di balik login, jadi tidak ikut. Nama dikirim klien (tidak diverifikasi, sama seperti nama tamu); yang terverifikasi hanya `acct` dan foto.
+- Foto yang dilihat anggota lain = foto dari token Firebase (foto Google). Foto kustom yang diunggah di profil Aurely ada di R2 di balik login, jadi tidak ikut. Nama dikirim klien (tidak diverifikasi, sama seperti nama tamu); yang terverifikasi hanya `acct` dan foto.
 - Foto/nama di token baru berubah setelah token diperbarui Firebase; foto lama bisa tampil sampai sambungan berikutnya.
 - Satu akun di dua ponsel bisa berada di satu room sebagai dua anggota (sambung-ulang dikunci `deviceId`).
 - `getIdToken(false)` butuh jaringan bila token hampir habis; token tidak didapat dalam 6 dtk = masuk sebagai tamu (nama akun, tanpa penanda akun/foto, tanpa pemulihan host).
@@ -1007,7 +1007,7 @@ DITULIS, belum dikompilasi/dideploy/diuji (permintaan pemilik: tanpa tes apa pun
 - `TogetherController`: `sendChat(text, replyTo)` (menolak bila dibisukan), `sendReaction`, `setMuted`, `chatIncoming` (siaran langsung pesan orang lain, bukan riwayat), `isChatOpen`. `TogetherModel` meneruskan semuanya.
 - UI `TogetherChat.kt`: ketuk gelembung = baris reaksi + "Balas"; chip reaksi di bawah gelembung (punyamu berbingkai aksen); bilah "Membalas ..." di atas kolom ketik; kutipan di dalam gelembung. Tautan = kartu domain, ketuk = buka di peramban (`LocalUriHandler`). GAMBAR TIDAK DIMUAT OTOMATIS: kartu penampung "Ketuk untuk menampilkan gambar", baru setelah diketuk diambil lewat Coil (alasan: memuat gambar membuka alamat IP penerima ke situs pengirim). Gagal dimuat = jatuh ke kartu tautan. Yang dibisukan melihat catatan, tanpa kolom ketik.
 - `TogetherScreen.kt`: popup kelola anggota (host) + aksi "Bisukan/Lepas bisu" (ikon `PlayerIcons.VolumeX/Volume2`); lencana speaker dicoret merah di avatar anggota yang dibisukan.
-- Notifikasi sistem `together/TogetherChatNotifier.kt` (didaftarkan di `MusicVerseApp` di samping `TogetherRequestNotifier`): satu notifikasi per room, diperbarui (gaya kotak masuk, maks. 5 baris, ringkasan "N pesan baru"), kanal baru `mv_together_chat` (penting tinggi). Muncul untuk pesan orang lain bila layar obrolan tertutup, atau app tidak di depan; tidak muncul bila obrolan terbuka dan app di depan. Dibuang saat hitungan belum dibaca kembali 0 (obrolan dibuka / keluar room). Izin notifikasi ditolak = diam. Ketukan membuka halaman room.
+- Notifikasi sistem `together/TogetherChatNotifier.kt` (didaftarkan di `AurelyApp` di samping `TogetherRequestNotifier`): satu notifikasi per room, diperbarui (gaya kotak masuk, maks. 5 baris, ringkasan "N pesan baru"), kanal baru `mv_together_chat` (penting tinggi). Muncul untuk pesan orang lain bila layar obrolan tertutup, atau app tidak di depan; tidak muncul bila obrolan terbuka dan app di depan. Dibuang saat hitungan belum dibaca kembali 0 (obrolan dibuka / keluar room). Izin notifikasi ditolak = diam. Ketukan membuka halaman room.
 - String baru (EN + ID): `together_chat_reply*`, `together_chat_attach_*`, `together_chat_image_*`, `together_chat_link_open`, `together_chat_muted_*`, `together_mute*`, `together_unmute*`, `together_member_muted`, `together_notif_chat_*`; `together_chat_placeholder` diubah ("...atau tempel tautan").
 
 **Belum / sengaja tidak ada:** mengirim gambar dari galeri (server tanpa penyimpanan; hanya tautan gambar), pratinjau judul halaman tautan (butuh server mengambil URL), balas langsung dari notifikasi, melompat ke pesan yang dikutip, daftar reaksi per orang (hanya jumlah), bisukan lokal (sembunyikan pesan seseorang hanya di ponselku), pengaturan terpisah untuk mematikan notifikasi obrolan (matikan lewat kanal di pengaturan sistem).

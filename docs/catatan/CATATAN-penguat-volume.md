@@ -1,6 +1,6 @@
 # CATATAN — Penguat volume (volume boost)
 
-- Efek `LoudnessEnhancer` pada sesi audio pemutar: 0..12 dB, langkah 1 dB, 0 = mati (efek dilepas). Disimpan di KV `musicverse:boost:v1`, berlaku lintas lagu dan setelah aplikasi dibuka ulang.
+- Efek `LoudnessEnhancer` pada sesi audio pemutar: 0..12 dB, langkah 1 dB, 0 = mati (efek dilepas). Disimpan di KV `aurely:boost:v1`, berlaku lintas lagu dan setelah aplikasi dibuka ulang.
 - Satu sumber: `PlaybackHost.volumeBoost` (`VolumeBoostController` + `VolumeBoostEngine`), jadi pemutar penuh dan ambient selalu sama.
 - Pemutar penuh: tombol garis tiga (Pengaturan suara) -> blok "Penguat volume" di paling atas sheet (penggeser + peringatan).
 - Mode ambient: baris penggeser di bawah volume sistem (muncul bersama kontrol saat layar diketuk).

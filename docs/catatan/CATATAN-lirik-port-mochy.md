@@ -1,4 +1,4 @@
-# Port logic lirik Mochy ke MusicVerse (animasi & susunan UI tidak diubah)
+# Port logic lirik Mochy ke Aurely (animasi & susunan UI tidak diubah)
 
 Baru (shared/domain/lyrics): LyricScript (deteksi aksara/bahasa), LyricRomanizer (Hangul, Sirilik, Devanagari, Gurmukhi),
 LyricRepair (gabung potongan suku kata, spasi hilang, entitas HTML, lirik polos berbungkus LRC), LyricLanguagePick
@@ -6,7 +6,7 @@ LyricRepair (gabung potongan suku kata, spasi hilang, entitas HTML, lirik polos 
 Diubah: LyricBestPick (judul lagu ikut jadi bukti bahasa, canStop menunggu hasil beraksara asli), LyricsFetcher (repair di setiap hasil),
 LyricsScreenLogic (baris tanpa agent = suara utama), LEAD_S 0.45 -> 0.3 dan sapuan kata tanpa LEAD_S, LyricsPanel (romanisasi otomatis).
 Tes baru: LyricMochyRulesTest. Belum dikompilasi di Android (tidak ada SDK di sini); logic shared sudah dites JVM.
-Sumber Mochy berlisensi GPL-3.0: pastikan lisensi MusicVerse kompatibel.
+Sumber Mochy berlisensi GPL-3.0: pastikan lisensi Aurely kompatibel.
 
 # Perbaikan Video tidak terambil (18 Des 2026)
 Gejala (rekaman layar): stream video berhasil diambil (`fetch done ok=true`) tetapi ExoPlayer langsung galat (`playErr`), lalu "Video isn't available".

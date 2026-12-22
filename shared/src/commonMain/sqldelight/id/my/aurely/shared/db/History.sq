@@ -1,0 +1,98 @@
+-- "Baru diputar" (`aurely:recent:v1`, maks. 20, satu per recent_key) dan log pemutaran lengkap
+-- (`aurely:play-log:v1`, maks. 1.500, boleh ganda).
+CREATE TABLE recent_play (
+    recent_key TEXT NOT NULL PRIMARY KEY,
+    position INTEGER NOT NULL,
+    track_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    artist_text TEXT NOT NULL,
+    album TEXT NOT NULL,
+    duration_seconds INTEGER,
+    cover_url TEXT,
+    external_url TEXT,
+    isrc TEXT,
+    played_at INTEGER NOT NULL,
+    playlist_id TEXT,
+    playlist_title TEXT
+);
+
+CREATE TABLE play_log (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    at INTEGER NOT NULL,
+    from_native_journal INTEGER AS kotlin.Boolean NOT NULL DEFAULT 0,
+    track_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    artist_text TEXT NOT NULL,
+    album TEXT NOT NULL,
+    duration_seconds INTEGER,
+    cover_url TEXT,
+    external_url TEXT,
+    isrc TEXT
+);
+
+insertRecent:
+INSERT INTO recent_play (recent_key, position, track_id, title, artist_text, album, duration_seconds, cover_url, external_url, isrc, played_at, playlist_id, playlist_title)
+VALUES (:recentKey, :position, :trackId, :title, :artistText, :album, :durationSeconds, :coverUrl, :externalUrl, :isrc, :playedAt, :playlistId, :playlistTitle);
+
+insertLog:
+INSERT INTO play_log (at, from_native_journal, track_id, title, artist_text, album, duration_seconds, cover_url, external_url, isrc)
+VALUES (:at, :fromNativeJournal, :trackId, :title, :artistText, :album, :durationSeconds, :coverUrl, :externalUrl, :isrc);
+
+deleteAllRecent:
+DELETE FROM recent_play;
+
+deleteAllLog:
+DELETE FROM play_log;
+
+countRecent:
+SELECT count(*) FROM recent_play;
+
+countLog:
+SELECT count(*) FROM play_log;
+
+existsRecent:
+SELECT count(*) FROM recent_play WHERE recent_key = :recentKey;
+
+maxRecentPosition:
+SELECT coalesce(max(position), -1) FROM recent_play;
+
+trimRecent:
+DELETE FROM recent_play WHERE recent_key NOT IN (
+    SELECT recent_key FROM recent_play ORDER BY played_at DESC, position ASC LIMIT :keep
+);
+
+existsLog:
+SELECT count(*) FROM play_log WHERE at = :at AND track_id = :trackId;
+
+trimLog:
+DELETE FROM play_log WHERE id NOT IN (
+    SELECT id FROM play_log ORDER BY at DESC, id DESC LIMIT :keep
+);
+
+selectRecent:
+SELECT track_id, title, artist_text, album, duration_seconds, cover_url, external_url, isrc,
+       played_at, playlist_id, playlist_title
+FROM recent_play ORDER BY played_at DESC, position ASC;
+
+selectRecentSource:
+SELECT playlist_id, playlist_title FROM recent_play WHERE recent_key = :recentKey;
+
+minRecentPosition:
+SELECT coalesce(min(position), 0) FROM recent_play;
+
+deleteRecent:
+DELETE FROM recent_play WHERE recent_key = :recentKey;
+
+selectLog:
+SELECT at, from_native_journal, track_id, title, artist_text, album, duration_seconds, cover_url, external_url, isrc
+FROM play_log ORDER BY at DESC, id DESC;
+
+deleteLogEntry:
+DELETE FROM play_log WHERE at = :at AND track_id = :trackId;
+
+-- Episode podcast yang pernah diputar: id aslinya (`ytpod:`) tersimpan di sini walau salinan di playlist/unduhan sudah
+-- berganti id. Dipakai untuk mengenali episode yang id-nya sudah bukan `ytpod:` lagi (tujuan hati, pemindahan like lama).
+selectEpisodePlays:
+SELECT track_id, external_url FROM play_log WHERE substr(track_id, 1, 6) = 'ytpod:'
+UNION
+SELECT track_id, external_url FROM recent_play WHERE substr(track_id, 1, 6) = 'ytpod:';

@@ -1,4 +1,4 @@
-package com.musicverse.app.spotifytoken
+package com.aurely.app.spotifytoken
 
 import android.annotation.SuppressLint
 import android.os.Handler

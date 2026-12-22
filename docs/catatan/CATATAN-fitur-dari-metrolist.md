@@ -5,7 +5,7 @@ Status: **DITULIS, belum dikompilasi/dites/dijalankan** (sandbox tanpa akses und
 algoritma MD5 (cermin Python lawan `hashlib`, termasuk batas padding 55/56 byte).
 
 Semua kode **ditulis sendiri** dari perilaku yang dikenal (aturan scrobble Last.fm, API ListenBrainz/SponsorBlock,
-Media3). Tidak ada baris yang disalin dari Metrolist (GPL-3.0), jadi MusicVerse tidak terikat GPL karenanya.
+Media3). Tidak ada baris yang disalin dari Metrolist (GPL-3.0), jadi Aurely tidak terikat GPL karenanya.
 
 ## 1. Scrobbling (Last.fm + ListenBrainz)
 - `shared/.../scrobble/`: `ScrobbleTracker` (waktu dengar, murni), `ScrobbleQueue` (antrean tahan-restart di KV,
@@ -105,7 +105,7 @@ Status: **DITULIS, belum dikompilasi/dites** (sandbox tanpa Gradle/kotlinc). Jal
 
 ### Empat hal yang dulu beda dari Metrolist, sekarang disamakan
 1. **Satu batas 27.** `SPEED_DIAL_MAX_PINS = 27` untuk lagu + tautan sekaligus (batas 12 tautan dihapus). `SpeedDialGate` = kunci bersama; `SpeedDialPins`
-   dan `SpeedDialLinks` harus dibuat dengan gerbang yang sama (`MusicVerseApp.speedDialGate`). Total petak tampil = 26 + Kejutan; lagu rekomendasi
+   dan `SpeedDialLinks` harus dibuat dengan gerbang yang sama (`AurelyApp.speedDialGate`). Total petak tampil = 26 + Kejutan; lagu rekomendasi
    mengisi sisa setelah tautan, sematan tidak pernah terpotong. Data lama di atas batas (mis. 27 lagu + 5 tautan) TIDAK dihapus; hanya sematan baru yang ditolak.
 2. **Kejutan memilih dari semua petak** (`pickSurpriseTarget`, `SurpriseTarget.Song/Link`): lagu, playlist, Koleksi, artis, album ikut undian.
    Hasil lagu -> radio. Hasil playlist (Playlist saya / Koleksi / Deezer) -> satu lagu acak dari isinya -> radio (`HomeModel.surpriseSeed`).

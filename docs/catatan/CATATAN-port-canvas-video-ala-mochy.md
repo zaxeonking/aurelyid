@@ -29,7 +29,7 @@ API publik tetap kompatibel: `AnimatedCoverStage`, `AnimatedCoverLayer`, `rememb
   hanya bila selisih >1,5 dtk, diarahkan ke depan sepanjang waktu seek terakhir (dipelajari per koneksi), tidak pernah saat video
   menyangga. Batas jarak antar seek (3 dtk) dari versi lama DIPERTAHANKAN karena seek HTTP mahal.
 - Dekoder perangkat keras yang tak mau mulai diserahkan ke dekoder berikutnya; `REPEAT_MODE_ONE`; trek audio mati.
-- Cache disk + prefetch + `ChunkedDataSource` + jalur `plain` MusicVerse dipertahankan. Prefetch kini membaca
+- Cache disk + prefetch + `ChunkedDataSource` + jalur `plain` Aurely dipertahankan. Prefetch kini membaca
   `readyFraction` yang diisi thread video (dulu membaca player langsung).
 - Baru, belum dipakai UI: `VideoCoverPlayer.isStalled` (menunggu jaringan) untuk pemuat.
 

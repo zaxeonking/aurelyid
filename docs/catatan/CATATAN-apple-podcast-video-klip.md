@@ -23,7 +23,7 @@ Baru: `shared/.../data/source/ApplePodcastSourcePlugin.kt`, `shared/.../animated
 tes `ApplePodcastSourcePluginTest`, `AppleMusicVideoCoverSourceTest`.
 Diubah: `ItunesDto.kt` (+`kind`, `previewUrl`, `episodeUrl`, `artworkUrl600`, semua default null), `ItunesApi.kt` (`searchPodcastEpisodeRows`,
 `lookupRows`, `searchMusicVideoRows`), `SourcePorts.kt` (`SourcePlugin.supports`, bawaan true), `SourceMatcher.kt` (lewati penyedia yang
-tidak mendukung lagu), `TrackMatch.kt` (`WantedTrack.podcast`, diisi `toWanted`), `MusicVerseApp.kt` (pemasangan).
+tidak mendukung lagu), `TrackMatch.kt` (`WantedTrack.podcast`, diisi `toWanted`), `AurelyApp.kt` (pemasangan).
 
 ## Perlu dicek
 - Cari manual (`ManualSearcher`) SENGAJA tetap hanya YouTube; Apple Podcasts belum tampil di daftar manual.
@@ -34,7 +34,7 @@ tidak mendukung lagu), `TrackMatch.kt` (`WantedTrack.podcast`, diisi `toWanted`)
 
 ## Podcast Apple + YouTube jadi SATU daftar (v107)
 Status: **DITULIS, belum dikompilasi/dijalankan.** Tidak ada tab/tempat terpisah untuk Apple.
-`MergedPodcastSearchSource` (`search/`) membungkus `YoutubePodcastSearchSource` + iTunes; dipasang di `MusicVerseApp` (pil Podcast di Cari).
+`MergedPodcastSearchSource` (`search/`) membungkus `YoutubePodcastSearchSource` + iTunes; dipasang di `AurelyApp` (pil Podcast di Cari).
 - **Tanpa data kembar:** acara dianggap sama bila judulnya sama (dinormalkan); episode bila judul sama, atau saling memuat (>= 12 huruf)
   dengan durasi selisih <= 90 dtk dan nama acara cocok ("Eps 1" tidak menelan "Eps 10"). Satu entri tersisa.
 - **Saling melengkapi:** identitas YouTube menang (id acara `MPSP..`, episode `ytpod:<videoId>`: mode Video, pin, unduhan tidak berubah);
@@ -42,9 +42,9 @@ Status: **DITULIS, belum dikompilasi/dijalankan.** Tidak ada tab/tempat terpisah
   acara `apple:<collectionId>`, episode `ytpod:apple.<trackId>` (tetap berawalan `ytpod:` supaya semua tempat yang mengenali podcast
   tidak berubah; `PODCAST_APPLE_ID_MARK`). Audionya dicari resolver lewat judul + acara (YouTube dulu, lalu `ApplePodcastSourcePlugin`).
 - **Satu katalog gagal** = hasil katalog lain tetap tampil; dua-duanya gagal = galat YouTube.
-- Episode Apple-saja tidak punya video YouTube: `Track.podcastVideoId()`, `podcastVideoIdOf` (MusicVerseApp), dan `VideoMode` mengembalikan null
+- Episode Apple-saja tidak punya video YouTube: `Track.podcastVideoId()`, `podcastVideoIdOf` (AurelyApp), dan `VideoMode` mengembalikan null
   (tanpa pil Video / tanpa tawaran unduh video / tanpa pin).
 - Berkas: baru `search/MergedPodcastSearchSource.kt` + tes; diubah `ItunesDto` (+`collectionId`), `ItunesApi` (`searchPodcastRows`, `podcastEpisodeRows`),
-  `PodcastSearch.kt` (`PODCAST_APPLE_ID_MARK`, `podcastVideoId`), `MusicVerseApp.kt`, `VideoMode.kt`.
+  `PodcastSearch.kt` (`PODCAST_APPLE_ID_MARK`, `podcastVideoId`), `AurelyApp.kt`, `VideoMode.kt`.
 - Perlu dicek: pencocokan judul bisa meleset bila tulisan beda jauh antara YouTube dan Apple (hasilnya muncul dobel, bukan hilang);
   episode Apple-saja yang judulnya tak ketemu di YouTube diputar lewat `ApplePodcastSourcePlugin`.

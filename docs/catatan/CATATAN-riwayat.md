@@ -12,7 +12,7 @@ Sebelumnya rute `/history` masih `RoutePlaceholder`. Sekarang layar sungguhan (P
 **File baru/berubah**
 - `shared/.../history/HistoryView.kt` (+ `HistoryViewTest`): `computeHistoryStats`, `groupHistoryByDay` (fungsi murni; zona waktu diberikan UI).
 - `PlayLogRepository.remove/clear` + query `deleteLogEntry` di `History.sq`.
-- `androidApp/.../ui/history/HistoryModel.kt`, `HistoryScreen.kt`; string `history_*`; wiring di `MusicVerseApp.kt` dan `AppRoot.kt`.
+- `androidApp/.../ui/history/HistoryModel.kt`, `HistoryScreen.kt`; string `history_*`; wiring di `AurelyApp.kt` dan `AppRoot.kt`.
 
 **Belum diverifikasi:** tidak ada Gradle/perangkat di sini, jadi belum dikompilasi dan tesnya belum dijalankan. Jalankan `./gradlew :shared:allTests :androidApp:assembleDebug` dulu.
 **Halaman Rangkuman:** sudah dibuat, lihat `CATATAN-rekap.md`.

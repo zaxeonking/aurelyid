@@ -1,18 +1,18 @@
-MUSICVERSE NATIVE — CATATAN PROGRES PROYEK
+AURELY NATIVE — CATATAN PROGRES PROYEK
 
 1. Informasi Proyek
 
-- Nama aplikasi: MusicVerse Native
+- Nama aplikasi: Aurely Native
 - Platform: Android Native
 - Bahasa pemrograman: Kotlin
 - UI Framework: Jetpack Compose
-- Package: "com.musicverse.app"
+- Package: "id.my.aurely.app"
 - Versi terakhir: 6.1.0
 - Status pengembangan: Aktif
 
 2. Arsitektur Sistem
 
-MusicVerse menggunakan beberapa layanan backend dengan fungsi berbeda.
+Aurely menggunakan beberapa layanan backend dengan fungsi berbeda.
 
 Layanan| Fungsi
 Firebase Authentication| Login Google dan autentikasi pengguna
@@ -24,7 +24,7 @@ Pembagian fungsi
 
 - Firebase menangani autentikasi dan identitas pengguna.
 - Firestore menyimpan informasi profil akun dan data terkait pengguna.
-- Supabase tetap menjadi bagian penting dari sistem sinkronisasi MusicVerse serta fitur Guest/Share.
+- Supabase tetap menjadi bagian penting dari sistem sinkronisasi Aurely serta fitur Guest/Share.
 - Cloudflare R2 digunakan sebagai penyimpanan objek dan file.
 
 Penting: Jangan menghapus Supabase atau mengubah arsitektur backend yang sudah berjalan tanpa alasan teknis dan pemeriksaan kode terlebih dahulu.
@@ -51,8 +51,8 @@ Jangan mengubah konfigurasi OAuth yang sudah berfungsi tanpa bukti adanya masala
 
 File yang sudah diperbaiki:
 
-- "androidApp/src/main/kotlin/com/musicverse/app/ui/settings/AccountSyncScreen.kt"
-- "androidApp/src/main/kotlin/com/musicverse/app/ui/settings/AccountAuthModel.kt"
+- "androidApp/src/main/kotlin/id/my/aurely/app/ui/settings/AccountSyncScreen.kt"
+- "androidApp/src/main/kotlin/id/my/aurely/app/ui/settings/AccountAuthModel.kt"
 
 Perbaikan yang sudah dilakukan
 
@@ -119,7 +119,7 @@ Jangan sampai optimasi foto profil merusak:
 - Sistem Sync melalui Supabase.
 - Guest/Share melalui Supabase.
 - Cloudflare R2.
-- UI dan fitur MusicVerse lainnya.
+- UI dan fitur Aurely lainnya.
 
 Jangan melakukan refactor besar yang tidak diperlukan.
 
@@ -153,7 +153,7 @@ Placeholder dan fallback| Perlu dioptimalkan
 
 9. Target Berikutnya
 
-Fokus pengerjaan selanjutnya adalah mempercepat pemuatan foto profil MusicVerse, mengurangi beban ketika aplikasi mengalami lag, dan memastikan UI tetap responsif tanpa mengganggu sistem autentikasi maupun sinkronisasi.
+Fokus pengerjaan selanjutnya adalah mempercepat pemuatan foto profil Aurely, mengurangi beban ketika aplikasi mengalami lag, dan memastikan UI tetap responsif tanpa mengganggu sistem autentikasi maupun sinkronisasi.
 10. Update: Optimasi Foto Profil (dikerjakan)
 
 Temuan
@@ -164,7 +164,7 @@ Temuan
 Perubahan
 - BARU ui/image/ProfileAvatar.kt: avatar dengan inisial langsung tampil, foto memudar masuk di atasnya, fallback inisial bila gagal, thumbnail =sN-c (96/192/288/384), cache key = URL (ganti foto = cache baru), request memakai coil3.Uri sehingga melewati interceptor sampul. Juga prefetchProfileAvatar().
 - ui/settings/AccountSyncScreen.kt: avatar lama diganti ProfileAvatar.
-- MusicVerseApp.kt: accountAuthModel memanaskan cache foto saat URL diketahui/berubah.
+- AurelyApp.kt: accountAuthModel memanaskan cache foto saat URL diketahui/berubah.
 
 Tidak diubah: Google Sign-In, Firebase Auth/Firestore, Supabase, Cloudflare R2, interceptor sampul.
 Belum diverifikasi: build Gradle (tidak ada Gradle/jaringan di lingkungan ini). Jalankan build + uji di perangkat.
@@ -173,7 +173,7 @@ Belum diverifikasi: build Gradle (tidak ada Gradle/jaringan di lingkungan ini). 
 
 Perubahan
 - gradle/libs.versions.toml + androidApp/build.gradle.kts: dependency baru `io.coil-kt.coil3:coil-gif` (versi mengikuti Coil 3.3.0).
-- MusicVerseApp.kt: ImageLoader menambah dekoder animasi (AnimatedImageDecoder di API 28+, GifDecoder di bawahnya); properti baru `profileAvatarStore`.
+- AurelyApp.kt: ImageLoader menambah dekoder animasi (AnimatedImageDecoder di API 28+, GifDecoder di bawahnya); properti baru `profileAvatarStore`.
 - BARU ui/image/ProfileAvatarStore.kt: menyimpan foto kustom per userId di filesDir/avatars (penunjuk di keyValueStore, kunci `profile_avatar:<uid>`). GIF/WebP animasi disalin apa adanya (maks. 6 MB) agar tetap bergerak; JPG/PNG/GIF-diam dipotong persegi 512px (JPEG).
 - ui/image/ProfileAvatar.kt: parameter `localUri`; foto kustom menggantikan foto Google. Bila "kurangi gerakan" aktif, animasi diputar sekali lalu berhenti. Gagal dimuat = kembali ke foto Google/inisial.
 - ui/settings/AccountSyncScreen.kt: ketuk avatar atau "Ganti foto" membuka pemilih gambar sistem; "Pakai foto Google" menghapus foto kustom.
@@ -185,7 +185,7 @@ Batasan
 
 12. Update: Foto/Nama/Email di Settings + Beranda (sapaan bergantian)
 
-- BARU ui/image/AccountProfile.kt: `rememberAccountProfile()` (userId, nama, email, foto Google, foto kustom). Nama = displayName, lalu bagian depan email, lalu "MusicVerse User". Null = belum masuk.
+- BARU ui/image/AccountProfile.kt: `rememberAccountProfile()` (userId, nama, email, foto Google, foto kustom). Nama = displayName, lalu bagian depan email, lalu "Aurely User". Null = belum masuk.
 - ui/settings/SettingsHubScreen.kt: kartu "Account" setelah login menampilkan foto (inisial langsung, foto menyusul), nama, dan email di bawahnya. Belum login: tetap "Sign-in / Sign-up with Google".
 - BARU ui/home/AlternatingTypeText.kt: teks bergantian dengan animasi ketik (ketik -> tahan 3,2 dtk -> hapus -> ketik berikutnya, kursor tipis saat bergerak). "Kurangi gerakan" = ganti teks langsung. TalkBack membaca semua teks.
 - ui/home/HomeHeader.kt + HomeScreen.kt: setelah login, ikon avatar diganti foto profil dan baris "Good evening" bergantian dengan nama. Belum login: tampilan lama.
@@ -217,7 +217,7 @@ Catatan: mengakses `accountAuthModel` dari Beranda membuat Firebase restore sesi
 16. Update: Hapus akun
 
 - AccountAuthModel.deleteAccount(context, webClientId): pilih akun Google lagi (reauthenticate; Firebase mewajibkannya) -> hapus Firestore `users/{uid}` -> `user.delete()`. Bila langkah terakhir gagal, bisa diulang (hapus dokumen yang sudah hilang tidak error). Menutup pemilih akun = batal tanpa pesan. Akun Google yang dipilih berbeda/koneksi gagal = popup galat.
-- Callback `onAccountDeleted(uid)` (MusicVerseApp) menghapus foto profil kustom lokal akun itu.
+- Callback `onAccountDeleted(uid)` (AurelyApp) menghapus foto profil kustom lokal akun itu.
 - AccountSyncScreen: baris merah "Remove account" kini bisa diketuk -> MvConfirmDialog (danger) -> proses -> popup "Akun berhasil dihapus." String baru: account_delete_action/title/message/confirm (en + in).
 - TIDAK ikut terhapus: playlist/unduhan/pengaturan lokal; data sinkron lama di Supabase (jalur akun lama); snapshot backup R2 (Worker punya DELETE /v1/backup tetapi belum dipasang di klien/deploy). Subkoleksi sync (`syncPlaylists`, `syncMeta`) kini dihapus klien per dokumen sebelum `users/{uid}` (lihat CATATAN-sync-akun-firestore.md).
 - firestore.rules sudah mengizinkan delete pada `users/{uid}` milik sendiri. Belum diverifikasi build/perangkat.

@@ -41,7 +41,7 @@ Status: DITULIS, belum dikompilasi/dijalankan (sandbox tanpa Gradle). Uji di per
   `/artists/{id}/albums` + `albumTracks`. Penggabungan/anti-kembar/penyaring artis lain: `sync/remote/ArtistCatalog.kt` (+ `ArtistCatalogTest`).
   Batas aman: `MAX_ARTIST_RELEASES` = 120 rilis, berhenti setelah 3 rilis gagal beruntun.
 - **Ikuti**: baris aksi halaman artis (Pustaka > Spotify/YouTube Music > Artis) kini punya tombol Ikuti/Mengikuti (`ArtistFollowButton`),
-  memakai daftar "Ikuti artis" MusicVerse; id sama dengan "Ikuti semua artis" jadi tidak dobel.
+  memakai daftar "Ikuti artis" Aurely; id sama dengan "Ikuti semua artis" jadi tidak dobel.
 - **Tambah ke Pustaka untuk artis** = membuka pemilih playlist (`PlaylistSheets.addTo`: playlist yang ada + formulir playlist baru di dalamnya),
   tidak lagi langsung membuat playlist baru. Artis tidak pernah "Sinkron ulang" dan tidak ikut "Tambah otomatis saat dibuka".
   Playlist/album/podcast tidak berubah. Satu playlist maks. 1.000 lagu: kelebihannya dilewati (pesan "dilewati" biasa).
@@ -82,13 +82,13 @@ Belum dikompilasi/diuji di perangkat. `ui/image/VideoCoverView.kt`: sinkron lemb
 Belum ditangani: pelambatan sisi server (URL googlevideo tanpa `ratebypass` sering dibatasi ke kecepatan ~1x) - butuh permintaan berpotongan (chunked) bila setelah ini masih macet di jaringan bagus.
 
 ## Penggabungan video-smooth ke project utama (22 Nov 2026)
-Belum dikompilasi. Berkas `MusicVerse-video-smooth.zip` ditimpa ke project: `VideoCoverView.kt`, `FullPlayer.kt`, `VideoMode.kt` (baru). `PodcastVideoCover.kt` dihapus (digantikan `VideoMode.kt`). `AppRoot.kt` disambungkan: `rememberVideoMode` + `VideoModePill` di slot sampul, `video`/`videoBackdrop`/`videoLyric` diteruskan ke `MvFullPlayer`. String `player_video_fullscreen[_exit]` ditambah (EN + ID).
+Belum dikompilasi. Berkas `Aurely-video-smooth.zip` ditimpa ke project: `VideoCoverView.kt`, `FullPlayer.kt`, `VideoMode.kt` (baru). `PodcastVideoCover.kt` dihapus (digantikan `VideoMode.kt`). `AppRoot.kt` disambungkan: `rememberVideoMode` + `VideoModePill` di slot sampul, `video`/`videoBackdrop`/`videoLyric` diteruskan ke `MvFullPlayer`. String `player_video_fullscreen[_exit]` ditambah (EN + ID).
 
 ## Unduhan podcast mengulang setelah 100% (22 Nov 2026)
 Belum dikompilasi/diuji. Penyebab: `checkDownloadedFile` memakai aturan lagu (bitrate wajar 88-336 kbps, durasi harus pas) untuk episode podcast; audio podcast berbitrate rendah ditolak setelah selesai, berkas dibuang, lalu putaran baru mengunduh ulang (maks. 5 putaran). Perbaikan: `DownloadJobRunner` mengirim `free = true` untuk id `ytpod:` sehingga hanya integritas berkas (ukuran, terpotong, selisih dengan durasi sumber) yang diperiksa. Bila masih mengulang, lihat pesan gagal di layar Unduhan.
 
 ## Unduh video podcast untuk offline (22 Nov 2026)
-Belum dikompilasi/diuji. Setelah menekan Unduh pada SATU episode podcast (`ytpod:`), `MusicVerseApp.offerVideo` memeriksa apakah episode punya video (`session.videoStream`); bila ya, `AppRoot` menampilkan `MvConfirmDialog` "Unduh videonya juga?" (Unduh video / Audio saja). Audio tetap diunduh seperti biasa, tawaran ini terpisah. Unduh massal (Unduh semua) TIDAK menawarkan.
+Belum dikompilasi/diuji. Setelah menekan Unduh pada SATU episode podcast (`ytpod:`), `AurelyApp.offerVideo` memeriksa apakah episode punya video (`session.videoStream`); bila ya, `AppRoot` menampilkan `MvConfirmDialog` "Unduh videonya juga?" (Unduh video / Audio saja). Audio tetap diunduh seperti biasa, tawaran ini terpisah. Unduh massal (Unduh semua) TIDAK menawarkan.
 - `download/OfflineVideoStore.kt` (baru): berkas `<videoId>@<kunciUnduhan>@<lebar>x<tinggi>.mp4` di `<folder unduhan>/offline-video`, diunduh per potongan 4 MB (Range), diberi nama akhir hanya bila ukurannya lengkap. Kunci unduhan ada di nama karena id lagu unduhan berganti jadi kunci setelah selesai. Berjalan di `downloadScope` (berhenti bila proses aplikasi dimatikan; `.part` dibuang saat peluncuran berikutnya).
 - Putar: `rememberVideoMode(offline, offlineVideoId)` memakai berkas lokal lebih dulu (tanpa internet); `VideoCoverLayer` memakai `DefaultDataSource` agar bisa membaca `file://`.
 - Bersih-bersih: saat peluncuran, video yang kunci audionya sudah tidak ada dibuang (video < 1 hari dibiarkan, audionya mungkin masih antre).
@@ -112,9 +112,9 @@ Belum dikompilasi. Hasil audit: baris lagu hasil Cari, halaman artis (populer + 
 Sengaja TIDAK diubah: Unduhan/Riwayat/Rekap/Pustaka tetap hanya Playlist saya + Koleksi (di Unduhan, label "Sudah ada di Unduhan" pada tiap baris tidak berguna); detail "Playlist saya" sendiri tanpa label. Baris artis/album/acara podcast (bukan lagu) juga tidak berlabel.
 
 ## Tambah otomatis saat dibuka DIHAPUS (23 Nov 2026)
-Membuka playlist/artis/album (Pustaka remote maupun hasil Cari lewat tautan) tidak pernah lagi menambahkannya ke MusicVerse. Menambah hanya
+Membuka playlist/artis/album (Pustaka remote maupun hasil Cari lewat tautan) tidak pernah lagi menambahkannya ke Aurely. Menambah hanya
 lewat tombol "Tambah ke Pustaka" / pemilih playlist yang diketuk pengguna sendiri. Belum dikompilasi.
-Diubah: `RemoteLibraryModel` (blok auto-add + param `autoAddEnabled`/`markAutoChecked`), `MusicVerseApp.kt`, `SearchScreen` (LaunchedEffect
+Diubah: `RemoteLibraryModel` (blok auto-add + param `autoAddEnabled`/`markAutoChecked`), `AurelyApp.kt`, `SearchScreen` (LaunchedEffect
 `autoAddKey`), `SearchModel.autoAddIfEnabled`, `PlaylistSettingsScreen/Model` (sakelar), string `settings_playlist_auto_add*`.
 `PlaylistPrefs.autoAddOpened`, `RemoteAutoCheckStore`, `canAutoAdd`, `SearchState.autoAddKey` dibiarkan (tidak dipakai; tes shared tetap lulus).
 
@@ -129,7 +129,7 @@ Tempel tautan di kolom Cari (sama seperti tautan playlist Spotify). Jenis yang d
 - Ditolak dengan pesan jelas: playlist pribadi/"Disukai"(LM)/"Tonton nanti"(WL)/campuran otomatis (RD..) dan halaman lain.
 - Berkas baru: `domain/track/MusicLinks.kt`, `data/remote/AppleMusicLinkApi.kt`, `sync/remote/YoutubeMusicLinkApi.kt`, tes `MusicLinksTest`,
   `AppleMusicLinkParseTest`. Diubah: `ImportInput`, `SearchRunner` (`fetchLink`), `SearchSource`, `SearchFailures`, `StoredLibrary` +
-  `SavedPlaylistRules` (id = kunci tautan `apple:playlist:pl.x` / `ytm:album:MPRE..`), `MusicVerseApp` (`appleTokens` bersama), string petunjuk EN+ID.
+  `SavedPlaylistRules` (id = kunci tautan `apple:playlist:pl.x` / `ytm:album:MPRE..`), `AurelyApp` (`appleTokens` bersama), string petunjuk EN+ID.
 - Playlist hasil impor TIDAK pernah ditambah otomatis (tetap lewat tombol Tambah). Tidak ada "Segarkan dari Spotify" untuk sumber ini
   (`refreshSourceOf` menolak ID non-Spotify). Pesan baru: `link_unavailable`.
 

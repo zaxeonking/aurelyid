@@ -1,4 +1,4 @@
-# MusicVerse Translate — Stage 3
+# Aurely Translate — Stage 3
 
 Scope requested: implement items 3, 4, and 5 only. No provider selector or API-key management was added.
 

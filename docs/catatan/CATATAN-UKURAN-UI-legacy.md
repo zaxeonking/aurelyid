@@ -138,7 +138,7 @@ Sebelumnya tombol itu memanggil `addAsPlaylist` (membuat playlist baru "Hasil pe
 untuk tautan playlist, ikon antrean/playlist yang tertukar dibetulkan. File: TrackResultsSection.kt, SearchScreen.kt. Belum dikompilasi.
 
 ## Perbaikan sampul: playlist dan Unduhan
-- Penyebab sampul Unduhan kosong: `MusicVerseApp.downloadCoverUri` menghasilkan `file://...`, tetapi `CoverImage`/`RemoteImage` hanya menggambar URL http(s)
+- Penyebab sampul Unduhan kosong: `AurelyApp.downloadCoverUri` menghasilkan `file://...`, tetapi `CoverImage`/`RemoteImage` hanya menggambar URL http(s)
   (`isSafeHttpUrl`), jadi alamat lokal selalu ditolak dan yang terlihat hanya gradien/ikon cadangan. Sekarang `CoverImage(..., allowLocal = true)` menerima
   `file://` dan `content://` (hanya dipakai di Unduhan dan folder Lokal; data jaringan tetap http(s) saja). `downloadCoverUri` memeriksa berkasnya ada; bila tidak,
   baris Unduhan memakai sampul jaringan lagu (`track.coverUrl`), baru gradien.

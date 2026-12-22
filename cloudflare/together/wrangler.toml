@@ -1,13 +1,13 @@
-# Listen Together v1 (Worker BARU; jangan digabung dengan dashboard-worker.js / musicverse-b2-backup).
+# Listen Together v1 (Worker BARU; jangan digabung dengan dashboard-worker.js / aurely-b2-backup).
 # Deploy: cd cloudflare/together && npx wrangler deploy      (catat alamat workers.dev yang dicetak; itu alamat server untuk app)
 # Tahap F (login): FIREBASE_PROJECT_ID = ID proyek Firebase (publik, ada di google-services.json), dipakai memverifikasi ID token.
 # Tanpa rahasia/service account. Kosongkan/hapus = login dimatikan (semua anggota jadi tamu). Cek: GET /v1/together/health memuat "auth":true.
-name = "musicverse-together"
+name = "aurely-together"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
 
 [vars]
-FIREBASE_PROJECT_ID = "musicverse-app"
+FIREBASE_PROJECT_ID = "aurely-id"
 # Akun yang diblokir (uid Firebase dipisah koma). Kosong = tidak ada. Akun ini tidak bisa masuk/membuat room apa pun.
 BLOCKED_UIDS = ""
 # Undangan push (POST /v1/together/invite): alamat Edge Function Supabase. Rahasianya: `npx wrangler secret put PUSH_SECRET`

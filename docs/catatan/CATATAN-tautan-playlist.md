@@ -17,7 +17,7 @@ Sinkron pertama berjalan otomatis saat tautan dibuat. Setelah itu "Sinkron sekar
 | Status layar | `ui/library/PlaylistLinkModel.kt` |
 | Panel | `ui/library/PlaylistLinkPanel.kt` |
 | Menu kartu | `ui/library/PlaylistCardMenu.kt` (mode `Link`), `LibraryActions.links` |
-| Perakitan | `MusicVerseApp.kt` (`syncProviders`, `playlistLinkController`, `playlistLinkModel`), `AppRoot.kt` |
+| Perakitan | `AurelyApp.kt` (`syncProviders`, `playlistLinkController`, `playlistLinkModel`), `AppRoot.kt` |
 | String | `plmenu_link*`, `plink_*` (EN + ID) |
 
 ## Keputusan

@@ -1,6 +1,6 @@
 # Beranda gaya Mochy
 
-Tata letak mengikuti Beranda Mochy; rupa (warna, huruf, sudut daun, header) tetap MusicVerse. Kode ditulis sendiri.
+Tata letak mengikuti Beranda Mochy; rupa (warna, huruf, sudut daun, header) tetap Aurely. Kode ditulis sendiri.
 
 ## Yang berubah
 - Banner dibuang (`HomeBanner.kt` dihapus, `playPlaylist` dicabut dari `HomeActions`).

@@ -1,4 +1,4 @@
-# MusicVerse Listen Together — Build Fix v25
+# Aurely Listen Together — Build Fix v25
 
 ## Perbaikan dari log CI
 - Menambahkan import `fillMaxSize` pada `TogetherLobby.kt`.
@@ -20,7 +20,7 @@
 ## buildfix5: Monochrome dihapus
 - Dihapus: `MonochromeSourcePlugin.kt`, `MonochromeActivationScreen.kt`, rute/entri pengaturan `Monochrome` (AppRoute, AppRoot, SettingsHubScreen, ShellLabels), dua string `settings_*_monochrome`.
 - `SourceMatcher`: jalur "FLAC lossless dulu (maks 6 dtk)" dan parameter `losslessOnly` dibuang. Urutan sumber sekarang: YouTube Music, YouTube, JioSaavn (Apple Podcasts hanya episode podcast).
-- Belum diubah: pemilihan kandidat audio dan mode `Scaled` pada `LyricTiming.kt` (menunggu data stream info MusicVerse).
+- Belum diubah: pemilihan kandidat audio dan mode `Scaled` pada `LyricTiming.kt` (menunggu data stream info Aurely).
 
 ## buildfix6: Cari manual menampilkan selisih durasi
 - Daftar "Pilih sumber yang benar" kini menambahkan selisih durasi terhadap lagu (mis. `+6 dtk dari lagu`) bila beda 3 detik atau lebih. Alasan: Yellow di rekaman dipakai dari pin manual ke video YouTube 272,2 dtk, sedangkan lirik/versi lagu 266 dtk.

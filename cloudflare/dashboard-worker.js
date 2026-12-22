@@ -1,8 +1,8 @@
-// Musicverse backup Worker (Backblaze B2) - SATU FILE, tanpa dependensi.
+// Aurely backup Worker (Backblaze B2) - SATU FILE, tanpa dependensi.
 // Endpoint: /v1/backup (GET[?slot=previous]/POST/DELETE), /v1/backup/info (GET, waktu + ukuran dua slot), /v1/avatar (GET/PUT/DELETE, foto profil), /v1/account-data (DELETE).
 // Opsional: MAX_AVATAR_BYTES (bawaan 6291456 = 6 MB).
 // Passkey (6.1.2): /v1/passkey/status, /v1/passkey/register/options, /v1/passkey/register, /v1/passkey/delete/options, /v1/passkey/delete/verify, dan DELETE /v1/account (hapus akun lewat server, tanpa login ulang Google).
-//   Variabel passkey : PASSKEY_ORIGINS (daftar origin, pisah koma: android:apk-key-hash:<sha256 sertifikat, base64url>), (opsional) PASSKEY_RP_ID (bawaan musicverseid.vercel.app)
+//   Variabel passkey : PASSKEY_ORIGINS (daftar origin, pisah koma: android:apk-key-hash:<sha256 sertifikat, base64url>), (opsional) PASSKEY_RP_ID (bawaan aurely.my.id)
 //   Secret passkey   : FIREBASE_SERVICE_ACCOUNT (JSON service account, peran Firebase Authentication Admin), (opsional) PASSKEY_SECRET (bawaan: B2_APP_KEY)
 // Versi lama (B2 menyimpan semua versi) dibuang otomatis setelah timpa/hapus; hapus akun membuang semua versi.
 // Tempel ke Cloudflare Dashboard > Workers > Edit code. Variabel diisi di Settings > Variables and Secrets.
@@ -255,7 +255,7 @@ function sniffImageType(b) {
 // Alur: (1) daftar passkey sekali (wajib login Google baru, auth_time <= 10 menit) -> kunci publik disimpan di B2 `passkeys/{uid}/{sha256(credId)}.json`.
 // (2) hapus akun: Worker memberi challenge -> HP meminta sidik jari/wajah/PIN (userVerification wajib) -> Worker memeriksa tanda tangan -> tiket 5 menit.
 // (3) DELETE /v1/account + tiket: Worker menghapus data B2 lalu akun Firebase Auth (service account), terakhir passkey. Challenge/tiket tanpa status (HMAC + kedaluwarsa).
-const PASSKEY_DEFAULT_RP_ID = 'musicverseid.vercel.app';
+const PASSKEY_DEFAULT_RP_ID = 'aurely.my.id';
 const PASSKEY_CHALLENGE_TTL_MS = 2 * 60 * 1000;
 const PASSKEY_TICKET_TTL_MS = 5 * 60 * 1000;
 const PASSKEY_REGISTER_MAX_AUTH_AGE_S = 10 * 60;
@@ -531,8 +531,8 @@ async function handlePasskey(request, env, bucket, url, corsHeaders, nowMs = Dat
     return json({
       options: {
         challenge: await makeToken(env, 'register', uid, PASSKEY_CHALLENGE_TTL_MS, nowMs),
-        rp: { name: 'MusicVerse', id: cfg.rpId },
-        user: { id: b64url(enc.encode(uid)), name: claims.email || uid, displayName: claims.name || claims.email || 'MusicVerse' },
+        rp: { name: 'Aurely', id: cfg.rpId },
+        user: { id: b64url(enc.encode(uid)), name: claims.email || uid, displayName: claims.name || claims.email || 'Aurely' },
         pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
         timeout: 60000,
         attestation: 'none',
@@ -660,7 +660,7 @@ export default {
         if (body.byteLength === 0 || body.byteLength > maxBytes) return json({ error: 'invalid_backup_size', maxBytes }, 413, corsHeaders);
         let parsed;
         try { parsed = JSON.parse(new TextDecoder().decode(body)); } catch { return json({ error: 'invalid_json' }, 400, corsHeaders); }
-        if (parsed?.format !== 'musicverse-backup' || !Number.isInteger(parsed?.schemaVersion) || parsed.schemaVersion < 1 || !parsed?.createdAt || !parsed?.payload || typeof parsed.payload !== 'object') {
+        if (parsed?.format !== 'aurely-backup' || !Number.isInteger(parsed?.schemaVersion) || parsed.schemaVersion < 1 || !parsed?.createdAt || !parsed?.payload || typeof parsed.payload !== 'object') {
           return json({ error: 'invalid_backup_schema' }, 400, corsHeaders);
         }
         const ifMatch = request.headers.get('If-Match');

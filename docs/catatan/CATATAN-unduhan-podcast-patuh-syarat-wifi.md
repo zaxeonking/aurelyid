@@ -10,7 +10,7 @@ Belum dikompilasi dan belum diuji di perangkat (tidak ada Gradle/SDK). Jalankan 
 3. "Video saja" untuk episode yang audionya sudah terunduh (`downloadAlone`): jalan langsung di luar antrean, tanpa cek apa pun.
 
 **Perubahan**
-- `MusicVerseApp.kt`: `awaitDownloadConditions()`, menahan (suspend, cek ulang tiap 3 dtk) selama Wi-Fi saja / cas saja tidak terpenuhi. Unduhan "Unduh sekarang" (dipaksa) melewatinya, sama seperti aturan antrean. Syarat tak terbaca = tidak memblokir (fail-open, seperti sebelumnya).
+- `AurelyApp.kt`: `awaitDownloadConditions()`, menahan (suspend, cek ulang tiap 3 dtk) selama Wi-Fi saja / cas saja tidak terpenuhi. Unduhan "Unduh sekarang" (dipaksa) melewatinya, sama seperti aturan antrean. Syarat tak terbaca = tidak memblokir (fail-open, seperti sebelumnya).
 - `RangeDownloader.kt`: parameter `gate` dipanggil sebelum tiap potongan; `.part` dibiarkan sehingga menyambung dari byte terakhir saat Wi-Fi kembali. `AndroidFileTransfer.kt` meneruskannya.
 - `OfflineVideoStore.kt`: parameter `awaitAllowed`, dipanggil sebelum mengambil stream dan sebelum tiap potongan video (mencakup `downloadAlone`).
 

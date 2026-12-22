@@ -22,7 +22,7 @@ Status: DITULIS, belum dikompilasi/dijalankan (sandbox tanpa Gradle/Kotlin). Uji
 - Baru: `shared/.../search/FollowedArtists.kt` (logika murni + `FollowedArtistStore`),
   `shared/src/commonTest/.../search/FollowedArtistsTest.kt` (8 tes),
   `androidApp/.../ui/search/FollowedArtistsModel.kt`, `androidApp/.../ui/search/ArtistFollow.kt` (`ArtistFollowButton`).
-- Diubah: `ui/search/{ArtistHero,ArtistPanelSection,SearchModel,SearchScreen}.kt`, `MusicVerseApp.kt` (`followedArtistsModel`,
+- Diubah: `ui/search/{ArtistHero,ArtistPanelSection,SearchModel,SearchScreen}.kt`, `AurelyApp.kt` (`followedArtistsModel`,
   diteruskan ke `SearchModel.follows`), `res/values/strings.xml` + `res/values-in/strings.xml` (7 string).
 
 ## Perlu diketahui

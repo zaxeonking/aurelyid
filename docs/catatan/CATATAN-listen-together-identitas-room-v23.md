@@ -1,6 +1,6 @@
 # Listen Together — checkpoint Identitas Room v23
 
-Basis: `MusicVerse-listen-together-v22-create-room-privacy.zip`.
+Basis: `Aurely-listen-together-v22-create-room-privacy.zip`.
 
 ## Yang diubah pada checkpoint ini
 - Form Create Room Android sekarang memiliki kolom nama room (maks. 80 karakter) dan deskripsi (maks. 240 karakter).

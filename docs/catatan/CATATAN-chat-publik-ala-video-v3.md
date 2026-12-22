@@ -16,7 +16,7 @@ Acuan: rekaman layar halaman Dengar Bersama, tab "Public chat".
 - Tombol panah-bawah di kanan-bawah daftar saat tidak di dasar; lencana = jumlah pesan orang lain yang masuk selagi menggulir ke atas.
   Pesan baru TIDAK lagi menyeret daftar ke bawah kalau kita sedang membaca ke atas (kecuali pesan kita sendiri).
 - Pesan hanya-emoji (maks. 16 karakter) tampil besar tanpa gelembung.
-- Kartu undangan room: tautan gabung MusicVerse (`parseTogetherLink`) di pesan tampil sebagai kartu (label Dengar bersama, sampul, judul,
+- Kartu undangan room: tautan gabung Aurely (`parseTogetherLink`) di pesan tampil sebagai kartu (label Dengar bersama, sampul, judul,
   "@host - N mendengarkan", tombol Gabung). Data dari direktori room publik (`refreshPublicRooms`, disegarkan tiap 20 dtk selagi panel
   tampil); room yang tidak terdaftar tampil dengan kode saja. Tombol Gabung hanya di tab lobi (tidak di halaman room). Tautan tidak
   pernah memicu apa pun sendiri: gabung hanya lewat ketukan.

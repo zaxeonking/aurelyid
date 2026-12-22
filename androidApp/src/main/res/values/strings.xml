@@ -1349,7 +1349,7 @@
   <string name="remote_msg_network">Network problem. Try again later.</string>
   <string name="remote_msg_failed">Something went wrong. Try again.</string>
   <string name="remote_sync_again">Sync again</string>
-  <string name="remote_saved_in_musicverse">Already in Aurely</string>
+  <string name="remote_saved_in_aurely">Already in Aurely</string>
   <string name="remote_artist_followed">Already followed in Aurely</string>
   <string name="saved_liked_name">Liked Songs</string>
   <string name="remote_save_title">Save to library</string>

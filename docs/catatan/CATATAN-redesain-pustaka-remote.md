@@ -15,16 +15,16 @@ CATATAN: gambar referensi yang disebut di brief TIDAK ikut terunggah; desain men
 
 ## Perilaku
 - Daftar: kembali (ikon), judul + titik warna layanan + jumlah, tab garis bawah (garis aksen meluncur), cari + urut (muncul bila >= 6 item),
-  baris 56 dp (artis = bulat). "Sudah ada di MusicVerse" = lencana centang aksen di sampul (ada deskripsi aksesibilitas), bukan baris teks.
+  baris 56 dp (artis = bulat). "Sudah ada di Aurely" = lencana centang aksen di sampul (ada deskripsi aksesibilitas), bukan baris teks.
   Memuat = kerangka berdenyut; kosong/galat = blok seragam. Baris masuk dengan memudar+naik (`mvIn`), tekan mengecil halus.
 - Detail: sampul 200 dp, judul, "N lagu • durasi", "Dari <layanan>", status sinkron (Belum disinkronkan / Menyinkronkan / Tersinkron /
-  Ada di MusicVerse / Perlu diperiksa) dengan ikon+warna yang bertransisi, tombol Sync again / Tambah ke Pustaka (+ Ikuti untuk artis),
+  Ada di Aurely / Perlu diperiksa) dengan ikon+warna yang bertransisi, tombol Sync again / Tambah ke Pustaka (+ Ikuti untuk artis),
   pemeriksaan audio ringkas (n/total + bilah, hasil, Lihat / Cek ulang / Cari manual tetap ada), lalu daftar lagu dengan lencana + nama playlist.
 - "Perlu diperiksa" muncul bila sinkron gagal atau pemeriksaan audio menemukan lagu tak ditemukan / belum bisa diperiksa.
 
 ## Batasan yang jujur
 1. "Terakhir disinkronkan" hanya diketahui untuk sinkron yang terjadi di sesi ini; waktu sinkron lintas sesi belum disimpan di mana pun
-   (butuh kolom baru di basis data, sengaja tidak disentuh). Sebelum itu tampil "Ada di MusicVerse" + petunjuk.
+   (butuh kolom baru di basis data, sengaja tidak disentuh). Sebelum itu tampil "Ada di Aurely" + petunjuk.
 2. Menu tindakan per lagu/baris TIDAK ditambahkan: fitur itu belum ada di layar remote (pemutaran juga belum ada).
 3. Transisi elemen bersama (sampul -> detail) belum ada; diganti masuk bertahap (`mvIn`).
 4. `MvButton` masih bentuk pil (komponen bersama seluruh aplikasi); yang dihindari pil: tab, cari, baris, pesan, panel, sampul.

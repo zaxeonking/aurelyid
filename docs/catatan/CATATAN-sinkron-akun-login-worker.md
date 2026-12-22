@@ -6,7 +6,7 @@ Urutan yang disarankan: `./gradlew :shared:testAndroidHostTest :shared:allTests`
 ## Yang baru
 | Bagian | Berkas |
 |---|---|
-| Layar **Pengaturan > Akun & sinkron** (rute `/settings/accounts`, tautan dalam `musicverse://settings/accounts`) | `ui/settings/AccountSyncScreen.kt`, `AccountSyncModel.kt` |
+| Layar **Pengaturan > Akun & sinkron** (rute `/settings/accounts`, tautan dalam `aurely://settings/accounts`) | `ui/settings/AccountSyncScreen.kt`, `AccountSyncModel.kt` |
 | Layar login WebView (Compose `AndroidView`) | `ui/settings/WebLoginScreen.kt` |
 | Spotify **resmi**: PKCE dengan Client ID milik pengguna | `shared/.../sync/remote/SpotifyPkce.kt` (+ `AndroidPkceCrypto` di `AndroidSyncHelpers.kt`) |
 | Mesin "sinkron semua tautan" (dipakai tombol dan Worker) | `shared/.../sync/SyncCoordinator.kt` |
@@ -15,11 +15,11 @@ Urutan yang disarankan: `./gradlew :shared:testAndroidHostTest :shared:allTests`
 | `ApiHttp.postForm` (penukaran token OAuth) | `ApiHttp.kt` |
 | Migrasi DB `remote_link` untuk instalasi lama | `db/1.sqm` |
 | Backup: kecualikan sesi login | `res/xml/backup_rules.xml`, `data_extraction_rules.xml`, manifest |
-| Rute/label/hub/AppRoot/MusicVerseApp, string EN+ID | diedit |
+| Rute/label/hub/AppRoot/AurelyApp, string EN+ID | diedit |
 | Tes | `SpotifyPkceTest`, `SyncCoordinatorTest` (+`SyncPrefsTest`), `SchemaVersionTest` |
 
 ## Cara kerja
-- **Spotify:** pengguna mengisi Client ID sendiri (Redirect URI `musicverse://spotify-callback` didaftarkan di dashboard
+- **Spotify:** pengguna mengisi Client ID sendiri (Redirect URI `aurely://spotify-callback` didaftarkan di dashboard
   Spotify). Layar memuat alamat otorisasi PKCE di WebView; pengalihan ke redirect DICEGAT di `shouldOverrideUrlLoading`
   (tidak pernah keluar ke sistem), `state` dicek, kode ditukar token lewat `SpotifyPkceTokenSource.exchange`. Token disimpan
   sebagai satu string JSON di `AccountSessionStore` (AES-GCM Keystore), disegarkan otomatis; refresh dicabut (HTTP 400) =

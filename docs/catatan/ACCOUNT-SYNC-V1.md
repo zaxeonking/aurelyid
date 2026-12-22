@@ -1,4 +1,4 @@
-# MusicVerse Account Sync V1 — implementasi dan merge contract
+# Aurely Account Sync V1 — implementasi dan merge contract
 
 ## Keamanan password
 Supabase Auth menyimpan password menggunakan bcrypt + salt di server. Web dan Android mengirim password melalui HTTPS ke Supabase Auth; jangan hash bcrypt di client, jangan simpan password/hash di SQLDelight, SharedPreferences, localStorage, log, atau tabel aplikasi. Jangan membaca/menulis `auth.users` secara langsung. Aktifkan email verification, minimum password length minimal 8 (disarankan lebih panjang), dan leaked-password protection bila paket Supabase mendukungnya.

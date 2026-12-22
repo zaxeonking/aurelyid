@@ -29,7 +29,7 @@ Status: Kotlin BELUM dikompilasi / dites di sini (tidak ada Gradle/kotlinc). Jal
 - "Lirik per kata" (saklar utama provider kata) tetap ada; mati = provider kata tidak ikut dicari.
 
 ## Penyimpanan
-Kunci `musicverse:lyricProviders` yang sama; kunci baru di dalam JSON: `bestMatch`, `wordFirst`, `sourceOrder`,
+Kunci `aurely:lyricProviders` yang sama; kunci baru di dalam JSON: `bestMatch`, `wordFirst`, `sourceOrder`,
 `legacyDisabled`. Data lama tanpa kunci itu: mode baru menyala, urutan awal diturunkan dari `order` lama.
 `signature()` mode lama tidak berubah; mode baru menambah `+best:<w|o>:<urutan sumber aktif>` (cache lama dianggap basi).
 
@@ -41,8 +41,8 @@ Diubah: `LyricPriority.kt`, `LyricsFetcher.kt` (`fetchBest`), `LyricPrefsEdit.kt
 tes `KvLyricSettingsTest.kt` (bawaan kini bestMatch = true).
 
 ## Sumber dari Mochy
-Lima provider bawaan Mochy (LrcLib, Kugou, BetterLyrics, SimpMusic, YouLyPlus) SUDAH ada di MusicVerse. Sumber lain
+Lima provider bawaan Mochy (LrcLib, Kugou, BetterLyrics, SimpMusic, YouLyPlus) SUDAH ada di Aurely. Sumber lain
 (Unison, QQMusic, Apple Music, caption YouTube, dll.) hidup di paket `.mochypck` yang TIDAK ada di zip
 (`modules/essentials.json` -> `"packs": []`), jadi alamat/format datanya tidak bisa diport dari sini.
-Yang ada kodenya dan belum ada di MusicVerse: pembaca lirik tertanam di tag file (`EmbeddedLyrics.kt`: ID3 / FLAC /
+Yang ada kodenya dan belum ada di Aurely: pembaca lirik tertanam di tag file (`EmbeddedLyrics.kt`: ID3 / FLAC /
 Ogg / M4A) dan penyelaras caption YouTube (`CaptionAligner.kt`). Belum dikerjakan.

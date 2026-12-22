@@ -1,13 +1,13 @@
 # Firebase + Cloudflare R2 migration
 
-Firebase project yang digunakan adalah **`musicverse-app`**. Lihat [FIREBASE-PROJECT-LOCK.md](./FIREBASE-PROJECT-LOCK.md) untuk project ID, package Android, penempatan JSON, dan checklist Console.
+Firebase project yang digunakan adalah **`aurely-id`**. Lihat [FIREBASE-PROJECT-LOCK.md](./FIREBASE-PROJECT-LOCK.md) untuk project ID, package Android, penempatan JSON, dan checklist Console.
 
 ## Android config
 
 - Production: `androidApp/google-services.json`
 - Debug/preview: `androidApp/src/debug/google-services.json`
 
-Kedua file berasal dari arsip konfigurasi yang diberikan dan harus tetap menunjuk `musicverse-app`. File JSON terpisah yang menunjuk `musicverse-id` tidak digunakan.
+Kedua file berasal dari arsip konfigurasi yang diberikan dan harus tetap menunjuk `aurely-id`. File JSON terpisah yang menunjuk `aurely-id` tidak digunakan.
 
 ## Pembagian backend
 

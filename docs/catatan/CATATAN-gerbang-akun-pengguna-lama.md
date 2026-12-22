@@ -7,7 +7,7 @@ Belum dikompilasi dan belum dicoba di perangkat. Jalankan `./gradlew :androidApp
 - Sekarang: `WelcomeGate` punya fase `AccountGate`. Muncul bila TIDAK login Google (`isFirebaseSignedIn()`) DAN belum ada profil Guest
   (`guestProfileStore.name == null`). Kalau sudah login atau sudah punya profil Guest, tidak muncul sama sekali.
 - Pilihan: "Buat akun guest" (isi nama wajib + foto opsional, memakai `ProfilePage` onboarding, lalu `guestProfileStore.save`) atau
-  "Masuk dengan Google" (`accountAuthModel.signIn`; sinkron/cek cadangan jalan otomatis lewat pendengar login di `MusicVerseApp`).
+  "Masuk dengan Google" (`accountAuthModel.signIn`; sinkron/cek cadangan jalan otomatis lewat pendengar login di `AurelyApp`).
 - Dicek di dua jalur pengguna lama: peluncuran biasa (fase Loading) dan habis pembaruan (sesudah Warm).
 - Pengguna baru tidak terpengaruh: onboarding sudah membuat Guest atau login sebelum sampai ke sini.
 - Berkas: `welcome/AccountGatePage.kt` (baru), `welcome/WelcomeScreen.kt` (fase `AccountGate`), `strings.xml` (+ `values-id`) `gate_*`.

@@ -1,4 +1,4 @@
-# Catatan perubahan animasi MusicVerse
+# Catatan perubahan animasi Aurely
 
 ## Cakupan
 - Menyatukan easing dan durasi dasar animasi melalui `MvMotion`.

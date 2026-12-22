@@ -1,4 +1,4 @@
-# MusicVerse Motion Overhaul — perubahan awal
+# Aurely Motion Overhaul — perubahan awal
 
 Tanggal: 15 Desember 2026
 
@@ -6,20 +6,20 @@ Tanggal: 15 Desember 2026
 Peningkatan ini memperbaiki titik pusat motion dan beberapa transisi yang sering terlihat pengguna. Referensi fisika diambil dari `Mochy-Music-main` yang disediakan, terutama `MochyMotion.kt` (Morph/NavFade/NavSlide) dan pola `TouchFeedback.kt`.
 
 ## File yang diubah
-- `androidApp/src/main/kotlin/com/musicverse/app/designsystem/MvTokens.kt`
+- `androidApp/src/main/kotlin/id/my/aurely/app/designsystem/MvTokens.kt`
   - `spatial()` diubah dari spring yang lebih kaku (0.8 / 550) ke profil morph yang lebih natural (0.88 / 300), mengikuti karakter Mochy Morph.
   - `effects()` diubah dari 1.0 / 1600 ke 1.0 / 480 agar opacity tidak terasa hampir instan dan lebih selaras dengan gerak spasial.
-- `androidApp/src/main/kotlin/com/musicverse/app/designsystem/MvMotionKit.kt`
+- `androidApp/src/main/kotlin/id/my/aurely/app/designsystem/MvMotionKit.kt`
   - Exit reveal sekarang memakai spring untuk shrink, sehingga pembalikan state di tengah animasi lebih kontinu.
   - Slide-up exit memakai spring, bukan perpindahan tween tetap.
   - `mvSwap()` memakai spring untuk gerakan masuk dan keluar, bukan hanya saat masuk.
-- `androidApp/src/main/kotlin/com/musicverse/app/ui/home/HomeHeader.kt`
+- `androidApp/src/main/kotlin/id/my/aurely/app/ui/home/HomeHeader.kt`
   - Perubahan jarak search header dan slot filter memakai spring interruptible.
   - Popup menutup dengan spring scale yang lebih lembut.
-- `androidApp/src/main/kotlin/com/musicverse/app/ui/player/LyricsPanel.kt`
+- `androidApp/src/main/kotlin/id/my/aurely/app/ui/player/LyricsPanel.kt`
   - Skala baris lirik aktif memakai spring.
   - Blur memakai spring tanpa overshoot agar perpindahan level blur tidak terasa mekanis.
-- `androidApp/src/main/kotlin/com/musicverse/app/shell/MvBottomNav.kt`
+- `androidApp/src/main/kotlin/id/my/aurely/app/shell/MvBottomNav.kt`
   - Gerak collapse/expand bilah navigasi memakai spring ala Mochy Nav motion.
 
 ## Yang sengaja tidak diubah
@@ -38,7 +38,7 @@ Peningkatan ini memperbaiki titik pusat motion dan beberapa transisi yang sering
 Tanggal: 15 Desember 2026
 
 ### File yang diubah pada lanjutan ini
-- `androidApp/src/main/kotlin/com/musicverse/app/ui/player/FullPlayer.kt`
+- `androidApp/src/main/kotlin/id/my/aurely/app/ui/player/FullPlayer.kt`
   - `coverTint`: memakai spring effects bersama token motion aplikasi agar perubahan warna aksen sampul tidak terasa seperti tween terpisah; Reduce Motion memakai `snap()`.
   - `fsState` / `fullLyricsProgress`: memakai spring spatial yang interruptible agar perubahan mode layar penuh dapat berbalik dengan kecepatan berlanjut; Reduce Motion memakai `snap()`.
   - Cover ↔ lyrics `AnimatedContent`: fade diselaraskan ke spring effects dan pengaturan jeda masuk 60 ms dihilangkan agar opacity tidak tertinggal dari scale/slide. Spring spatial untuk scale/slide tetap dibedakan antara membuka dan menutup, mengikuti karakter PlayerPageTransition Mochy (buka lebih responsif, tutup lebih teredam).
@@ -70,25 +70,25 @@ Tanggal: 15 Desember 2026
 Tanggal: 15 Desember 2026
 
 ### File yang diubah
-- `shared/src/commonMain/kotlin/com/musicverse/shared/search/SearchForm.kt`
+- `shared/src/commonMain/kotlin/id/my/aurely/shared/search/SearchForm.kt`
   - Debounce pencarian live lintas mode diturunkan dari 400 ms menjadi 180 ms, lebih dekat dengan pola input Mochy (120–180 ms). Aturan minimal dua karakter, deteksi tautan, dan pencegahan pengulangan kueri yang sama tetap dipertahankan.
   - Nama konstanta baru `LIVE_SEARCH_DEBOUNCE_MS`; alias `ARTIST_LIVE_DEBOUNCE_MS` dipertahankan agar pemanggil lama tidak rusak.
-- `shared/src/commonMain/kotlin/com/musicverse/shared/data/remote/SearchSuggestionsApi.kt`
+- `shared/src/commonMain/kotlin/id/my/aurely/shared/data/remote/SearchSuggestionsApi.kt`
   - Menambahkan `suggestPrimary()` untuk mengambil saran cepat hanya dari YouTube Music, tanpa menunggu fallback iTunes/MusicBrainz.
   - API `suggest()` lengkap yang sudah ada tidak diubah.
-- `androidApp/src/main/kotlin/com/musicverse/app/ui/search/SearchModel.kt`
+- `androidApp/src/main/kotlin/id/my/aurely/app/ui/search/SearchModel.kt`
   - Menambahkan `suggestFast()` sebagai jalur UI untuk saran provider utama; metode saran lengkap tetap tersedia.
-- `androidApp/src/main/kotlin/com/musicverse/app/ui/search/SearchScreen.kt`
+- `androidApp/src/main/kotlin/id/my/aurely/app/ui/search/SearchScreen.kt`
   - Pencarian live utama dan permintaan saran dijalankan paralel setelah debounce 180 ms.
   - Saran ditampilkan sebagai chip ketika kolom fokus dalam mode Lagu. Memilih chip mengirim pencarian melalui alur `model.submit()` yang sudah ada, sehingga riwayat tetap mengikuti perilaku pencarian manual.
   - `LaunchedEffect` membatalkan permintaan saran lama ketika kueri berubah; `CancellationException` diteruskan agar hasil usang tidak menimpa state terbaru.
-- `shared/src/commonTest/kotlin/com/musicverse/shared/data/remote/SearchSuggestionsApiTest.kt`
+- `shared/src/commonTest/kotlin/id/my/aurely/shared/data/remote/SearchSuggestionsApiTest.kt`
   - Menambahkan tes untuk memastikan jalur cepat hanya memanggil YouTube Music dan tidak melakukan fallback saat provider utama tidak tersedia.
 
 ### Perilaku dan batasan
 - Hasil pencarian lagu utama kini mulai diminta setelah jeda input 180 ms, bukan 400 ms. Waktu respons jaringan/backend setelah permintaan tetap bergantung pada koneksi dan provider.
 - Chip saran hanya tersedia bila endpoint YouTube Music memiliki API key dan berhasil merespons. Jalur saran cepat sengaja tidak menunggu fallback iTunes/MusicBrainz agar tidak menahan tampilan.
-- Tidak mengubah backend pencarian lagu, pemetaan hasil, navigasi, playback, atau desain utama; penambahan chip memakai komponen desain MusicVerse yang sudah ada.
+- Tidak mengubah backend pencarian lagu, pemetaan hasil, navigasi, playback, atau desain utama; penambahan chip memakai komponen desain Aurely yang sudah ada.
 
 ### Validasi
 - Source dan signature API diperiksa secara statis.
@@ -99,9 +99,9 @@ Tanggal: 15 Desember 2026
 ## Tema Crimson — referensi karakter (2026-12-15)
 
 ### Perubahan
-- `shared/src/commonMain/kotlin/com/musicverse/shared/theme/ThemeState.kt`: preset bawaan berpindah dari `hijau` ke ID preset yang sudah ada, `merah`; nilai default aksen dan latar kustom diselaraskan ke palet burgundy/charcoal. Katalog preset `merah` diberi label `Crimson` dengan aksen `#762F43`, latar gelap `#17151B`, dan latar terang `#F1EDEF`.
-- `shared/src/commonMain/kotlin/com/musicverse/shared/designsystem/ThemeSettings.kt`: katalog dan nilai bawaan Compose/shared diselaraskan agar hasil resolusi warna konsisten.
-- `shared/src/commonTest/kotlin/com/musicverse/shared/theme/ThemeTest.kt` dan `shared/src/commonTest/kotlin/com/musicverse/shared/designsystem/ThemeTokensTest.kt`: ekspektasi preset bawaan diperbarui. Tes yang secara eksplisit menguji preset Green tetap dipertahankan.
+- `shared/src/commonMain/kotlin/id/my/aurely/shared/theme/ThemeState.kt`: preset bawaan berpindah dari `hijau` ke ID preset yang sudah ada, `merah`; nilai default aksen dan latar kustom diselaraskan ke palet burgundy/charcoal. Katalog preset `merah` diberi label `Crimson` dengan aksen `#762F43`, latar gelap `#17151B`, dan latar terang `#F1EDEF`.
+- `shared/src/commonMain/kotlin/id/my/aurely/shared/designsystem/ThemeSettings.kt`: katalog dan nilai bawaan Compose/shared diselaraskan agar hasil resolusi warna konsisten.
+- `shared/src/commonTest/kotlin/id/my/aurely/shared/theme/ThemeTest.kt` dan `shared/src/commonTest/kotlin/id/my/aurely/shared/designsystem/ThemeTokensTest.kt`: ekspektasi preset bawaan diperbarui. Tes yang secara eksplisit menguji preset Green tetap dipertahankan.
 - `androidApp/src/main/res/values/mv_colors.xml`: latar jendela native mengikuti charcoal `#17151B`.
 
 ### Kompatibilitas
@@ -112,6 +112,6 @@ Tanggal: 15 Desember 2026
 ### Validasi
 - Perubahan dilakukan secara terarah pada katalog dan nilai default yang ada. Build dan tes Gradle belum dijalankan di lingkungan ini.
 
-- `androidApp/src/main/kotlin/com/musicverse/app/ui/settings/EqualizerScreen.kt`: warna fill/track equalizer kini memakai `MvTheme.colors.accent`, bukan hijau Spotify yang di-hardcode, agar mengikuti preset aktif.
-- `shared/src/commonMain/kotlin/com/musicverse/shared/theme/CoverAccent.kt`: warna fallback untuk aksen sampul yang belum tersedia menjadi burgundy.
-- `shared/src/commonMain/kotlin/com/musicverse/shared/home/FallbackCover.kt`: palet sampul cadangan pertama diubah dari hijau ke burgundy; bentuk dan pemilihan palet berdasarkan seed tetap sama. Ekspektasi tes sampul cadangan terkait diperbarui.
+- `androidApp/src/main/kotlin/id/my/aurely/app/ui/settings/EqualizerScreen.kt`: warna fill/track equalizer kini memakai `MvTheme.colors.accent`, bukan hijau Spotify yang di-hardcode, agar mengikuti preset aktif.
+- `shared/src/commonMain/kotlin/id/my/aurely/shared/theme/CoverAccent.kt`: warna fallback untuk aksen sampul yang belum tersedia menjadi burgundy.
+- `shared/src/commonMain/kotlin/id/my/aurely/shared/home/FallbackCover.kt`: palet sampul cadangan pertama diubah dari hijau ke burgundy; bentuk dan pemilihan palet berdasarkan seed tetap sama. Ekspektasi tes sampul cadangan terkait diperbarui.

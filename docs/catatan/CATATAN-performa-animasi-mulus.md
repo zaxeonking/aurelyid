@@ -4,13 +4,13 @@ Belum dikompilasi dan belum dilihat di perangkat (tidak ada Gradle/SDK di lingku
 
 **Hasil bedah Auralys 4.3.6:** Baseline Profile + ProfileInstaller, Compose terbaru (prefetch daftar malas), Coil 3 dengan cache memori+disk, animasi lewat `graphicsLayer`, R8.
 
-**Sudah ada di MusicVerse (tidak diubah):** `graphicsLayer` (132 pemakaian), `derivedStateOf` untuk pembacaan posisi gulir, `key` di hampir semua daftar, R8.
+**Sudah ada di Aurely (tidak diubah):** `graphicsLayer` (132 pemakaian), `derivedStateOf` untuk pembacaan posisi gulir, `key` di hampir semua daftar, R8.
 
 **Perubahan**
 - `androidApp/src/main/baseline-prof.txt` (baru) + dependensi `androidx.profileinstaller` 1.4.1: profil AOT untuk kode aplikasi, Compose, Coil. Ini tebakan berpola; ganti dengan profil hasil ukur (macrobenchmark) bila sempat.
 - `contentType` ditambahkan ke 33 `items`/`itemsIndexed` (Beranda, Cari, Pustaka, Unduhan, Riwayat, Lirik): Compose memakai ulang komposisi antar item sejenis saat gulir.
 - `LyricsPanel`: daftar baris lirik kini punya `key` (indeks) dan `contentType`.
-- `MusicVerseApp.newImageLoader`: cache memori 25% dan cache disk 256 MB (`cacheDir/image_cache`) dibuat eksplisit.
+- `AurelyApp.newImageLoader`: cache memori 25% dan cache disk 256 MB (`cacheDir/image_cache`) dibuat eksplisit.
 
 ## Modul macrobenchmark (baru)
 - `macrobenchmark/` (modul `com.android.test`, ditambah ke `settings.gradle.kts`): `BaselineProfileGenerator` (perjalanan ke semua tab dan halaman sekunder, menghasilkan profil hasil ukur) dan `JankBenchmark` (start dingin + gulir, tanpa vs dengan profil).
@@ -20,10 +20,10 @@ Belum dikompilasi dan belum dilihat di perangkat (tidak ada Gradle/SDK di lingku
 
 ## Laporan crash tanpa adb (HyperOS force close)
 - `RedactingCrashHandler` kini menulis laporan (perangkat, ROM, stack trace maks. 6000 karakter) ke `filesDir/last-crash.txt`.
-- `MusicVerseApp.deliverLastCrashReport()`: saat aplikasi dibuka lagi, isi file disalin ke papan klip + Toast "Laporan crash disalin. Tempel ke chat.", lalu file dihapus.
+- `AurelyApp.deliverLastCrashReport()`: saat aplikasi dibuka lagi, isi file disalin ke papan klip + Toast "Laporan crash disalin. Tempel ke chat.", lalu file dihapus.
 - Tidak menangkap crash native (SIGSEGV) atau ANR; keduanya tidak lewat handler ini.
 
-**Pembaruan:** crash kini langsung memunculkan notifikasi dari app ("Aplikasi berhenti tiba-tiba", tombol "Salin error"), semua perangkat, teks tanpa menyebut merek/ROM (string `crash_*` EN + ID). Tombol atau ketukan notifikasi menghidupkan proses lagi dan `MusicVerseApp.deliverLastCrashReport()` menyalin laporan ke papan klip. Berkas baru: `CrashNotifier.kt`, `CrashCopyReceiver.kt` (+ receiver di manifest). Butuh izin notifikasi aktif; tanpa itu notifikasi tidak tampil, tapi salinan otomatis saat app dibuka lagi tetap jalan.
+**Pembaruan:** crash kini langsung memunculkan notifikasi dari app ("Aplikasi berhenti tiba-tiba", tombol "Salin error"), semua perangkat, teks tanpa menyebut merek/ROM (string `crash_*` EN + ID). Tombol atau ketukan notifikasi menghidupkan proses lagi dan `AurelyApp.deliverLastCrashReport()` menyalin laporan ke papan klip. Berkas baru: `CrashNotifier.kt`, `CrashCopyReceiver.kt` (+ receiver di manifest). Butuh izin notifikasi aktif; tanpa itu notifikasi tidak tampil, tapi salinan otomatis saat app dibuka lagi tetap jalan.
 
 **Live Update dikeraskan (Android 16 / HyperOS 3):** `LoadingLiveUpdate.post` dan `LiveUpdate.applyProgress` sebelumnya hanya menangkap pengecualian di `notify()`; `ProgressStyle`/`setRequestPromotedOngoing` berjalan di luar try dan dipanggil dari Handler utama + kolektor status pemutar, jadi satu pengecualian = aplikasi berhenti saat lagu mulai memuat. Kini semuanya dalam try/catch `Throwable`; gagal sekali = Live Update dimatikan sisa proses (`LiveUpdate.markBroken/usable`), notifikasi media biasa tetap jalan. Jalur ini hanya aktif di API 36+, cocok dengan gejala (jalan di ROM Android < 16, crash di HyperOS 3). DITULIS, belum dicoba di perangkat.
 

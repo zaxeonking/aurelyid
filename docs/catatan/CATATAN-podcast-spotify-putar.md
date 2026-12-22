@@ -9,7 +9,7 @@ Perbaikan:
   tab Cari (`MergedPodcastSearchSource`: YouTube Music + Apple Podcasts), dicocokkan lewat `sameEpisode` (nama acara +
   judul + selisih durasi), lalu diganti jadi episode `ytpod:` yang bisa diputar. Tidak ketemu = tetap seperti semula.
 - `RemoteLibraryImporter`: parameter `episodeResolver`; dipakai di `addToLibrary` dan `syncExisting`.
-- `MusicVerseApp.remoteLibraryModel`: resolver dipasang.
+- `AurelyApp.remoteLibraryModel`: resolver dipasang.
 - `sameEpisode` kini `internal` (dipakai resolver).
 - Podcast yang SUDAH terlanjur diimpor (id `spotify-ep-`) tidak diubah; hapus lalu tambahkan ulang dari Spotify.
 

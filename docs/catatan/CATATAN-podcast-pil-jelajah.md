@@ -7,14 +7,14 @@ Metrolist TIDAK pakai API khusus: podcast dicari lewat pencarian YouTube Music b
 (param `EgWKAQJQAWoKEAkQChAFEAMQBA%3D%3D`, di `Models.kt`), hasilnya dibaca dari renderer (`YouTubeSearchOperations.searchFilteredOnCaller`,
 dengan penelusuran bersarang khusus Podcast). Acara = browseId `MPSP...`; episode = `browse` ke browseId itu (`YouTubePodcastParser`).
 
-## Yang ditambah di MusicVerse
+## Yang ditambah di Aurely
 - Pil **Podcast** di kolom cari Jelajah, tepat setelah "Artis" (`SearchMode.Podcast`).
 - Alur: ketik nama -> daftar acara -> ketuk acara -> daftar episode -> ketuk episode = putar (tombol "Putar semua"/"Acak" ikut).
 - `YoutubeApi.searchPodcasts()` (filter Podcasts, WEB_REMIX) + `YoutubeApi.podcastEpisodes()` (`browse` MPSP, tanpa login).
 - Parser `parseYoutubePodcastShows/Episodes` di `YoutubeDto.kt` (defensif: renderer dicari di mana pun; hanya `MPSP...` dianggap acara;
   durasi "m:ss" atau "1 hr 5 min").
 - `PodcastSearchRunner` (`search/PodcastSearch.kt`): pola sama dengan `ArtistSearchRunner` (generasi pembatalan, cache 30 mnt).
-- **Pemutaran episode:** pemutar MusicVerse mencocokkan lagu lewat judul+artis, jadi episode bisa salah video. Karena itu episode yang
+- **Pemutaran episode:** pemutar Aurely mencocokkan lagu lewat judul+artis, jadi episode bisa salah video. Karena itu episode yang
   diketuk (+8 berikutnya) dipasang dulu sebagai *pilihan manual* (`ManualPinStore`, plugin `ytmusic`, id = videoId) lalu diputar.
   Id lagu episode: `ytpod:<videoId>`.
 - Pencarian podcast tidak dicatat ke riwayat lagu (sama seperti artis); chip riwayat hanya tampil di mode Lagu.
@@ -22,7 +22,7 @@ dengan penelusuran bersarang khusus Podcast). Acara = browseId `MPSP...`; episod
 ## Berkas
 Baru: `shared/search/PodcastSearch.kt`, `ui/search/PodcastPanelSection.kt`, `commonTest/search/PodcastSearchTest.kt`.
 Diubah: `YoutubeDto.kt`, `YoutubeApi.kt`, `ArtistSearchState.kt` (SearchMode), `SearchForm.kt`, `SearchBody.kt`, `SearchModel.kt`, `SearchInput.kt`,
-`SearchScreen.kt`, `ArtistPanelSection.kt` (`ErrorCard` jadi internal), `MusicVerseApp.kt`, string EN + ID.
+`SearchScreen.kt`, `ArtistPanelSection.kt` (`ErrorCard` jadi internal), `AurelyApp.kt`, string EN + ID.
 
 ## Perlu dicek di perangkat
 1. Bentuk JSON YouTube berubah-ubah: kalau daftar acara/episode kosong, cek `parseYoutubePodcastShows/Episodes`.

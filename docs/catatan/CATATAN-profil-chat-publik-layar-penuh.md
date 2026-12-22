@@ -45,7 +45,7 @@ Acuan: rekaman layar chat publik, mengetuk foto pengirim membuka kartu profil.
 ## Berkas
 - BARU `ui/together/PublicProfileSheet.kt` (lembar + isi), `shared/.../together/TogetherProfile.kt` (tipe, `buildProfileSummary`).
 - UBAH `TogetherChat.kt` (foto bisa diketuk, panel membuka lembar), `TogetherModel.kt` (`profileSource`, `publicProfiles`, `requestPublicProfile`),
-  `MusicVerseApp.kt` (mengisi `profileSource` dari `playLogRepository`), `TogetherProtocol.kt`, `TogetherPublicChat.kt`, string `together_profile_*` (en + id).
+  `AurelyApp.kt` (mengisi `profileSource` dari `playLogRepository`), `TogetherProtocol.kt`, `TogetherPublicChat.kt`, string `together_profile_*` (en + id).
 - Tes: `ProfileSummaryTest`, `TogetherPublicChatTest.profileRoundTrip`, 4 tes di `public-chat-logic.test.js`.
 
 ## Perlu dicek di perangkat

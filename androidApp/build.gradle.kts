@@ -41,10 +41,10 @@ if (backupApiUrl.isNotEmpty() && !Regex("""https://[^\s"\\]+""").matches(backupA
     throw GradleException("BACKUP_API_URL harus berbentuk https://... (alamat Worker R2)")
 }
 
-// Worker Listen Together (`cloudflare/together`, nama "musicverse-together"). Kosong = fitur Dengar bareng tidak aktif.
+// Worker Listen Together (`cloudflare/together`, nama "aurely-together"). Kosong = fitur Dengar bareng tidak aktif.
 val togetherApiUrl: String = buildConfigValue("TOGETHER_API_URL").orEmpty().trimEnd('/')
 if (togetherApiUrl.isNotEmpty() && !Regex("""https://[^\s"\\?#]+""").matches(togetherApiUrl)) {
-    throw GradleException("TOGETHER_API_URL harus berbentuk https://... (alamat Worker musicverse-together, tanpa ? atau #)")
+    throw GradleException("TOGETHER_API_URL harus berbentuk https://... (alamat Worker aurely-together, tanpa ? atau #)")
 }
 
 
@@ -75,11 +75,11 @@ val ytmApiKey: String = apiKeyConfigValue("YTM_API_KEY")
 val ytmSuggestApiKey: String = apiKeyConfigValue("YTM_SUGGEST_API_KEY")
 
 android {
-    namespace = "com.musicverse.app"
+    namespace = "id.my.aurely.app"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
 
     defaultConfig {
-        // App baru Aurely (terpisah dari com.musicverse.app). namespace kode sengaja tidak diubah.
+        // App baru Aurely (terpisah dari id.my.aurely.app). namespace kode sengaja tidak diubah.
         applicationId = "id.my.aurely.app"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()

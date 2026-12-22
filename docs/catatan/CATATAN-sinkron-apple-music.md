@@ -11,7 +11,7 @@ Status: DITULIS, belum dikompilasi/dites (sandbox tanpa Gradle). Jalankan `./gra
 - 401/403: token pengembang diambil ulang sekali; tetap ditolak = "Masuk lagi". 403 pada playlist yang masih bisa dibaca = `apple_read_only`.
 
 ## Berkas diubah
-SyncModels, PlaylistSyncEngine (`appleSongIdOf`), AndroidSyncHelpers (`WebLogin.AppleMusic`), MusicVerseApp, AccountSyncModel (`completeAppleLogin`), WebLoginScreen (polling cookie tiap detik), AccountCards/AccountConnectFlow/AccountSyncScreen, `ProviderBrand.kt` (baru), ShellLabels, RemoteLibraryScreen, PlaylistLinkPanel/Model, strings EN+ID. Tes: `AppleMusicLibraryTest`.
+SyncModels, PlaylistSyncEngine (`appleSongIdOf`), AndroidSyncHelpers (`WebLogin.AppleMusic`), AurelyApp, AccountSyncModel (`completeAppleLogin`), WebLoginScreen (polling cookie tiap detik), AccountCards/AccountConnectFlow/AccountSyncScreen, `ProviderBrand.kt` (baru), ShellLabels, RemoteLibraryScreen, PlaylistLinkPanel/Model, strings EN+ID. Tes: `AppleMusicLibraryTest`.
 
 ## Harus diverifikasi di perangkat
 - Login WebView Apple (cookie muncul? halaman mobile mengalihkan?).
@@ -23,7 +23,7 @@ Apple Music API resmi TIDAK punya endpoint profil. `AppleMusicLibraryProvider` k
 `/v1/me/social/profile`, `/v1/me/social-profile`, `/v1/me/profile` (tebakan, tidak terdokumentasi) berurutan dengan token yang sama; respons dibaca
 longgar (`parseProfile`: `data[0].attributes`/`data[0]`/akar; nama dari name/displayName/fullName/handle; foto dari `artwork` atau `avatar.url`).
 Semua gagal = diam (kartu tetap "Connected" tanpa nama). `lastErrorDetail` tidak berubah oleh probe. Dipasang di `AccountSyncModel(appleProfileSource)`
-dan `MusicVerseApp`. Tes: `parsesProfileFromLooseShapes`.
+dan `AurelyApp`. Tes: `parsesProfileFromLooseShapes`.
 Jika tetap kosong di perangkat: catat path/respons nyata dari web player (DevTools music.apple.com, panggilan amp-api yang membawa nama profil)
 lalu ganti `PROFILE_PATHS`/`parseProfile`. Cadangan: nama manual atau tampil storefront + status langganan.
 

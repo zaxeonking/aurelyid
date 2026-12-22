@@ -9,10 +9,10 @@ splash bersih (tanpa apa pun di baliknya) -> spinner +-3 dtk (semua pemuatan di 
 -> spinner sebentar untuk pemanasan] -> aplikasi. Peluncuran biasa TIDAK berubah.
 
 **Perubahan**
-- `welcome/BootFlags.kt` (baru): penanda versi yang sudah disiapkan di SharedPreferences `musicverse_boot` (dibaca sinkron,
-  tanpa database). Menggantikan `musicverse:prepared-version:v1` di KeyValueStore -> pengguna lama melihat spinner sekali.
+- `welcome/BootFlags.kt` (baru): penanda versi yang sudah disiapkan di SharedPreferences `aurely_boot` (dibaca sinkron,
+  tanpa database). Menggantikan `aurely:prepared-version:v1` di KeyValueStore -> pengguna lama melihat spinner sekali.
   Dikecualikan dari backup/transfer perangkat (`res/xml/backup_rules.xml`, `data_extraction_rules.xml`).
-- `MusicVerseApp.kt`: `firstOpenForVersion`; isi `onCreate` sesudah pemasangan crash handler dipindah ke `startAppWork()`.
+- `AurelyApp.kt`: `firstOpenForVersion`; isi `onCreate` sesudah pemasangan crash handler dipindah ke `startAppWork()`.
   Pada pasang baru/update, `startAppWork()` menunggu `startup.splashDone` (maks. `SPLASH_WAIT_MAX_MS` 6 dtk, untuk proses
   tanpa layar, mis. dihidupkan tombol media).
 - `splash/MvSplash.kt`: `MvSplashGate(deferContent, onFinished)`. `deferContent` = isi baru disusun 2 frame sebelum splash

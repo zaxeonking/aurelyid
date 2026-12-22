@@ -23,7 +23,7 @@ menu samping (Rekap dengar), dan kartu Jelajah.
 
 **File baru/berubah**
 - `shared/.../history/RecapView.kt` (+ `RecapViewTest`): `computeRecap`, `classifyPersona`, `recapWeekdayOf`.
-- `androidApp/.../ui/recap/RecapModel.kt`, `RecapScreen.kt`; string `recap_*`; wiring di `MusicVerseApp.kt` (`recapModel`) dan `AppRoot.kt`.
+- `androidApp/.../ui/recap/RecapModel.kt`, `RecapScreen.kt`; string `recap_*`; wiring di `AurelyApp.kt` (`recapModel`) dan `AppRoot.kt`.
 
 **Belum diverifikasi:** tidak ada Gradle/perangkat di sini, jadi belum dikompilasi, tesnya belum dijalankan, dan tampilannya belum dilihat di perangkat.
 Jalankan `./gradlew :shared:allTests :androidApp:assembleDebug` dulu, lalu cek `spotlessCheck` (urutan import).

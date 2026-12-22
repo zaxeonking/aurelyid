@@ -1,4 +1,4 @@
-# MusicVerse v6.0.2
+# Aurely v6.0.2
 
 Rilis lanjutan dari v6.0.1 (animasi seluruh aplikasi).
 
@@ -13,7 +13,7 @@ Rilis lanjutan dari v6.0.1 (animasi seluruh aplikasi).
 
 ## Cara merilis
 1. Commit isi arsip ini ke branch `main`/`master`.
-2. Workflow `.github/workflows/apk.yml` membaca `VERSION`, membuat tag `v6.0.2`, membuild dan menandatangani APK, lalu membuat GitHub Release `MusicVerse v6.0.2` di repo rilis.
+2. Workflow `.github/workflows/apk.yml` membaca `VERSION`, membuat tag `v6.0.2`, membuild dan menandatangani APK, lalu membuat GitHub Release `Aurely v6.0.2` di repo rilis.
 3. Rilis langsung dibuat sebagai rilis biasa dan "latest" (tidak perlu mengubah manual).
 
 ## Syarat

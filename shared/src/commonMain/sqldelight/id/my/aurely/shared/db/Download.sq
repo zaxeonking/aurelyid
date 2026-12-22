@@ -1,0 +1,135 @@
+-- Unduhan (Fase 16.3). Tiga hal terpisah, seperti legacy: indeks lagu yang SUDAH diunduh (`aurely:downloads:v1`),
+-- antrean + daftar gagal (`aurely:download-queue:v1`), dan setelan (`aurely:download-settings:v1`).
+-- Kunci unduhan TIDAK unik di indeks: legacy tidak membuang kunci ganda saat membaca (`loadIndex`), jadi tabel berkunci
+-- `position` dan `item_key` hanya diindeks. ID lagu pada unduhan selalu sama dengan kuncinya, jadi tidak disimpan.
+CREATE TABLE download_item (
+    position INTEGER NOT NULL PRIMARY KEY,
+    item_key TEXT NOT NULL,
+    title TEXT NOT NULL,
+    artist_text TEXT NOT NULL,
+    album TEXT NOT NULL,
+    duration_seconds INTEGER,
+    cover_url TEXT,
+    external_url TEXT,
+    file_name TEXT NOT NULL,
+    cover_file_name TEXT,
+    bytes INTEGER NOT NULL,
+    saved_at INTEGER NOT NULL,
+    tagged INTEGER AS kotlin.Boolean NOT NULL
+);
+
+CREATE INDEX download_item_key ON download_item (item_key);
+
+-- Lagu menunggu, urutan jalan (yang sedang berjalan ikut, paling depan): `queue` di `download-queue:v1`.
+CREATE TABLE download_queue_track (
+    position INTEGER NOT NULL PRIMARY KEY,
+    track_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    artist_text TEXT NOT NULL,
+    album TEXT NOT NULL,
+    duration_seconds INTEGER,
+    cover_url TEXT,
+    external_url TEXT,
+    isrc TEXT
+);
+
+-- Unduhan gagal yang bisa dicoba lagi: `failed` di `download-queue:v1`.
+CREATE TABLE download_failed (
+    position INTEGER NOT NULL PRIMARY KEY,
+    track_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    artist_text TEXT NOT NULL,
+    album TEXT NOT NULL,
+    duration_seconds INTEGER,
+    cover_url TEXT,
+    external_url TEXT,
+    isrc TEXT,
+    message TEXT NOT NULL
+);
+
+CREATE TABLE download_settings (
+    id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+    wifi_only INTEGER AS kotlin.Boolean NOT NULL,
+    charging_only INTEGER AS kotlin.Boolean NOT NULL,
+    export_music INTEGER AS kotlin.Boolean NOT NULL,
+    quality TEXT NOT NULL,
+    third_party_fallback INTEGER AS kotlin.Boolean NOT NULL
+);
+
+selectItems:
+SELECT item_key, title, artist_text, album, duration_seconds, cover_url, external_url, file_name, cover_file_name,
+       bytes, saved_at, tagged
+FROM download_item ORDER BY position;
+
+selectItemsByKeys:
+SELECT item_key, title, artist_text, album, duration_seconds, cover_url, external_url, file_name, cover_file_name,
+       bytes, saved_at, tagged
+FROM download_item WHERE item_key IN :keys ORDER BY position;
+
+selectItemKeys:
+SELECT DISTINCT item_key FROM download_item;
+
+selectItemPositionsOfKey:
+SELECT position FROM download_item WHERE item_key = :itemKey ORDER BY position;
+
+maxItemPosition:
+SELECT coalesce(max(position), -1) FROM download_item;
+
+insertItem:
+INSERT INTO download_item (position, item_key, title, artist_text, album, duration_seconds, cover_url, external_url,
+                           file_name, cover_file_name, bytes, saved_at, tagged)
+VALUES (:position, :itemKey, :title, :artistText, :album, :durationSeconds, :coverUrl, :externalUrl,
+        :fileName, :coverFileName, :bytes, :savedAt, :tagged);
+
+updateItemAt:
+UPDATE download_item
+SET item_key = :itemKey, title = :title, artist_text = :artistText, album = :album,
+    duration_seconds = :durationSeconds, cover_url = :coverUrl, external_url = :externalUrl,
+    file_name = :fileName, cover_file_name = :coverFileName, bytes = :bytes, saved_at = :savedAt, tagged = :tagged
+WHERE position = :position;
+
+deleteItemAt:
+DELETE FROM download_item WHERE position = :position;
+
+deleteItemsByKeys:
+DELETE FROM download_item WHERE item_key IN :keys;
+
+deleteAllItems:
+DELETE FROM download_item;
+
+selectQueueTracks:
+SELECT track_id, title, artist_text, album, duration_seconds, cover_url, external_url, isrc
+FROM download_queue_track ORDER BY position;
+
+insertQueueTrack:
+INSERT INTO download_queue_track (position, track_id, title, artist_text, album, duration_seconds, cover_url,
+                                  external_url, isrc)
+VALUES (:position, :trackId, :title, :artistText, :album, :durationSeconds, :coverUrl, :externalUrl, :isrc);
+
+deleteQueueTracks:
+DELETE FROM download_queue_track;
+
+countQueueTracks:
+SELECT count(*) FROM download_queue_track;
+
+selectFailed:
+SELECT track_id, title, artist_text, album, duration_seconds, cover_url, external_url, isrc, message
+FROM download_failed ORDER BY position;
+
+insertFailed:
+INSERT INTO download_failed (position, track_id, title, artist_text, album, duration_seconds, cover_url,
+                             external_url, isrc, message)
+VALUES (:position, :trackId, :title, :artistText, :album, :durationSeconds, :coverUrl, :externalUrl, :isrc, :message);
+
+deleteFailed:
+DELETE FROM download_failed;
+
+countFailed:
+SELECT count(*) FROM download_failed;
+
+selectSettings:
+SELECT wifi_only, charging_only, export_music, quality, third_party_fallback FROM download_settings WHERE id = 1;
+
+upsertSettings:
+INSERT OR REPLACE INTO download_settings (id, wifi_only, charging_only, export_music, quality, third_party_fallback)
+VALUES (1, :wifiOnly, :chargingOnly, :exportMusic, :quality, :thirdPartyFallback);

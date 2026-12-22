@@ -1,4 +1,4 @@
-# Rencana lengkap: akun MusicVerse (Supabase), sinkron pustaka, tautan bagikan, web, dan fitur yang ditunda (23 Nov 2026)
+# Rencana lengkap: akun Aurely (Supabase), sinkron pustaka, tautan bagikan, web, dan fitur yang ditunda (23 Nov 2026)
 
 Status: **HANYA RENCANA. Belum ada kode untuk bagian akun/Supabase/bagikan.** Semua hasil diskusi, keputusan akhir belum dikunci.
 Satu-satunya kode yang sudah ditulis di sesi ini: Cast (lihat bagian 1), itu pun belum dikompilasi/dites.
@@ -16,7 +16,7 @@ Satu-satunya kode yang sudah ditulis di sesi ini: Cast (lihat bagian 1), itu pun
 
 ---------------------------------------------------------------------------------------------------
 
-## 2. Rencana: akun MusicVerse + sinkron pustaka (Supabase)
+## 2. Rencana: akun Aurely + sinkron pustaka (Supabase)
 
 ### Tujuan
 Akun **opsional** (email, username, password) supaya pustaka tersinkron antar-perangkat dan playlist bisa dibagikan lewat tautan.
@@ -64,25 +64,25 @@ Saat ini: app bisa MEMBUKA tautan playlist Spotify dari kolom cari; "Bagikan" ha
 
 ### Pilihan yang dipertimbangkan
 1. **Tautan berisi data (tanpa server)**: playlist dipadatkan ke dalam tautan (ID lagu + judul + artis). Tanpa server, tapi tautan panjang,
-   `musicverse://` sering tidak bisa diklik di chat, dan isinya salinan statis.
+   `aurely://` sering tidak bisa diklik di chat, dan isinya salinan statis.
 2. **Tautan pendek lewat server/database** (`https://<domain>/p/<kode>`): rapi, bisa diperbarui, butuh penyimpanan. **Dipilih: Supabase.**
 3. Playlist yang sudah tertaut ke Spotify lewat sinkron: cukup bagikan tautan Spotify-nya.
 
 ### Alur yang direncanakan
 - Menu kartu playlist > **Bagikan tautan**: app menyimpan playlist ke `shared_playlists`, mendapat kode, membuka lembar bagikan Android.
-- Penerima membuka `https://<domain>/p/<kode>`: halaman web menampilkan judul + jumlah lagu + tombol **Buka di MusicVerse**
-  (`musicverse://p/<kode>`); bila app belum terpasang, cadangan unduh APK.
+- Penerima membuka `https://<domain>/p/<kode>`: halaman web menampilkan judul + jumlah lagu + tombol **Buka di Aurely**
+  (`aurely://p/<kode>`); bila app belum terpasang, cadangan unduh APK.
 - Di app: **Impor dari tautan** (Pustaka, atau otomatis saat tautan dibuka) > "Simpan sebagai playlist" (memakai pencegah playlist kembar yang sudah ada).
 - Tanpa login pun bisa membagikan (kode acak, tanpa daftar publik); login hanya untuk mengelola/menghapus yang sudah dibagikan.
 - Android App Links (tautan https membuka app langsung): butuh `assetlinks.json` di web + SHA-256 sertifikat app + intent-filter `autoVerify`
-  di manifest native (saat ini manifest hanya punya skema `musicverse://`).
+  di manifest native (saat ini manifest hanya punya skema `aurely://`).
 
 ---------------------------------------------------------------------------------------------------
 
 ## 4. Web (diputuskan: DIPISAH dari app native)
-- Zip web: `musicverse-web-0.5.54.7` (React + Vite + Capacitor lama, dideploy ke **Vercel**, wilayah sin1, ada `api/proxy.js`).
+- Zip web: `aurely-web-0.5.54.7` (React + Vite + Capacitor lama, dideploy ke **Vercel**, wilayah sin1, ada `api/proxy.js`).
   Sejak 0.5.14 web hanya landing unduh APK + `/privacy` + `/terms`; alamat lain dialihkan ke `/`.
-- Dideploy terpisah dari app Kotlin. Yang dibagi hanya **kesepakatan**: skema `musicverse://`, tautan `/p/<kode>`, alamat Supabase.
+- Dideploy terpisah dari app Kotlin. Yang dibagi hanya **kesepakatan**: skema `aurely://`, tautan `/p/<kode>`, alamat Supabase.
   Bila satu repo: folder `web/`, Root Directory Vercel = `web/`.
 - Rencana isi web: `/p/:kode` (halaman bagikan), halaman email akun ("Email terverifikasi", "Atur password baru", "Hapus akun"),
   `/privacy` dan `/terms` (isi disesuaikan dengan fitur akun/sinkron di `src/legal/content.ts`).
@@ -100,7 +100,7 @@ Saat ini: app bisa MEMBUKA tautan playlist Spotify dari kolom cari; "Bagikan" ha
   ping jam, antrean saran, kick, pindah host), manager klien ~2.600 baris. Server TIDAK ada di repo Metrolist (alamat bawaan di tesnya:
   server pihak ketiga); URL server bisa diganti di pengaturan.
 - **Lisensi: Metrolist GPL-3.0.** Catatan proyek bilang kode ditulis sendiri tanpa menyalin dari Metrolist. Menyalin/mengadaptasi kodenya
-  = MusicVerse ikut wajib GPL-3.0. Bila dikerjakan: tulis protokol sendiri dari nol.
+  = Aurely ikut wajib GPL-3.0. Bila dikerjakan: tulis protokol sendiri dari nol.
 - Pilihan server bila nanti jadi: **Cloudflare Workers + Durable Objects** (satu room = satu objek; tanpa rawat server; `wss` otomatis),
   atau VPS kecil (Node + `ws` + Caddy), atau **Supabase Realtime (Broadcast)** (pondasi sudah ada bila Supabase dipakai). Hindari hosting
   gratis yang "tidur" (koneksi pertama lambat, WebSocket putus).
@@ -136,10 +136,10 @@ benar-benar mau) > jalur resmi YouTube lewat Google (opsional).
 
 ## 8. CI tanda tangan APK native (23 Nov 2026, BELUM dijalankan)
 - Secret repo yang sudah ada (cukup): `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `RELEASES_TOKEN`.
-  Opsional: `ANDROID_KEY_PASSWORD` (hanya bila password kunci beda dari password keystore), variabel `RELEASE_REPO` (bawaan `zaxeonking/musicverse`).
+  Opsional: `ANDROID_KEY_PASSWORD` (hanya bila password kunci beda dari password keystore), variabel `RELEASE_REPO` (bawaan `zaxeonking/aurely`).
 - Baru: `.github/workflows/apk.yml` (app Kotlin; build `:androidApp:assembleRelease`, zipalign + apksigner, rilis ke repo rilis) dan berkas `VERSION`
   (6.0.0). `androidApp/build.gradle.kts` membaca `-PMV_VERSION_NAME` / `-PMV_VERSION_CODE` (lokal tetap 0.0.1 / 1).
 - **versionCode**: native tadinya 1; legacy 0.5.54.7 = 505407. Android menolak "turun versi", jadi VERSION native harus > 0.5.54.7 dan kuncinya SAMA dengan legacy
-  (applicationId sama `com.musicverse.app`) agar bisa menimpa APK legacy. Versi ditetapkan 6.0.0 (versionCode 6000000) sesuai permintaan.
+  (applicationId sama `id.my.aurely.app`) agar bisa menimpa APK legacy. Versi ditetapkan 6.0.0 (versionCode 6000000) sesuai permintaan.
 - Arsip tidak membawa `gradlew`; workflow memakai `gradle/actions/setup-gradle` dengan versi dari `gradle-wrapper.properties` (9.3.1; kecocokan AGP 9.1.0 belum diverifikasi).
 - Bila repo GitHub-mu sudah punya workflow native sendiri, bandingkan dulu: berkas ini hanya dasar.

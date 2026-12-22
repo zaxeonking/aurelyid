@@ -17,7 +17,7 @@
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
   <!-- Fase 16.6: folder "Lokal" membaca audio perangkat lewat MediaStore. Android 13+ izin audio khusus; 12 ke bawah izin
-       baca penyimpanan. Salinan ke Music/MusicVerse (MediaStore, berkas milik app) tidak butuh izin. -->
+       baca penyimpanan. Salinan ke Music/Aurely (MediaStore, berkas milik app) tidak butuh izin. -->
   <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
   <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
   <!-- Pemutar & lirik melayang: HANYA diminta lewat layar izin Android setelah pengguna menyalakan fitur ini (Pengaturan > Pemutaran). -->
@@ -28,15 +28,15 @@
   <uses-feature android:name="android.hardware.camera" android:required="false" />
 
   <application
-    android:name=".MusicVerseApp"
+    android:name=".AurelyApp"
     android:fullBackupContent="@xml/backup_rules"
     android:dataExtractionRules="@xml/data_extraction_rules"
     android:networkSecurityConfig="@xml/network_security_config"
     android:label="Aurely"
     android:icon="@mipmap/ic_launcher_amoled"
     android:roundIcon="@mipmap/ic_launcher_amoled"
-    android:theme="@style/Theme.MusicVerse">
-    <!-- Fase 20: singleTask = tautan musicverse:// dan ketukan notifikasi masuk lewat onNewIntent (tanpa salinan
+    android:theme="@style/Theme.Aurely">
+    <!-- Fase 20: singleTask = tautan aurely:// dan ketukan notifikasi masuk lewat onNewIntent (tanpa salinan
          Activity). configChanges = putar layar, ubah ukuran jendela (desktop/lipat/layar terbagi), mode gelap, dan
          papan ketik fisik TIDAK membuat Activity dibuat ulang; Compose menyesuaikan sendiri. adjustResize dibutuhkan
          imePadding() di API < 30. -->
@@ -47,19 +47,18 @@
       android:windowSoftInputMode="adjustResize"
       android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density">
       <!-- Pintu LAUNCHER ada di <activity-alias> MvIcon_* di bawah (ikon ikut tema), bukan di sini. -->
-      <!-- Tautan dalam: musicverse://library, musicverse://search?view=mood&id=x, musicverse://settings/theme, dst.
+      <!-- Tautan dalam: aurely://library, aurely://search?view=mood&id=x, aurely://settings/theme, dst.
            (lihat RouteCodec). Rute hanya memilih layar; tidak ada tautan yang memicu aksi (impor, unduh, putar). -->
       <intent-filter>
         <action android:name="android.intent.action.VIEW" />
         <category android:name="android.intent.category.DEFAULT" />
         <category android:name="android.intent.category.BROWSABLE" />
         <data android:scheme="aurely" />
-        <data android:scheme="musicverse" />
       </intent-filter>
       <!-- Tautan bagikan playlist: https://aurely.my.id/p/<kode> (SHARE_WEB_BASE). autoVerify = tautan langsung
            membuka app TANPA pilihan, tetapi baru berlaku bila web menyajikan /.well-known/assetlinks.json dengan
            SHA-256 sertifikat penanda tangan app (lihat web-share/README). Tanpa itu tautan tetap terbuka di peramban,
-           yang punya tombol "Buka di Aurely" (musicverse://p/<kode>). Hanya jalur /p/ dan /t/ yang ditangkap.
+           yang punya tombol "Buka di Aurely" (aurely://p/<kode>). Hanya jalur /p/ dan /t/ yang ditangkap.
            /t/<kode> = tautan gabung Listen Together: hanya membuka lembar Dengar bareng dengan kode terisi. -->
       <intent-filter android:autoVerify="true">
         <action android:name="android.intent.action.VIEW" />
@@ -296,7 +295,7 @@
       tools:node="merge" />
 
     <!-- Tombol Jeda/Lanjutkan di notifikasi unduhan (PendingIntent milik app), tidak diekspor. -->
-    <!-- Tombol "Salin error" di notifikasi crash: hanya menghidupkan proses; MusicVerseApp menyalin laporannya. -->
+    <!-- Tombol "Salin error" di notifikasi crash: hanya menghidupkan proses; AurelyApp menyalin laporannya. -->
     <receiver
       android:name=".CrashCopyReceiver"
       android:exported="false" />
@@ -326,7 +325,7 @@
     </provider>
     <!-- Fase 24.10: APK pembaruan diberikan ke installer sistem lewat URI sementara. -->
     <provider
-        android:name="com.musicverse.app.update.UpdateFileProvider"
+        android:name="id.my.aurely.app.update.UpdateFileProvider"
         android:authorities="${applicationId}.updatefileprovider"
         android:exported="false"
         android:grantUriPermissions="true">
@@ -334,7 +333,7 @@
           android:name="android.support.FILE_PROVIDER_PATHS"
           android:resource="@xml/mv_update_file_paths" />
     </provider>
-    <!-- WorkManager dibuat saat pertama dipakai (MusicVerseApp : Configuration.Provider), bukan saat proses mulai. -->
+    <!-- WorkManager dibuat saat pertama dipakai (AurelyApp : Configuration.Provider), bukan saat proses mulai. -->
     <provider
         android:name="androidx.startup.InitializationProvider"
         android:authorities="${applicationId}.androidx-startup"
@@ -345,13 +344,13 @@
           android:value="androidx.startup"
           tools:node="remove" />
     </provider>
-    <!-- Push FCM: pesan data-only dari server (Supabase Edge Function `send-push`); lihat docs/supabase/PUSH-SETUP.md. -->
+    <!-- Push FCM: pesan data-only dari server Aurely (VPS, /v1/together/push); lihat docs/push/README.md. -->
     <service android:name=".push.MvMessagingService" android:exported="false">
       <intent-filter>
         <action android:name="com.google.firebase.MESSAGING_EVENT" />
       </intent-filter>
     </service>
-    <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_musicverse" />
+    <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_aurely" />
     <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="mv_push_announcements" />
   </application>
 

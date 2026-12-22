@@ -13,8 +13,8 @@ Auralys TIDAK memakai titik akhir pihak ketiga. Ia bertanya ke API partner web p
    pola `'op','query','<sha256>'`). Persis mesin `SpotifyPartnerHashes` yang sudah ada.
 5. Pencarian ID lagu Auralys: operasi `searchTracks`, hash `b02683192a98dde7966b5e6655a79eeb62713eab703eda9902c932818dd52751`,
    variabel `searchTerm, offset, limit, numberOfTopResults, includeAudiobooks, includePreReleases, includeAuthors`.
-   BELUM dipasang di MusicVerse (pencarian anonim `searchTrackByTitle` yang ada dipertahankan). Bentuk jawabannya belum dibedah.
-6. Pencocokan judul/artis Auralys (`SpotifyCanvasMatch`) ketat: buang remix/live/instrumental/cover dst. MusicVerse sudah punya
+   BELUM dipasang di Aurely (pencarian anonim `searchTrackByTitle` yang ada dipertahankan). Bentuk jawabannya belum dibedah.
+6. Pencocokan judul/artis Auralys (`SpotifyCanvasMatch`) ketat: buang remix/live/instrumental/cover dst. Aurely sudah punya
    `titleMatches` + `artistMatches` + toleransi durasi 3 dtk.
 
 Apple Music (`AnimatedArtworkRepository`) sama dengan `AppleAnimatedCoverSource`: JWT dari `/assets/index*.js`, `amp-api.music.apple.com`,
@@ -22,12 +22,12 @@ Apple Music (`AnimatedArtworkRepository`) sama dengan `AppleAnimatedCoverSource`
 (varian `avc1`, pilih RESOLUTION/BANDWIDTH sesuai perangkat), menyimpan berkas di disk (`animated_artwork/videos`, indeks + trim), dan
 menghormati penghemat data. Yang sudah dibawa: varian tinggi 3:4 sebagai cadangan (tanpa login, token Apple dari halaman web publik). Belum: mp4 progresif dan cache disk.
 
-## Perubahan di MusicVerse
+## Perubahan di Aurely
 - `PartnerOp.CANVAS` + `SpotifyPartnerLibraryProvider.trackCanvasUrl(trackId): AppResult<String?>` (pakai token/hash/client-token yang sama).
 - `sync/remote/SpotifyCanvasAnswer.kt`: `parseCanvasAnswer` (hanya https `*.scdn.co`, hanya mp4 biasa).
 - `SpotifyCanvasSource` kini punya parameter `direct: DirectCanvasFetcher?`. Urutan: langsung dari Spotify -> bila `Unavailable`
   (belum masuk Spotify / hash basi / jaringan) baru titik akhir pihak ketiga lama. `Missing` dari Spotify = final (tanpa tanya pihak ketiga).
-- `MusicVerseApp.animatedCovers` memasang `direct` lewat `spotifyLibrary.trackCanvasUrl`.
+- `AurelyApp.animatedCovers` memasang `direct` lewat `spotifyLibrary.trackCanvasUrl`.
 - Tes: `DirectCanvasTest` (parser + urutan langsung/cadangan).
 
 ## Perlu dicek di perangkat

@@ -15,5 +15,5 @@ Perubahan:
   Tetap ketat: perlu penanda resmi atau kanal artis, tanpa lirik/live/remix/audio.
 - Tes baru (`CanvasAndVideoTest`): `slowTrackChainDoesNotBlockAlbumCover`, `fastTrackClipWinsAndAlbumIsNeverAsked`.
 
-Bila masih tidak muncul: Logcat tag `MusicVerse`, cari `sampul bergerak [...]`, `canvas ...`, `klip [...]`. Cek juga "Kurangi gerakan"/animasi sistem
+Bila masih tidak muncul: Logcat tag `Aurely`, cari `sampul bergerak [...]`, `canvas ...`, `klip [...]`. Cek juga "Kurangi gerakan"/animasi sistem
 (mematikan sampul bergerak DAN pil Video).

@@ -67,7 +67,7 @@ masih terbuka. Jangan dicatat "lulus" sebelum benar-benar dijalankan di perangka
     aturan brief). Uji: terkunci + memutar, seek, jeda (baris terakhir dipertahankan), ganti lagu (baris lama hilang),
     buka kunci (kembali ke artis), lirik tanpa waktu.
 11. ~~Foreground service~~ — DIKERJAKAN (belum dikompilasi/diuji): `FloatingPlayerService` kini foreground tipe
-    `specialUse` (izin `FOREGROUND_SERVICE_SPECIAL_USE` + `<property>` subtype di manifest), saluran `musicverse_overlay`,
+    `specialUse` (izin `FOREGROUND_SERVICE_SPECIAL_USE` + `<property>` subtype di manifest), saluran `aurely_overlay`,
     ID 4712, notifikasi rendah dengan tombol Tutup (VISIBILITY_SECRET). `show()` memakai `startForegroundService`;
     `startForeground` dipanggil di awal `onStartCommand` (juga di jalur yang langsung berhenti). Catatan: tipe
     `specialUse` butuh pembenaran di formulir Google Play bila dirilis di sana.

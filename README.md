@@ -1,11 +1,11 @@
-# MusicVerse Native
+# Aurely Native
 
-> **MusicVerse Native** is the planned cross-platform, native-first
-> evolution of MusicVerse, built around Kotlin Multiplatform and Compose
+> **Aurely Native** is the planned cross-platform, native-first
+> evolution of Aurely, built around Kotlin Multiplatform and Compose
 > Multiplatform.
 
 -   **Status:** Migration planning
--   **Legacy baseline:** MusicVerse `0.5.54.7`
+-   **Legacy baseline:** Aurely `0.5.54.7`
 -   **Primary target:** Android
 -   **Additional targets:** iOS, Windows, Linux
 
@@ -64,11 +64,11 @@ modules only when the chosen Kotlin Multiplatform template and
 architecture call for them.
 
 ``` text
-MusicVerse-Native/
+Aurely-Native/
 ├── README.md
 ├── ROADMAP.md
 ├── docs/
-│   ├── catatan/              (semua catatan, termasuk MUSICVERSE_PROGRESS.md)
+│   ├── catatan/              (semua catatan, termasuk AURELY_PROGRESS.md)
 │   ├── architecture/
 │   ├── decisions/
 │   └── checkpoints/
@@ -82,7 +82,7 @@ MusicVerse-Native/
 
 ## Migration principles
 
-1.  **Preserve the legacy project.** Treat MusicVerse `0.5.54.7` as the
+1.  **Preserve the legacy project.** Treat Aurely `0.5.54.7` as the
     behavioral reference until replacements are verified.
 2.  **Migrate incrementally.** Work in small, reviewable phases from
     `ROADMAP.md`.
@@ -145,14 +145,14 @@ machine-specific configuration.
 
 Every AI coding session must:
 
-1.  Read `README.md`, `ROADMAP.md`, and `docs/catatan/MUSICVERSE_PROGRESS.md` before
+1.  Read `README.md`, `ROADMAP.md`, and `docs/catatan/AURELY_PROGRESS.md` before
     changing code.
 2.  Inspect the current Git branch and working tree.
 3.  Read the relevant existing implementation before replacing it.
 4.  Work only on the assigned phase and agreed scope.
 5.  Avoid silently skipping requirements or changing unrelated features.
 6.  Run relevant tests and builds; report commands and actual results.
-7.  Update `docs/catatan/MUSICVERSE_PROGRESS.md` with completed work, changed files,
+7.  Update `docs/catatan/AURELY_PROGRESS.md` with completed work, changed files,
     test results, known issues, and exact next steps.
 8.  Commit and push only when repository access is configured and the
     user has authorized it.
@@ -162,7 +162,7 @@ Every AI coding session must:
 
 ### Required checkpoint contents
 
-`docs/catatan/MUSICVERSE_PROGRESS.md` should record: - Current roadmap phase and
+`docs/catatan/AURELY_PROGRESS.md` should record: - Current roadmap phase and
 subtask - Current branch and latest known commit - Completed items -
 Files created, modified, or deleted - Tests/builds run and their actual
 outcomes - Known bugs, blockers, and unfinished work - Exact next action
@@ -217,7 +217,7 @@ documenting the change.
   `ROADMAP.md`                        Multi-phase migration plan and
                                       acceptance criteria
 
-  `docs/catatan/MUSICVERSE_PROGRESS.md`  Current phase status and handoff
+  `docs/catatan/AURELY_PROGRESS.md`  Current phase status and handoff
                                       checkpoint
 
   `docs/architecture/`                Architecture diagrams and module
@@ -230,7 +230,7 @@ documenting the change.
 
 ## Current status
 
-MusicVerse is in the planning and preparation stage for a gradual
+Aurely is in the planning and preparation stage for a gradual
 migration from the existing codebase to Kotlin Multiplatform and Compose
 Multiplatform. No migration phase is complete until its implementation,
 tests, and acceptance criteria have been verified in the repository.

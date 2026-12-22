@@ -13,7 +13,7 @@ Melengkapi `CATATAN-bagikan-tanpa-akun.md` (langkah 2-4 di sana).
 - **Pil "Impor dari tautan"** di Pustaka -> sheet tempel tautan (`ImportShareAsk`; papan klip dibaca hanya saat "Tempel" ditekan).
 - **Layar impor** `AppRoute.ImportShare` (`/p/<kode>`, `ImportShareScreen`): kipas sampul yang sama, 8 lagu pertama, **Simpan ke Pustaka**,
   **Putar dulu**; sesudah simpan: pesan + **Buka playlist**. Membuka tautan TIDAK menyimpan apa pun sendiri.
-- **Tautan masuk**: `musicverse://p/<kode>` (RouteCodec) dan `https://musicverseid.vercel.app/p/<kode>` (`MainActivity.linkFrom` lewat
+- **Tautan masuk**: `aurely://p/<kode>` (RouteCodec) dan `https://aurely.my.id/p/<kode>` (`MainActivity.linkFrom` lewat
   `parseShareLink`, host dibatasi) membuka layar impor. Manifest: intent-filter https `autoVerify` untuk `/p/`.
 - **Web**: `web-share/` (fungsi Vercel + README + cetakan assetlinks). `vercel.json` web belum disentuh (zip web tidak ada di arsip ini).
 
@@ -30,12 +30,12 @@ Melengkapi `CATATAN-bagikan-tanpa-akun.md` (langkah 2-4 di sana).
 Baru (androidApp/.../ui/library): `ShareLinkModel`, `ShareLinkSheet`, `ShareLinkIcons`, `ShareLinkIntents`, `ImportShareModel`,
 `ImportShareScreen`, `ImportShareAsk`. Baru: `web-share/*`.
 Diubah: `shared/.../navigation/{AppRoute,RouteCodec,NavState}.kt` (+ tes `RouteCodecTest`), `PlaylistCardMenu`, `MyPlaylistScreen`,
-`LibraryScreen` (`LibraryActions.shareLinks`, pil impor), `AppRoot` (rute + model), `MusicVerseApp` (`shareLinkModel`, `importShareModel`),
+`LibraryScreen` (`LibraryActions.shareLinks`, pil impor), `AppRoot` (rute + model), `AurelyApp` (`shareLinkModel`, `importShareModel`),
 `MainActivity`, `AndroidManifest.xml`, `ShellLabels`, `values/strings.xml` dan `values-in/strings.xml` (awalan `sharelink_`, `shareimport_`).
 
 ## Uji
 `./gradlew :shared:allTests :androidApp:assembleDebug`. Lalu di perangkat: (1) menu playlist > Bagikan tautan > Buat tautan > Salin/Kirim,
-(2) buka tautan dari HP lain / `adb shell am start -a android.intent.action.VIEW -d "musicverse://p/<kode>"`, (3) Simpan ke Pustaka dua kali
+(2) buka tautan dari HP lain / `adb shell am start -a android.intent.action.VIEW -d "aurely://p/<kode>"`, (3) Simpan ke Pustaka dua kali
 (tidak boleh kembar), (4) Matikan tautan lalu buka lagi (harus "tidak berlaku"), (5) mode pesawat (galat jaringan + Coba lagi).
 Periksa visual: geometri ikon baru (Link, Send, Message, Mail, Clipboard) belum dilihat; kipas sampul di tema terang dan font besar.
 
@@ -64,7 +64,7 @@ Periksa visual: geometri ikon baru (Link, Send, Message, Mail, Clipboard) belum 
 1. Kompilasi + tes: `./gradlew :shared:allTests :androidApp:assembleDebug`.
 2. Jalankan `docs/supabase/anon-share-schema.sql` di Supabase; isi env `SUPABASE_SHARE_URL`, `SUPABASE_SHARE_KEY` di Vercel; redeploy web.
 3. Isi SHA-256 sertifikat penanda tangan APK di `assetlinks.json` (web).
-4. Kode awalan `u` (mode akun) menunggu akun MusicVerse.
+4. Kode awalan `u` (mode akun) menunggu akun Aurely.
 
 ## Revisi (24 Nov 2026, sore): daftar dan tombol perbarui DIHAPUS
 - Dihapus: pil/sheet "Tautan yang kubagikan" dan tombol "Perbarui isi tautan" (beserta string-nya).

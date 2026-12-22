@@ -7,7 +7,7 @@ Acuan Mochy: `GlassKit.kt` (`DefaultBlurQuality` = HIGH hanya di HP kuat, LOW di
 
 ## Yang diubah
 1. `designsystem/MvPerf.kt` (BARU)
-   - `MvEffects` (Auto/Ringan/Penuh/Mati) disimpan di SharedPreferences `mv_perf`; `MvPerf.init(this)` dipanggil di `MusicVerseApp.onCreate`.
+   - `MvEffects` (Auto/Ringan/Penuh/Mati) disimpan di SharedPreferences `mv_perf`; `MvPerf.init(this)` dipanggil di `AurelyApp.onCreate`.
    - Auto: HP kuat (performance class >= 12 atau chip flagship, daftar sama dengan Mochy) = Penuh; sisanya = Ringan.
    - Penuh: blur kaca digambar 4x lebih kecil (seperti sebelumnya). Ringan: 8x lebih kecil (GPU memproses 1/4 piksel lagi), radius di layar sama.
      Mati: kaca nyaris pekat (jalur yang sama dengan Android < 12), halaman tidak direkam sama sekali.
@@ -63,6 +63,6 @@ Belum dikompilasi/dicoba. Menggantikan cek sekali di awal (bagian "peringatan HP
 - Blur dimatikan = pemantau berhenti. Angka batas (90 frame, 3 jendela, 20%) ada di `FrameWatcher` / `MvBlurCheck`; ubah bila terlalu cerewet/pelit.
 
 ## Perbaikan build (18 Des 2026)
-`AppRoot.kt` memanggil `com.musicverse.app.ui.player.MovingCoverLayer(...)` dengan nama paket lengkap; itu fungsi ekstensi (`BoxScope.MovingCoverLayer`)
+`AppRoot.kt` memanggil `id.my.aurely.app.ui.player.MovingCoverLayer(...)` dengan nama paket lengkap; itu fungsi ekstensi (`BoxScope.MovingCoverLayer`)
 sehingga Kotlin menolaknya (`Unresolved reference`, baris 283/298). Sudah ada di zip asli sebelum perubahan blur. Kini di-import
-(`import com.musicverse.app.ui.player.MovingCoverLayer`) dan dipanggil tanpa awalan paket. Tidak ada pola serupa di berkas lain.
+(`import id.my.aurely.app.ui.player.MovingCoverLayer`) dan dipanggil tanpa awalan paket. Tidak ada pola serupa di berkas lain.

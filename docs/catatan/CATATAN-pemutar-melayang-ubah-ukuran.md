@@ -6,7 +6,7 @@
   `placeWithLayer` dengan `scaleX/scaleY`, pojok kiri-atas tetap. Ukuran jendela = ukuran asli x skala.
 - Logika tarik di `FloatingPlayerService` (`resizeStart/Move/End/Reset`): koordinat layar mentah, diproyeksikan ke
   diagonal kartu sehingga pojok mengikuti jari. Batas 0.6x..2.5x dan tidak melewati tepi layar dari posisi sekarang.
-- Skala disimpan PER MODE (`OverlayPositions.getScale/putScale`, SharedPreferences `musicverse_overlay`), dipulihkan
+- Skala disimpan PER MODE (`OverlayPositions.getScale/putScale`, SharedPreferences `aurely_overlay`), dipulihkan
   saat jendela dibuka dan saat ganti mode. `fitScaleToScreen` mengecilkan skala bila layar berputar / terlalu besar.
 - String baru: `overlay_resize` (en + in); hint `settings_floating_player_hint` diperbarui.
 - Belum dikompilasi di sandbox (tanpa Gradle/jaringan): mohon build + uji di perangkat.

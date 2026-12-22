@@ -3,7 +3,7 @@
 Status: DITULIS, belum dikompilasi/dites (sandbox tanpa Gradle). Jalankan `./gradlew :shared:allTests :androidApp:assembleDebug`.
 
 Sebelumnya, membuka playlist di Pustaka > Spotify / YouTube Music / Apple Music hanya bisa "Tambah ke Pustaka" (membuat playlist baru) atau
-"Sinkron ulang". Sekarang ada dua jalur tambahan ke playlist MusicVerse yang SUDAH ada (atau buat baru di pemilih):
+"Sinkron ulang". Sekarang ada dua jalur tambahan ke playlist Aurely yang SUDAH ada (atau buat baru di pemilih):
 
 - **Pilih lagu**: tombol di bawah "Tambah ke Pustaka". Mode pilih (kotak centang per baris, ketuk / tahan lama untuk memilih, ikon pilih semua,
   "N dipilih"), lalu "Tambah ke playlist" membuka pemilih playlist. Sukses = keluar dari mode pilih; menutup sheet saja tidak menghapus pilihan.

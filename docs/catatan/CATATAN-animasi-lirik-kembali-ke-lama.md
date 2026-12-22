@@ -3,7 +3,7 @@
 Belum dikompilasi dan belum dilihat di perangkat. Jalankan `./gradlew :androidApp:assembleDebug`.
 Menggantikan bagian "animasi lirik mirip Mochy" di `CATATAN-animasi-lirik-ala-mochy-v2.md` (bagian tombol transport di sana tetap berlaku).
 
-## Dikembalikan (acuan: musicverse-merged-embedded-lyrics-fixed)
+## Dikembalikan (acuan: aurely-merged-embedded-lyrics-fixed)
 - `LyricsPanel.kt` (`LyricRow`): skala istirahat lagi 1 / 0,93 (berikutnya) / 0,9 / 0,88 (lewat), tanpa skala 1,05 dan tanpa alpha per jarak.
   Blur 0,9 dp per baris (maks 4 dp) selama 300 ms (bukan 0/0/2/4/6 dp selama 1000 ms). Padding baris kembali 4 dp kiri-kanan.
   Warna: baris aktif pekat, lainnya abu-abu sama (`ink` 45%).

@@ -4,7 +4,7 @@ Status: DITULIS, belum dikompilasi/dijalankan (sandbox tanpa Gradle). Uji: `./gr
 ## 1. Video muncul di filter Music (harusnya canvas)
 Penyebab: rantai sampul bergerak per lagu punya cadangan `AppleMusicVideoCoverSource` (klip video musik iTunes 16:9, sumber
 `apple-video`) yang diputar sebagai "canvas" saat lagu tak punya Canvas Spotify. Mochy tidak punya sumber itu.
-- `MusicVerseApp.kt`: `AppleMusicVideoCoverSource` dicabut dari `trackSources` (class + tesnya tetap ada, tak terpakai).
+- `AurelyApp.kt`: `AppleMusicVideoCoverSource` dicabut dari `trackSources` (class + tesnya tetap ada, tak terpakai).
 - `AnimatedCoverLookupStore.kt`: entri cache lama bersumber `apple-video` dibuang saat dibaca.
 - `VideoMode.kt`: `SONG_VIDEO_PILL = false`; lagu biasa tak lagi mencari klip YouTube (pil Audio | Video hilang untuk filter
   Music). Video tetap untuk filter Video (`ytv-`, langsung mode Video) dan podcast.

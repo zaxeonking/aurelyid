@@ -1,7 +1,7 @@
 # Layar penuh: bilah navigasi sistem disembunyikan - 2026-11-29
 DITULIS, belum dikompilasi/dicoba di perangkat.
 
-Masalah: di HP dengan navigasi 3 tombol, bilah tombol sistem (+-48 dp) mendorong nav bar MusicVerse + mini player ke atas,
+Masalah: di HP dengan navigasi 3 tombol, bilah tombol sistem (+-48 dp) mendorong nav bar Aurely + mini player ke atas,
 aplikasi terasa pendek.
 
 - `appearance/MvSystemBars.kt` (baru): `applyAppDefault(window)` = sembunyikan bilah navigasi (tombol MAUPUN garis gestur),
@@ -11,7 +11,7 @@ aplikasi terasa pendek.
   dari aplikasi lain).
 - `ui/player/AmbientMode.kt`: ambient tetap menyembunyikan semua bilah; saat keluar hanya bilah status yang kembali
   (dulu `show(systemBars())` akan memunculkan lagi bilah navigasi).
-- `shell/MvAppShell.kt`: jarak bawah minimum nav bar MusicVerse 8 -> 12 dp, karena kini menempel ke tepi layar.
+- `shell/MvAppShell.kt`: jarak bawah minimum nav bar Aurely 8 -> 12 dp, karena kini menempel ke tepi layar.
 
 Dicek di HP: navigasi 3 tombol, navigasi gestur, keyboard di Cari, dialog/sheet, mode ambient, rotasi, HP berponi.
 Ingin bilah status ikut hilang (layar penuh total)? Ganti `show(statusBars())` jadi `hide(...)` di `MvSystemBars`.

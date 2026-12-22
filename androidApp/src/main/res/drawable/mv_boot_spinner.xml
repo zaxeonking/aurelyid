@@ -4,7 +4,7 @@
   - Cincin luar: busur komet yang berputar dengan ujung depan & belakang saling kejar (panjang berubah-ubah).
   - Cincin dalam: dua busur pendek berputar BERLAWANAN arah.
   - Satelit: titik kecil mengorbit di luar cincin sambil berkedip pelan.
-  - Tengah: empat batang logo MusicVerse berdenyut seperti equalizer (bertahap), di atas halo yang "bernapas".
+  - Tengah: empat batang logo Aurely berdenyut seperti equalizer (bertahap), di atas halo yang "bernapas".
   Satu warna (#FFF) supaya bisa di-tint dengan aksen tema. Semua animasi = properti yang didukung RenderThread
   (rotation, scale, trimPath*, pathData, fillAlpha), jadi tetap mulus walau thread utama sibuk menyusun aplikasi.
 -->

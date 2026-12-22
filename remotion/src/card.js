@@ -39,7 +39,7 @@ export function cardSvg(i, t) {
 <g clip-path="url(#cc${i})"><rect x="40" y="50" width="340" height="220" fill="#1b191c"/><rect x="40" y="50" width="340" height="220" fill="${c}" opacity=".1"/>
 ${[40,54,68,82,96,110,124].map((r) => `<circle cx="392" cy="150" r="${r}" fill="none" stroke="#fff" opacity=".1"/>`).join('')}<circle cx="392" cy="150" r="30" fill="${c}"/></g>
 <rect x="40" y="50" width="340" height="220" rx="36" fill="none" stroke="${c}" stroke-width="2"/>
-<text x="62" y="88" font-size="16" font-weight="700" fill="#fff">MusicVerse</text>
+<text x="62" y="88" font-size="16" font-weight="700" fill="#fff">Aurely</text>
 <rect x="250" y="70" width="112" height="26" rx="13" fill="${c}" opacity=".3"/><text x="306" y="87" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">${label}</text>
 <rect x="62" y="114" width="100" height="100" rx="18" fill="#6b7280" stroke="${c}" stroke-width="2"/>${badge}
 <text x="190" y="150" font-size="26" font-weight="700" fill="#fff">アジズ</text>

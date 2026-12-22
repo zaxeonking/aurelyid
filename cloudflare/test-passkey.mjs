@@ -77,7 +77,7 @@ globalThis.fetch = async (input, init = {}) => {
 
 /* ---------- authenticator tiruan ---------- */
 const ORIGIN = 'android:apk-key-hash:TESTHASH';
-const RP = 'musicverseid.vercel.app';
+const RP = 'aurely.my.id';
 const cbor = {
   head: (major, n) => (n < 24 ? Buffer.from([(major << 5) | n]) : n < 256 ? Buffer.from([(major << 5) | 24, n]) : Buffer.from([(major << 5) | 25, n >> 8, n & 255])),
   uint: (n) => cbor.head(0, n),
@@ -108,7 +108,7 @@ class FakeAuthenticator {
     return cat(base, Buffer.alloc(16), [0, this.credId.length], this.credId, cose);
   }
   async create(options, o = {}) {
-    const clientData = enc.encode(JSON.stringify({ type: 'webauthn.create', challenge: options.challenge, origin: o.origin ?? ORIGIN, androidPackageName: 'com.musicverse.app' }));
+    const clientData = enc.encode(JSON.stringify({ type: 'webauthn.create', challenge: options.challenge, origin: o.origin ?? ORIGIN, androidPackageName: 'id.my.aurely.app' }));
     const ad = await this.authData({ ...o, withCred: true });
     const att = cbor.map([[cbor.text('fmt'), cbor.text('none')], [cbor.text('attStmt'), cbor.map([])], [cbor.text('authData'), cbor.bytes(ad)]]);
     return { id: b64u(this.credId), rawId: b64u(this.credId), type: 'public-key', response: { clientDataJSON: b64u(clientData), attestationObject: b64u(att) } };

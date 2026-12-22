@@ -3,10 +3,10 @@
 # (modul macrobenchmark + BaselineProfileRule) selalu lebih tepat dan sebaiknya menggantikan ini.
 
 # Kode aplikasi: layar, desain sistem, pemutar.
-HSPLcom/musicverse/app/**->**(**)**
-Lcom/musicverse/app/**;
-HSPLcom/musicverse/shared/**->**(**)**
-Lcom/musicverse/shared/**;
+HSPLid/my/aurely/app/**->**(**)**
+Lid/my/aurely/app/**;
+HSPLid/my/aurely/shared/**->**(**)**
+Lid/my/aurely/shared/**;
 
 # Compose: komposisi, daftar malas, animasi, gambar, dan teks yang dipakai hampir semua halaman.
 HSPLandroidx/compose/runtime/**->**(**)**

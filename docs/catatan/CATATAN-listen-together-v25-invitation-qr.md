@@ -1,11 +1,11 @@
-# MusicVerse Listen Together — v25 Invitation QR
+# Aurely Listen Together — v25 Invitation QR
 
-Basis: `MusicVerse-listen-together-v24-room-cover-no-r2.zip`.
+Basis: `Aurely-listen-together-v24-room-cover-no-r2.zip`.
 
 ## Perubahan v25
 - Menambahkan tombol **Show QR code** pada kartu kode room.
 - QR dibuat lokal di Android menggunakan ZXing Core; tidak memakai generator QR online atau layanan eksternal.
-- QR berisi tautan HTTPS MusicVerse `/t/<kode>` yang sudah dikenali parser tautan Listen Together pada `MainActivity`.
+- QR berisi tautan HTTPS Aurely `/t/<kode>` yang sudah dikenali parser tautan Listen Together pada `MainActivity`.
 - Dialog QR menyediakan salin tautan undangan. Tombol salin kode dan bagikan tautan yang sudah ada tetap dipertahankan.
 - QR menggunakan kode room, bukan host token. Host token tidak dimasukkan ke QR, tautan, teks share, direktori, atau pesan anggota.
 - Private room memakai mekanisme undangan kode yang sama; kode bersifat rahasia/capability dan tidak masuk direktori publik.
@@ -20,7 +20,7 @@ Basis: `MusicVerse-listen-together-v24-room-cover-no-r2.zip`.
 - Public directory hanya memuat room publik; metadata direktori tidak memuat host token atau daftar anggota.
 
 ## Catatan batasan yang belum terverifikasi
-- Link HTTPS `/t/<kode>` bergantung pada deployment situs MusicVerse dan Android App Links; source proyek ini hanya memuat parser Android dan dokumentasi integrasi situs, bukan source situs web terpisah.
+- Link HTTPS `/t/<kode>` bergantung pada deployment situs Aurely dan Android App Links; source proyek ini hanya memuat parser Android dan dokumentasi integrasi situs, bukan source situs web terpisah.
 - Kode room adalah capability undangan. Siapa pun yang memiliki kode dapat mencoba masuk sesuai kebijakan approval/accounts-only room.
 - ZXing dependency dan UI QR belum dikompilasi pada Android. Tidak ada build atau test dijalankan pada checkpoint ini sesuai permintaan pemilik.
 - Tahap A/B dan seluruh integrasi belum boleh dinyatakan final sebelum tes akhir.

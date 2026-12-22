@@ -33,7 +33,7 @@ Kode Bloub tidak memakai padding hitungan. Kandidat yang ditemukan: `padding(hor
 Dijepit `(gutter - 8.dp).coerceAtLeast(0.dp)` di `DownloadedSection`, `LocalFolderSection`, `BrowseScreen` (3), `ArtistPanelSection` (2), `PodcastPanelSection`. BELUM terkonfirmasi sebagai penyebab; bila masih crash, kirim layar/langkahnya atau berkas mapping R8.
 
 ## Workflow APK: simpan mapping R8 + build tanpa R8 (18 Des 2026)
-`.github/workflows/apk.yml`: artifact baru `musicverse-r8-mapping` (mapping.txt, 30 hari) supaya crash terobfuskasi bisa di-retrace;
+`.github/workflows/apk.yml`: artifact baru `aurely-r8-mapping` (mapping.txt, 30 hari) supaya crash terobfuskasi bisa di-retrace;
 input `minify` pada Run workflow (isi `false` = build tanpa R8, stack crash terbaca langsung). Mapping hanya cocok dengan APK dari build yang sama.
 
 ## Bug: Video kosong sesudah ketuk pil Video (18 Des 2026)

@@ -8,6 +8,6 @@ Perubahan:
 - Equalizer dari menu garis tiga tetap membuka Pengaturan Suara seperti sebelumnya.
 
 File utama:
-`androidApp/src/main/kotlin/com/musicverse/app/ui/player/PlayerSheets.kt`
+`androidApp/src/main/kotlin/id/my/aurely/app/ui/player/PlayerSheets.kt`
 
 Validasi: perubahan sumber diperiksa secara statis. Build Gradle dan pengujian perangkat belum dijalankan.

@@ -8,9 +8,9 @@
 - Membuka Lyrics Source atau Lyrics Translation dari menu lagu kini menunggu sheet induk selesai animasi tutup sebelum sheet baru dibuka. Ini mencegah dua bottom sheet/handle bertumpuk.
 
 ## File yang diubah
-- `androidApp/src/main/kotlin/com/musicverse/app/designsystem/MvOverlayHost.kt`
-- `androidApp/src/main/kotlin/com/musicverse/app/ui/player/LyricsPanel.kt`
-- `androidApp/src/main/kotlin/com/musicverse/app/ui/player/PlayerTrackMenu.kt`
+- `androidApp/src/main/kotlin/id/my/aurely/app/designsystem/MvOverlayHost.kt`
+- `androidApp/src/main/kotlin/id/my/aurely/app/ui/player/LyricsPanel.kt`
+- `androidApp/src/main/kotlin/id/my/aurely/app/ui/player/PlayerTrackMenu.kt`
 
 ## Verifikasi
 - Perubahan ditinjau secara statis.

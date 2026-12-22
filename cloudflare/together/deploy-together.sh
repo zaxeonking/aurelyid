@@ -1,5 +1,5 @@
 #!/bin/bash
-# Deploy Worker "musicverse-together" TANPA wrangler (cukup node + token Cloudflare).
+# Deploy Worker "aurely-together" TANPA wrangler (cukup node + token Cloudflare).
 # Taruh file ini di folder cloudflare/together (sejajar dengan folder src), lalu:
 #   export CF_API_TOKEN=TOKEN_BARU        (template "Edit Cloudflare Workers")
 #   bash deploy-together.sh               (deploy pertama: pasang migrasi Room)
@@ -28,7 +28,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 
 const API = 'https://api.cloudflare.com/client/v4';
 const TOKEN = process.env.CF_API_TOKEN;
-const NAME = 'musicverse-together';
+const NAME = 'aurely-together';
 const first = process.env.MODE === 'pertama';
 const tambah = process.env.MODE === 'tambah';
 const oldTag = process.env.OLD_TAG || 'v1';
@@ -63,7 +63,7 @@ const metadata = {
     { type: 'durable_object_namespace', name: 'ROOM', class_name: 'Room' },
     { type: 'durable_object_namespace', name: 'DIRECTORY', class_name: 'PublicRoomDirectory' },
     { type: 'durable_object_namespace', name: 'PCHAT', class_name: 'PublicChat' },
-    { type: 'plain_text', name: 'FIREBASE_PROJECT_ID', text: 'musicverse-app' },
+    { type: 'plain_text', name: 'FIREBASE_PROJECT_ID', text: 'aurely-id' },
     // Akun diblokir: export BLOCKED_UIDS="uid1,uid2" sebelum deploy. Harus diisi lagi tiap deploy (kosong = tidak ada yang diblokir).
     { type: 'plain_text', name: 'BLOCKED_UIDS', text: process.env.BLOCKED_UIDS || '' },
   ],

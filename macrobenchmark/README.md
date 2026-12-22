@@ -10,7 +10,7 @@ DITULIS, belum dikompilasi/dicoba (sandbox tanpa Gradle/SDK/HP). Versi `benchmar
 ## Buat Baseline Profile
 ```
 ./gradlew :macrobenchmark:connectedPreviewAndroidTest \
-  -Pandroid.testInstrumentationRunnerArguments.class=com.musicverse.macrobenchmark.BaselineProfileGenerator \
+  -Pandroid.testInstrumentationRunnerArguments.class=id.my.aurely.macrobenchmark.BaselineProfileGenerator \
   -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.enabledRules=BaselineProfile
 ```
 Hasil: `macrobenchmark/build/outputs/connected_android_test_additional_output/**/BaselineProfileGenerator_generate-baseline-prof.txt`.
@@ -19,7 +19,7 @@ Salin isinya ke `androidApp/src/main/baseline-prof.txt` (menggantikan profil tul
 ## Ukur dampaknya (jank + start)
 ```
 ./gradlew :macrobenchmark:connectedPreviewAndroidTest \
-  -Pandroid.testInstrumentationRunnerArguments.class=com.musicverse.macrobenchmark.JankBenchmark
+  -Pandroid.testInstrumentationRunnerArguments.class=id.my.aurely.macrobenchmark.JankBenchmark
 ```
 Bandingkan `*None` (tanpa profil) dengan `*Partial` (dengan profil): `frameDurationCpuMs` P90/P99 dan `frameOverrunMs` untuk gulir, `timeToInitialDisplayMs` untuk start. Keduanya ditulis ke laporan JSON di folder hasil yang sama.
 

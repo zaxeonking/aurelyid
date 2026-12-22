@@ -1,15 +1,15 @@
 {
   "project_info": {
     "project_number": "841689535787",
-    "project_id": "musicverse-app",
-    "storage_bucket": "musicverse-app.firebasestorage.app"
+    "project_id": "aurely-id",
+    "storage_bucket": "aurely-id.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
         "mobilesdk_app_id": "1:841689535787:android:b40247a085d4f9a7c1a16e",
         "android_client_info": {
-          "package_name": "com.musicverse.app"
+          "package_name": "id.my.aurely.app"
         }
       },
       "oauth_client": [
@@ -38,7 +38,7 @@
       "client_info": {
         "mobilesdk_app_id": "1:841689535787:android:97233d195e007763c1a16e",
         "android_client_info": {
-          "package_name": "com.musicverse.app.dev"
+          "package_name": "id.my.aurely.app.dev"
         }
       },
       "oauth_client": [

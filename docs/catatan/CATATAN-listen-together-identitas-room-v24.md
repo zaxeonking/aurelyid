@@ -1,6 +1,6 @@
 # Listen Together — v24 cover identitas room (tanpa R2)
 
-Basis: `MusicVerse-listen-together-v23-identitas-room-checkpoint.zip`.
+Basis: `Aurely-listen-together-v23-identitas-room-checkpoint.zip`.
 
 ## Perubahan
 - Form Create Room Android kini menyediakan pemilih gambar dari galeri (`image/*`).

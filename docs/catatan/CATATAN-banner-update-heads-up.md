@@ -12,7 +12,7 @@ Banner pembaruan (`ui/update/UpdateBanner.kt`) sekarang meniru notifikasi heads-
   didukung, selain itu nyaris pekat; gaya Garis dipaksa solid supaya tulisan halaman tidak tembus), teks `ink`/`inkMuted`,
   tombol pil `raised`, ikon aksi berwarna aksen. Cincin menyala memakai warna tema (aksen, aksen lembut, coral, aksen dalam).
   Poles (22 Nov 2026): tombol utama terisi aksen tema (teks `onAccent`; gagal = `danger`/`onDanger`), "Nanti" tetap netral; ikon/teks aksi pakai `accentDeep` di mode terang; cahaya luar cincin 70% di mode terang; lencana ikon bercincin aksen. Tidak dikompilasi.
-  Isi kartu: ikon aplikasi, baris kecil "MusicVerse versi lama -> baru",
+  Isi kartu: ikon aplikasi, baris kecil "Aurely versi lama -> baru",
   judul tahap, penjelasan. Tombol: "Nanti" (ikon silang) dan aksi utama (Perbarui/Pasang/Coba lagi).
 - **Mengunduh**: batang progres di dalam kartu, tombol disembunyikan.
 - **Tarik ke atas** pada kartu = "Nanti".

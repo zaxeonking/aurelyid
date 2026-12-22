@@ -8,7 +8,7 @@ Status: **DITULIS, belum dikompilasi/dites** (sandbox tanpa Gradle/jaringan). Ja
   `LyricIndexBackfill.run` memanggil `LyricsLoader.prefetch` (salinan offline/cache dulu, baru jaringan), jeda 400 ms, mencatat
   lagu yang sudah dicoba di KV `mv2:lyric-index-tried:v1`.
 - `lyrics/LyricIndexWorker` + `LyricIndexScheduler`: periodik 6 jam, syarat **sedang mengisi daya + baterai tidak lemah + ada jaringan**,
-  anggaran 8 menit/putaran. Dipasang di `MusicVerseApp.onCreate`. Episode podcast dilewati.
+  anggaran 8 menit/putaran. Dipasang di `AurelyApp.onCreate`. Episode podcast dilewati.
 - `LyricSearchIndex`: tambahan `indexedKeys()` dan `has(track)`.
 - (Diselesaikan di CATATAN-penutup-kekurangan-lirik-tidur-penemuan.md: saklar + playlist/Disukai.) Belum: penanda
   "n lagu terindeks" di UI.

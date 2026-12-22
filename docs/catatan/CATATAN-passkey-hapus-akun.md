@@ -18,7 +18,7 @@ Akun tanpa passkey, Worker belum siap, atau passkey tidak ada di HP itu = alur G
 - `cloudflare/test-passkey.mjs`: 16 tes (authenticator tiruan, B2/JWKS/Google palsu). Jalankan `node cloudflare/test-passkey.mjs`: LOLOS.
 - Android: `firebase/PasskeyClient.kt` (HTTP Worker), `firebase/PasskeyCredentials.kt` (Credential Manager), `AccountAuthModel`
   (`registerPasskey`, `refreshPasskeyStatus`, `deleteAccount` dua jalur, `reauthenticateWithGoogle` diekstrak dari kode lama), `AccountSyncScreen`
-  (baris Passkey + teks dialog hapus), `MusicVerseApp` (wiring `passkey = PasskeyClient(BACKUP_API_URL)`), strings en/in.
+  (baris Passkey + teks dialog hapus), `AurelyApp` (wiring `passkey = PasskeyClient(BACKUP_API_URL)`), strings en/in.
 - `web/public/.well-known/assetlinks.json`: relasi `delegate_permission/common.get_login_creds` ditambahkan (wajib untuk passkey; `handle_all_urls` tetap).
 
 ## Yang harus dilakukan pemilik
@@ -28,14 +28,14 @@ Akun tanpa passkey, Worker belum siap, atau passkey tidak ada di HP itu = alur G
    Rilis (dari assetlinks): `android:apk-key-hash:CsiLLG3wJBbW1ZUphls5SLKlhRrGxRK2gJzAjjDhUbI`
    Hash lain: `echo "AA:BB:..." | tr -d ':' | xxd -r -p | base64 | tr '+/' '-_' | tr -d '='`.
    **Build debug** punya kunci lain: tambahkan hash debug ke `PASSKEY_ORIGINS` DAN sidik jari debug ke `assetlinks.json` bila ingin menguji dari debug.
-3. Opsional: `PASSKEY_RP_ID` (bawaan `musicverseid.vercel.app`), `PASSKEY_SECRET` (bawaan memakai `B2_APP_KEY`).
+3. Opsional: `PASSKEY_RP_ID` (bawaan `aurely.my.id`), `PASSKEY_SECRET` (bawaan memakai `B2_APP_KEY`).
 4. Tempel Worker baru, deploy; deploy ulang web (assetlinks). Google menyimpan assetlinks di cache, perubahan bisa tertunda.
 5. Uji di HP (API 28+; minSdk 26 tetap jalan, passkey gagal = jatuh ke Google):
    Akun > Buat passkey (pilih akun Google) -> "Passkey berhasil dibuat" -> Hapus akun -> hanya sheet sidik jari/PIN -> akun, data B2, dan Auth hilang.
    Uji juga: tutup sheet = batal tanpa pesan; hapus passkey dari Pengelola Sandi Google lalu Hapus akun = jatuh ke pemilih akun Google.
 
 ## Catatan
-- Passkey terikat ke domain `musicverseid.vercel.app`: pindah domain = semua pengguna daftar ulang passkey.
+- Passkey terikat ke domain `aurely.my.id`: pindah domain = semua pengguna daftar ulang passkey.
 - RP ID dan origin dicek Worker; hanya ES256; `attestation: none`.
 - Kode Android belum dikompilasi/diuji di perangkat (tidak ada Gradle/SDK di sini); Worker diuji lewat Node.
 

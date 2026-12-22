@@ -6,5 +6,5 @@
   <exclude domain="sharedpref" path="mv_account_auth.xml" />
   <exclude domain="root" path="app_webview" />
   <!-- Penanda persiapan per perangkat (welcome/BootFlags.kt): HP baru harus menjalankan persiapan sendiri. -->
-  <exclude domain="sharedpref" path="musicverse_boot.xml" />
+  <exclude domain="sharedpref" path="aurely_boot.xml" />
 </full-backup-content>

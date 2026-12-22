@@ -1,4 +1,4 @@
-# MusicVerse Account Cloud Sync V2 — panduan pemasangan
+# Aurely Account Cloud Sync V2 — panduan pemasangan
 
 ## Pembagian project
 
@@ -14,7 +14,7 @@
 4. Jika V1 sudah pernah dijalankan, jalankan hanya `docs/supabase/account-sync-v2-upgrade.sql`.
 5. Sebelum upgrade V1, cek duplikasi dengan query: `select user_id, playlist_id, track_id, count(*) from public.mv_playlist_tracks group by 1,2,3 having count(*) > 1;`. Jika ada hasil, rapikan duplikasi dulu; migrasi sengaja berhenti agar tidak membuang data.
 6. Jalankan `docs/supabase/verify-account-sync-v1.sql` untuk memeriksa RLS dan fungsi reorder.
-7. Pastikan Authentication → URL Configuration menggunakan `https://musicverseid.vercel.app` dan allowlist `https://musicverseid.vercel.app/**`.
+7. Pastikan Authentication → URL Configuration menggunakan `https://aurely.my.id` dan allowlist `https://aurely.my.id/**`.
 8. Isi environment Vercel `VITE_SUPABASE_ACCOUNT_URL` dan `VITE_SUPABASE_ACCOUNT_KEY` dengan URL dan publishable key Account project, lalu redeploy.
 
 ## Apa yang diperbaiki di V2
@@ -42,7 +42,7 @@
 
 ## Pengujian manual minimum
 
-1. Buat akun baru; periksa link email berisi `redirect_to=https://musicverseid.vercel.app/account?mode=verify`.
+1. Buat akun baru; periksa link email berisi `redirect_to=https://aurely.my.id/account?mode=verify`.
 2. Klik link; halaman `/account` menampilkan status berhasil dan email pengguna.
 3. Keluar, login lagi, lalu coba reset password dan pastikan callback `/account?mode=reset`.
 4. Buat dua akun uji. Pastikan akun A tidak dapat membaca data akun B (RLS).

@@ -58,7 +58,7 @@ DITULIS, belum dikompilasi/dicoba di perangkat. Menggantikan bilah atas tetap di
 
 ## Bunyi anggota masuk/keluar room (28 Nov 2026)
 DITULIS, belum dikompilasi/dicoba di perangkat. Jalankan `./gradlew :androidApp:assembleDebug`.
-- `together/TogetherPresenceSounds.kt` (baru, dipasang di `MusicVerseApp` di sebelah `TogetherRequestNotifier`): membandingkan daftar anggota `InRoom` antar state. Ada yang baru = nada naik, ada yang hilang = nada turun. Diri sendiri dan state awal saat baru masuk tidak berbunyi; sambung ulang tidak mereset daftar.
+- `together/TogetherPresenceSounds.kt` (baru, dipasang di `AurelyApp` di sebelah `TogetherRequestNotifier`): membandingkan daftar anggota `InRoom` antar state. Ada yang baru = nada naik, ada yang hilang = nada turun. Diri sendiri dan state awal saat baru masuk tidak berbunyi; sambung ulang tidak mereset daftar.
 - `res/raw/together_join.wav` dan `together_leave.wav`: dua nada sinus pendek (±0,25 dtk) buatan sendiri (skrip Python), bukan salinan suara Discord. Bisa diganti berkas lain dengan nama sama.
 - `SoundPool` + atribut sonifikasi: tidak meminta fokus audio (musik tidak terpotong), ikut volume sistem/mode senyap. Volume 0,7 di `VOLUME`.
 - Perbaikan (29 Nov 2026): usage SoundPool diganti dari ASSISTANCE_SONIFICATION ke MEDIA, karena sonifikasi mengikuti volume "sistem" (sering 0/senyap) sehingga tidak terdengar. Sekarang mengikuti volume media. Ada log tag `TogetherSounds` bila file gagal dimuat / belum siap.
@@ -114,7 +114,7 @@ Penyebab: room menyembunyikan MvMiniDock (`MvHideMiniPlayer`) dan memakai `NowPl
 - Belum: seret-naik dari kartu room (MiniDock punya `miniCardPointer`, strip room belum).
 
 ## Menu tahan-lama ikon aplikasi: Library + Search (20 Des 2026)
-DITULIS, belum dikompilasi/dicoba di perangkat. `AppShortcuts.kt` (baru) memublikasikan 2 shortcut dinamis (`ShortcutManagerCompat`) dari `MusicVerseApp.onCreate`; tujuan `musicverse://library` dan `musicverse://search` (sudah ditangani `MainActivity.linkFrom`/`RouteCodec`, singleTask -> `onNewIntent`). Dinamis, bukan `shortcuts.xml`, karena build `.dev` mengubah applicationId. Ikon: `ic_shortcut_library.xml`, `ic_shortcut_search.xml`; string `shortcut_library/search` (EN + ID). Uji: tahan ikon -> dua menu muncul; ketuk saat app tertutup dan saat sudah terbuka (harus pindah layar). Tambahan mudah: Unduhan, Dengar bareng.
+DITULIS, belum dikompilasi/dicoba di perangkat. `AppShortcuts.kt` (baru) memublikasikan 2 shortcut dinamis (`ShortcutManagerCompat`) dari `AurelyApp.onCreate`; tujuan `aurely://library` dan `aurely://search` (sudah ditangani `MainActivity.linkFrom`/`RouteCodec`, singleTask -> `onNewIntent`). Dinamis, bukan `shortcuts.xml`, karena build `.dev` mengubah applicationId. Ikon: `ic_shortcut_library.xml`, `ic_shortcut_search.xml`; string `shortcut_library/search` (EN + ID). Uji: tahan ikon -> dua menu muncul; ketuk saat app tertutup dan saat sudah terbuka (harus pindah layar). Tambahan mudah: Unduhan, Dengar bareng.
 
 ## Warna ikon menu tahan-lama + notifikasi ikut default (20 Des 2026)
 DITULIS, belum dikompilasi/dicoba di perangkat.
@@ -125,7 +125,7 @@ DITULIS, belum dikompilasi/dicoba di perangkat.
 ## Ikon aplikasi + ikon notifikasi + menu tahan-lama = tema AMOLED (20 Des 2026)
 DITULIS, belum dikompilasi/dicoba di perangkat. Menggantikan catatan warna sebelumnya.
 - Ikon peluncur bawaan = `ic_launcher_amoled` (latar #000000, logo putih): manifest `android:icon/roundIcon`, alias `MvIcon_amoled` `enabled="true"`, `MvIcon_hijau` `enabled="false"`. `ICON_DEFAULT_ID` (shared `Appearance.kt`) = "amoled" supaya `LauncherIcons.current()` dan "Ikon ikut tema mati" cocok dengan alias yang menyala; tes `AppearanceTest` memakai konstanta ini.
-- Notifikasi: `AppearancePrefs.notificationColor` kini selalu putih AMOLED (ikon status `ic_stat_musicverse` tetap monokrom putih); tidak lagi mengikuti aksen tema.
+- Notifikasi: `AppearancePrefs.notificationColor` kini selalu putih AMOLED (ikon status `ic_stat_aurely` tetap monokrom putih); tidak lagi mengikuti aksen tema.
 - Menu tahan-lama: latar hitam + glif putih.
 - Pembaruan dari versi lama: alias yang aktif ditentukan status komponen di perangkat. Bila pengguna pernah mengganti ikon, alias pilihannya tetap; selain itu peluncur beralih ke ikon amoled (sebagian peluncur perlu beberapa detik/restart peluncur).
 

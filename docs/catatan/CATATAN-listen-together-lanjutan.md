@@ -15,7 +15,7 @@
 3. Menambahkan endpoint daftar room publik dengan validasi, pembatasan laju, dan tanpa membocorkan host token atau data anggota privat.
 4. Menambahkan Durable Object terpisah untuk public chat, autentikasi akun/tamu, batas pesan, moderasi dasar, dan retensi pesan terbatas.
 5. Menambahkan klien Android untuk polling/refresh daftar room dan koneksi chat publik, lalu mengikat state ke TogetherLobby.
-6. Menambahkan UI chat room, invite sheet dengan QR yang benar-benar mengarah ke deep link MusicVerse, serta menghubungkan tombol invite ke sheet.
+6. Menambahkan UI chat room, invite sheet dengan QR yang benar-benar mengarah ke deep link Aurely, serta menghubungkan tombol invite ke sheet.
 
 ## Batas pengerjaan
 Perubahan ini belum mengubah Worker produksi dan belum mengklaim endpoint publik tersedia. Setelah kode server selesai, Worker tetap perlu dideploy ke Cloudflare dan URL Worker harus cocok dengan `TOGETHER_API_URL` di build aplikasi. Tidak ada build/test dijalankan.

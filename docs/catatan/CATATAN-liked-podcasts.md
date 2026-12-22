@@ -43,10 +43,10 @@ Belum dikompilasi/diuji (build offline tidak jalan di sini). Dua celah sebelumny
 Perbaikan (`SqlUserPlaylistRepository`): episode kini dikenali dari id `ytpod:` ATAU identitasnya (`trackIdentity`) ada di
 `knownEpisodeIdentities()` = daftar catatan `mv2:podcastEpisodes:v1` (kv, maks. 3000) + episode berid `ytpod:` di
 `play_log`/`recent_play` (query baru `selectEpisodePlays`) + isi Liked Podcasts.
-- `markEpisodes(tracks)`: dipanggil `MusicVerseApp.enqueueTrack/enqueueTracks` SEBELUM id berganti; `toggleLike` juga mencatat.
+- `markEpisodes(tracks)`: dipanggil `AurelyApp.enqueueTrack/enqueueTracks` SEBELUM id berganti; `toggleLike` juga mencatat.
 - `toggleLike`: memindahkan like lama dulu, lalu tujuan = Liked Podcasts bila episode (atau sudah ada di sana), selain itu Liked Songs.
 - `moveLikedEpisodes()`: episode di Liked Songs pindah ke Liked Podcasts (urutan terjaga, duplikat dibuang, aman diulang);
-  dijalankan sekali tiap peluncuran (`MusicVerseApp.onCreate`) dan di awal tiap `toggleLike`.
+  dijalankan sekali tiap peluncuran (`AurelyApp.onCreate`) dan di awal tiap `toggleLike`.
 - `isPodcastLike(track)`: dipakai `MyPlaylistModel`/`SearchModel` supaya teks toast ("Liked Podcasts" vs "Liked Songs") benar untuk episode terunduh.
 Batas: episode terunduh yang TIDAK pernah diputar/diantre/disukai lewat aplikasi ini (mis. unduhan sangat lama) tidak bisa dikenali, tetap dianggap lagu.
 Tes baru di `PlaylistPersistenceTest` (4 kasus).

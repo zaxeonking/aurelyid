@@ -36,10 +36,10 @@ Status: **DITULIS, belum dikompilasi/dijalankan** (sandbox tanpa Gradle/Kotlin).
 - Baru: `shared/.../sync/remote/SpotifyLibraryKinds.kt`, `shared/src/commonTest/.../sync/SpotifyLibraryKindsTest.kt` (6 tes).
 - Diubah: `sync/remote/SpotifyPkce.kt` (scope), `sync/remote/SpotifyRestLibraryProvider.kt`, `sync/remote/SpotifyPartnerLibraryProvider.kt`, `sync/RemoteLibraryImporter.kt`.
 
-## Sinkron artis ke "Ikuti artis" MusicVerse (Spotify + YouTube Music) + Cadangan
-Tab **Artis** (Spotify dan YouTube Music) punya tombol **Ikuti semua di MusicVerse**: artis yang kamu ikuti di akun digabung ke
+## Sinkron artis ke "Ikuti artis" Aurely (Spotify + YouTube Music) + Cadangan
+Tab **Artis** (Spotify dan YouTube Music) punya tombol **Ikuti semua di Aurely**: artis yang kamu ikuti di akun digabung ke
 daftar "Ikuti artis" (`mv:artistFollowed:v1`). Aturan anti-tabrakan (`FollowedArtists.kt`, ada tesnya di `FollowedArtistsSyncTest`):
-- **Hanya menambah.** Tidak ada yang dihapus di MusicVerse maupun di layanan.
+- **Hanya menambah.** Tidak ada yang dihapus di Aurely maupun di layanan.
 - **Satu artis = satu entri** walau id-nya beda sumber (Deezer dari Cari, `spotify:<id>`, `ytmusic:<UC..>`): dicocokkan lewat
   nama (`artistNameKey`: huruf/angka saja, huruf kecil). Yang sudah kamu ikuti di aplikasi tidak berubah id/urutannya;
   hanya foto yang kosong dilengkapi.

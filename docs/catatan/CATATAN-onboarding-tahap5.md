@@ -15,8 +15,8 @@ Boot -> Welcome (Hello ... Profile, **Tour**) -> **Menyiapkan (fase Warm)** -> W
   - `WelcomePage` + `Tour`, `Ready`.
   - Preparing TIDAK dibuat halaman baru: memakai ulang `BootLoaderScreen` (spinner AnimatedVectorDrawable di RenderThread)
     lewat fase Warm. Alasan: komposisi pertama isi aplikasi berat dan spinner Compose akan patah.
-  - Selesai Tour: simpan langkah "Ready" di `musicverse:onboarding:v2`, lalu `onPrepare()` -> Warm -> kembali ke Welcome di Ready.
-  - Penanda selesai (`musicverse:welcome:v1`) + `onboardingSettled()` sekarang ditulis saat tombol di Ready ditekan.
+  - Selesai Tour: simpan langkah "Ready" di `aurely:onboarding:v2`, lalu `onPrepare()` -> Warm -> kembali ke Welcome di Ready.
+  - Penanda selesai (`aurely:welcome:v1`) + `onboardingSettled()` sekarang ditulis saat tombol di Ready ditekan.
   - Layar onboarding memudar keluar (320 ms, 120 ms bila kurangi gerakan); ketukan tidak tembus ke isi aplikasi di baliknya.
 - String `ob_done`, `ob_tour_*`, `ob_ready_*` di `values` dan `values-in`.
 

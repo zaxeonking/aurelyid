@@ -4,7 +4,7 @@
 import { createSign, timingSafeEqual } from 'node:crypto';
 
 const TYPES = new Set(['announcement', 'together_invite', 'together_chat', 'share_updated', 'artist_release']);
-const ROUTE_RE = /^((aurely|musicverse):\/\/|https:\/\/aurely\.my\.id\/(p|t)\/)/i;
+const ROUTE_RE = /^(aurely:\/\/|https:\/\/aurely\.my\.id\/(p|t)\/)/i;
 const UID_RE = /^[A-Za-z0-9_-]{1,128}$/;
 const MAX_UIDS = 100;
 const b64url = (v) => Buffer.from(v).toString('base64url');

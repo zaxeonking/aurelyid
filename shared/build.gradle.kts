@@ -6,7 +6,7 @@ plugins {
 
 kotlin {
     androidLibrary {
-        namespace = "com.musicverse.shared"
+        namespace = "id.my.aurely.shared"
         compileSdk = libs.versions.android.compileSdk.get().toInt()
         minSdk = libs.versions.android.minSdk.get().toInt()
 
@@ -23,7 +23,7 @@ kotlin {
             implementation(libs.kotlinx.serialization.json)
             // Fase 9 (D9-3 b): Ktor langsung. HttpClient muncul di antarmuka publik (createApiHttpClient), jadi api.
             api(libs.ktor.client.core)
-            // Fase 10 (D10-1 = SQLDelight): api karena MusicVerseDb (turunan Transacter) muncul di antarmuka publik
+            // Fase 10 (D10-1 = SQLDelight): api karena AurelyDb (turunan Transacter) muncul di antarmuka publik
             // (LegacyImportWriter, SqlKeyValueStore). Driver per platform di source set masing-masing.
             api(libs.sqldelight.runtime)
             // Flow dari kueri (asFlow) untuk repository yang dipantau UI.
@@ -49,11 +49,11 @@ kotlin {
     }
 }
 
-// Fase 10: skema di src/commonMain/sqldelight/com/musicverse/shared/db/*.sq (nama basis data = kelas hasil generate).
+// Fase 10: skema di src/commonMain/sqldelight/id/my/aurely/shared/db/*.sq (nama basis data = kelas hasil generate).
 sqldelight {
     databases {
-        create("MusicVerseDb") {
-            packageName.set("com.musicverse.shared.db")
+        create("AurelyDb") {
+            packageName.set("id.my.aurely.shared.db")
         }
     }
 }

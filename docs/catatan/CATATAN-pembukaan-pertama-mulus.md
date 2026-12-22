@@ -16,7 +16,7 @@ DITULIS, belum dikompilasi/dicoba di perangkat (sandbox tanpa Gradle/SDK/HP).
     frame > 40 ms). Minimum 600 ms, maksimum 4 dtk (HP lambat tidak macet).
   - Fase `Ready` memanggil `startup.revealSettled()` 600 ms sesudah penutup mulai memudar.
 - `welcome/StartupProgress.kt`: `revealed` + `revealSettled()`.
-- `MusicVerseApp.kt`: kerjaan latar yang ditunda menunggu `startup.revealed` (maks. 20 dtk, `REVEAL_WAIT_MAX_MS`) sesudah
+- `AurelyApp.kt`: kerjaan latar yang ditunda menunggu `startup.revealed` (maks. 20 dtk, `REVEAL_WAIT_MAX_MS`) sesudah
   `DEFERRED_STARTUP_MS`. Peluncuran biasa (tanpa layar Menyiapkan) tidak berubah: `revealed` menyala 600 ms sesudah masuk.
 
 **Belum diselesaikan (butuh HP):** profil AOT di `baseline-prof.txt` masih tebakan wildcard. Ganti dengan profil hasil ukur

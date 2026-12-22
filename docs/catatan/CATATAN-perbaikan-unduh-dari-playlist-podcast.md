@@ -7,7 +7,7 @@ Dari tab Cari normal.
 
 **Akar masalah:** `copyForPlaylist` (UserPlaylistOps.kt) memberi tiap lagu yang masuk playlist id baru `<acak>-track`, jadi episode
 kehilangan awalan `ytpod:`. Seluruh logika podcast di jalur unduh mengenali episode HANYA dari awalan itu:
-1. `MusicVerseApp.podcastVideoIdOf` -> null -> `askVideo` tidak pernah dipanggil.
+1. `AurelyApp.podcastVideoIdOf` -> null -> `askVideo` tidak pernah dipanggil.
 2. `DownloadJobRunner`: `free = id.startsWith("ytpod:")` -> false -> aturan LAGU (bitrate, durasi harus pas) menolak berkas SETELAH 100%,
    lalu diunduh ulang; batas khusus podcast (`REJECT_RETRY_MAX`) juga tidak berlaku.
 3. `podcastPickFromId` (perbaikan sebelumnya) tak jalan, sumber jatuh ke tebakan judul, sehingga durasi makin sering meleset.
@@ -15,7 +15,7 @@ kehilangan awalan `ytpod:`. Seluruh logika podcast di jalur unduh mengenali epis
 **Perubahan**
 - Baru `domain/playlist/PodcastEpisodeRestore.kt`: `podcastEpisodeIdFromUrl`, `Track.asPodcastEpisode()`, `restorePodcastEpisodes()`.
   Id dipulihkan dari tautan (`youtube.com/watch?v=` -> `ytpod:<id>`, Apple `?i=` -> `ytpod:apple.<id>`).
-- `MusicVerseApp.kt`: `restoreEpisodes()` dipanggil di awal `enqueueTrack` dan `enqueueTracks`. Hanya episode yang DIKENAL yang dipulihkan:
+- `AurelyApp.kt`: `restoreEpisodes()` dipanggil di awal `enqueueTrack` dan `enqueueTracks`. Hanya episode yang DIKENAL yang dipulihkan:
   identitasnya tercatat (`episodeIdentities`) atau ada di playlist yang ditandai podcast / Liked Podcasts. Lagu YouTube biasa tidak tersentuh.
 - `SqlUserPlaylistRepository.kt`: `addTrack`/`addTracks` memanggil `rememberEpisodes` SEBELUM id diganti, jadi episode baru
   (termasuk hasil update otomatis) langsung dikenali.
@@ -31,7 +31,7 @@ Episode yang ditambah dari Cari ke playlist podcast dan belum pernah diputar di 
 `podcastPickFromId` (dari id `ytpod:`). Pin hanya ada kalau pernah diputar di Cari, dan id `ytpod:` sudah hilang -> jatuh ke tebakan judul -> gagal terus.
 - `UserPlaylistOps.copyForPlaylist`: episode `ytpod:` TETAP memakai id-nya di playlist (aman: kunci DB = (playlist, posisi), episode kembar sudah dibuang).
 - `Repositories.kt` + `SqlUserPlaylistRepository`: `restoreEpisodeIds(podcastPlaylistIds)` memulihkan id `ytpod:` dari tautan untuk playlist podcast LAMA.
-- `MusicVerseApp.onCreate`: memanggilnya tiap peluncuran (idempoten) untuk semua playlist podcast + Liked Podcasts.
+- `AurelyApp.onCreate`: memanggilnya tiap peluncuran (idempoten) untuk semua playlist podcast + Liked Podcasts.
 - Tes: `EpisodeKeepsIdInPlaylistTest`.
 Perlu dicek: buka ulang aplikasi (migrasi jalan saat peluncuran), lalu putar episode yang belum pernah diputar dari playlist podcast.
 Catatan: layar yang sedang terbuka saat migrasi jalan mungkin baru menampilkan data baru setelah dibuka ulang.
@@ -57,7 +57,7 @@ Belum dikompilasi. Menu titik tiga di halaman podcast kini berisi: Ganti nama, D
   (jadi update otomatis tiap 6 jam juga ikut jalan). Hanya episode yang LEBIH BARU dari episode teratas di playlist yang ditambah; episode lama yang dulu dihapus tidak hidup kembali.
   Playlist berisi yang tak punya satu pun episode sama dengan acara hasil cari = dianggap salah acara, tidak ada yang ditambah.
 - `updateAll` direfaktor memakai `applyFetched` yang sama. Hasil ditampilkan sebagai `LibraryNotice.PodcastUpdate` (`notice_podcast_*`).
-- Berkas: `PodcastFollows.kt`, `LibraryNotice.kt`, `LibraryNoticeText.kt`, `MyPlaylistModel.kt` (`updatePodcast`), `MyPlaylistScreen.kt`, `MusicVerseApp.kt`, string `mypl_pod_*` + `notice_podcast_*` (EN + ID).
+- Berkas: `PodcastFollows.kt`, `LibraryNotice.kt`, `LibraryNoticeText.kt`, `MyPlaylistModel.kt` (`updatePodcast`), `MyPlaylistScreen.kt`, `AurelyApp.kt`, string `mypl_pod_*` + `notice_podcast_*` (EN + ID).
 Perlu dicek di HP: buka podcast lama > ... > Update podcast; episode baru muncul paling atas.
 
 ## Kolom cari di halaman acara podcast dan halaman artis (Cari) (24 Nov 2026)

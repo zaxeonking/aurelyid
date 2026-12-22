@@ -5,7 +5,7 @@ DITULIS, belum dikompilasi/dicoba di perangkat (sandbox tanpa Gradle). Jalankan 
 Gabung dengan kode -> tombol **Scan QR code** (di bawah kolom kode) -> layar penuh pemindai -> QR terbaca (getar singkat) -> **layar baru**: kode room "ditempel" huruf demi huruf + tiga titik memuat (`MvLoadingDots`) ~1,5 dtk -> `joinRoom(kode, nama, emoji)` -> halaman menyambung/room seperti biasa. Kode juga terisi di kolom Gabung. Tombol X di layar mana pun = batal.
 
 ## Tampilan (sengaja beda dari contoh)
-Bukan bingkai garis penuh: latar gelap berlubang rounded, EMPAT SUDUT tebal membulat, garis pindai bergradasi naik-turun (diam bila Kurangi gerakan), kapsul flash di kanan atas (hanya bila ada lampu flash), judul + petunjuk di bawah. QR bukan room -> kapsul merah "That isn't a MusicVerse room QR" 2 dtk, pemindaian lanjut.
+Bukan bingkai garis penuh: latar gelap berlubang rounded, EMPAT SUDUT tebal membulat, garis pindai bergradasi naik-turun (diam bila Kurangi gerakan), kapsul flash di kanan atas (hanya bila ada lampu flash), judul + petunjuk di bawah. QR bukan room -> kapsul merah "That isn't a Aurely room QR" 2 dtk, pemindaian lanjut.
 
 ## Teknis
 - `ui/together/TogetherQrScanner.kt` (baru): `TogetherQrJoinDialog` (Dialog layar penuh, dua tahap lewat Crossfade), CameraX `Preview` + `ImageAnalysis`, dekode ZXing `MultiFormatReader` (QR saja, TRY_HARDER, bidang Y, ~6 bingkai/dtk). Dekode di perangkat; bingkai tidak disimpan/diunggah. Kamera mati begitu masuk tahap memuat.

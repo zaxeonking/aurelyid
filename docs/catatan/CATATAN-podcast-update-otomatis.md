@@ -11,7 +11,7 @@ Status: DITULIS, belum dikompilasi/dijalankan (sandbox tanpa Gradle). Uji: `./gr
 
 ## Berkas
 Baru: `shared/library/PodcastFollows.kt` (+ `PodcastFollowsTest`), `androidApp/.../podcast/PodcastUpdateWorker.kt`, `PodcastUpdateScheduler.kt`.
-Diubah: `MusicVerseApp` (store, updater, jadwal), `PlaylistPickerModel` (`followPodcast`), `SearchScreen`, `AppRoot`.
+Diubah: `AurelyApp` (store, updater, jadwal), `PlaylistPickerModel` (`followPodcast`), `SearchScreen`, `AppRoot`.
 
 ## Batasan
 - Hanya podcast yang disimpan LAGI lewat tombol Simpan ke Podcast yang diikuti. Playlist podcast lama perlu ditekan Simpan sekali.

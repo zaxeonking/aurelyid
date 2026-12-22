@@ -1,4 +1,4 @@
-# MusicVerse — Firebase, Firestore, R2, Supabase
+# Aurely — Firebase, Firestore, R2, Supabase
 
 ## Keputusan arsitektur
 
@@ -22,7 +22,7 @@ Payload minimum:
 
 ```json
 {
-  "format": "musicverse-backup",
+  "format": "aurely-backup",
   "schemaVersion": 1,
   "createdAt": "2026-11-25T00:00:00.000Z",
   "payload": {
@@ -37,9 +37,9 @@ Jangan masukkan password, token provider, refresh token, Firebase ID token, atau
 
 ## Setup Cloudflare
 
-1. Buat private R2 bucket bernama `musicverse-backups` (atau ubah `bucket_name` di `wrangler.toml`).
+1. Buat private R2 bucket bernama `aurely-backups` (atau ubah `bucket_name` di `wrangler.toml`).
 2. Dari folder Worker jalankan `npm install`.
-3. Set `FIREBASE_PROJECT_ID=musicverse-app` dan `MAX_BACKUP_BYTES` sesuai kebutuhan.
+3. Set `FIREBASE_PROJECT_ID=aurely-id` dan `MAX_BACKUP_BYTES` sesuai kebutuhan.
 4. Isi secret/variable `ALLOWED_ORIGINS` dengan origin web resmi dan origin lokal pengembangan yang memang dipakai.
 5. Jalankan `npx wrangler login`, lalu `npm run deploy`.
 6. Uji tanpa token (harus 401), token user A, dan token user B. Pastikan user A tidak bisa membaca backup user B.
@@ -48,7 +48,7 @@ Jangan masukkan password, token provider, refresh token, Firebase ID token, atau
 ## Catatan keamanan dan konsistensi
 
 - R2 credentials tidak diperlukan di klien; binding R2 hanya ada di Worker.
-- JWT harus berasal dari project `musicverse-app` (issuer dan audience diperiksa).
+- JWT harus berasal dari project `aurely-id` (issuer dan audience diperiksa).
 - Snapshot memiliki batas ukuran 10 MiB secara default.
 - `If-Match` dapat dipakai untuk optimistic concurrency. Jika ETag berubah, klien harus fetch ulang dan menyelesaikan konflik; jangan blind overwrite.
 - Tambahkan Cloudflare rate limiting/WAF sebelum produksi.
@@ -57,11 +57,11 @@ Jangan masukkan password, token provider, refresh token, Firebase ID token, atau
 ## Status integrasi Android (Stage 7, 25 Nov 2026)
 
 - Layar Pengaturan > Cadangan punya kartu "Cadangan cloud" (muncul bila `BACKUP_API_URL` terisi): Cadangkan ke cloud / Pulihkan dari cloud.
-- Pembungkus: `{format:"musicverse-backup", schemaVersion, createdAt(ISO), payload:<berkas cadangan>}` (`CloudBackupEnvelope.kt`); payload = berkas cadangan yang sama dengan ekspor berkas.
+- Pembungkus: `{format:"aurely-backup", schemaVersion, createdAt(ISO), payload:<berkas cadangan>}` (`CloudBackupEnvelope.kt`); payload = berkas cadangan yang sama dengan ekspor berkas.
 - Hanya untuk pengguna login (tombol nonaktif bila belum masuk). Cadangkan = ganti: cadangan lama tertimpa yang baru (satu per akun). Pulihkan = gabung, tidak menimpa data lokal.
 - Hapus akun menghapus semua objek R2 akun lewat `DELETE /v1/account-data`.
 - Belum: deploy Worker, uji end-to-end, klien web, sinkron foto profil ke R2 (prefix `avatars/{uid}/` sudah ikut terhapus).
 
 ## Status tahap awal
 
-Worker R2 dan kontrak backup sudah disiapkan. Belum ada integrasi client Android/Web, belum ada deployment Worker, dan belum ada migrasi Supabase Auth ke Firebase pada tahap ini. Supabase Account Auth/Sync sengaja belum dihapus agar aplikasi tidak kehilangan login/sinkronisasi sebelum Firebase Auth + Firestore siap. File konfigurasi Android dari arsip `musicverse google .zip` cocok dengan project `musicverse-app`; file `google-services(1).json` terpisah ternyata menunjuk project lama `musicverse-id`, jadi jangan gunakan file terpisah itu.
+Worker R2 dan kontrak backup sudah disiapkan. Belum ada integrasi client Android/Web, belum ada deployment Worker, dan belum ada migrasi Supabase Auth ke Firebase pada tahap ini. Supabase Account Auth/Sync sengaja belum dihapus agar aplikasi tidak kehilangan login/sinkronisasi sebelum Firebase Auth + Firestore siap. File konfigurasi Android dari arsip `aurely google .zip` cocok dengan project `aurely-id`; file `google-services(1).json` terpisah ternyata menunjuk project lama `aurely-id`, jadi jangan gunakan file terpisah itu.

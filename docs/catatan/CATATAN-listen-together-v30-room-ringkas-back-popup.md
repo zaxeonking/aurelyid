@@ -1,6 +1,6 @@
-# MusicVerse Listen Together — v30: room ringkas tanpa gulir, nav ikon saja, tombol Back di semua popup
+# Aurely Listen Together — v30: room ringkas tanpa gulir, nav ikon saja, tombol Back di semua popup
 
-Basis: `MusicVerse-listen-together-v29-room-name-code-queue.zip`.
+Basis: `Aurely-listen-together-v29-room-name-code-queue.zip`.
 STATUS: DITULIS, belum dikompilasi dan belum diuji (sandbox tanpa Gradle). Jalankan `./gradlew :androidApp:assembleDebug`.
 
 ## 1. Layout room (host = gambar 1, tamu = gambar 2)

@@ -26,7 +26,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "MusicVerse"
+rootProject.name = "Aurely"
 
 // Fase 6: mulai kecil. Modul fitur diekstrak nanti, hanya bila ada batas tanggung jawab yang nyata.
 // Kode legacy (React/Capacitor/Java) ada di legacy/ dan SENGAJA tidak di-include di build Gradle.

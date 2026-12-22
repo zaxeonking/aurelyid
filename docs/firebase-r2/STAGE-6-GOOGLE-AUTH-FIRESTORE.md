@@ -1,11 +1,11 @@
 # Stage 6 — Firebase Google Sign-In + Firestore profile bootstrap
 
 ## Project lock
-- Firebase project ID: `musicverse-app`
+- Firebase project ID: `aurely-id`
 - Project number: `841689535787`
 - Web OAuth client ID: `841689535787-9e53mj8fju3hm6eq21g2d6d3mki91o06.apps.googleusercontent.com`
-- Android application IDs: `com.musicverse.app` and `com.musicverse.app.dev`
-- The `musicverse-515409` / `818842751313-...` OAuth client is not used.
+- Android application IDs: `id.my.aurely.app` and `id.my.aurely.app.dev`
+- The `aurely-515409` / `818842751313-...` OAuth client is not used.
 
 ## Implemented in this phase
 - Android Credential Manager Google ID-token flow.
@@ -19,8 +19,8 @@
 ## Required Firebase Console steps
 1. Confirm Google provider is enabled in Firebase Authentication.
 2. Confirm SHA-1 and SHA-256 for the actual release/debug signing certificates are registered for the matching Android app entries.
-3. Confirm Google OAuth consent screen is configured and the Web client ID above belongs to `musicverse-app`.
-4. Create/enable the Cloud Firestore database in `musicverse-app`.
+3. Confirm Google OAuth consent screen is configured and the Web client ID above belongs to `aurely-id`.
+4. Create/enable the Cloud Firestore database in `aurely-id`.
 5. Publish the repository `firestore.rules` rules to Firestore Rules.
 
 ## Firestore data layout (initial)

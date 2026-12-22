@@ -250,10 +250,10 @@ test('report: dibatasi per akun per jam', () => {
 
 // ---------- batas per room (tautan gabung) ----------
 
-test('roomCodeOf: mengenali tautan web dan musicverse://, mengabaikan yang lain', async () => {
+test('roomCodeOf: mengenali tautan web dan aurely://, mengabaikan yang lain', async () => {
   const { roomCodeOf } = await import('../src/public-chat-logic.js');
   assert.equal(roomCodeOf('', { url: 'https://aurely.my.id/t/abc234' }), 'abc234');
-  assert.equal(roomCodeOf('ayo musicverse://t/ABC234 sini'), 'abc234');
+  assert.equal(roomCodeOf('ayo aurely://t/ABC234 sini'), 'abc234');
   assert.equal(roomCodeOf('https://contoh.id/lagu/abc234'), null);
   assert.equal(roomCodeOf('https://aurely.my.id/t/abc2345x'), null); // lebih panjang dari 6 = bukan kode
   assert.equal(roomCodeOf('halo semua'), null);

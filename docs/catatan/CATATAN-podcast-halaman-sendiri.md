@@ -12,7 +12,7 @@ Status: DITULIS, belum dikompilasi/dijalankan (sandbox tanpa Gradle). Uji di per
 - Pulihkan cadangan memanggil `libraryModel.reloadPodcasts()`.
 
 Berkas: baru `shared/library/PodcastPlaylists.kt` (+ `PodcastPlaylistsTest`), `ui/library/PodcastsScreen.kt`; diubah `AppRoute`, `RouteCodec`, `NavState`, `ShellLabels`, `AppRoot`,
-`LibraryModel` (parameter baru `podcasts`), `LibraryScreen`, `PlaylistCardMenu`, `LibraryNotice` (+`PodcastMoved`), `RemoteLibraryModel` (`markPodcast`), `MusicVerseApp`, string EN + ID, `RouteCodecTest`.
+`LibraryModel` (parameter baru `podcasts`), `LibraryScreen`, `PlaylistCardMenu`, `LibraryNotice` (+`PodcastMoved`), `RemoteLibraryModel` (`markPodcast`), `AurelyApp`, string EN + ID, `RouteCodecTest`.
 
 ## Menu lagu di dalam podcast: kata "episode"/"podcast" (22 Nov 2026)
 Status: DITULIS, belum dikompilasi (sandbox tanpa Gradle).

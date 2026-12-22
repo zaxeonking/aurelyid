@@ -12,7 +12,7 @@ Status: DITULIS, belum dikompilasi/dijalankan (sandbox tanpa Gradle). Uji: `./gr
 
 Berkas: `shared/downloads/DownloadsLogic.kt` (`DownloadSections`, `splitDownloadGroups`, `isPodcastEpisode`, `PODCAST_SINGLES_GROUP_ID`, `RemoveConfirm.podcast`),
 `DownloadsScreenState.kt` (`sections`, parameter `podcastIds`), `DownloadSectionsTest` (baru), `ui/downloads/DownloadedSection.kt`, `DownloadsModel.kt`,
-`MusicVerseApp.kt` (`podcastIds = libraryModel.podcastIds`), string EN + ID (`dl_section_*`, `dl_pod_*`).
+`AurelyApp.kt` (`podcastIds = libraryModel.podcastIds`), string EN + ID (`dl_section_*`, `dl_pod_*`).
 
 Perlu dicek: `libraryModel.podcastIds` dimuat di `LibraryModel.start`; bila layar Unduhan dibuka sebelum itu, semua playlist sesaat tampil di bagian Playlist.
 

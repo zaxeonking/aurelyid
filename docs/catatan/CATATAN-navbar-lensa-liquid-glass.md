@@ -2,7 +2,7 @@
 
 Belum dikompilasi dan belum dilihat di perangkat. Jalankan `./gradlew :androidApp:assembleDebug`.
 
-Meniru animasi rekaman referensi (hanya geraknya; desain & warna tetap MusicVerse). Satu file: `shell/MvBottomNav.kt`.
+Meniru animasi rekaman referensi (hanya geraknya; desain & warna tetap Aurely). Satu file: `shell/MvBottomNav.kt`.
 
 - `NavLensSim.lift` (0..1) dihitung di loop pegas yang sudah ada: 1 selama diseret, sebanding sisa jarak saat meluncur
   (jadi mengecil menjelang mendarat), 0,5 saat sekadar ditekan. Naik cepat (laju 20), turun pelan (laju 9).

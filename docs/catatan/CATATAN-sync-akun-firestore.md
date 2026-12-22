@@ -12,10 +12,10 @@ Sync lama (Supabase) dipicu `accountAuth.restoreSession()` = sesi email/password
   - Hemat kuota: dokumen yang isinya sama dengan hasil baca terakhir TIDAK ditulis; `fetchPlaylistTracks` memakai hasil `fetchPlaylists` (satu siklus = satu baca).
   - Playlist dengan `tracksJson` > 700.000 karakter ditolak (`account_sync_playlist_too_large`), bukan dipotong (batas dokumen 1 MiB).
 - BARU `androidApp/.../firebase/FirestoreSyncDocStore.kt`: implementasi Firestore. Baca `Source.SERVER` (offline = gagal -> WorkManager mengulang); tulis `SetOptions.merge()` dengan batas waktu 20 dtk (tanpa batas, `set().await()` menggantung saat offline).
-- `MusicVerseApp.accountCloudSync`: memakai Firestore + uid Firebase (`auth.currentUser?.uid`). `accountAuth`/`SupabaseAccountSyncApi` tetap ada tetapi tidak dipakai engine.
+- `AurelyApp.accountCloudSync`: memakai Firestore + uid Firebase (`auth.currentUser?.uid`). `accountAuth`/`SupabaseAccountSyncApi` tetap ada tetapi tidak dipakai engine.
 
 ## Langkah 3 (selesai ditulis)
-- `MusicVerseApp.isFirebaseSignedIn()` = `auth.currentUser != null`. Semua penjaga `accountAuth.restoreSession()` diganti: `AccountCloudSyncWorker`, perubahan playlist (debounce 2,5 dtk), dan artis diikuti.
+- `AurelyApp.isFirebaseSignedIn()` = `auth.currentUser != null`. Semua penjaga `accountAuth.restoreSession()` diganti: `AccountCloudSyncWorker`, perubahan playlist (debounce 2,5 dtk), dan artis diikuti.
 - Startup: `AuthStateListener` Firebase menggantikan cek sekali. Masuk (uid baru) = `start()` + `requestImmediate()`; keluar = `stop()`. Ganti akun ikut memicu sync segera.
 
 ## Langkah 4: penghapusan lintas perangkat (selesai ditulis)

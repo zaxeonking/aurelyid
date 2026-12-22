@@ -26,7 +26,7 @@ Uji di build preview/release (bukan debug): `./gradlew :androidApp:assembleRelea
 - Pasang build baru di HP yang tadinya berat: sampul bergerak dan 120 Hz kini mati dari awal; bandingkan rasa gulir dengan Mochy.
 - Pasang di HP kuat: kedua saklar harus tetap menyala seperti sebelumnya.
 - Bila ada galat kompilasi: kemungkinan di `ThemeScreen.kt` (nama ikon `ThemeIcons.*` sudah dipakai baris lain, jadi seharusnya aman).
-- Stability config: bila ada UI yang tidak mau diperbarui (jarang), hapus baris `com.musicverse.shared.**` dari `compose_compiler_config.conf`.
+- Stability config: bila ada UI yang tidak mau diperbarui (jarang), hapus baris `id.my.aurely.shared.**` dari `compose_compiler_config.conf`.
 
 ## Kandidat berikutnya bila masih berat (belum disentuh)
 - `.shadow(8..24.dp)` di kartu Beranda/Cari (17 titik) dan `CoverImage` pudar-silang 500 ms.
@@ -45,4 +45,4 @@ Uji di build preview/release (bukan debug): `./gradlew :androidApp:assembleRelea
 - `firestore.rules`: di bawah `users/{uid}/...` hanya `syncPlaylists` dan `syncMeta` yang boleh dibaca/ditulis (+ `shares` lewat aturannya sendiri);
   dokumen maks. 60 field (profil 40). PUBLIKASIKAN ulang di Firebase Console/CLI dan UJI sinkron akun setelahnya.
 - `cloudflare/together`: binding Rate Limiting global `CREATE_LIMITER` (3 room/menit/IP) + pemakaian di `router.js`; Map per-isolate lama tetap jadi cadangan.
-- `androidApp/proguard-rules.pro`: keep penuh `coil3.**`, `app.cash.sqldelight.**`, `com.musicverse.shared.db.**` dibuang (cara mengembalikan ada di komentar).
+- `androidApp/proguard-rules.pro`: keep penuh `coil3.**`, `app.cash.sqldelight.**`, `id.my.aurely.shared.db.**` dibuang (cara mengembalikan ada di komentar).

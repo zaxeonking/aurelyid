@@ -29,7 +29,7 @@ Dokumen `users/{uid}/syncPlaylists/p_my-liked` hanya punya metadata (tanpa `trac
 
 ## Berkas
 shared: `AccountSyncTransport`, `FirestoreAccountSyncApi`, `AccountCloudSyncEngine`, BARU `BackupCompare.kt` + `BackupCompareTest.kt`.
-androidApp: BARU `sync/LoginSyncFlow.kt`, BARU `ui/update/LoginSyncBanner.kt`; ubah `MusicVerseApp.kt`, `AppRoot.kt`, `UpdateBanner.kt`, `AccountCloudSyncScheduler.kt`, `AccountCloudSyncWorker.kt`, `FirestoreSyncDocStore.kt`, `AndroidManifest.xml`, `strings.xml` (en + in, `login_sync_*`).
+androidApp: BARU `sync/LoginSyncFlow.kt`, BARU `ui/update/LoginSyncBanner.kt`; ubah `AurelyApp.kt`, `AppRoot.kt`, `UpdateBanner.kt`, `AccountCloudSyncScheduler.kt`, `AccountCloudSyncWorker.kt`, `FirestoreSyncDocStore.kt`, `AndroidManifest.xml`, `strings.xml` (en + in, `login_sync_*`).
 
 ## Belum / catatan
 - Belum dikompilasi/diuji; tes unit baru hanya `BackupCompareTest`.

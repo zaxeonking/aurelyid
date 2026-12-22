@@ -1,7 +1,7 @@
 # Ketuk poster = simpan ke Galeri (27 Nov 2026, belum dikompilasi/diuji di HP)
 
 Sheet bagikan (lagu & playlist): ketuk poster dulu membuka menu bagikan HP. Sekarang ketuk poster = **simpan ke Galeri**
-(`Pictures/MusicVerse`), lalu toast "Poster tersimpan di Galeri". Membagikan tautan tetap lewat tombol di sheet (Salin/Bagikan tautan).
+(`Pictures/Aurely`), lalu toast "Poster tersimpan di Galeri". Membagikan tautan tetap lewat tombol di sheet (Salin/Bagikan tautan).
 
 ## Yang berubah
 - `ui/library/SharePosterPreview.kt`: aksi ketuk diganti. Yang disimpan = bitmap yang sudah tampil (tidak dirender ulang, tanpa unduh

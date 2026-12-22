@@ -1,4 +1,4 @@
-// Sampul bergerak untuk MusicVerse legacy (Capacitor/React). Port dari overlay Kotlin v29
+// Sampul bergerak untuk Aurely legacy (Capacitor/React). Port dari overlay Kotlin v29
 // (AnimatedCover.kt + AppleAnimatedCoverSource.kt). Tanpa dependensi framework.
 
 export interface AnimatedCover {

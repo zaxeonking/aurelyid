@@ -2,7 +2,7 @@
 DITULIS, belum dikompilasi/dicoba di perangkat (sandbox tanpa Gradle). Jalankan `./gradlew :androidApp:assembleDebug`.
 
 ## Penggabungan
-- `MusicVerse-lirik-v6-final.zip` (patch: LyricSync, LyricTiming, LyricTimingTest, LyricsPanel, MiniLyricLine) ditimpa ke `MusicVerse-listen-together-popup-v20`. Basis cocok (selisih = persis isi revert di `CATATAN-lirik-sinkron-kembali-v6.md`).
+- `Aurely-lirik-v6-final.zip` (patch: LyricSync, LyricTiming, LyricTimingTest, LyricsPanel, MiniLyricLine) ditimpa ke `Aurely-listen-together-popup-v20`. Basis cocok (selisih = persis isi revert di `CATATAN-lirik-sinkron-kembali-v6.md`).
 
 ## Lobi baru (halaman awal Together, sebelum Buat/Gabung)
 - `ui/together/TogetherLobby.kt` (baru) + `TogetherScreen.kt` (cabang `selectedMode == null` diganti).

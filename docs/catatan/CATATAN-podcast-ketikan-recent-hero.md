@@ -8,7 +8,7 @@ Status: DITULIS, belum dikompilasi/dites (sandbox tanpa Gradle). Jalankan `./gra
 - **Terakhir dibuka (podcast)**: `PodcastRecentStore` (kunci `mv:podcastRecent:v1`, maks. 8, `[{id,title,author,cover}]`), `PodcastSearchState.recent`,
   `PodcastSearchRunner.loadRecent/clearRecent`; `open(show)` memasukkan acara ke depan daftar dan menyimpannya. Keadaan awal pil Podcast menampilkan baris
   gelembung acara + "Hapus semua", persis seperti mode Artis (`PodcastBubble`); kosong = petunjuk lama. `clear()` tidak menghapus daftar ini.
-  `SearchModel.start()` memuatnya; `MusicVerseApp` memasang store.
+  `SearchModel.start()` memuatnya; `AurelyApp` memasang store.
 - **Halaman podcast tersimpan**: `MyPlaylistScreen` memakai `PodcastHero` (hero yang sama dengan halaman acara di Cari: sampul diburamkan, sampul besar bercincin
   aksen, judul, pil jumlah episode) untuk playlist yang ditandai podcast. Tombol putar/acak/⋯ dan daftar episode tetap. Mode ganti nama memakai hero lama.
 - Tes: `PodcastSearchTest.openedShowsGoToRecentAndSurviveClear`, `recentListIsCappedAndParsedLeniently`.

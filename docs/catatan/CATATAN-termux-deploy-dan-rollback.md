@@ -28,7 +28,7 @@ bash deploy.sh
 4. Saat diminta, isi `B2_KEY_ID` lalu `B2_APP_KEY`. Ketikan tidak kelihatan, itu normal. Harus diisi lagi tiap deploy.
 5. Tes. Harus muncul `401` dan `unauthorized`:
 ```
-curl -i https://musicverse-b2-backup.zaxeon5.workers.dev/v1/avatar
+curl -i https://aurely-b2-backup.zaxeon5.workers.dev/v1/avatar
 ```
    Kalau muncul `404 not_found`, berarti masih versi lama: ulangi langkah 2 dan 3.
 
@@ -41,7 +41,7 @@ curl -i https://musicverse-b2-backup.zaxeon5.workers.dev/v1/avatar
 
 ## 2. Cek hasil di Backblaze B2
 
-1. Ganti foto profil dua kali. Buka **Browse Files > musicverse-backups > avatars > (uid)**. Harus ada satu baris saja, tanpa `(hidden)`.
+1. Ganti foto profil dua kali. Buka **Browse Files > aurely-backups > avatars > (uid)**. Harus ada satu baris saja, tanpa `(hidden)`.
 2. Tekan "Pakai foto Google". Folder `avatars` harus kosong.
 3. Cadangan: Bucket Settings > Lifecycle > **Keep only the last version of the file**.
 4. Catatan: `backups/{uid}/latest.json` adalah cadangan data app (bukan foto). Foto ada di folder `avatars`.
@@ -49,7 +49,7 @@ curl -i https://musicverse-b2-backup.zaxeon5.workers.dev/v1/avatar
 ## 3. Pasang project Android dari zip
 
 ```
-unzip -o ~/storage/downloads/musicverse-android-6_1_1-avatar-sync-backup-fix.zip -d /LOKASI/PROJECT/ANDROID
+unzip -o ~/storage/downloads/aurely-android-6_1_1-avatar-sync-backup-fix.zip -d /LOKASI/PROJECT/ANDROID
 ```
 Ganti `/LOKASI/PROJECT/ANDROID` dengan folder root project (isinya ada `androidApp/` dan `gradle.properties`). Kalau project ada di GitHub, extract di tempat lain lalu upload isinya ke repo dengan path yang sama, lalu build seperti biasa.
 
@@ -77,7 +77,7 @@ gh workflow run apk.yml -f ref=COMMIT_ATAU_TAG
 3. Pantau dan lihat hasilnya:
 ```
 gh run watch
-gh release list --repo zaxeonking/musicverse | head -5
+gh release list --repo zaxeonking/aurely | head -5
 ```
 4. Pasang APK dari rilis bertag `v<versi>-r<kode>` yang baru. Langsung menimpa versi sekarang, data aman.
 5. Sebelum rollback, cadangkan dulu di Pengaturan > Cadangan. Tanda tangan (keystore) harus sama, kalau beda tetap ditolak Android.
@@ -91,4 +91,4 @@ gh release list --repo zaxeonking/musicverse | head -5
 | B2 masih menampilkan `current (hidden)` atau banyak versi | Worker lama masih jalan, atau kunci B2 Read-only. Deploy ulang dan cek izin kunci. |
 | Foto di app tidak ikut berubah di HP lain | Foto cloud tidak menimpa foto lokal yang sudah ada (belum ada rekonsiliasi antar-HP). |
 | Rollback ditolak saat dipasang | Tanda tangan beda, atau versionCode tidak lebih tinggi. Cek kode di log CI (`ROLLBACK: ... versionCode`). |
-| Layar "Memuat konfigurasi" mau dilihat lagi | Hapus kunci `musicverse:prepared-version:v1` di penyimpanan app. |
+| Layar "Memuat konfigurasi" mau dilihat lagi | Hapus kunci `aurely:prepared-version:v1` di penyimpanan app. |

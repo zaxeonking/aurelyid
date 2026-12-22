@@ -28,7 +28,7 @@ Melengkapi `CATATAN-bagikan-tanpa-akun.md` (mode `a`) dan `CATATAN-bagikan-tauta
 ## Perangkat baru menemukan tautan lama (batasan 3, selesai)
 - Indeks menyimpan `playlistId` (id playlist lokal; id yang sama dipakai sinkron akun antar-perangkat, `syncPlaylists/p_<id>`).
 - `ShareService.pullOwned()` menarik daftar indeks (terbaru dulu, maks. 300, dari SERVER) lalu menggabungkannya ke catatan perangkat
-  (`ShareReceiptStore.mergeOwned`). Dipanggil: saat status login berubah (`AuthStateListener` di `MusicVerseApp`), dan saat sheet
+  (`ShareReceiptStore.mergeOwned`). Dipanggil: saat status login berubah (`AuthStateListener` di `AurelyApp`), dan saat sheet
   Bagikan dibuka tetapi playlist belum punya catatan (`recordForOrPull` di `ShareLinkModel.autoUpdate`). Sekali per sesi login;
   gagal (offline) dicoba lagi lain kali.
 - `ShareService.share()` di mode akun dengan id playlist: bila akun sudah punya tautan untuk playlist itu (ditarik dari akun), tautan itu
@@ -57,7 +57,7 @@ Melengkapi `CATATAN-bagikan-tanpa-akun.md` (mode `a`) dan `CATATAN-bagikan-tauta
 ## Pasang
 1. `firebase deploy --only firestore:rules` (atau tempel `firestore.rules` di Firebase Console > Firestore > Rules).
 2. Web (opsional, untuk pratinjau `/p/u...`): `web/api/p.mjs` TIDAK berubah (tidak pernah membaca pemilik); env Vercel `FIREBASE_API_KEY`
-   (kunci web publik dari `google-services.json`), `FIREBASE_PROJECT_ID` bila bukan `musicverse-app`.
+   (kunci web publik dari `google-services.json`), `FIREBASE_PROJECT_ID` bila bukan `aurely-id`.
 3. Build: `./gradlew :shared:allTests :androidApp:assembleDebug`.
 4. Indeks Firestore: kueri `orderBy(createdAt)` pada satu koleksi memakai indeks otomatis, tidak perlu indeks komposit.
 
@@ -65,7 +65,7 @@ Melengkapi `CATATAN-bagikan-tanpa-akun.md` (mode `a`) dan `CATATAN-bagikan-tauta
 Baru: `androidApp/.../firebase/FirestoreShareBackend.kt`. Diubah: `shared/.../share/ShareBackend.kt` (`create(playlist, playlistId)`,
 `listOwned`, `OWNED_LIST_LIMIT`), `ShareReceiptStore.kt` (`pulled`, `mergeOwned`), `ShareService.kt` (`pullOwned`, `recordForOrPull`,
 `onAccountChanged`, pakai ulang tautan, sapu/perbarui melewati `pulled`), `data/remote/SupabaseShareBackend.kt` (tanda tangan `create`),
-`ShareCode.kt` (`newShareCode`), `ui/library/ShareLinkModel.kt` (`recordForOrPull`), `MusicVerseApp.kt` (`shareService`, penarikan saat login,
+`ShareCode.kt` (`newShareCode`), `ui/library/ShareLinkModel.kt` (`recordForOrPull`), `AurelyApp.kt` (`shareService`, penarikan saat login,
 penyinkron melewati `pulled`), `ui/settings/AccountAuthModel.kt` (`eraseShares`), `firestore.rules`, `web/api/p.mjs` + `README.md`;
 tes `ShareCodeTest`, `ShareServiceTest` (+14 tes: penarikan, pakai ulang, tanda `pulled`, pemangkasan, batas 300).
 

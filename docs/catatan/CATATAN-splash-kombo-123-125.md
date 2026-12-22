@@ -5,7 +5,7 @@ BELUM dikompilasi / dicoba di HP (sandbox tanpa Gradle). Jalankan `./gradlew :an
 Gaya di video: 1 Scale + fade, 2 Logo draw, 3 Circular reveal, 4 Liquid fill, 5 Shared element, 6 Curtain.
 
 - Pembuka (sama untuk keduanya) = gaya 1 + 2: garis kotak logo digambar -> garis 4 batang digambar satu per satu -> isi mengalir
-  (kotak jadi warna aksen, batang jadi warna latar, seperti ikon aplikasi) -> logo membesar dengan overshoot -> nama "MusicVerse" naik + memudar huruf per huruf.
+  (kotak jadi warna aksen, batang jadi warna latar, seperti ikon aplikasi) -> logo membesar dengan overshoot -> nama "Aurely" naik + memudar huruf per huruf.
 - Penutup 123 = gaya 3: lingkaran aksen membanjir dari logo (logo + nama berbalik warna), isi memudar, lalu lingkaran terbuka dari pojok kiri atas
   memperlihatkan aplikasi (BlendMode.Clear di lapisan Offscreen).
 - Penutup 125 = gaya 5: nama memudar, logo mengecil + terbang ke pojok kiri atas, splash memudar, logo memudar di sana.

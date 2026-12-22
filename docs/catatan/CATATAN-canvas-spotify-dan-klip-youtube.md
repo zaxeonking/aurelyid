@@ -18,7 +18,7 @@ Terinspirasi cara kerja fitur "Canvas" Metrolist (hanya idenya; kode ditulis sen
 Baru: `shared/.../animatedcover/SpotifyCanvasSource.kt`, `MusicVideoFinder.kt`, tes `CanvasAndVideoTest.kt`.
 Diubah: `AnimatedCover.kt` (`TrackCoverSource`, `trackSources`, kunci memo per lagu), `AnimatedCoverView.kt` (pangkas-tengah
 berdasarkan ukuran video asli, `LocalMusicVideoFinder`), `PodcastVideoCover.kt` (`SongVideoCover` + `VideoModeCover` bersama),
-`AppRoot.kt`, `MusicVerseApp.kt`, string EN + ID.
+`AppRoot.kt`, `AurelyApp.kt`, string EN + ID.
 
 ## Perlu dicek di perangkat
 1. Titik akhir Canvas pihak ketiga bisa mati/berubah bentuk: bila Canvas tak pernah muncul, cek `SPOTIFY_CANVAS_ENDPOINT`.

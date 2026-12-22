@@ -81,7 +81,7 @@ karena tidak bisa diverifikasi tanpa build.
 ## Susulan 5: galat build CI (`:shared:compileAndroidMain`)
 
 `PodcastFollows.kt` baris 206-215: `Unresolved reference 'UserPlaylist'` (dan `tracks` akibatnya). Berkas itu memakai `UserPlaylist` tanpa
-import (bukan dari perubahan morph/performa). Ditambah `import com.musicverse.shared.domain.playlist.UserPlaylist`.
+import (bukan dari perubahan morph/performa). Ditambah `import id.my.aurely.shared.domain.playlist.UserPlaylist`.
 
 ## Susulan 6: pembatalan (terasa lebih berat setelah Susulan 2)
 

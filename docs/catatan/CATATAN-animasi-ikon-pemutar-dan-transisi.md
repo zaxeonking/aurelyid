@@ -34,7 +34,7 @@ pegangan geser Playlist saya (membesar saat mulai digeser). Isi parameter `fx` u
 Ikon polos `MvIcon` yang bukan tombol tidak dianimasikan.
 
 ## Perbaikan defensif: isi halaman meluber ke header (playlist saya)
-Gejala (screenshot): judul "MusicVerse" terpotong separuh bawah + garis/lengkung abu-abu di atas kolase sampul. Penyebab pasti belum terbukti.
+Gejala (screenshot): judul "Aurely" terpotong separuh bawah + garis/lengkung abu-abu di atas kolase sampul. Penyebab pasti belum terbukti.
 `MvAppShell.kt`: area halaman kini `clipToBounds()`, header diberi `zIndex(1f)` + latar `bg`. Bila masih muncul, kirim rekaman layar / langkah muncul.
 
 ## Bagikan rekap sebagai GAMBAR (bukan teks)

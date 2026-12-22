@@ -43,7 +43,7 @@ Profil dianggap cukup bila log >= 8 putaran (`TASTE_MIN_PLAYS`). Di bawah itu Be
 ## File
 Putaran 2 baru: `ListenSignals.kt`, `HomeMoodPick.kt`, `ListenSignalsTest.kt`, `HomeMoodPickTest.kt`.
 Putaran 2 diubah: `TasteProfile.kt`, `HomeFeedRunner.kt` (`HomeInputs.signals`), `PlaybackHost.kt`, `HomeModel.kt`,
-`MusicVerseApp.kt`, `HomeMoods.kt`, `HomeSections.kt`, `HomeScreen.kt`.
+`AurelyApp.kt`, `HomeMoods.kt`, `HomeSections.kt`, `HomeScreen.kt`.
 
 Putaran 1:
 Baru: `home/TasteProfile.kt`, `commonTest/.../TasteProfileTest.kt`.

@@ -26,7 +26,7 @@ Diubah: `ui/home/HomeHeader.kt` (`HomeMenuDrawer`, `DrawerRow`, `DrawerHighlight
   Geser ke kiri = ciutkan; geser ke kiri saat sudah rail = tutup. Ketuk area gelap = tutup.
 - Latar tetap gelap (+ blur Android 12+) tetapi TIDAK menutupi navbar: jendela dialog diperpendek (`setLayout`, gravity atas) sampai tepat di atas navbar.
   Konsekuensi: ketukan di area navbar saat laci terbuka hanya menutup laci (jendela dialog modal).
-- Layout mengikuti foto: akun di atas (foto + nama + email + panah) -> garis -> label MENU -> butir -> garis -> Ekualiser/Tema/Pengaturan -> garis -> Tutorial -> logo + nama MusicVerse di dasar.
+- Layout mengikuti foto: akun di atas (foto + nama + email + panah) -> garis -> label MENU -> butir -> garis -> Ekualiser/Tema/Pengaturan -> garis -> Tutorial -> logo + nama Aurely di dasar.
   Kolom cari dihapus dari panel (sudah ada di Beranda). Pil sorotan/baris: bulat saat rail, sudut 16 dp saat lebar (animasi).
 - Belum dikompilasi/dijalankan. Titik yang paling perlu dicek di perangkat: posisi panel menimpa avatar, tinggi jendela dialog vs navbar (terutama bila ada mini player), dan geser kanan/kiri.
 
@@ -69,5 +69,5 @@ Belum dikompilasi/dijalankan. Diukur per frame: saat terbuka foto laci = avatar 
 Cek setelah build: foto laci tetap persis di atas avatar sepanjang animasi buka & tutup, tanpa bayangan dobel. Bila foto masih bergeser saat buka, `setWindowAnimations(-1)` terlambat berlaku untuk animasi masuk (jendela dibuat sebelum SideEffect) -> perlu cara lain (mis. tema dialog tanpa animasi).
 
 ## Revisi 12: ketukan notifikasi membuka layar tujuan
-Belum dikompilasi/dijalankan. Notifikasi unduhan memakai intent peluncur biasa (`getLaunchIntentForPackage`), jadi mengetuknya hanya membuka app di layar terakhir/Beranda. Sekarang `AndroidDownloadNotifier` memakai `ACTION_VIEW` + `musicverse://downloads` ke `MainActivity` (singleTask + CLEAR_TOP; `onCreate`/`onNewIntent` -> `RouteCodec` -> `nav.openLink`), sama seperti notifikasi pembaruan. `AutoBackup`: `musicverse://settings/backup`. Rute Unduhan yang dimatikan fitur otomatis jatuh ke Pustaka (`AppRoute` normalisasi).
+Belum dikompilasi/dijalankan. Notifikasi unduhan memakai intent peluncur biasa (`getLaunchIntentForPackage`), jadi mengetuknya hanya membuka app di layar terakhir/Beranda. Sekarang `AndroidDownloadNotifier` memakai `ACTION_VIEW` + `aurely://downloads` ke `MainActivity` (singleTask + CLEAR_TOP; `onCreate`/`onNewIntent` -> `RouteCodec` -> `nav.openLink`), sama seperti notifikasi pembaruan. `AutoBackup`: `aurely://settings/backup`. Rute Unduhan yang dimatikan fitur otomatis jatuh ke Pustaka (`AppRoute` normalisasi).
 Belum diubah: notifikasi alur login (`LoginSyncFlow`), kerusakan (`CrashNotifier`), pemutar (sudah membuka pemutar penuh).

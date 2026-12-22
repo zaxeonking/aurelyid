@@ -1,7 +1,7 @@
 # Dipindah ke situs web
 
 Halaman tautan bagikan `/p/<kode>` dan poster pratinjau `/api/og` sekarang ada di repo situs web (folder `web/`, proyek Vercel
-`musicverseid`, Root Directory = `web`):
+`aurelyid`, Root Directory = `web`):
 
 - `web/api/_share.mjs`: ambil data (Supabase untuk kode `a...`, Firestore untuk `u...`)
 - `web/api/p.mjs`: halaman tautan + tag Open Graph

@@ -51,7 +51,7 @@ Status: **ditulis, BELUM dikompilasi dan BELUM dijalankan.**
 
 ## Berkas
 `shared/.../sync/remote/SpotifyWebToken.kt` (+ `SpotifyWebTokenTest.kt`), `ui/settings/WebLoginScreen.kt`,
-`AccountSyncModel.kt`, `AccountSyncScreen.kt`, `MusicVerseApp.kt`, string EN+ID, aturan backup.
+`AccountSyncModel.kt`, `AccountSyncScreen.kt`, `AurelyApp.kt`, string EN+ID, aturan backup.
 
 ## Perbaikan v33: layar login web Spotify menutup sendiri sebelum login
 Status: **ditulis, BELUM dikompilasi dan BELUM dijalankan.**
@@ -144,7 +144,7 @@ Status: **ditulis, BELUM dikompilasi dan BELUM dijalankan.**
 Status: **ditulis, BELUM dikompilasi dan BELUM dijalankan.**
 - Acuan: rekaman layar alur Spotify di Auralys. Hanya tata letak/alur yang ditiru; semua kode ditulis sendiri.
 - Baru `ui/settings/AccountConnectFlow.kt` (`ProviderAccountFlow`): belum masuk = layar **Connect** (tanda 72 dp, judul, satu kalimat, 3 keterangan, tombol Connect, peringatan tidak resmi); lalu `WebLoginScreen`; sudah masuk = layar **Connected** (baris akun + centang, tombol Disconnect merah gelap, catatan privasi) dengan konfirmasi `MvConfirmDialog`. "Sesi habis" tampil di Connected dengan tombol "Sign in again".
-- `WebLoginScreen`: kepala baru (X, tanda penyedia, "Sign in to ..."), WebView mengisi sisa tinggi (`weight(1f)`), catatan gembok di bawah ("This is ...'s official page. MusicVerse never sees your password."). Berlaku untuk kedua penyedia, juga di layar Akun & sinkron. Catatan YouTube Music (Google bisa menolak) pindah ke layar Connect.
+- `WebLoginScreen`: kepala baru (X, tanda penyedia, "Sign in to ..."), WebView mengisi sisa tinggi (`weight(1f)`), catatan gembok di bawah ("This is ...'s official page. Aurely never sees your password."). Berlaku untuk kedua penyedia, juga di layar Akun & sinkron. Catatan YouTube Music (Google bisa menolak) pindah ke layar Connect.
 - Kartu Account di hub: kedua tombol kini membuka `ProviderAccountFlow` (parameter `onOpenProvider` menggantikan `onOpenAccounts` + `onSignIn`). Sync now / sinkron otomatis tetap di Pengaturan > Akun & sinkron.
 - Belum ada: foto dan nama akun di baris Connected (Auralys menampilkannya). Butuh ambil profil (Spotify: token web; YouTube Music: cookie) dan menyimpannya; saat ini baris memakai tanda penyedia + "Connected".
 - String baru (EN+ID): `account_connect_*`, `account_login_title`, `account_login_footer`. Ikon baru: `SettingsIcons.Lock`.
@@ -167,14 +167,14 @@ Status: **ditulis, BELUM dikompilasi dan BELUM dijalankan.**
 ## v49: pustaka + profil Spotify lewat API partner, ditiru dari Auralys (bedah APK 4.3.6)
 Status: **ditulis, BELUM dikompilasi dan BELUM dijalankan.** Seluruh jalur ini tidak resmi dan bisa rusak kapan saja.
 Cara kerja Auralys (dibaca dari bytecode dex, bukan dokumentasi):
-- Token: WebView memuat open.spotify.com dengan cookie `sp_dc`, kait JS menyadap `/api/token` (sama seperti MusicVerse). Kepala `User-Agent` semua permintaannya = Chrome DESKTOP (Windows), bukan Android.
+- Token: WebView memuat open.spotify.com dengan cookie `sp_dc`, kait JS menyadap `/api/token` (sama seperti Aurely). Kepala `User-Agent` semua permintaannya = Chrome DESKTOP (Windows), bukan Android.
 - Client-Token: GET open.spotify.com -> blok `<script id="appServerConfig">` (base64) -> `clientVersion`; POST `clienttoken.spotify.com/v1/clienttoken` dengan `client_data{client_version, client_id(dari respons /api/token), js_sdk_data{device_brand,device_model,os,os_version,device_id(sp_t atau UUID acak),device_type}}`; hasil `granted_token.token` + `expires_after_seconds`.
 - Data: `POST api-partner.spotify.com/pathfinder/v2/query` dengan `operationName`, `variables`, `extensions.persistedQuery{version:1,sha256Hash}`; header `Authorization: Bearer`, `Client-Token`, `app-platform: WebPlayer`, `Origin`/`Referer` open.spotify.com.
 - Operasi: `libraryV3` (daftar playlist; variables filters=[Playlists], textFilter="", features=[PRERELEASES,EVENTS,LIKED_SONGS,YOUR_EPISODES_V2], limit, offset, flatten=true, expandedFolders=[], includeFoldersWhenFlattening=false), `fetchPlaylist` (uri, offset, limit, enableWatchFeedEntrypoint=false), `fetchLibraryTracks` (limit, offset; "Liked Songs"), `profileAttributes` (variables kosong).
 - Hash: daftar bawaan (4 operasi; hash sudah dicocokkan karakter demi karakter dengan APK) + dibaca ulang dari skrip `open.spotifycdn.com/cdn/build/web-player/*.js` lewat pola `'nama','query','<64 hex>'` bila Spotify menjawab PersistedQueryNotFound / 400 / 404.
 - Profil: `data.me.profile.name` (cadangan `username`), `data.me.profile.avatar.sources[]` (url+width).
 - Respons: library `data.me.libraryV3.items[].item{_uri,data{__typename,name,images.items[0].sources}}`; isi playlist `data.playlistV2.content.items[].itemV2.data{uri,name,artists.items[].profile.name,albumOfTrack{name,coverArt.sources},trackDuration.totalMilliseconds}` + `content.totalCount`; liked `data.me.library.tracks.items[].track{_uri,data}` + `totalCount`.
-Yang ditulis di MusicVerse:
+Yang ditulis di Aurely:
 - `shared/.../sync/remote/SpotifyPartnerLibraryProvider.kt`: klien di atas + `SpotifyPartnerHashes` + `SpotifyProfileSource`. Gagal partner (selain 401/izin) -> jatuh ke REST lama. Buat/tambah/cari tetap lewat REST.
 - `SpotifyWebToken.clientId` (kunci `c`, kompatibel mundur), dibaca dari `clientId` respons /api/token; `SpotifyTokenSource.clientId()`.
 - `AccountSyncModel`: `AccountRow.name/avatarUrl`, profil dibaca di latar, disimpan di KeyValueStore (`spotify.profile.name/avatar`), dihapus saat Disconnect.
@@ -188,14 +188,14 @@ Status: **ditulis, BELUM dikompilasi ulang.**
 
 ## v51: sampul Spotify tidak lagi sering kosong (ditiru dari plugin Spotify StreamBeats/bloom-factory)
 Status: **ditulis, BELUM dikompilasi dan BELUM dijalankan.**
-- Temuan: plugin `spotify-importer` StreamBeats membaca sampul dari jalur yang sama dengan MusicVerse, tetapi punya cadangan bertingkat
+- Temuan: plugin `spotify-importer` StreamBeats membaca sampul dari jalur yang sama dengan Aurely, tetapi punya cadangan bertingkat
   (partner -> REST -> halaman embed `open.spotify.com/embed/...` `__NEXT_DATA__`), dan lagu tanpa sampul memakai sampul induknya.
 - Baru `sync/remote/CoverEnrich.kt`: `SpotifyEmbedCovers` (ambil + `parseEmbedCovers`), `fillTrackCovers` (embed -> iTunes/Deezer lewat
   `CoverFallbackResolver`, maks. 60 pencarian/playlist, 4 sekaligus), `firstTrackCover`.
 - `RemoteLibraryImporter`: parameter baru `embedCovers`, `coverFallback` (bawaan null). `tracks()` untuk Spotify mengisi sampul lagu yang kosong
   SEBELUM disimpan ke Pustaka (jadi sampul ikut tersimpan). `list()` mencoba sampul playlist yang kosong lewat embed (maks. 12, 4 sekaligus).
 - `RemoteLibraryModel.open`: playlist tanpa sampul memakai sampul lagu pertama yang punya sampul.
-- `MusicVerseApp`: memasang `SpotifyEmbedCovers(apiHttp)` dan `coverFallback`. Uji baru: `CoverEnrichTest`.
+- `AurelyApp`: memasang `SpotifyEmbedCovers(apiHttp)` dan `coverFallback`. Uji baru: `CoverEnrichTest`.
 - Batas: embed hanya untuk playlist PUBLIK (pribadi = tanpa hasil, lalu jatuh ke iTunes/Deezer); bentuk `__NEXT_DATA__` bisa berubah [?];
   daftar playlist bisa tampil beberapa detik lebih lambat karena permintaan embed.
 
@@ -207,7 +207,7 @@ Status: **ditulis, BELUM dikompilasi dan BELUM dijalankan.**
   `playlistSetVideoId` didahulukan; hasil pencarian tidak berubah. Uji baru: `YoutubeMusicSuggestionsTest`.
 - Playlist yang SUDAH terlanjur diimpor dengan lagu saran tidak dibereskan otomatis; hapus lagu itu atau impor ulang.
 
-## v53: "Liked Songs" Spotify masuk ke Lagu Disukai bawaan MusicVerse
+## v53: "Liked Songs" Spotify masuk ke Lagu Disukai bawaan Aurely
 Status: **ditulis, BELUM dikompilasi dan BELUM dijalankan.**
 - `RemoteLibraryImporter.addToLibrary`: bila penyedia Spotify dan `ref.id` = "liked" (`SPOTIFY_LIKED_ID`), lagu ditambahkan ke playlist bawaan
   `my-liked` (`MY_LIKED_ID`) lewat `addTracks`, TANPA membuat playlist baru; lagu kembar dilewati (hitungan `skipped`).

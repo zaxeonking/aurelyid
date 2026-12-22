@@ -1,6 +1,6 @@
-# MusicVerse Listen Together — v29: nama room, Active rooms setelah dibuat, kode baru, Up next host
+# Aurely Listen Together — v29: nama room, Active rooms setelah dibuat, kode baru, Up next host
 
-Basis: `MusicVerse-listen-together-v28-room-redesign.zip`.
+Basis: `Aurely-listen-together-v28-room-redesign.zip`.
 STATUS: DITULIS, belum dikompilasi dan belum diuji (sesuai permintaan: tanpa build/test). Tes baru sudah ditambahkan tetapi belum dijalankan.
 Tidak dikerjakan (sengaja): **Play Tebak Lagu**.
 

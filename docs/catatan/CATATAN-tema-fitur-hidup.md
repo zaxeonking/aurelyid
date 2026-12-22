@@ -1,7 +1,7 @@
 # Tema: fitur yang tadinya mati, kini disambung (20 Nov 2026)
 
 Sumber acuan legacy 0.5.54.7: `src/native/appearance.ts`, `src/utils/theme.ts`, `src/pages/ThemeSettingsPage.tsx`,
-`native/android/java/{MusicVerseNativePlugin,RelaunchActivity,MainActivity}.java`, `scripts/{setup-android.mjs,gen-icon-variants.py}`,
+`native/android/java/{AurelyNativePlugin,RelaunchActivity,MainActivity}.java`, `scripts/{setup-android.mjs,gen-icon-variants.py}`,
 `index.html` (splash), `src/index.css` (`.mv-glow`).
 
 ## Keadaan sebelum patch (dibaca dari zip)
@@ -11,7 +11,7 @@ Jembatan tema -> `MvTheme` SUDAH terpasang di `AppRoot` (catatan 24.11 sudah usa
 | Fitur tema | Keadaan | Sekarang |
 |---|---|---|
 | Ikon aplikasi ikut tema | saklar disembunyikan; tidak ada alias/ikon/buka-ulang | saklar tampil, 15 alias, `LauncherIcons` + `RelaunchActivity` |
-| Warna layar pembuka (splash) | konstanta hijau/#121212 | ikut tema (tanpa aksen sampul), seperti cache `musicverse:splash:v1` legacy |
+| Warna layar pembuka (splash) | konstanta hijau/#121212 | ikut tema (tanpa aksen sampul), seperti cache `aurely:splash:v1` legacy |
 | Latar jendela native | tetap #121212 (kedipan gelap di tema terang) | ditulis tiap tema berubah, dipasang `MainActivity` sejak frame pertama |
 | Cahaya latar (glow) | `mvGlow` hanya dipakai galeri debug; opsi di layar Tema tidak berefek | dipasang di akar `MvAppShell`, geometri = CSS `.mv-glow` |
 
@@ -19,7 +19,7 @@ Jembatan tema -> `MvTheme` SUDAH terpasang di `AppRoot` (catatan 24.11 sudah usa
 Baru: `shared/.../theme/Appearance.kt` (+ `commonTest/.../theme/AppearanceTest.kt`), `androidApp/.../appearance/{AppearancePrefs,LauncherIcons,RelaunchActivity,AppearanceSync}.kt`,
 `res/mipmap-anydpi-v26/ic_launcher_<id>.xml` (15), `res/drawable/mv_icon_fg_<id>.xml` (15), `res/mipmap-{h,xh,xxh,xxxh}dpi/ic_launcher_<id>.png` (60), `res/values/mv_icon_variants.xml`
 (semua disalin dari legacy; PNG/XML identik).
-Diubah: `ThemeStore.kt` (+`iconFollowsTheme`, kunci `musicverse:appearance:v1` = `{"icon":true}`, terpisah dari kode tema), `ThemeModel.kt`, `ThemeScreen.kt` (grup "Layar pembuka & ikon"),
+Diubah: `ThemeStore.kt` (+`iconFollowsTheme`, kunci `aurely:appearance:v1` = `{"icon":true}`, terpisah dari kode tema), `ThemeModel.kt`, `ThemeScreen.kt` (grup "Layar pembuka & ikon"),
 `strings.xml` (+4), `AppRoot.kt` (`AppearanceSync`, warna splash), `MvSplash.kt` (warna jadi parameter), `MainActivity.kt` (latar jendela, `resumed`),
 `AndroidManifest.xml` (pintu LAUNCHER pindah ke 15 `activity-alias` `MvIcon_<id>`, `RelaunchActivity` di proses `:relaunch`), `MvModifiers.kt` (`mvGlow`), `MvAppShell.kt` (pasang glow).
 
@@ -41,7 +41,7 @@ Diubah: `ThemeStore.kt` (+`iconFollowsTheme`, kunci `musicverse:appearance:v1` =
 1. Pengaturan > Tema > nyalakan "Ikon aplikasi ikut tema" dengan tema Biru: layar "memulai ulang" muncul, aplikasi terbuka lagi, ikon peluncur biru. Matikan: kembali hijau.
 2. Tema Kustom aksen #FF0000 -> ikon Merah. Tema Verse -> ikon tidak berubah.
 3. Ganti tema beruntun cepat: ikon hanya berganti sekali setelah berhenti 1,5 dtk.
-4. Tutup paksa lalu buka dari ikon baru; tautan `musicverse://settings/theme` dan ketukan notifikasi pemutar tetap membuka aplikasi.
+4. Tutup paksa lalu buka dari ikon baru; tautan `aurely://settings/theme` dan ketukan notifikasi pemutar tetap membuka aplikasi.
 5. Tema terang: splash berlatar terang; buka ulang aplikasi tanpa kedipan gelap.
 6. Cahaya latar nyala/mati dan tiga tingkat; Beranda, Cari, Pustaka, Unduhan, Pengaturan.
 7. Build debug (`.dev`): alias tetap ditemukan (nama kelas berbasis namespace). Android Studio "Run" butuh memilih launcher `MvIcon_hijau` bila tidak otomatis.
@@ -62,6 +62,6 @@ BELUM dikompilasi dan belum dicoba di perangkat.
 
 ## Susulan (20 Nov 2026): warna notifikasi ikut tema
 `AppearanceSync` menyimpan aksen tema (`splashColorsFor(...).accent`, tanpa aksen sampul) ke `AppearancePrefs.ACCENT`; `PlaybackNotifications` dan `AndroidDownloadNotifier` memanggil `setColor(...)` dengannya (layanan latar dibuat tanpa Compose, jadi dibaca dari SharedPreferences).
-- Bentuk ikon kecil (`ic_stat_musicverse`) tetap sama: ikon status bar wajib monokrom, sistem yang mewarnai. Hanya warna aksen notifikasi yang ikut tema.
+- Bentuk ikon kecil (`ic_stat_aurely`) tetap sama: ikon status bar wajib monokrom, sistem yang mewarnai. Hanya warna aksen notifikasi yang ikut tema.
 - Android 13+ menggambar notifikasi media lewat kontrol media sistem, yang memakai warna dari sampul dan bisa mengabaikan `setColor`; notifikasi unduhan dan Android lama tetap memakainya.
 - Tidak berubah: sampul bawaan notifikasi (`notif_default_cover`, statis). Belum dicoba di perangkat.

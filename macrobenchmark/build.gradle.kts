@@ -3,7 +3,7 @@ plugins {
 }
 
 android {
-    namespace = "com.musicverse.macrobenchmark"
+    namespace = "id.my.aurely.macrobenchmark"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
 
     defaultConfig {

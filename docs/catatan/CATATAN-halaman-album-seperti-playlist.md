@@ -24,7 +24,7 @@ masih `AlbumSleeve` lama (sampul persegi kecil di tengah).
 - Album tetap playlist buatan biasa; tanda `mv:albumPlaylists:v1` (ikut Cadangan/Pulihkan) hanya memindahkan letaknya ke tab Album dan menyembunyikannya dari daftar Playlist. Dikembalikan lewat menu album di tab Album.
 - Aturan: HANYA playlist yang baru dibuat yang ditandai (`!existed`). Playlist milik pengguna yang namanya sama digabung lagunya tapi tidak dipindahkan; album yang sudah dikembalikan ke Playlist tidak ditandai ulang.
 - Batas: maksimal 200 album (`MAX_ALBUM_IDS`, sisanya diam-diam dibuang saat dibaca); toast pertama kali kini berbunyi "Album “…” ditambahkan (N lagu)" (`PlaylistFromSource.album`, `notice_source_added_album`), pesan lain netral; album Spotify/YTM akun dan album katalog dianggap berbeda sumber, jadi nama sama = digabung.
-- Berkas: `MusicVerseApp.kt` (`markAlbum`), `SearchModel.kt`, `SearchScreen.kt`, `BrowseDetailSection.kt`, `ArtistPanelSection.kt`, `strings.xml` (en + in).
+- Berkas: `AurelyApp.kt` (`markAlbum`), `SearchModel.kt`, `SearchScreen.kt`, `BrowseDetailSection.kt`, `ArtistPanelSection.kt`, `strings.xml` (en + in).
 
 ## Sudah ada sebelumnya
 - Geser lagu (kanan = antrean, kiri = suka) sudah berlaku di daftar lagu album lewat `env.rows`; tidak diubah.

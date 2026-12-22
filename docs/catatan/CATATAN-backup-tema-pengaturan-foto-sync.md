@@ -2,13 +2,13 @@
 DITULIS, belum dikompilasi / belum diuji (permintaan: tanpa build & tes).
 
 ## 1. Tema ikut backup
-- Tema hidup di SharedPreferences `mv_theme`, bukan `kv`. `BackupExporter` kini punya `extraItems` (diisi `MusicVerseApp.themePrefsStorage.readMany(BACKUP_THEME_KEYS)`).
-- `BACKUP_THEME_KEYS` (BackupFormat.kt): `musicverse:theme:v2`, `:v1`, `:theme:saved:v1`, `:reduce-motion:v1`, `:appearance:v1`. Berlaku untuk backup berkas DAN cloud (jalur `build` sama).
+- Tema hidup di SharedPreferences `mv_theme`, bukan `kv`. `BackupExporter` kini punya `extraItems` (diisi `AurelyApp.themePrefsStorage.readMany(BACKUP_THEME_KEYS)`).
+- `BACKUP_THEME_KEYS` (BackupFormat.kt): `aurely:theme:v2`, `:v1`, `:theme:saved:v1`, `:reduce-motion:v1`, `:appearance:v1`. Berlaku untuk backup berkas DAN cloud (jalur `build` sama).
 
 ## 2. Kunci `mv2:` yang kini ikut
 Ikut: speed, sponsorblock, skip-silence, speed-dial, speed-dial-surprise, speed-dial-links, dislikes, discovery-auto, playtime, sleep-log, `pod-bookmarks:v1:*`.
 TIDAK ikut (sengaja): `scrobble:config` (API secret/session key/token) dan `shareReceipts` (token kelola tautan) = rahasia; `custom-font` (menunjuk berkas lokal yang tidak ikut backup); penanda/cache/antrean perangkat (`legacy-*`, `downloads-import`, `scrobble:pending`, `quickpicks`, `podcastEpisodes`, `lyric-index*`, `local-audio-asked`, `discovery-auto-done`, `speed-dial-links-refresh`, `cast-device`).
-Tambahan: `musicverse:prepared-version:v1` dikecualikan (penanda versionCode perangkat).
+Tambahan: `aurely:prepared-version:v1` dikecualikan (penanda versionCode perangkat).
 `classifyLegacyKey` mengenali `mv2:` aman sebagai Setting (sebelumnya dibuang sebagai "Foreign" saat restore).
 
 ## 3. Restore menimpa + menyegarkan
@@ -24,7 +24,7 @@ Tambahan: `musicverse:prepared-version:v1` dikecualikan (penanda versionCode per
 
 ## Berkas berubah
 shared: `BackupFormat.kt`, `BackupExporter.kt`, `LegacyImportRunner.kt`, `LegacyKeys.kt`, `theme/ThemeStore.kt`.
-androidApp: `MusicVerseApp.kt`, `ui/settings/{BackupModel,BackupScreen,ThemeModel,AccountSyncScreen}.kt`, `firebase/AvatarCloud.kt`, `ui/image/ProfileAvatarStore.kt`, `res/values{,-in}/strings.xml`.
+androidApp: `AurelyApp.kt`, `ui/settings/{BackupModel,BackupScreen,ThemeModel,AccountSyncScreen}.kt`, `firebase/AvatarCloud.kt`, `ui/image/ProfileAvatarStore.kt`, `res/values{,-in}/strings.xml`.
 
 ## Belum / catatan
 - Belum dikompilasi dan belum diuji (tes unit baru juga belum ditulis).

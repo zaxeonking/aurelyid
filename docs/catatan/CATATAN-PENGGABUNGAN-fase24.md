@@ -1,7 +1,7 @@
 # Penggabungan Fase 24 (4, 5, 8, 10, 11)
 
 Urutan tumpukan: 24-4 (dasar penuh + docs) -> 24-5 (Unduhan) -> 24-8 (Cadangan, Hukum, Pemutaran, Playlist) -> 24-10 (Pembaruan) -> 24-11 (Tema).
-AppRoot, MusicVerseApp, strings.xml, SettingsHub/Icons bersifat kumulatif (tidak ada baris dihapus antar patch), jadi tidak ada konflik.
+AppRoot, AurelyApp, strings.xml, SettingsHub/Icons bersifat kumulatif (tidak ada baris dihapus antar patch), jadi tidak ada konflik.
 Catatan 24-10 dan 24-11 ada di docs/migration/catatan-fase24/.
 Manifest sudah ditambah izin REQUEST_INSTALL_PACKAGES dan UpdateFileProvider (butir WAJIB 24.10).
 
@@ -11,7 +11,7 @@ Manifest sudah ditambah izin REQUEST_INSTALL_PACKAGES dan UpdateFileProvider (bu
 3. Zip 24.1-24.3, 24.6, 24.7 tidak diterima (24.5 memuat Unduhan; 24.6/24.7 tidak jelas isinya).
 4. Belum ada: pengambil warna sampul (setCoverAccent tanpa pemanggil), banner/cek berkala pembaruan, tombol Tutorial,
    pembaca "Kurangi gerakan", ikon aplikasi ikut tema.
-5. UPDATE_REPO = zaxeonking/musicverse-releases (perlu keputusan pemilik).
+5. UPDATE_REPO = zaxeonking/aurely-releases (perlu keputusan pemilik).
 6. Semuanya belum dikompilasi/diuji di perangkat.
 
 ## Equalizer (ditulis ulang, pengganti 24.9 yang hilang; dicocokkan dengan legacy 0.5.54.7)
@@ -49,9 +49,9 @@ Belum: lirik untuk lagu yang SUDAH diunduh sebelum patch ini (tidak diisi ulang 
 Disalin dari legacy `native/android/res` (0.5.54.7), hanya varian bawaan ("hijau"):
 - Ikon peluncur: `mipmap-{m,h,xh,xxh,xxxh}dpi/ic_launcher(.png|_round.png)`, `mipmap-anydpi-v26/ic_launcher(_round).xml` (adaptif + monokrom/themed icon),
   `drawable-nodpi/mv_icon_foreground.png`, `values/mv_colors.xml` (mv_icon_bg #121212). Manifest: `android:icon`, `android:roundIcon`.
-- Notifikasi: `ic_stat_musicverse.xml` diganti ke empat bar logo (sebelumnya not musik generik); `notif_default_cover.xml` (placeholder vektor) diganti
+- Notifikasi: `ic_stat_aurely.xml` diganti ke empat bar logo (sebelumnya not musik generik); `notif_default_cover.xml` (placeholder vektor) diganti
   `drawable-nodpi/notif_default_cover.png` 512 px dari legacy (kode `defaultCover()` tidak berubah). `ic_media_*` sudah setara legacy, tidak diubah.
-- Jendela/splash: `values/mv_splash.xml` + `values(-v31)/themes.xml` (`Theme.MusicVerse`, latar #121212; Android 12+ memakai ikon peluncur di splash sistem,
+- Jendela/splash: `values/mv_splash.xml` + `values(-v31)/themes.xml` (`Theme.Aurely`, latar #121212; Android 12+ memakai ikon peluncur di splash sistem,
   beda dari legacy yang mengosongkan ikon karena ada splash web).
 Belum (ikut Fase tema/25): 14 ikon peluncur per tema + `activity-alias` + pengalih "Ikon ikut tema", widget layar utama (6 ukuran), Android Auto, `RelaunchActivity`.
 Belum dikompilasi/diuji di perangkat.
@@ -59,7 +59,7 @@ Belum dikompilasi/diuji di perangkat.
 ## Animasi buka aplikasi (splash) dari legacy — 2026-11-19
 File baru: `androidApp/.../splash/MvSplash.kt` (`MvSplashGate` + `MvSplash`), `res/drawable/mv_splash_empty.xml`.
 Diubah: `AppRoot.kt` (membungkus `MvOverlayHost` dengan `MvSplashGate`), `res/values-v31/themes.xml` (ikon splash sistem dikosongkan).
-Disalin dari `index.html` + `main.tsx` legacy 0.5.54.7: logo 4 batang (138 dp, tumbuh dari bawah, jeda 80 ms/batang) -> nama "MusicVerse" huruf per huruf
+Disalin dari `index.html` + `main.tsx` legacy 0.5.54.7: logo 4 batang (138 dp, tumbuh dari bawah, jeda 80 ms/batang) -> nama "Aurely" huruf per huruf
 (45 sp, mulai 520 ms, jeda 55 ms, easing membal) -> zoom pelan 0,68 -> 1 (2800 ms) -> tahan sampai minimal 3,4 dtk -> zoom keluar 1 -> 2,2 (680 ms) + memudar,
 bersamaan dengan aplikasi masuk (0,94 -> 1, opacity 560 ms). "Kurangi gerakan" = ±0,5 dtk tanpa gerakan. Android 12+ kini polos #121212 tanpa ikon (parity legacy).
 Konten aplikasi baru disusun setelah 2 frame splash tergambar; Kembali/ketukan diblokir selama splash.

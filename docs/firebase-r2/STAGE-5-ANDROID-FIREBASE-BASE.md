@@ -2,13 +2,13 @@
 
 ## Locked Firebase project
 
-- Project ID: `musicverse-app`
-- Production package: `com.musicverse.app`
-- Debug package: `com.musicverse.app.dev`
+- Project ID: `aurely-id`
+- Production package: `id.my.aurely.app`
+- Debug package: `id.my.aurely.app.dev`
 - Android Firebase config: `androidApp/google-services.json`
 - Debug variant config: `androidApp/src/debug/google-services.json`
 
-Both JSON files were inspected and point to `musicverse-app`. Do not replace them with files from `musicverse-id`.
+Both JSON files were inspected and point to `aurely-id`. Do not replace them with files from `aurely-id`.
 
 ## Added
 
@@ -16,7 +16,7 @@ Both JSON files were inspected and point to `musicverse-app`. Do not replace the
 - Firebase Android BoM `35.2.0`
 - Firebase Authentication Android SDK
 - Cloud Firestore Android SDK
-- `MusicVerseFirebase` service accessor
+- `AurelyFirebase` service accessor
 
 ## Deliberately not migrated yet
 
@@ -28,7 +28,7 @@ Both JSON files were inspected and point to `musicverse-app`. Do not replace the
 
 1. Enable Google as a sign-in provider in Firebase Authentication.
 2. Confirm OAuth client IDs exist for both Android package variants and register the signing certificate SHA-1/SHA-256 fingerprints used for local and release builds.
-3. Create/enable Cloud Firestore in the same `musicverse-app` project and deploy authenticated per-user rules before enabling writes.
+3. Create/enable Cloud Firestore in the same `aurely-id` project and deploy authenticated per-user rules before enabling writes.
 4. Add a Web app OAuth client ID for Credential Manager's server client ID. The current Android JSON includes an Android OAuth client but does not expose a web client ID in this source archive. Do not substitute the API key or Android client ID.
 
 ## Build status

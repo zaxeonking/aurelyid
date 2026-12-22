@@ -4,7 +4,7 @@ Status: DITULIS, belum dikompilasi/dijalankan (sandbox tanpa Gradle). Uji: `./gr
 
 Keluhan: lirik ada yang telat, ada yang cepat, kadang tersangkut ~0,5 dtk.
 
-Dikembalikan persis ke `MusicVerse-gabungan-v6`:
+Dikembalikan persis ke `Aurely-gabungan-v6`:
 - `shared/.../domain/lyrics/LyricSync.kt`: tanpa penguncian mode waktu (`lockedTiming`/`settleTiming`); dihitung seperti v6.
 - `shared/.../domain/lyrics/LyricTiming.kt`: `LEAD_S` 0,3 -> 0,45.
 - `shared/.../commonTest/.../LyricTimingTest.kt`: patokan uji ikut 0,45.
