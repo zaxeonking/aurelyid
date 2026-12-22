@@ -18,18 +18,9 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
-/** Subfolder di bawah `Music/` (`MediaExporter.SUBDIR`); dijaga sama dengan `MEDIA_EXPORT_DIR` di pemindai Lokal. */
 private const val EXPORT_SUBDIR = "Aurely"
 private const val COPY_BUFFER_BYTES = 64 * 1024
 
-/**
- * [PublicCopyPort] Android: salin berkas unduhan ke `Music/Aurely/` lewat MediaStore supaya muncul di pemutar
- * musik dan pengelola berkas lain (`MediaExporter.java`). Berkas utama tetap di folder app. Android 10+ saja: versi
- * lama butuh izin tulis, jadi dilewati dengan pesan. Tidak butuh izin runtime (berkas milik app sendiri).
- *
- * `null` = berhasil ATAU sudah ada (nama + folder sama; tidak dibuat salinan "(1)"). Baris `IS_PENDING` dibuang bila
- * penyalinan gagal atau dibatalkan, jadi tak ada berkas setengah jadi yang terlihat.
- */
 class MediaStorePublicCopy(
     private val context: Context,
     private val root: File,
@@ -54,7 +45,7 @@ class MediaStorePublicCopy(
         }
     }
 
-    @android.annotation.TargetApi(Build.VERSION_CODES.Q) // hanya dipanggil sesudah pemeriksaan versi di `copy`
+    @android.annotation.TargetApi(Build.VERSION_CODES.Q)
     private suspend fun copyBlocking(
         file: File,
         displayName: String,
@@ -97,10 +88,6 @@ class MediaStorePublicCopy(
         return null
     }
 
-    /**
-     * Salin per 64 KB; tiap putaran memeriksa pembatalan supaya berkas besar tidak menahan coroutine yang
-     * dibatalkan.
-     */
     private suspend fun pump(
         input: InputStream,
         output: OutputStream,

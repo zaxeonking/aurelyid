@@ -262,7 +262,7 @@ class ShareServiceTest {
     @Test
     fun tautanAkunBisaDikelolaDariPerangkatLainTanpaCatatan() = runTest {
         val acc = FakeBackend(ShareMode.Account)
-        val svc = service(null, acc, loggedIn = true) // store kosong = perangkat lain
+        val svc = service(null, acc, loggedIn = true)
         val code = "u7k2mq9xzp"
         assertTrue(svc.canManage(code))
         svc.update(code, playlist)
@@ -311,7 +311,7 @@ class ShareServiceTest {
     @Test
     fun hpBaruMenemukanTautanLamaDanTidakMembuatKembar() = runTest {
         val acc = FakeBackend(ShareMode.Account, owned = Outcome.Ok(listOf(remote("u7k2mq9xzp", "pl-1"))))
-        val svc = service(null, acc, loggedIn = true) // store kosong = HP baru
+        val svc = service(null, acc, loggedIn = true)
         val link = (svc.share(playlist, "pl-1") as Outcome.Ok).value
         assertEquals("u7k2mq9xzp", link.code)
         assertEquals(0, acc.created)

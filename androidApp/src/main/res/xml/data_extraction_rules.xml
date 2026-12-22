@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 12+: sesi provider dan Account Auth tidak ikut cadangan cloud atau transfer perangkat. -->
 <data-extraction-rules>
   <cloud-backup>
     <exclude domain="sharedpref" path="mv_sync_session.xml" />

@@ -5,15 +5,9 @@ import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
 
-/**
- * Meminta Worker R2 menghapus SEMUA objek milik akun (backup + avatar) lewat `DELETE /v1/account-data`.
- * Worker menentukan uid dari ID token Firebase; klien tidak bisa menyebut uid/path. Idempoten: tidak ada data = tetap sukses.
- * [baseUrl] kosong = Worker belum dipasang (BuildConfig.BACKUP_API_URL), tidak ada yang dihapus dan tidak ada galat.
- */
 class CloudDataEraser(private val baseUrl: String) {
     val configured: Boolean get() = baseUrl.isNotBlank()
 
-    /** Melempar [java.io.IOException] bila jaringan gagal atau Worker menjawab bukan 2xx. */
     suspend fun erase(idToken: String) {
         if (!configured) return
         withContext(Dispatchers.IO) {

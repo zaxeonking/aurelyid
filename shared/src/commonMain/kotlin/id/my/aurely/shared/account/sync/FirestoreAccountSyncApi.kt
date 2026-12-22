@@ -16,28 +16,15 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 
-/**
- * Sync akun lewat Firestore (menggantikan Supabase untuk Playlist/Artis/Pengaturan, 6.1.1). Hemat kuota gratis
- * (baca 50.000 / tulis 20.000 per hari):
- * - SATU dokumen per playlist (`syncPlaylists/{id}`: metadata + `tracksJson`), bukan satu dokumen per lagu;
- * - artis diikuti = satu dokumen (`syncMeta/artists`), pengaturan = satu dokumen (`syncMeta/settings`);
- * - dokumen yang isinya tidak berubah TIDAK ditulis ulang (dibandingkan dengan hasil baca terakhir).
- * Bentuk baris yang dikembalikan sama dengan tabel Supabase, ditambah `deleted`/`deleted_at_ms`/`tracks_known` untuk
- * batu nisan playlist (Langkah 4). Dokumen tidak pernah dihapus; playlist terhapus = `deleted = true` + lagu kosong.
- * Batas Firestore: dokumen maks. 1 MiB; playlist yang tracksJson-nya melebihi [MAX_TRACKS_JSON_CHARS] ditolak
- * (`account_sync_playlist_too_large`) daripada dipotong diam-diam.
- */
 class FirestoreAccountSyncApi(
     private val docs: SyncDocStore,
 ) : AccountSyncTransport {
     private val json = Json { ignoreUnknownKeys = true }
 
-    /** Hasil baca terakhir (diisi fetch, dipakai upsert untuk melewati dokumen yang tidak berubah). */
     private var playlistCache: Map<String, Map<String, Any>> = emptyMap()
     private var artistsHash: String? = null
     private var settingsHash: String? = null
 
-    /** Playlist hidup pada [upsertPlaylists] terakhir (untuk menulis daftar lagu kosong). */
     private var liveIds: Set<String> = emptySet()
 
     override suspend fun fetchPlaylists(): AppResult<JsonElement> {
@@ -63,7 +50,6 @@ class FirestoreAccountSyncApi(
                             put("pinned", JsonPrimitive((d["pinned"] as? Boolean) ?: false))
                             put("deleted", JsonPrimitive((d["deleted"] as? Boolean) ?: false))
                             put("deleted_at_ms", JsonPrimitive((d["deletedAtMs"] as? Long) ?: 0L))
-                            // false = dokumen baru berisi metadata (lagu belum terunggah): engine tidak boleh menganggap lagunya dihapus.
                             put("tracks_known", JsonPrimitive(d["tracksJson"] is String))
                         },
                     )
@@ -72,7 +58,6 @@ class FirestoreAccountSyncApi(
         )
     }
 
-    /** Memakai hasil [fetchPlaylists] (satu siklus sync = satu kali baca); tanpa itu, baca sendiri. */
     override suspend fun fetchPlaylistTracks(): AppResult<JsonElement> {
         if (playlistCache.isEmpty()) {
             when (val r = docs.list(COL_PLAYLISTS)) {
@@ -99,7 +84,6 @@ class FirestoreAccountSyncApi(
 
     override suspend fun fetchSettings(): AppResult<JsonElement> = fetchMetaArray(META_SETTINGS) { settingsHash = it }
 
-    /** Metadata playlist hidup dari [upsertPlaylists] terakhir; DITULIS bersama daftar lagu di [upsertPlaylistTracks] (satu `set()` per playlist). */
     private var pendingMeta: Map<String, Map<String, Any>> = emptyMap()
     private var uploadListener: ((Int, Int) -> Unit)? = null
 
@@ -107,11 +91,6 @@ class FirestoreAccountSyncApi(
         uploadListener = listener
     }
 
-    /**
-     * Playlist hidup TIDAK ditulis di sini: metadatanya ditahan di [pendingMeta] lalu ditulis bersama `tracksJson` dalam
-     * SATU dokumen per playlist ([upsertPlaylistTracks]), jadi dokumen tidak pernah setengah jadi (dulu metadata saja
-     * tertulis, lagu tidak). Batu nisan (playlist terhapus) ditulis langsung. Satu dokumen gagal tidak menghentikan yang lain.
-     */
     override suspend fun upsertPlaylists(rows: JsonArray): AppResult<String> {
         var written = 0
         var failure: MvError? = null
@@ -138,7 +117,6 @@ class FirestoreAccountSyncApi(
                     )
                 continue
             }
-            // Batu nisan: dokumen tetap ada (tanpa izin hapus) tetapi daftar lagunya dikosongkan.
             val fields =
                 mapOf<String, Any>(
                     "playlistId" to id,
@@ -172,8 +150,6 @@ class FirestoreAccountSyncApi(
             val id = o.str("playlist_id") ?: continue
             byPlaylist.getOrPut(id) { ArrayList() }.add(JsonObject(o - "user_id" - "revision" - "playlist_id"))
         }
-        // Playlist hidup yang kini kosong tidak punya baris lagu sama sekali: tetap tulis daftar kosong, kalau tidak
-        // lagu lamanya tertinggal di cloud dan perangkat lain tidak ikut mengosongkan.
         for (id in liveIds) if (id !in byPlaylist) byPlaylist[id] = ArrayList()
         var written = 0
         var failure: MvError? = null
@@ -186,7 +162,6 @@ class FirestoreAccountSyncApi(
             val text = JsonArray(list.sortedBy { it.lng("position") ?: 0L }).toString()
             val fields: Map<String, Any> =
                 if (text.length > MAX_TRACKS_JSON_CHARS) {
-                    // Ditolak, bukan dipotong diam-diam: hanya metadata yang ditulis, kegagalan dilaporkan di akhir.
                     if (failure == null) failure = MvError.BadResponse("account_sync_playlist_too_large")
                     meta
                 } else {
@@ -262,12 +237,10 @@ class FirestoreAccountSyncApi(
         const val META_ARTISTS = "artists"
         const val META_SETTINGS = "settings"
 
-        /** Batas aman di bawah 1 MiB dokumen Firestore (sisa untuk metadata + overhead). */
         const val MAX_TRACKS_JSON_CHARS = 700_000
 
         private const val EMPTY_TRACKS = "[]"
 
-        /** Id dokumen aman: karakter selain huruf/angka/`-`/`_` di-escape; awalan `p_` mencegah id khusus (`.`, `__x__`). */
         fun docIdFor(playlistId: String): String =
             buildString {
                 append("p_")
@@ -280,7 +253,6 @@ class FirestoreAccountSyncApi(
                 }
             }
 
-        /** FNV-1a 64-bit (penanda "isi berubah?"; bukan keamanan). */
         fun fnv(text: String): String {
             var h = -3750763034362895579L
             for (c in text) {

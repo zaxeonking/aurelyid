@@ -109,7 +109,7 @@ class NowPlayingTest {
         assertEquals(0L, positionMsOf(-3.0, duration = 100.0))
         assertEquals(0L, positionMsOf(Double.NaN))
         assertEquals(0L, positionMsOf(Double.POSITIVE_INFINITY))
-        assertEquals(7_000L, positionMsOf(7.0)) // durasi dari lagu (200 dtk): posisi apa adanya
+        assertEquals(7_000L, positionMsOf(7.0))
     }
 
     @Test

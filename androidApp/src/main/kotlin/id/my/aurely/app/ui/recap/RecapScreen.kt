@@ -98,23 +98,15 @@ import java.util.TimeZone
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
-/** Aksi yang dibutuhkan halaman Rekap dari shell/pemutar. */
 class RecapActions(
     val up: () -> Unit,
     val playTracks: (List<Track>, Int) -> Unit,
-    /** Simpan "baru kutemukan" jadi playlist (nama, lagu); bawaan = gagal. */
     val saveDiscoveries: suspend (String, List<Track>) -> id.my.aurely.shared.history.DiscoverySaveResult =
         { _, _ -> id.my.aurely.shared.history.DiscoverySaveResult.Failed },
 )
 
 private const val DAY_MS = 86_400_000L
 
-/**
- * Rekap dengar (`/history/recap`): ringkasan kebiasaan mendengar dari log pemutaran, bisa dipilih per rentang
- * (7 hari, 30 hari, 1 tahun, semua). Isi: kartu utama (total putaran, perbandingan dengan rentang sebelumnya, waktu
- * dengar, hari aktif, beruntun), tipe pendengar, empat angka ringkas, artis dan lagu teratas, jam dan hari favorit,
- * peta panas 12 minggu, sorotan (lagu diputar berulang, penemuan baru), dan tombol bagikan.
- */
 @Composable
 fun RecapScreen(
     model: RecapModel,
@@ -133,7 +125,6 @@ fun RecapScreen(
         remember(log, period) {
             computeRecap(log, period, System.currentTimeMillis()) { t -> zone.getOffset(t).toLong() }
         }
-    // "Baru kutemukan bulan ini": jendela = awal bulan setempat sampai hari ini, tidak tergantung rentang yang dipilih.
     val monthDays = remember { java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH) }
     val discoveries =
         remember(log) {
@@ -268,10 +259,6 @@ private fun RecapPeriod.chipRes(): Int =
         RecapPeriod.All -> R.string.recap_period_all
     }
 
-// ---------------------------------------------------------------------------------------------------------------
-// Gerak kecil: angka naik dan batang tumbuh. Kurangi-gerakan (ms = 0) langsung ke nilai akhir.
-// ---------------------------------------------------------------------------------------------------------------
-
 @Composable
 private fun rememberCountUp(target: Int): Int {
     val anim = remember { Animatable(0f) }
@@ -287,10 +274,6 @@ private fun rememberGrow(target: Float): Float {
     LaunchedEffect(target) { anim.animateTo(target.coerceIn(0f, 1f), tween(m.ms(700), easing = m.standard)) }
     return anim.value
 }
-
-// ---------------------------------------------------------------------------------------------------------------
-// Kepala dan pilihan rentang
-// ---------------------------------------------------------------------------------------------------------------
 
 @Composable
 private fun RecapHeader(
@@ -326,10 +309,6 @@ private fun PeriodChips(
         }
     }
 }
-
-// ---------------------------------------------------------------------------------------------------------------
-// Kartu utama
-// ---------------------------------------------------------------------------------------------------------------
 
 @Composable
 private fun RecapHero(
@@ -434,10 +413,6 @@ private fun durationText(ms: Long): String {
     val m = totalMinutes % 60
     return if (h > 0) stringResource(R.string.recap_duration_hm, h, m) else stringResource(R.string.recap_duration_m, m)
 }
-
-// ---------------------------------------------------------------------------------------------------------------
-// Tipe pendengar dan angka ringkas
-// ---------------------------------------------------------------------------------------------------------------
 
 @Composable
 internal fun RecapCard(
@@ -559,10 +534,6 @@ private fun StatTile(
     }
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// Artis dan lagu teratas
-// ---------------------------------------------------------------------------------------------------------------
-
 @Composable
 private fun BarTrack(
     fraction: Float,
@@ -677,10 +648,6 @@ private fun TopTrackRow(
         BarTrack(count.toFloat() / max.coerceAtLeast(1), highlight = index == 0, modifier = Modifier.padding(horizontal = 8.dp))
     }
 }
-
-// ---------------------------------------------------------------------------------------------------------------
-// Kapan mendengar: jam, hari, dan peta panas
-// ---------------------------------------------------------------------------------------------------------------
 
 @Composable
 private fun WhenSection(
@@ -817,10 +784,6 @@ private fun HeatmapSection(
     }
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// Sorotan dan bagikan
-// ---------------------------------------------------------------------------------------------------------------
-
 @Composable
 private fun HighlightsSection(
     stats: RecapStats,
@@ -896,7 +859,6 @@ private fun FooterActions(
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var busy by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
 
-    // Kartu gambar (9:16): semua teks diterjemahkan di sini, Canvas hanya menggambar.
     val prev = stats.previousPlays
     val deltaPct = if (prev != null && prev > 0) ((stats.plays - prev) * 100f / prev).roundToInt() else null
     val deltaText = deltaPct?.let { stringResource(R.string.recap_card_vs, kotlin.math.abs(it)) }
@@ -933,9 +895,6 @@ private fun FooterActions(
             brand = stringResource(R.string.app_name),
         )
 
-    // FlowRow (bukan Row): tombol tidak saling menjepit. Dulu label "Menyiapkan gambar rekap…" melebar dan menghabiskan
-    // lebar baris, sehingga tombol "Lihat riwayat" tertekan ke lebar minimum dan hurufnya tersusun menurun satu-satu.
-    // Bila tidak muat sebaris, tombol kedua turun ke baris baru dengan lebar utuh.
     FlowRow(
         modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -951,7 +910,6 @@ private fun FooterActions(
                         val ok = id.my.aurely.app.ui.recap.shareRecapCard(context, cardInput, chooserTitle)
                         busy = false
                         if (!ok) {
-                            // Gambar gagal dibuat: jatuh ke teks biasa supaya tombol tetap berguna.
                             val send =
                                 Intent(Intent.ACTION_SEND).apply {
                                     type = "text/plain"

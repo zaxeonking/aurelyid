@@ -19,11 +19,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import kotlinx.coroutines.delay
 
-/**
- * Judul satu baris yang bergeser bila kepanjangan dan [active] (lagu yang sedang diputar / dipilih): diam [holdMs],
- * bergeser pelan sampai ujung teks tepat di tepi kanan, diam lagi [holdMs], lalu kembali ke awal dan diulang.
- * Tidak aktif, muat, atau kurangi-gerakan = teks biasa dengan elipsis.
- */
 @Composable
 fun MvMarqueeText(
     text: String,
@@ -62,7 +57,6 @@ fun MvMarqueeText(
         modifier = modifier.clipToBounds(),
     ) { measurables, constraints ->
         val m = measurables.first()
-        // Bergerak: ukur selebar teks aslinya (tanpa batas), lalu tampilkan jendela selebar ruang yang tersedia.
         val p = if (moving) m.measure(Constraints(maxHeight = constraints.maxHeight)) else m.measure(constraints)
         val w = p.width.coerceAtMost(constraints.maxWidth).coerceAtLeast(constraints.minWidth)
         val over = (p.width - w).coerceAtLeast(0)

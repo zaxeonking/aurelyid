@@ -5,10 +5,6 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import id.my.aurely.app.AurelyApp
 
-/**
- * Cek episode baru semua podcast yang diikuti, lalu taruh di paling atas playlist-nya. Pembungkus tipis: keputusan ada di
- * [id.my.aurely.shared.library.PodcastAutoUpdater] (teruji tanpa Android). Gagal jaringan = coba lagi (maks. [MAX_ATTEMPTS]).
- */
 class PodcastUpdateWorker(
     context: Context,
     params: WorkerParameters,

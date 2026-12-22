@@ -16,37 +16,20 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
 
-/** Kunci KV baru (fitur baru): larik catatan sleep timer, terbaru di belakang. */
 const val SLEEP_LOG_KEY: String = "mv2:sleep-log:v1"
 
-/** Maks. catatan; yang paling lama dibuang. */
 const val SLEEP_LOG_MAX: Int = 120
 
-/**
- * Satu kali sleep timer dipakai. [minutes] null = mode "akhir lagu". [endedAtMs] terisi saat timer habis dan musik
- * dijeda (= saat kamu kemungkinan sudah tidur); null = dibatalkan/ditinggal. [track] = lagu yang sedang diputar
- * (saat timer mulai, lalu diperbarui saat habis).
- */
 data class SleepRecord(
     val startedAtMs: Long,
     val minutes: Int?,
     val endedAtMs: Long?,
     val track: Track?,
-    /** Mode "akhir lagu": perkiraan waktu lagu habis (mulai + sisa lagu), dipakai bila [endedAtMs] tak tercatat. */
     val expectedEndMs: Long? = null,
 ) {
-    /**
-     * Perkiraan saat tertidur: waktu timer habis; bila tak tercatat, timer menit = mulai + menit, mode akhir lagu =
-     * perkiraan lagu habis ([expectedEndMs]), dan terakhir waktu mulai.
-     */
     val sleepAtMs: Long get() = endedAtMs ?: expectedEndMs ?: (startedAtMs + (minutes ?: 0) * 60_000L)
 }
 
-/**
- * Pencatat riwayat sleep timer untuk pelacak jam tidur. Mulai timer baru saat catatan sebelumnya belum selesai =
- * catatan lama diganti (malam yang sama). Dibatalkan = catatan yang belum selesai dibuang. Gagal menyimpan tidak
- * boleh mengganggu timer, jadi semua galat ditelan.
- */
 class SleepLog(
     private val store: KeyValueStore,
 ) {
@@ -64,7 +47,6 @@ class SleepLog(
         base + SleepRecord(nowMs, minutes, null, track, expectedEndMs)
     }
 
-    /** Timer diperpanjang (goyang/tombol): menit total bertambah supaya perkiraan tetap masuk akal bila tak sempat habis. */
     suspend fun extended(extraMinutes: Int) =
         edit { list ->
             val last = list.lastOrNull() ?: return@edit list
@@ -144,21 +126,14 @@ class SleepLog(
         ).toString()
 }
 
-/** Hanya malam hari yang dihitung: 20.00-06.59 waktu setempat. Timer siang (tidur sebentar) tidak. */
 private const val NIGHT_START_MIN = 20 * 60
 private const val NIGHT_END_MIN = 7 * 60
 private const val DAY_MIN = 24 * 60
 
-/** Hanya catatan dalam jendela ini yang dihitung. */
 const val SLEEP_STATS_WINDOW_DAYS: Int = 60
 
-/** Minimal malam supaya pola ditampilkan. */
 const val SLEEP_STATS_MIN_NIGHTS: Int = 3
 
-/**
- * Ringkasan kebiasaan tidur. Semua jam = menit sejak 00.00 waktu setempat (0..1439). [typicalMinute] = median,
- * [earlyMinute]/[lateMinute] = kuartil 25%/75% (jendela 20.00-07.00 digeser supaya 23.50 dan 00.20 berdekatan).
- */
 data class SleepStats(
     val nights: Int,
     val typicalMinute: Int,
@@ -173,10 +148,6 @@ data class SleepCompanion(
     val count: Int,
 )
 
-/**
- * Hitung [SleepStats] dari [records]. Null bila malam yang valid kurang dari [SLEEP_STATS_MIN_NIGHTS]. Satu malam
- * dihitung satu kali (catatan terakhir di malam itu). [offsetMs] = selisih zona waktu pada waktu itu.
- */
 fun computeSleepStats(
     records: List<SleepRecord>,
     nowMs: Long,
@@ -190,7 +161,6 @@ fun computeSleepStats(
         val local = at + offsetMs(at)
         val minute = (((local % 86_400_000L) + 86_400_000L) % 86_400_000L / 60_000L).toInt()
         if (minute < NIGHT_START_MIN && minute >= NIGHT_END_MIN) continue
-        // Malam dihitung dari "hari tidur": jam dini hari masih milik malam sebelumnya.
         val nightKey = (local - NIGHT_END_MIN * 60_000L).floorDiv(86_400_000L)
         val shifted = if (minute < NIGHT_END_MIN) minute + DAY_MIN else minute
         perNight[nightKey] = r to shifted
@@ -217,7 +187,6 @@ fun computeSleepStats(
     )
 }
 
-/** "23.40" untuk menit sejak 00.00. */
 fun formatClockMinute(minute: Int): String {
     val m = ((minute % DAY_MIN) + DAY_MIN) % DAY_MIN
     return "${(m / 60).toString().padStart(2, '0')}.${(m % 60).toString().padStart(2, '0')}"

@@ -14,24 +14,11 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlin.math.floor
 
-/**
- * PEMBACA data pemutar legacy: preferensi (`aurely.player.prefs.v1`, `useAudioPlayerController.ts`) dan sesi
- * tersimpan, dua kunci: antrean (`aurely.player.queue.v1`) dan posisi (`aurely.player.position.v1`),
- * `utils/playerSession.ts`. Hanya membaca nilai JSON yang sudah diparse; `null` = kunci kosong, rusak, atau tak
- * terbaca (legacy: `readJson` bukan `ok`). Kunci/berkas dan penulis = Fase 10. Data dianggap tidak tepercaya.
- */
-
-/** Bilangan bulat JSON (`Number.isInteger`): angka hingga tanpa pecahan. `2.0` dan `-0` ikut; string tidak. */
 private fun JsonElement?.integerOrNull(): Double? {
     val d = numberOrNull() ?: return null
     return if (d.isFinite() && d == floor(d)) d else null
 }
 
-/**
- * Padanan `loadPrefs`. Bukan objek (kosong/rusak/null/angka/string/array) -> bawaan. `shuffle` hanya JSON `true`;
- * `repeat` hanya `once`/`one` (selain itu `off`); `crossfadeSeconds` hanya salah satu [CROSSFADE_OPTIONS_S] sebagai
- * ANGKA (string "5" tidak), selain itu [DEFAULT_CROSSFADE_S] (data lama tanpa kolom ini juga).
- */
 fun readPlayerPrefs(value: JsonElement?): PlayerPrefs {
     val obj = value.asObjectOrNull() ?: return PlayerPrefs()
     val crossfade = obj["crossfadeSeconds"].integerOrNull()
@@ -42,16 +29,6 @@ fun readPlayerPrefs(value: JsonElement?): PlayerPrefs {
     )
 }
 
-/**
- * Padanan `loadPlayerSession`; null bila kosong, rusak, atau tidak konsisten.
- *
- * - `tracks` harus array. SATU item yang gagal [parseStoredTrack] atau ID ganda menolak SELURUH sesi (menggeser indeks
- *   = memutar lagu yang salah). Versi (`v`) tidak diperiksa.
- * - `index` harus ANGKA bulat di dalam antrean; antrean kosong -> null.
- * - `shuffleOrder` dipakai bila array sepanjang antrean berisi bilangan bulat unik di dalam jangkauan; selain itu null
- *   (sesi tetap dipulihkan).
- * - Posisi dipakai hanya bila `trackId` sama dengan ID lagu aktif dan `seconds` angka hingga > 0; selain itu 0.
- */
 fun readPlayerSession(
     queue: JsonElement?,
     position: JsonElement?,
@@ -106,10 +83,6 @@ private fun readPosition(
     return if (seconds.isFinite() && seconds > 0.0) seconds else 0.0
 }
 
-/**
- * Padanan `savedPositionAt`: epoch ms posisi tersimpan terakhir ditulis JS; 0 bila tidak diketahui. Hanya angka hingga
- * (boleh negatif/pecahan, tidak dipotong); string -> 0. Dipakai membandingkan dengan catatan native (Fase 12).
- */
 fun readSavedPositionAt(position: JsonElement?): Double {
     val at = position.asObjectOrNull()?.get("at").numberOrNull() ?: return 0.0
     return if (at.isFinite()) at else 0.0

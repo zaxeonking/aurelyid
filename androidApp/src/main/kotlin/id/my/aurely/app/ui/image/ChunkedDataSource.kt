@@ -10,21 +10,10 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.TransferListener
 
-/** Ukuran satu permintaan Range. Server video membatasi unduhan tanpa batas ke ~kecepatan putar (1x); permintaan berpotongan tidak. */
 internal const val VIDEO_CHUNK_BYTES = 2L * 1024L * 1024L
 
 private const val UNSET = C.LENGTH_UNSET.toLong()
 
-/**
- * Pembungkus sumber data HTTP yang mengubah SATU bacaan tak terbatas (`Range: bytes=N-`) menjadi serangkaian permintaan
- * Range berpotongan [chunkBytes] (`bytes=N-(N+chunk-1)`). Server googlevideo menahan permintaan terbuka (tanpa `ratebypass`)
- * ke ~1x kecepatan putar, sehingga video selalu menyangga; permintaan berpotongan tidak ditahan (cara yang sama dipakai
- * unduhan offline di [id.my.aurely.app.download.OfflineVideoStore]).
- *
- * - Total ukuran dibaca dari `Content-Range` potongan pertama (bila ada), sehingga ExoPlayer tahu panjang berkas.
- * - Akhir berkas: potongan lebih pendek dari yang diminta, posisi mencapai total, atau 416 pada potongan berikutnya.
- * - Server yang mengabaikan Range (200 penuh) tetap berjalan: satu potongan membaca semuanya, potongan berikut berujung 416.
- */
 internal class ChunkedDataSource(
     private val upstream: DataSource,
     private val chunkBytes: Long = VIDEO_CHUNK_BYTES,
@@ -62,7 +51,6 @@ internal class ChunkedDataSource(
         }
     }
 
-    /** True bila potongan berikutnya berhasil dibuka; false = berkas habis. */
     private fun openNext(): Boolean {
         if (endPos != UNSET && nextPos >= endPos) return false
         return try {
@@ -112,7 +100,6 @@ internal class ChunkedDataSource(
         }
     }
 
-    /** Pabrik: bungkus sumber HTTP dasar. Skema lain (file://) ditangani [androidx.media3.datasource.DefaultDataSource] di atasnya. */
     class Factory(
         private val upstream: DataSource.Factory,
         private val chunkBytes: Long = VIDEO_CHUNK_BYTES,
@@ -121,7 +108,6 @@ internal class ChunkedDataSource(
     }
 }
 
-/** `Content-Range: bytes 0-2097151/12345678` -> 12345678; null bila tidak ada / bentuknya lain (`*`). */
 internal fun totalFromContentRange(headers: Map<String, List<String>>): Long? {
     val value =
         headers.entries

@@ -64,22 +64,12 @@ import id.my.aurely.shared.domain.track.Track
 import id.my.aurely.shared.navigation.AppRoute
 import id.my.aurely.shared.navigation.SettingsSection
 
-/** Tindakan keluar dari layar Unduhan (navigasi dan pemutaran). */
 class DownloadsActions(
     val navigate: (AppRoute) -> Unit,
     val playTracks: (List<Track>, Int) -> Unit,
-    /** Alamat berkas sampul unduhan; null = sampul cadangan. */
     val coverOf: (Download) -> String?,
 )
 
-/**
- * Layar Unduhan (Fase 24.5; legacy `DownloadsSection`, PAR-DL-*, PAR-LOC-*). Urutan = legacy: judul + ringkasan, tautan
- * "Pengaturan unduhan", toolbar + antrean aktif ([transferItems]), folder "Lokal" ([localFolderItems]), lalu daftar
- * terunduh per playlist + "Lagu satuan" ([downloadedItems]). Semua keputusan tampilan ada di `shared/downloads`.
- *
- * Hasil hapus dan coba ulang dikabarkan lewat pil notifikasi atas ([MvToastPill], legacy `showToast`); pesan dari sheet
- * pindah/cari manual lewat [NoticeBar], sama dengan Pustaka. Keduanya turun dari atas layar ([MvTopNotice]).
- */
 @Composable
 fun DownloadsScreen(
     model: DownloadsModel,
@@ -90,7 +80,6 @@ fun DownloadsScreen(
     actions: DownloadsActions,
     modifier: Modifier = Modifier,
     scrollToTopTick: Int = 0,
-    /** Lagu + status pemutar sekarang, untuk menandai baris yang sedang diputar. */
     playback: id.my.aurely.shared.domain.player.PlaybackState = id.my.aurely.shared.domain.player.PlaybackState(),
     onTogglePlayPause: () -> Unit = {},
 ) {
@@ -104,7 +93,6 @@ fun DownloadsScreen(
     val localState by local.state.collectAsState()
     val deniedAfterAsk by local.deniedAfterAskState.collectAsState()
     val posted by model.notice.collectAsState()
-    // Pesan hapus: (nomor urut, teks); nomor urut membuat pesan yang sama berturut-turut tetap memicu tampilan ulang.
     var toast by remember { mutableStateOf<Pair<Int, String>?>(null) }
     var toastSeq by remember { mutableIntStateOf(0) }
     val showToast: (String) -> Unit = { text -> toast = ++toastSeq to text }
@@ -117,8 +105,6 @@ fun DownloadsScreen(
 
     LaunchedEffect(Unit) { local.onScreenOpened() }
     LaunchedEffect(scrollToTopTick) { if (scrollToTopTick > 0) listState.smoothScrollToTop() }
-    // Kembali dari pengaturan aplikasi (izin audio) = pindai ulang bila izin sudah diberikan.
-    // Activity adalah LifecycleOwner; tanpa ketergantungan lifecycle-runtime-compose **[I]**.
     DisposableEffect(context) {
         val lifecycle = (context as? LifecycleOwner)?.lifecycle
         val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) local.onAppResumed() }
@@ -143,8 +129,6 @@ fun DownloadsScreen(
                     top = contentPadding.calculateTopPadding() + 8.dp,
                     bottom = contentPadding.calculateBottomPadding() + 72.dp,
                 ),
-            // Jarak antarbagian mengikuti legacy dan dipasang per item (bukan spacedBy): mv-list tanpa celah antarbaris,
-            // judul mb-4, tautan mb-3, toolbar mb-2, kartu antrean space-y-2, antarbagian space-y-5 (lihat docs/catatan/CATATAN-UKURAN-UI-legacy.md).
             verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
             item(key = "dl-title") { Box(mvItem()) {
@@ -170,7 +154,6 @@ fun DownloadsScreen(
              }}
             val s = state
             if (s != null) {
-                // Pilih manual dari baris yang gagal = langsung mengulang unduhannya (tanpa menekan "Coba lagi" lagi).
                 transferItems(s, model, gutter) { row -> toolSheets.manualSearch(row.job.track) { model.retry(row.key) } }
             }
             if (s != null) {
@@ -187,7 +170,6 @@ fun DownloadsScreen(
                     nowPlaying = nowPlaying,
                 )
             }
-            // Folder Lokal menunggu data unduhan: kalau digambar duluan, ia terdorong turun saat bagian di atasnya muncul.
             if (s != null) {
                 item(key = "local-gap") { androidx.compose.foundation.layout.Spacer(Modifier.height(24.dp)) }
                 localFolderItems(

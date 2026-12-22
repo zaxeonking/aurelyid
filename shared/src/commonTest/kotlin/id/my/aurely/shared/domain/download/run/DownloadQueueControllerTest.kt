@@ -175,7 +175,6 @@ class DownloadQueueControllerTest {
             rig.controller.dispatch(QueueAction.Enqueue(track("B")))
             runCurrent()
             assertEquals(1, rig.permissionAsks)
-            // Satu lagu berjalan sekaligus.
             assertEquals(1, rig.executor.calls.size)
             assertEquals(listOf(key("B")), rig.controller.state.value.queue.map { it.key })
         }
@@ -453,7 +452,6 @@ class DownloadQueueControllerTest {
                 QueueReply.Enqueued(EnqueueResult.Already),
                 rig.controller.dispatch(QueueAction.Enqueue(track("A"))),
             )
-            // Pengguna menghapus unduhan: repositori berubah, lalu antrean disegarkan (seperti penghapus di aplikasi).
             repo.removeDownloads(setOf(key("A")))
             rig.controller.refreshDownloadedKeys()
             runCurrent()
@@ -474,7 +472,6 @@ class DownloadQueueControllerTest {
             runCurrent()
             repo.removeDownloads(setOf(key("A")))
             runCurrent()
-            // Mendokumentasikan akar bug: tanpa refreshDownloadedKeys, antrean masih mengira lagunya ada.
             assertEquals(
                 QueueReply.Enqueued(EnqueueResult.Already),
                 rig.controller.dispatch(QueueAction.Enqueue(track("A"))),

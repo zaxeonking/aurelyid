@@ -43,10 +43,6 @@ import id.my.aurely.app.ui.player.PlayerIcons
 import id.my.aurely.app.ui.search.BackPill
 import id.my.aurely.shared.domain.download.DownloadQuality
 
-/**
- * Layar `/settings/downloads` (legacy `DownloadSettingsPage`): kualitas unduhan (Tinggi/Sedang/Hemat), Wi-Fi saja,
- * saat dicas saja, salin ke folder Musik. Ikon Wi-Fi dan baterai berganti menurut keadaan saklar, seperti legacy.
- */
 @Composable
 fun DownloadSettingsScreen(
     model: DownloadSettingsModel,
@@ -68,7 +64,7 @@ fun DownloadSettingsScreen(
                     top = contentPadding.calculateTopPadding() + 8.dp,
                     bottom = contentPadding.calculateBottomPadding() + 32.dp,
                 ),
-        verticalArrangement = Arrangement.spacedBy(8.dp), // legacy mb-2 / space-y-2
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         SettingsHeader(stringResource(R.string.nav_settings), onUp, stringResource(R.string.settings_section_downloads), titleGap = 8.dp, scroll = scroll)
         QualityCard(selected = settings.quality, onSelect = model::setQuality)
@@ -98,7 +94,7 @@ fun DownloadSettingsScreen(
         BasicText(
             stringResource(R.string.settings_dl_footer),
             style = MvTheme.type.caption.copy(color = c.inkMuted),
-            modifier = Modifier.padding(top = 8.dp), // legacy mt-4 (16) = 8 + spacedBy 8
+            modifier = Modifier.padding(top = 8.dp),
         )
     }
 }
@@ -109,7 +105,7 @@ private fun QualityCard(
     onSelect: (DownloadQuality) -> Unit,
 ) {
     val c = MvTheme.colors
-    val shape = MvTheme.shapes.surface // legacy rounded-lg
+    val shape = MvTheme.shapes.surface
     Column(
         modifier = Modifier.fillMaxWidth().clip(shape).mvSurface(MvSurfaceRole.Card, shape).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -146,7 +142,7 @@ private fun QualityCard(
                     )
                     BasicText(
                         stringResource(option.hintRes()),
-                        style = MvTheme.type.caption.copy(fontSize = 11.sp, color = mvAnimatedColor(if (active) c.onAccent.copy(alpha = 0.7f) else c.inkMuted).value, textAlign = TextAlign.Center), // legacy text-[11px]
+                        style = MvTheme.type.caption.copy(fontSize = 11.sp, color = mvAnimatedColor(if (active) c.onAccent.copy(alpha = 0.7f) else c.inkMuted).value, textAlign = TextAlign.Center),
                     )
                 }
             }

@@ -11,41 +11,22 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-/*
- * Chat PUBLIK Listen Together: satu ruang obrolan untuk semua pengguna (server: Durable Object `PublicChat`,
- * docs/catatan/CATATAN-chat-tautan-balasan-publik-v2.md). Terpisah dari room: tidak butuh room, tidak menyentuh pemutar.
- *
- * - Membaca terbuka untuk semua (tamu masuk tanpa ID token). Menulis hanya untuk akun yang terverifikasi server.
- * - Tersambung selama layarnya tampil (`start` / `stop`); riwayat terbaru datang dari server saat tersambung.
- * - Sambung ulang otomatis dengan backoff selama [start] aktif. `blocked`, `replaced`, dan `full` tidak diulang otomatis.
- * Threading: semua metode publik dipanggil di [scope] (thread utama, seperti `TogetherController`); callback transport dipindahkan dulu.
- */
-
-/** Tahap sambungan chat publik. */
 enum class PublicChatPhase { Idle, Connecting, Connected, Failed }
 
 data class PublicChatState(
     val phase: PublicChatPhase = PublicChatPhase.Idle,
-    /** Id tampilanmu di chat ini (pengenal pesan sendiri); kosong sebelum tersambung. */
     val you: String = "",
-    /** Akunmu terverifikasi server: boleh menulis. Tamu hanya membaca. */
     val canWrite: Boolean = false,
-    /** Jumlah yang sedang terhubung. */
     val online: Int = 0,
-    /** Alasan [PublicChatPhase.Failed]: `blocked`, `replaced`, `full`, `unconfigured`, atau kode galat server. */
     val failure: String? = null,
 )
 
 data class PublicChatConfig(
     val backoffMs: List<Long> = listOf(1_000L, 2_000L, 4_000L, 8_000L, 15_000L, 30_000L),
-    /** Menunggu ID token Firebase; lewat batas ini = masuk sebagai tamu (hanya membaca) dan token dicoba lagi pada sambungan berikutnya. */
     val tokenTimeoutMs: Long = 5_000L,
     val maxLines: Int = TOGETHER_MAX_CHAT_LOG,
-    /** Sambungan terbuka tapi sambutan server tak kunjung datang dalam waktu ini = anggap macet dan sambung ulang. */
     val welcomeTimeoutMs: Long = 12_000L,
-    /** Gagal tersambung berturut-turut sebanyak ini (tanpa pernah disambut) = berhenti memuat, tampilkan galat + "Coba lagi". */
     val maxAttempts: Int = 5,
-    /** Permintaan profil tanpa jawaban selama ini dianggap tidak ada (UI berhenti memuat). */
     val profileTimeoutMs: Long = 8_000L,
 )
 
@@ -53,7 +34,6 @@ class TogetherPublicChat(
     private val scope: CoroutineScope,
     private val transport: TogetherTransport,
     private val identity: suspend () -> TogetherIdentity,
-    /** ID token Firebase untuk `hello.idToken` (parameter = paksa token baru). null = tidak ada token; masuk sebagai tamu. */
     private val idToken: suspend (forceRefresh: Boolean) -> String? = { null },
     private val config: PublicChatConfig = PublicChatConfig(),
 ) {
@@ -65,16 +45,12 @@ class TogetherPublicChat(
 
     val state: StateFlow<PublicChatState> get() = stateFlow
 
-    /** Obrolan (terlama dulu; maks. [PublicChatConfig.maxLines]). Tidak disimpan di perangkat. */
     val lines: StateFlow<List<TogetherChatMessage>> get() = linesFlow
 
-    /** Pesan baru dari orang lain selagi layar obrolan tertutup (`setOpen(false)`). */
     val unread: StateFlow<Int> get() = unreadFlow
 
-    /** Pesan kita ditolak server tanpa memutus sesi: `rate` (terlalu cepat), `room_rate` (tautan room itu baru saja dibagikan) atau `need_account`. Untuk petunjuk singkat di UI. */
     val notices: SharedFlow<String> get() = noticeFlow
 
-    /** Profil yang sudah diminta (id tampilan -> keadaan). Dikosongkan saat [stop]; `Loading` yang menggantung dibuang saat sambung ulang. */
     val profiles: StateFlow<Map<String, PublicProfileEntry>> get() = profilesFlow
 
     private var socket: TogetherSocket? = null
@@ -89,7 +65,6 @@ class TogetherPublicChat(
     private var reconnectJob: Job? = null
     private var welcomeJob: Job? = null
 
-    /** Mulai tersambung (idempotent). Dipanggil saat layar chat publik tampil. */
     fun start() {
         if (wanted) return
         wanted = true
@@ -97,7 +72,6 @@ class TogetherPublicChat(
         connect()
     }
 
-    /** Putus dan kosongkan semuanya. Dipanggil saat layar chat publik hilang. */
     fun stop() {
         wanted = false
         reconnectJob?.cancel()
@@ -114,23 +88,17 @@ class TogetherPublicChat(
         profilesFlow.value = emptyMap()
     }
 
-    /** Coba lagi sesudah [PublicChatPhase.Failed] (tombol "Coba lagi"). */
     fun retry() {
         if (!wanted || stateFlow.value.phase != PublicChatPhase.Failed) return
         resetAttempts()
         connect()
     }
 
-    /** Layar obrolan terbuka/tertutup: terbuka = pesan baru tidak menambah [unread]. */
     fun setOpen(value: Boolean) {
         viewing = value
         if (value) unreadFlow.value = 0
     }
 
-    /**
-     * Kirim satu pesan. False = belum tersambung, kamu tamu (tidak boleh menulis), atau kosong. Tautan https pertama di [text]
-     * dikirim sebagai lampiran (server menentukan gambar/tautan); [replyTo] = `mid` pesan yang dibalas. Pesan muncul lewat siaran server.
-     */
     fun send(
         text: String,
         replyTo: String? = null,
@@ -142,30 +110,18 @@ class TogetherPublicChat(
         return sendRaw(ClientMessage.Chat(rest, link = link, reply = replyTo?.takeIf { it.isNotEmpty() }))
     }
 
-    /**
-     * Laporkan pesan [mid] (kolom `mid` pesan orang lain) ke server untuk ditinjau. False = belum tersambung, kamu tamu,
-     * atau [mid] kosong. Jawaban server (`reported`) tidak dipakai UI: pesan langsung disembunyikan di perangkat ini.
-     */
     fun report(mid: String): Boolean {
         val st = stateFlow.value
         if (st.phase != PublicChatPhase.Connected || !st.canWrite || mid.isEmpty()) return false
         return sendRaw(ClientMessage.Report(mid))
     }
 
-    /**
-     * Unggah ringkasan dengar milik sendiri untuk kartu profilmu. False = belum tersambung atau kamu tamu. Server membuang yang terlalu
-     * rapat (maks. satu per 15 detik), jadi aman dipanggil tiap kali layar chat dibuka.
-     */
     fun uploadProfile(summary: PublicProfileSummary): Boolean {
         val st = stateFlow.value
         if (st.phase != PublicChatPhase.Connected || !st.canWrite) return false
         return sendRaw(ClientMessage.Profile(summary))
     }
 
-    /**
-     * Minta profil anggota [id] (`TogetherChatMessage.fromId`). Hasil muncul di [profiles]: `Loading` dulu, lalu `Found` atau `Missing`.
-     * Permintaan yang sudah `Found` tidak diulang kecuali [refresh]. Belum tersambung = `Missing` (UI memakai nama dari pesan).
-     */
     fun requestProfile(
         id: String,
         refresh: Boolean = false,
@@ -191,8 +147,6 @@ class TogetherPublicChat(
             }
         }
     }
-
-    // ================================================================= sambungan
 
     private fun resetAttempts() {
         attempts = 0
@@ -243,7 +197,6 @@ class TogetherPublicChat(
             ) {
                 scope.launch {
                     if (gen != generation) return@launch
-                    // Worker lama / belum dideploy: rute chat publik tidak ada (404) atau mati (503). Mengulang tidak ada gunanya.
                     if (httpStatus == 404 || httpStatus == 503) fail("unavailable") else scheduleReconnect()
                 }
             }
@@ -254,10 +207,9 @@ class TogetherPublicChat(
         val gen = generation
         scope.launch {
             val id = identity()
-            // Akun: token segar tiap sambungan (kedaluwarsa 1 jam). Gagal/lambat/ditolak berulang = masuk sebagai tamu (hanya membaca).
             val token = if (id.isAccount && !asGuest) fetchIdToken(forceFreshToken) else null
             forceFreshToken = false
-            if (gen != generation || !connected) return@launch // koneksi sudah diganti/ditutup selagi menunggu token
+            if (gen != generation || !connected) return@launch
             sendRaw(
                 ClientMessage.Hello(
                     name = id.displayName,
@@ -267,7 +219,6 @@ class TogetherPublicChat(
                     caps = emptyList(),
                 ),
             )
-            // Hello terkirim tapi sambutan tak datang (server macet / pesan hilang): jangan memuat selamanya.
             welcomeJob?.cancel()
             welcomeJob =
                 scope.launch {
@@ -309,21 +260,20 @@ class TogetherPublicChat(
 
     private fun onLine(line: TogetherChatMessage) {
         val current = linesFlow.value
-        if (line.mid.isNotEmpty() && current.any { it.mid == line.mid }) return // siaran ganda (mis. sesudah sambung ulang)
+        if (line.mid.isNotEmpty() && current.any { it.mid == line.mid }) return
         linesFlow.value = (current + line).takeLast(config.maxLines)
         if (!viewing && line.fromId != stateFlow.value.you) unreadFlow.value = unreadFlow.value + 1
     }
 
     private fun onServerError(code: String) {
         when (code) {
-            "rate", "room_rate", "need_account" -> noticeFlow.tryEmit(code) // pesan dibuang; sesi tetap jalan
+            "rate", "room_rate", "need_account" -> noticeFlow.tryEmit(code)
             "forbidden" -> Unit
             "auth" -> onAuthRejected()
             else -> fail(code.ifEmpty { "error" })
         }
     }
 
-    /** Server menolak token: satu percobaan ulang dengan token baru, lalu tetap masuk sebagai tamu supaya bisa membaca. */
     private fun onAuthRejected() {
         if (!authRetried) {
             authRetried = true
@@ -367,7 +317,6 @@ class TogetherPublicChat(
             }
     }
 
-    /** Berhenti mencoba: soket ditutup, riwayat yang sudah terlihat dibiarkan, UI menampilkan [reason] dan tombol coba lagi. */
     private fun fail(reason: String) {
         welcomeJob?.cancel()
         welcomeJob = null

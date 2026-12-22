@@ -16,11 +16,6 @@ private class AppearanceMemStorage(val map: MutableMap<String, String> = mutable
     }
 }
 
-/**
- * Nilai emas dihasilkan dari `splashColorsFor`/`iconIdFor` legacy (`native/appearance.ts` + `utils/theme.ts`, dijalankan
- * di node): 16 preset x gelap/terang + 8 tema Kustom x gelap/terang untuk splash, 8 aksen Kustom + 16 preset untuk ikon.
- * Belum dijalankan di Gradle/perangkat.
- */
 class AppearanceTest {
     @Test
     fun splashColorsMatchLegacy() {
@@ -85,7 +80,6 @@ class AppearanceTest {
         val auto = ThemeState(mode = ThemeMode.Auto, preset = "hijau")
         assertEquals(splashColorsFor(ThemeState(mode = ThemeMode.Light, preset = "hijau"), false), splashColorsFor(auto, true))
         assertEquals(splashColorsFor(ThemeState(mode = ThemeMode.Dark, preset = "hijau"), false), splashColorsFor(auto, false))
-        // Mode tetap tidak peduli sistem.
         val dark = ThemeState(mode = ThemeMode.Dark, preset = "hijau")
         assertEquals(splashColorsFor(dark, false), splashColorsFor(dark, true))
     }
@@ -133,7 +127,6 @@ class AppearanceTest {
 
     @Test
     fun launcherIconsAreAllPresetsExceptVerse() {
-        // K3 / D25-6: 16 preset -> 15 id; `verse` tidak punya ikon.
         assertEquals(15, LauncherIconIds.size)
         assertEquals(ThemePresets.map { it.id }.filter { it != "verse" }, LauncherIconIds)
         assertFalse("verse" in LauncherIconIds)
@@ -152,11 +145,10 @@ class AppearanceTest {
     fun iconPreferenceIsStoredApartFromTheme() {
         val mem = AppearanceMemStorage()
         val store = ThemeStore(mem)
-        assertTrue(store.iconFollowsTheme) // bawaan: menyala
+        assertTrue(store.iconFollowsTheme)
         store.setIconFollowsTheme(true)
         assertTrue(store.iconFollowsTheme)
         assertEquals("{\"icon\":true}", mem.map["aurely:appearance:v1"])
-        // Kunci tema tidak tersentuh: kode tema yang dibagikan tidak boleh menimpa pilihan ikon.
         assertFalse(mem.map.containsKey("aurely:theme:v2"))
         assertTrue(ThemeStore(mem).iconFollowsTheme)
         store.applyCode(store.currentCode())

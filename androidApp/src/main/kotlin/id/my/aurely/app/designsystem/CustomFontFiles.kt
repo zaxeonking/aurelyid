@@ -15,13 +15,8 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 
-/** Lokasi salinan font kustom. Terpisah dari cache font unduhan (`fonts/v<N>`) supaya pembersihan satu tidak menyentuh yang lain. */
 internal fun customFontDir(context: Context): File = File(context.applicationContext.filesDir, "fonts/custom")
 
-/**
- * Salinan font kustom di penyimpanan privat aplikasi. Tulis = berkas sementara -> diperiksa bisa dimuat mesin teks ->
- * ganti nama, jadi berkas setengah jadi atau yang ditolak mesin tidak pernah dipakai.
- */
 internal class DirCustomFontFiles(private val dir: File) : CustomFontFiles {
     override suspend fun write(
         name: String,
@@ -63,11 +58,6 @@ internal class DirCustomFontFiles(private val dir: File) : CustomFontFiles {
         }
     }
 
-    /**
-     * `Typeface.Builder(File).build()` mengembalikan null bila berkas tidak bisa dimuat dan tak ada cadangan diset
-     * **[I]** (dari dokumentasi API 26; belum dicoba pada perangkat). Di bawah API 26 pemeriksaan dilewati, jadi
-     * hanya pemeriksaan tajuk SFNT di shared yang berlaku.
-     */
     private fun canLoad(file: File): Boolean =
         if (Build.VERSION.SDK_INT >= 26) {
             runCatching { Typeface.Builder(file).build() != null }.getOrDefault(false)
@@ -76,14 +66,11 @@ internal class DirCustomFontFiles(private val dir: File) : CustomFontFiles {
         }
 }
 
-/** Isi berkas pilihan pengguna. [bytes] paling banyak [CUSTOM_FONT_MAX_BYTES] + 1 (lebih satu = berkas terlalu besar). */
 internal class FontPick(val bytes: ByteArray, val displayName: String?)
 
-/** Membaca `Uri` dari pemilih berkas (SAF). Blokir: panggil dari `Dispatchers.IO`. */
 internal class UriFontReader(context: Context) {
     private val resolver = context.applicationContext.contentResolver
 
-    /** null = tidak terbaca (izin dicabut, penyedia berkas gagal, aliran kosong). */
     fun read(uri: Uri): FontPick? =
         try {
             val bytes = resolver.openInputStream(uri)?.use { readCapped(it, CUSTOM_FONT_MAX_BYTES + 1) }

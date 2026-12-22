@@ -18,12 +18,6 @@ import id.my.aurely.shared.domain.download.NotifyAction
 import id.my.aurely.shared.domain.download.QueueEffect
 import id.my.aurely.shared.domain.download.run.DownloadNotifier
 
-/**
- * Notifikasi unduhan (`DownloadService.buildNotification` **[K]**). Dua id: [PROGRESS_ID] = notifikasi foreground milik
- * Worker (berjalan/menunggu syarat), hilang bersama Worker; [SUMMARY_ID] = ringkasan akhir atau "dijeda" yang bisa
- * disapu dan bertahan setelah Worker selesai (legacy memakai satu id dan melepasnya dari foreground).
- * Izin notifikasi ditolak = diam (unduhan tetap jalan).
- */
 class AndroidDownloadNotifier(
     context: Context,
 ) : DownloadNotifier {
@@ -43,11 +37,9 @@ class AndroidDownloadNotifier(
                 manager.notify(PROGRESS_ID, build(notification))
             }
         } catch (e: SecurityException) {
-            // Izin notifikasi ditolak.
         }
     }
 
-    /** Untuk `setForeground`: notifikasi terakhir, atau "Mengunduh lagu" bila belum ada. */
     fun foregroundInfo(): ForegroundInfo {
         val current =
             last?.takeIf { !it.done }
@@ -60,11 +52,6 @@ class AndroidDownloadNotifier(
         }
     }
 
-    /**
-     * Dua kanal. [CHANNEL] (IMPORTANCE_LOW, senyap) hanya untuk progres yang terus berubah. [CHANNEL_DONE] (IMPORTANCE_HIGH: bunyi + muncul di atas
-     * layar) untuk "Downloads finished". Kanal Android tidak bisa dinaikkan pentingnya setelah dibuat, dan kanal lama sudah terlanjur LOW di
-     * perangkat yang sudah memasang app, jadi hasil akhir memakai kanal baru ber-id lain.
-     */
     private fun ensureChannels() {
         if (Build.VERSION.SDK_INT < 26) return
         if (manager.getNotificationChannel(CHANNEL) == null) {
@@ -82,7 +69,6 @@ class AndroidDownloadNotifier(
         }
     }
 
-    /** Hasil akhir yang perlu menarik perhatian: antrean selesai ("Downloads finished"); "dijeda" (ada tombol Resume) tetap senyap. */
     private fun isAlert(n: QueueEffect.Notify): Boolean = n.done && n.action == null
 
     private fun build(n: QueueEffect.Notify): Notification {
@@ -104,7 +90,6 @@ class AndroidDownloadNotifier(
             .setSmallIcon(R.drawable.ic_stat_aurely)
             .setContentTitle(n.title)
             .setContentText(n.text)
-            // Progres: sekali saja berbunyi/naik; hasil akhir selalu memberi tahu.
             .setOnlyAlertOnce(!alert)
             .setOngoing(!n.done)
             .setAutoCancel(n.done)
@@ -120,13 +105,10 @@ class AndroidDownloadNotifier(
         val percent = n.percent
         when {
             n.done || n.waiting -> builder.setProgress(0, 0, false)
-            // Android 16+: Live Update (chip status bar) dengan persen; di bawahnya tetap bar progres biasa.
             LiveUpdate.usable -> LiveUpdate.applyProgress(builder, percent?.coerceIn(0, 100), percent?.let { "$it%" })
             percent == null -> builder.setProgress(0, 0, true)
             else -> builder.setProgress(100, percent.coerceIn(0, 100), false)
         }
-        // Ketukan membuka layar Unduhan (tautan dalam aurely://downloads, diproses MainActivity), bukan sekadar membuka app
-        // di layar terakhir/Beranda. singleTask + CLEAR_TOP: app yang sudah jalan menerima lewat onNewIntent.
         val open =
             Intent(app, MainActivity::class.java)
                 .setAction(Intent.ACTION_VIEW)

@@ -18,13 +18,8 @@ import androidx.compose.ui.unit.dp
 import id.my.aurely.app.designsystem.MvTheme
 import id.my.aurely.app.designsystem.mvClickable
 
-/** Ukuran kotak sentuh ikon di bilah pilih: 44 dp supaya 5 ikon muat di layar 360 dp. */
 internal val SelectionIconBox = 44.dp
 
-/**
- * Baris polos bilah mode pilih: tanpa kartu/latar/bingkai, menyatu dengan halaman.
- * Dipakai bersama oleh [TrackSelectionBar] dan [PlaylistSelectionBar].
- */
 @Composable
 internal fun SelectionBarRow(
     modifier: Modifier = Modifier,
@@ -38,7 +33,6 @@ internal fun SelectionBarRow(
     )
 }
 
-/** Aksi berupa teks saja (tanpa pil/latar), untuk konfirmasi "Batal" / "Hapus N". */
 @Composable
 internal fun SelectionTextAction(
     text: String,

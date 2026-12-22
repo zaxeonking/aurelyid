@@ -7,11 +7,6 @@ import id.my.aurely.shared.navigation.AppRoute
 import id.my.aurely.shared.navigation.SettingsSection
 import id.my.aurely.shared.navigation.TopLevelTab
 
-/**
- * Satu-satunya tempat nama dan ikon tujuan dipetakan (K5: label diseragamkan di Compose). Nama baku BELUM dipilih
- * pemilik; yang dipakai di sini SEMENTARA = nama tab legacy (Beranda, Jelajah, Pustaka, Unduhan) untuk bilah bawah
- * DAN sidebar. Mengganti nama = ubah string `nav_*` di `strings.xml`, tanpa menyentuh kode lain.
- */
 @StringRes
 fun TopLevelTab.labelRes(): Int =
     when (this) {
@@ -29,7 +24,6 @@ fun TopLevelTab.icon(): ImageVector =
         TopLevelTab.Downloads -> ShellIcons.Download
     }
 
-/** Judul rute untuk header dan placeholder (judul halaman asli menjadi urusan tiap layar). */
 @StringRes
 fun AppRoute.titleRes(): Int =
     when (this) {
@@ -66,7 +60,6 @@ fun SettingsSection.titleRes(): Int =
         SettingsSection.Terms -> R.string.settings_section_terms
     }
 
-/** Butir sidebar di bawah empat tab (menu samping HP legacy, 03 §9.5): rute tujuan + ikon + nama. */
 data class SidebarShortcut(
     val route: AppRoute,
     val icon: ImageVector,

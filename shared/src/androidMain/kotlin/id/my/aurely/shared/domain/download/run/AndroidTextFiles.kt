@@ -7,7 +7,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** [TextFilePort] di atas `java.io`: UTF-8, tulis lewat berkas `.tmp` lalu ganti. */
 class AndroidTextFiles(
     private val root: File,
     private val io: CoroutineDispatcher = Dispatchers.IO,

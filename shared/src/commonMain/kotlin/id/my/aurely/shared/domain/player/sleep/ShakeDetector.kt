@@ -2,12 +2,6 @@ package id.my.aurely.shared.domain.player.sleep
 
 import kotlin.math.sqrt
 
-/**
- * Pendeteksi goyangan dari sampel akselerometer (m/s^2, termasuk gravitasi). Murni: tidak tahu soal sensor, jadi bisa
- * diuji. Goyangan = [REQUIRED_JOLTS] sentakan kuat (besar percepatan di atas [thresholdG] x gravitasi) dalam
- * [windowMs]; sentakan yang datang kurang dari [JOLT_GAP_MS] setelah sentakan sebelumnya dihitung satu. Setelah
- * terdeteksi ada jeda [cooldownMs] supaya satu goyangan tidak memicu dua kali.
- */
 class ShakeDetector(
     private val thresholdG: Double = 2.4,
     private val windowMs: Long = 900L,
@@ -16,7 +10,6 @@ class ShakeDetector(
     private val joltTimes = ArrayList<Long>()
     private var lastShakeAt = Long.MIN_VALUE / 2
 
-    /** @return true tepat saat goyangan terdeteksi. */
     fun onSample(
         x: Float,
         y: Float,

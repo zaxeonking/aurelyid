@@ -24,7 +24,6 @@ class DeezerExtrasDtoTest {
                 ),
             )
         assertEquals(listOf("0", "", "0", "5"), refs.map { it.track.id })
-        // legacy `if (row.id)`: 0 dan "" falsy; string "0" TRUTHY
         assertEquals(listOf(null, null, "0", "5"), refs.map { it.trackId })
         assertEquals(listOf(null, null, "9", "50"), refs.map { it.artistId })
         assertEquals(listOf(null, null, "8", "500"), refs.map { it.albumId })
@@ -71,7 +70,6 @@ class DeezerExtrasDtoTest {
 
     @Test
     fun playlistDetailSlicesFirst100RowsBeforeDroppingTitlelessOnes() {
-        // legacy: (data ?? []).slice(0, 100) lalu mapDeezerRows: baris tanpa judul di 100 pertama MENGURANGI hasil.
         val untitled = (1..100).joinToString(",") { """{"id":$it}""" }
         val body = obj("""{"id":5,"title":"P","tracks":{"data":[$untitled,{"id":999,"title":"Terlambat"}]}}""")
         val detail = assertNotNull(parseDeezerPlaylistDetail(body))

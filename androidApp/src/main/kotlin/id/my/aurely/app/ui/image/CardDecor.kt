@@ -19,8 +19,6 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
-// Hiasan per gelar; padanan remotion/src/card.js. Digambar di atas isi kartu, bentuk kartu tidak berubah.
-
 internal val Gold = Color(0xFFFFD45A)
 
 internal fun DrawScope.gem(x: Float, y: Float, r: Float, c: Color) {
@@ -29,14 +27,12 @@ internal fun DrawScope.gem(x: Float, y: Float, r: Float, c: Color) {
     drawPath(p, Color.White, style = Stroke(1f))
 }
 
-/** Mahkota dengan alas berpusat di (x, y), lebar 72 satuan. */
 internal fun DrawScope.crown(x: Float, y: Float, jewel: Color) = translate(x, y) {
     drawPath(svg("M-30 4L-36 -26L-15 -10L0 -36L15 -10L36 -26L30 4Z"), Gold)
     drawRect(Color(0xFFE59A00), Offset(-30f, 5f), Size(60f, 8f))
     gem(0f, -8f, 9f, jewel)
 }
 
-/** Sayap kiri berpangkal di (0, 0), menjulur sekitar 38 satuan ke luar. */
 internal fun DrawScope.wing(c: Color, t: Float, feathers: Int) = repeat(feathers) { k ->
     rotate(sin(t * 2.5f - k * 0.5f) * 4f, Offset.Zero) {
         val y = k * 12f
@@ -72,7 +68,6 @@ private fun DrawScope.cardDecor(i: Int, c: Color, t: Float, w: Float, h: Float) 
         listOf(Triple(0f, 0f, 1f to 1f), Triple(w, 0f, -1f to 1f), Triple(0f, h, 1f to -1f), Triple(w, h, -1f to -1f))
             .forEach { (x, y, s) -> translate(x, y) { scale(s.first, s.second, o) { draw() } } }
     }
-    // diperkecil supaya muat di tepi layar
     fun sides(draw: DrawScope.() -> Unit) {
         translate(0f, h / 2) { scale(0.6f, 0.6f, o) { draw() } }
         translate(w, h / 2) { scale(-0.6f, 0.6f, o) { draw() } }

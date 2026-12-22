@@ -30,11 +30,6 @@ private const val SUGGEST_USER_AGENT =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) " +
         "Chrome/131.0.0.0 Safari/537.36"
 
-/**
- * `User-Agent` MusicBrainz persis legacy. MusicBrainz mewajibkan UA yang jelas DENGAN kontak pengembang
- * (https://musicbrainz.org/doc/MusicBrainz_API/Rate_Limiting); legacy sendiri menandainya "isi kontak Anda sebelum
- * merilis". Pemilik mengisinya lewat parameter konstruktor bila akan dirilis.
- */
 const val MUSICBRAINZ_DEFAULT_USER_AGENT = "Aurely/0.4 (Android app; search suggestions)"
 
 private const val YTM_TIMEOUT_MS = 6_000L
@@ -44,21 +39,11 @@ private const val MIN_QUERY_LENGTH = 2
 private const val MAX_PROVIDER_ROWS = 25
 private const val ROWS_PER_SUGGESTION = 3
 
-/**
- * Saran pencarian (padanan `plugins/suggestions.ts`): YouTube Music `get_search_suggestions` (utama), iTunes Search
- * dan MusicBrainz (pelengkap). Setiap penyedia mengembalikan daftar teks atau galat; [suggest] meniru
- * `getSearchSuggestions`: utama dahulu, bila kurang dari `limit` kedua pelengkap dipanggil BERSAMAAN, hasil digabung
- * berurutan tanpa duplikat, dan galat apa pun menjadi daftar kosong ("saran hanyalah bonus").
- *
- * Tidak dipindah: cache hasil (legacy `Map` 50 entri; N10 untuk semua cache), `listSuggestionProviders`,
- * cek `isNativeApp()` (N40).
- */
 class SearchSuggestionsApi(
     private val http: ApiHttp,
     private val endpoints: ApiEndpoints,
     private val musicBrainzUserAgent: String = MUSICBRAINZ_DEFAULT_USER_AGENT,
 ) {
-    /** `music/get_search_suggestions`; tanpa kunci saran = `Unsupported` (tanpa permintaan). Batas 6 dtk. */
     suspend fun ytmSuggestions(
         query: String,
         limit: Int = DEFAULT_SUGGESTION_LIMIT,
@@ -91,7 +76,6 @@ class SearchSuggestionsApi(
             .map { parseYtmSuggestions(it, limit) }
     }
 
-    /** iTunes Search (`media=music&entity=song`), maks. `min(25, limit * 3)` baris; batas 5 dtk. */
     suspend fun itunesSuggestions(
         query: String,
         limit: Int = DEFAULT_SUGGESTION_LIMIT,
@@ -104,7 +88,6 @@ class SearchSuggestionsApi(
             .map { parseItunesSuggestions(it, limit) }
     }
 
-    /** MusicBrainz `recording` (kueri di-escape Lucene), maks. `min(25, limit * 3)` baris; batas 6 dtk. */
     suspend fun musicBrainzSuggestions(
         query: String,
         limit: Int = DEFAULT_SUGGESTION_LIMIT,
@@ -118,7 +101,6 @@ class SearchSuggestionsApi(
             .map { parseMusicBrainzSuggestions(it, limit) }
     }
 
-    /** Saran cepat dari provider utama saja; cocok untuk UI live saat pengguna masih mengetik. */
     suspend fun suggestPrimary(
         query: String,
         limit: Int = DEFAULT_SUGGESTION_LIMIT,
@@ -128,7 +110,6 @@ class SearchSuggestionsApi(
         return ytmSuggestions(text, limit).getOrNull().orEmpty()
     }
 
-    /** Padanan `getSearchSuggestions`; selalu mengembalikan daftar. Kueri < 2 karakter (setelah `trim()`) = kosong. */
     suspend fun suggest(
         query: String,
         limit: Int = DEFAULT_SUGGESTION_LIMIT,

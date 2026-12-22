@@ -17,7 +17,6 @@ class PlaylistPrefsTest {
 
     @Test
     fun onlyRealBooleansCount() {
-        // Legacy: `autoAddOpened === true`, `confirmMove !== false`.
         val p = parsePlaylistPrefs("""{"autoAddOpened":"true","confirmMove":"false"}""")
         assertEquals(false, p.autoAddOpened)
         assertEquals(true, p.confirmMove)
@@ -47,7 +46,6 @@ class PlaylistPrefsTest {
         runTest {
             val kv = InMemoryKeyValueStore()
             PlaylistPrefsStore(kv).update { it.toggleAutoAdd() }
-            // Instans baru di atas penyimpanan yang sama = proses baru; SearchModel membaca ini saat playlist termuat.
             assertEquals(true, PlaylistPrefsStore(kv).read().autoAddOpened)
         }
 }

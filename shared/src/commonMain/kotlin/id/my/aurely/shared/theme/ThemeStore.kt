@@ -2,7 +2,6 @@ package id.my.aurely.shared.theme
 
 import kotlin.random.Random
 
-/** Penyimpanan teks sederhana (kunci -> nilai). Android: SharedPreferences. Sinkron, dipanggil dari thread UI. */
 interface ThemeStorage {
     fun read(key: String): String?
 
@@ -17,13 +16,8 @@ private const val KEY_THEME_V1 = "aurely:theme:v1"
 private const val KEY_SAVED = "aurely:theme:saved:v1"
 private const val KEY_MOTION = "aurely:reduce-motion:v1"
 
-/** Pilihan "Ikon ikut tema": terpisah dari `ThemeState` supaya kode tema yang dibagikan tidak menimpanya (legacy `appearance.ts`). */
 private const val KEY_ICON = "aurely:appearance:v1"
 
-/**
- * Keadaan tema + tema tersimpan + pilihan "Kurangi gerakan" dan "Ikon ikut tema", dengan kunci dan format yang sama dengan legacy
- * (`utils/theme.ts`, `utils/motion.ts`). Murni: tidak tahu Android. Mutasi dari thread UI.
- */
 class ThemeStore(
     private val storage: ThemeStorage,
     private val random: Random = Random.Default,
@@ -40,7 +34,6 @@ class ThemeStore(
     var iconFollowsTheme: Boolean = loadIcon()
         private set
 
-    /** Baca ulang semua dari penyimpanan (dipanggil setelah Pulihkan cadangan menulis kunci tema). */
     fun reload() {
         state = load()
         saved = loadSaved()
@@ -70,12 +63,10 @@ class ThemeStore(
     }
 
     private fun loadIcon(): Boolean {
-        // Belum pernah diatur = menyala (bawaan aplikasi); data rusak tetap dianggap mati.
         val text = storage.read(KEY_ICON) ?: return true
         return (MiniJson.parse(text) as? Map<*, *>)?.get("icon") == true
     }
 
-    /** Ubah tema lewat [change]; hasilnya dinormalkan lalu disimpan. */
     fun update(change: (ThemeState) -> ThemeState): ThemeState {
         state = change(state).normalized()
         storage.write(KEY_THEME, MiniJson.stringify(state.toRaw()))
@@ -84,23 +75,19 @@ class ThemeStore(
 
     fun randomize(): ThemeState = update { it.withRandomColors(random) }
 
-    /** Kembali ke bawaan; warna kustom yang pernah diatur dipertahankan (seperti legacy). */
     fun reset(): ThemeState = update { ThemeState.Default.copy(customAccent = it.customAccent, customBgDark = it.customBgDark, customBgLight = it.customBgLight) }
 
     fun currentCode(): String = encodeTheme(state)
 
-    /** Pakai tema dari kode; false bila kode tidak sah. */
     fun applyCode(raw: String): Boolean {
         val parsed = decodeTheme(raw) ?: return false
         update { parsed }
         return true
     }
 
-    /** Tombol Simpan dinonaktifkan bila daftar penuh dan tema aktif belum ada di dalamnya. */
     val canSave: Boolean
         get() = saved.size < MAX_SAVED_THEMES || saved.any { encodeTheme(it) == encodeTheme(state) }
 
-    /** Simpan tema aktif; tema yang persis sama dipindah ke depan, tidak digandakan. */
     fun saveCurrent(): List<ThemeState> {
         val code = encodeTheme(state)
         saved = (listOf(state) + saved.filter { encodeTheme(it) != code }).take(MAX_SAVED_THEMES)

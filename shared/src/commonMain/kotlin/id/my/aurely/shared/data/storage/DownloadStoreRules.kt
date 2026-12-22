@@ -5,25 +5,12 @@ import id.my.aurely.shared.domain.download.isValidAudioFileName
 import id.my.aurely.shared.domain.download.isValidCoverFileName
 import id.my.aurely.shared.domain.download.isValidDownloadKey
 
-/**
- * Aturan murni penyimpanan unduhan, dipakai SQL dan memori supaya keduanya berperilaku sama (SQL belum bisa dites di
- * JVM tanpa driver, jadi aturannya diuji di sini lewat [InMemoryDownloadRepository]).
- */
-
-/**
- * Unduhan boleh ditulis bila invarian [Download] terpenuhi: kunci sah, nama berkas audio polos, nama sampul null atau
- * sah, dan `track.id` sama dengan kunci. Pagar path traversal: nama berkas akan digabung dengan folder unduhan.
- */
 fun isStorableDownload(download: Download): Boolean =
     isValidDownloadKey(download.key) &&
         isValidAudioFileName(download.fileName) &&
         (download.coverFileName == null || isValidCoverFileName(download.coverFileName)) &&
         download.track.id.value == download.key
 
-/**
- * Padanan [id.my.aurely.shared.domain.repository.DownloadRepository.saveDownload]: kunci yang sama diganti DI TEMPAT
- * (di posisi kemunculan pertama), kunci ganda lain dibuang, kunci baru ditambah di akhir.
- */
 fun upsertDownload(
     list: List<Download>,
     download: Download,
@@ -41,16 +28,11 @@ fun upsertDownload(
     return out
 }
 
-/** Hasil [mergeMissingDownloads]: daftar baru dan jumlah yang ditambah. */
 data class DownloadMerge(
     val list: List<Download>,
     val added: Int,
 )
 
-/**
- * Menambah [incoming] yang kuncinya belum ada di [existing]. Yang tidak lolos [isStorableDownload] dilewati; kunci
- * ganda di dalam [incoming] = yang pertama menang. Kunci ganda yang SUDAH ada di [existing] dibiarkan.
- */
 fun mergeMissingDownloads(
     existing: List<Download>,
     incoming: List<Download>,

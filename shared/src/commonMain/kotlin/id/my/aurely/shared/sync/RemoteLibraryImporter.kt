@@ -28,13 +28,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
-/** Hasil menambah satu playlist remote ke Pustaka. */
 sealed interface RemoteImportResult {
-    /**
-     * [added] = lagu yang masuk, [skipped] = lagu yang dilewati (kembar / melewati batas). [skippedTracks] = rincian per
-     * lagu beserta alasannya ([SkipReason.AlreadyInPlaylist] atau [SkipReason.PlaylistFull]); bisa kosong walau [skipped] > 0
-     * bila penyimpanan tidak mencatat rinciannya.
-     */
     data class Added(
         val localId: String,
         val added: Int,
@@ -42,20 +36,14 @@ sealed interface RemoteImportResult {
         val skippedTracks: List<SkippedTrack> = emptyList(),
     ) : RemoteImportResult
 
-    /**
-     * Sinkron ulang playlist yang sudah ada di Pustaka: [added] = lagu baru yang masuk (0 = sudah yang terbaru).
-     * [skippedTracks] = lagu yang dilewati beserta alasannya; "sudah ada" adalah keadaan normal pada sinkron ulang.
-     */
     data class Synced(
         val localId: String,
         val added: Int,
         val skippedTracks: List<SkippedTrack> = emptyList(),
     ) : RemoteImportResult
 
-    /** Playlist ini sudah ada di Pustaka: tidak dibuat dua kali. */
     data object AlreadyInLibrary : RemoteImportResult
 
-    /** Pustaka sudah penuh (batas jumlah playlist). */
     data object LibraryFull : RemoteImportResult
 
     data object NeedsLogin : RemoteImportResult
@@ -65,28 +53,13 @@ sealed interface RemoteImportResult {
     data object Failed : RemoteImportResult
 }
 
-/**
- * Halaman Pustaka > Spotify / YouTube Music: melihat daftar playlist di akun, melihat isinya, lalu MENAMBAHKAN satu
- * playlist utuh ke Pustaka sebagai playlist lokal baru. Hanya membaca dari layanan remote (tidak menulis apa pun ke
- * sana) dan tidak membuat tautan sinkron.
- *
- * Aturan:
- * - belum masuk = [LinkResult.NeedsLogin] / [RemoteImportResult.NeedsLogin] tanpa panggilan jaringan;
- * - playlist yang sudah ada di Pustaka TIDAK dibuat dua kali; yang ditawarkan adalah [syncExisting] (hanya menambah
- *   lagu baru). Spotify dikenali lewat `sourceId` playlist buatan (= ID playlist Spotify, sama seperti playlist hasil
- *   tempel tautan, jadi \"Segarkan dari Spotify\" tetap bekerja) ATAU lewat Koleksi (playlist hasil tempel tautan yang
- *   belum jadi buatan, id sama). YouTube Music tidak punya `sourceId` yang aman dipakai di sana, jadi dikenali lewat nama.
- */
 class RemoteLibraryImporter(
     private val providers: Map<SyncProvider, RemoteLibraryProvider>,
     private val isSignedIn: suspend (SyncProvider) -> Boolean,
     private val playlists: UserPlaylistRepository,
     private val library: LibraryRepository,
-    /** Cadangan sampul dari halaman embed Spotify (tidak resmi); null = nonaktif. */
     private val embedCovers: SpotifyEmbedCovers? = null,
-    /** Cadangan sampul judul + artis (iTunes/Deezer); null = nonaktif. */
     private val coverFallback: CoverFallbackResolver? = null,
-    /** Episode podcast Spotify -> episode yang bisa diputar (YouTube Music / Apple Podcasts); null = disimpan apa adanya. */
     private val episodeResolver: PodcastEpisodeResolver? = null,
 ) {
     private suspend fun playable(tracks: List<RemoteTrack>): List<Track> =
@@ -94,7 +67,6 @@ class RemoteLibraryImporter(
 
     suspend fun signedIn(provider: SyncProvider): Boolean = isSignedIn(provider)
 
-    /** Kode galat terakhir penyedia (diagnosis layar). */
     fun lastError(provider: SyncProvider): String? = providers[provider]?.lastErrorDetail
 
     suspend fun list(provider: SyncProvider): LinkResult<List<RemotePlaylistRef>> {
@@ -104,22 +76,18 @@ class RemoteLibraryImporter(
         return if (result is LinkResult.Ok) LinkResult.Ok(enrichListCovers(provider, result.value)) else result
     }
 
-    /** "Tambah otomatis saat dibuka" berlaku untuk playlist biasa; "Liked Songs" Spotify tidak pernah ditambah otomatis. */
     fun canAutoAdd(
         provider: SyncProvider,
         ref: RemotePlaylistRef,
     ): Boolean = !isSpotifyLiked(provider, ref) && !(provider == SyncProvider.Spotify && isSpotifyArtistId(ref.id))
 
-    /** Jumlah lagu perlu dicari lewat [trackCount]? Tidak untuk "Liked Songs" Spotify (bisa ribuan; terlalu berat). */
     fun canCount(
         provider: SyncProvider,
         ref: RemotePlaylistRef,
     ): Boolean =
         ref.trackCount == null &&
-            // Spotify: hanya playlist biasa yang dihitung dengan membuka isinya; "Liked Songs" terlalu besar, artis = lagu teratas.
             !(provider == SyncProvider.Spotify && (ref.id == SPOTIFY_LIKED_ID || !isSpotifyPlaylistId(ref.id)))
 
-    /** Jumlah lagu playlist [ref] (membuka isinya); null bila gagal / belum masuk. Dipakai mengisi daftar yang belum memuat jumlah. */
     suspend fun trackCount(
         provider: SyncProvider,
         ref: RemotePlaylistRef,
@@ -129,7 +97,6 @@ class RemoteLibraryImporter(
         return (remote.playlistTracks(ref.id) as? Outcome.Ok)?.value?.size
     }
 
-    /** True bila layanan punya tab Album (Spotify, YouTube Music). */
     fun supportsAlbums(provider: SyncProvider): Boolean = providers[provider]?.supportsAlbums == true
 
     suspend fun listAlbums(provider: SyncProvider): LinkResult<List<RemotePlaylistRef>> {
@@ -148,11 +115,6 @@ class RemoteLibraryImporter(
         return remote.listArtists().toLink()
     }
 
-    /**
-     * Artis yang diikuti di akun, dalam bentuk [Artist] siap digabung ke daftar "Ikuti artis" Aurely
-     * ([id.my.aurely.shared.search.mergeRemoteFollows]). id = `remoteArtistId(kunci layanan, id asli)` ("spotify:...",
-     * "ytmusic:UC..."), sengaja tidak pernah sama dengan id Deezer lokal. Hanya membaca dari layanan.
-     */
     suspend fun followableArtists(provider: SyncProvider): LinkResult<List<Artist>> =
         when (val r = listArtists(provider)) {
             is LinkResult.Ok ->
@@ -167,7 +129,6 @@ class RemoteLibraryImporter(
             else -> LinkResult.Failed
         }
 
-    /** [ref] (artis di akun) sebagai [Artist] untuk daftar "Ikuti artis"; id sama dengan yang dipakai [followableArtists] (anti-dobel). */
     fun followableArtist(
         provider: SyncProvider,
         ref: RemotePlaylistRef,
@@ -193,7 +154,6 @@ class RemoteLibraryImporter(
         }
     }
 
-    /** Isi sampul lagu yang kosong (embed, lalu iTunes/Deezer). Tidak pernah gagal: hasil terburuk = daftar asli. */
     private suspend fun enrichTrackCovers(
         ref: RemotePlaylistRef,
         tracks: List<RemoteTrack>,
@@ -203,7 +163,6 @@ class RemoteLibraryImporter(
         return fillTrackCovers(tracks, embed, coverFallback)
     }
 
-    /** Sampul playlist yang kosong (mis. playlist mosaik) dicoba dari halaman embed; maks. [MAX_LIST_ENRICH] per daftar. */
     private suspend fun enrichListCovers(
         provider: SyncProvider,
         refs: List<RemotePlaylistRef>,
@@ -223,7 +182,6 @@ class RemoteLibraryImporter(
         }
     }
 
-    /** True bila [ref] sudah ada di Pustaka (buatan atau Koleksi): tombolnya jadi \"Sinkron ulang\". */
     suspend fun isInLibrary(
         provider: SyncProvider,
         ref: RemotePlaylistRef,
@@ -231,11 +189,6 @@ class RemoteLibraryImporter(
         !isSpotifyLiked(provider, ref) &&
             (existing(provider, ref) != null || sameNameMine(ref) != null || inCollection(provider, ref))
 
-    /**
-     * Id [RemotePlaylistRef] di [refs] yang sudah tersimpan di Aurely (Playlist saya, termasuk album/podcast yang
-     * disimpan, atau Koleksi): sumbernya sama (ID Spotify) ATAU namanya sama dengan playlist yang ada. Satu kali baca
-     * penyimpanan untuk seluruh daftar, tanpa panggilan jaringan; dipakai untuk tanda "Sudah ada di Aurely".
-     */
     suspend fun savedRefIds(
         provider: SyncProvider,
         refs: List<RemotePlaylistRef>,
@@ -263,15 +216,12 @@ class RemoteLibraryImporter(
     ): RemoteImportResult {
         if (!isSignedIn(provider)) return RemoteImportResult.NeedsLogin
         if (isSpotifyLiked(provider, ref)) {
-            // "Liked Songs" Spotify masuk ke Lagu Disukai bawaan Aurely (bukan playlist baru); lagu kembar dilewati.
             return when (val r = playlists.addTracks(MY_LIKED_ID, tracks.map { it.track })) {
                 is Outcome.Ok -> RemoteImportResult.Added(MY_LIKED_ID, r.value.added, r.value.skipped, r.value.toSkippedTracks())
                 is Outcome.Err -> RemoteImportResult.Failed
             }
         }
         if (existing(provider, ref) != null) return RemoteImportResult.AlreadyInLibrary
-        // Sudah ada playlist BERNAMA SAMA di Playlist saya (dari backup, tautan, layanan satunya, atau buatan sendiri):
-        // lagunya digabung ke playlist itu (yang sudah ada dilewati), tidak dibuat playlist kembar.
         val sameName = sameNameMine(ref)
         if (sameName != null) {
             return when (val r = playlists.addTracks(sameName.id, playable(tracks))) {
@@ -279,7 +229,6 @@ class RemoteLibraryImporter(
                 is Outcome.Err -> RemoteImportResult.Failed
             }
         }
-        // Kembar dengan playlist di Koleksi (hasil tempel tautan yang belum jadi buatan): tolak.
         if (twinInCollection(ref, tracks.map { it.track })) return RemoteImportResult.AlreadyInLibrary
         val sourceId = sourceIdFor(provider, ref)
         val created =
@@ -294,10 +243,6 @@ class RemoteLibraryImporter(
         }
     }
 
-    /**
-     * Sinkron ulang: tambah lagu yang belum ada ke playlist lokal yang sudah ada (tidak pernah menghapus). Playlist yang
-     * baru ada di Koleksi dijadikan playlist buatan dulu (sama seperti tombol \"Tambah/Perbarui playlist\" di Cari).
-     */
     suspend fun syncExisting(
         provider: SyncProvider,
         ref: RemotePlaylistRef,
@@ -328,10 +273,6 @@ class RemoteLibraryImporter(
         ref: RemotePlaylistRef,
     ): Boolean = provider == SyncProvider.Spotify && ref.id == SPOTIFY_LIKED_ID
 
-    /**
-     * `sourceId` playlist buatan = ID playlist Spotify (dipakai "Segarkan dari Spotify"). Album/artis/podcast BUKAN playlist
-     * Spotify, jadi tidak diberi `sourceId` dan dikenali lewat nama, seperti YouTube Music.
-     */
     private fun sourceIdFor(
         provider: SyncProvider,
         ref: RemotePlaylistRef,

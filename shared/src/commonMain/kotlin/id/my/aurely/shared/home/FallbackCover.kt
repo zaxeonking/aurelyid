@@ -1,13 +1,5 @@
 package id.my.aurely.shared.home
 
-/**
- * Sampul cadangan per teks (legacy `utils/fallbackCover.ts`): dipakai saat gambar jaringan kosong, gagal, atau belum
- * termuat. Warna ARGB (alfa penuh, D21-6); pemetaan ke `Color` Compose dikerjakan di `androidApp`.
- *
- * [shape] null = tanpa hiasan. Itu CERMIN legacy, bukan kelalaian: di TypeScript `(h >> 3) % 4` memakai `>>` bertanda
- * 32 bit, jadi untuk hash >= 2^31 hasilnya bisa negatif dan `SHAPES[negatif]` bernilai `undefined` (diverifikasi di
- * Node; contoh "Dewa 19", "Hindia"). Palet memakai `h % 8` tak bertanda dan tidak terpengaruh.
- */
 data class FallbackCover(
     val from: Long,
     val to: Long,
@@ -31,7 +23,6 @@ private val SHAPES = listOf(MoodShape.Rings, MoodShape.Bars, MoodShape.Sun, Mood
 fun fallbackCover(seed: String): FallbackCover {
     val h = hashOf(seed)
     val (from, to) = PALETTES[(h % PALETTES.size).toInt()]
-    // `h >> 3` legacy: h dipaksa ke Int32 bertanda, geser aritmetika; sisa negatif = tanpa hiasan.
     val index = (h.toInt() shr 3) % SHAPES.size
     return FallbackCover(from, to, if (index < 0) null else SHAPES[index])
 }

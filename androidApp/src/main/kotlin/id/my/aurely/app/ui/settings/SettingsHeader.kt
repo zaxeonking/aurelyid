@@ -16,11 +16,6 @@ import id.my.aurely.app.designsystem.pinOnScroll
 import id.my.aurely.app.designsystem.unpinOnScroll
 import id.my.aurely.app.ui.search.BackPill
 
-/**
- * Kepala halaman Pengaturan (legacy: tombol kembali `mb-2`, judul `text-3xl font-extrabold` tanpa `font-display`,
- * jadi DM Sans 600). [titleGap] = tambahan di bawah judul di atas jarak antaranak induk: legacy `mb-4` = 16 dp,
- * induk Compose memakai `spacedBy(12)` jadi 4 dp; halaman Tema `mb-3` = 12 dp memakai `spacedBy(8)` jadi 4 dp.
- */
 @Composable
 fun SettingsHeader(
     backText: String,
@@ -28,10 +23,6 @@ fun SettingsHeader(
     title: String,
     modifier: Modifier = Modifier,
     titleGap: Dp = 4.dp,
-    /**
-     * Halaman bergulir `Column(verticalScroll)`: bila diberi, seluruh kepala menempel di atas area gulir (tombol kembali ikut
-     * turun saat digulir) dan judul diberi geseran lawan supaya tetap ikut tergulir seperti biasa.
-     */
     scroll: ScrollState? = null,
 ) {
     Column(if (scroll != null) modifier.pinOnScroll(scroll) else modifier) {

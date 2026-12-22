@@ -7,37 +7,20 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 
-/**
- * Aturan waktu lirik berwaktu (bagian murni `hooks/useLyricTiming.ts` dan `utils/lyricOffset.ts`): pemilihan versi,
- * mode exact/scaled/estimated, penyelarasan manual, dan baris aktif. Semuanya FUNGSI atas posisi audio: tanpa status
- * tersembunyi, jadi seek, jeda, dan ganti lagu tidak bisa meninggalkan sisa (lirik selalu turunan posisi + data).
- * Penyampling per frame, `useSyncExternalStore`, dan penyimpanan offset ada di lapisan pemakai (irisan berikutnya).
- */
-
-/** Baris disorot sedikit lebih awal: posisi audio mendahului suara yang terdengar (latensi keluaran, apalagi Bluetooth). */
 const val LEAD_S: Double = 0.45
 
-/** Selisih durasi (detik) lirik vs audio: sampai batas ini waktu lirik dipakai apa adanya. */
 const val TIMING_EXACT_S: Double = 2.0
-/**
- * Selisih kecil (di atas [TIMING_EXACT_S] sampai batas ini) umumnya versi lain dengan awal/akhir bergeser, bukan tempo
- * berbeda: waktu lirik dipakai apa adanya supaya tidak meregang dan makin melenceng di tengah lagu. Penyelarasan
- * manual per lagu tetap bisa menutup sisa geseran tetap itu.
- */
 const val SCALE_MIN_DIFF_S: Double = 8.0
 const val SCALE_MIN: Double = 0.8
 const val SCALE_MAX: Double = 1.25
 
-/** [Exact] waktu apa adanya, [Scaled] diskalakan rasio durasi, [Estimated] waktu per baris tak dipercaya (dibagi menurut panjang teks). */
 enum class TimingMode { Exact, Scaled, Estimated }
 
-/** Satu versi lirik berwaktu; [duration] detik, `null` bila sumber tak memberi tahu (`SyncedVersion`). */
 data class LyricVersion(
     val lines: List<LyricLine>,
     val duration: Double?,
 )
 
-/** Hasil [timingFor]: [mode] dan [ratio] (durasi audio / durasi lirik; 1 bila tak diketahui). */
 data class LyricTiming(
     val mode: TimingMode,
     val ratio: Double,
@@ -45,10 +28,6 @@ data class LyricTiming(
 
 private fun Double?.usableDuration(): Boolean = this != null && isFinite() && this > 0.0
 
-/**
- * Padanan penentuan mode di `useLyricTiming`. "Diketahui" = durasi audio valid (>0, hingga) DAN durasi lirik ada
- * (legacy tidak memeriksa durasi lirik selain `null`; 0 menghasilkan rasio tak hingga dan mode [TimingMode.Estimated]).
- */
 fun timingFor(
     audioDuration: Double?,
     lyricsDuration: Double?,
@@ -66,18 +45,11 @@ fun timingFor(
     return LyricTiming(mode, ratio)
 }
 
-/** Posisi audio ([position], detik) dalam waktu lirik: dibagi rasio hanya pada mode [TimingMode.Scaled]. */
 fun lyricTime(
     position: Double,
     timing: LyricTiming,
 ): Double = if (timing.mode == TimingMode.Scaled) position / timing.ratio else position
 
-/**
- * Pilih versi yang durasinya paling dekat dengan audio. Dilakukan SATU KALI saat durasi audio diketahui lalu dikunci
- * oleh pemanggil (ganti versi di tengah lagu membuat lirik loncat). Versi alternatif menang hanya bila lebih dekat
- * minimal [TIMING_EXACT_S] dari versi utama; durasi `null` = jarak tak hingga (jadi dua-duanya `null` memilih alternatif).
- * Tanpa alternatif atau durasi audio belum valid: `null` (pemanggil tetap di [primary]).
- */
 fun pickVersion(
     primary: LyricVersion,
     alternatives: List<LyricVersion>,
@@ -91,23 +63,14 @@ fun pickVersion(
     return if (gap(best) <= gap(primary) - TIMING_EXACT_S) best else primary
 }
 
-/** Durasi audio yang lebih pendek dari posisi sekarang (+ batas ini) pasti basi/salah: tidak dipakai. */
 private const val DURATION_STALE_SLACK_S = 2.0
 
-/** Lirik yang baris terakhirnya mulai sebelum sebagian kecil lagu ini dianggap berwaktu rusak (satuan salah, dsb). */
 private const val LYRIC_SPAN_MIN_FRACTION = 0.25
 
-/** Di bawah durasi ini rasio rentang lirik tidak diperiksa (lagu pendek / klip). */
 private const val LYRIC_SPAN_CHECK_MIN_AUDIO_S = 60.0
 
-/** Baris terakhir yang mulai lebih dari ini setelah lagu usai = lirik lagu/versi lain atau satuan waktu salah. */
 private const val LYRIC_SPAN_MAX_OVERRUN_S = 30.0
 
-/**
- * Durasi audio yang boleh dipercaya untuk menebak baris aktif. `null` bila tidak valid (NaN, <= 0) atau lebih pendek
- * dari posisi yang sedang diputar: pada kasus itu progres (posisi / durasi) melebihi 100% dan baris aktif langsung
- * loncat ke baris TERAKHIR dan tersangkut di sana. Lebih baik tanpa tebakan (-1) daripada tebakan yang pasti salah.
- */
 fun sanitizeAudioDuration(
     duration: Double?,
     position: Double,
@@ -117,12 +80,6 @@ fun sanitizeAudioDuration(
     return duration
 }
 
-/**
- * Apakah rentang waktu baris-baris lirik masuk akal untuk lagu sepanjang [audioDuration]? Sumber yang satuan waktunya
- * salah (detik dibaca milidetik, dsb) menghasilkan baris yang semuanya menumpuk di beberapa detik pertama; `findActiveLine`
- * lalu mengembalikan baris terakhir sejak detik pertama. Tanpa durasi valid (atau lagu pendek) selalu `true`.
- * [ratio] = rasio mode [TimingMode.Scaled] (1 untuk mode lain).
- */
 fun lyricSpanFitsAudio(
     lines: List<LyricLine>,
     audioDuration: Double?,
@@ -139,14 +96,12 @@ fun lyricSpanFitsAudio(
     return last <= audioDuration + LYRIC_SPAN_MAX_OVERRUN_S
 }
 
-/** Bobot waktu satu baris: lebih panjang = lebih lama. Kana/kanji/Hangul memuat lebih banyak bunyi per huruf. */
 internal fun lineWeight(text: String): Double {
     var w = 0.0
     val s = text.trimJs()
     var i = 0
     while (i < s.length) {
         val ch = s[i]
-        // Legacy mengiterasi code point: pasangan surrogate dihitung SATU huruf biasa (di luar rentang aksara).
         val pair = ch.isHighSurrogate() && i + 1 < s.length && s[i + 1].isLowSurrogate()
         val script = !pair && (ch in '\u3040'..'\u30ff' || ch in '\u3400'..'\u9fff' || ch in '\uac00'..'\ud7af')
         w +=
@@ -160,11 +115,6 @@ internal fun lineWeight(text: String): Double {
     return max(6.0, w)
 }
 
-/**
- * Padanan `estimateActive`: baris aktif menurut PROGRES lagu bila tak ada waktu per baris. Waktu tiap baris sebanding
- * dengan panjangnya; intro ~6% dan outro ~8% lagu dilewati. [texts] = teks semua baris (kosong dilewati, tetap
- * dihitung indeksnya). -1 bila durasi tak valid atau semua baris kosong.
- */
 fun estimateActive(
     texts: List<String>,
     position: Double,
@@ -184,10 +134,6 @@ fun estimateActive(
     return filled.last()
 }
 
-/**
- * Baris aktif pada [position] (detik, posisi audio): [estimateActive] pada mode [TimingMode.Estimated], selain itu
- * [findActiveLine] pada waktu lirik + [offset] + [LEAD_S]. -1 = belum ada baris aktif.
- */
 fun activeLineIndex(
     lines: List<LyricLine>,
     timing: LyricTiming,
@@ -201,15 +147,12 @@ fun activeLineIndex(
         findActiveLine(lines, lyricTime(position, timing) + offset + LEAD_S)
     }
 
-/** Penyelarasan waktu lirik per lagu (`utils/lyricOffset.ts`); detik, positif = lirik maju. */
 object LyricOffset {
     const val STEP_S: Double = 0.2
     const val MAX_S: Double = 30.0
 
-    /** Kunci penyimpanan sama dengan legacy (`aurely:lyricsOffset:<judul|artis>`), supaya penyelarasan lama terbaca. */
     fun storageKey(trackKey: String?): String? = if (trackKey.isNullOrEmpty()) null else "aurely:lyricsOffset:${trackKey.lowercase()}"
 
-    /** Dibulatkan 0,1 (setengah ke atas seperti `Math.round`), dibatasi +-[MAX_S]. Nilai tak hingga/NaN = 0. */
     fun clamp(value: Double): Double {
         if (!value.isFinite()) return 0.0
         val rounded = floor(value * 10 + 0.5) / 10

@@ -2,12 +2,6 @@ package id.my.aurely.shared.core.result
 
 import id.my.aurely.shared.core.error.MvError
 
-/**
- * Hasil operasi yang bisa gagal tanpa melempar exception (kontrak: docs/migration/05-domain-contracts.md §5).
- *
- * Aturan: exception hanya untuk bug/pembatalan; kegagalan yang diharapkan (jaringan, respons buruk, izin)
- * dikembalikan sebagai [Err].
- */
 sealed interface Outcome<out T, out E> {
     data class Ok<out T>(
         val value: T,
@@ -18,7 +12,6 @@ sealed interface Outcome<out T, out E> {
     ) : Outcome<Nothing, E>
 }
 
-/** Bentuk yang dipakai hampir semua use case: galat selalu [MvError]. */
 typealias AppResult<T> = Outcome<T, MvError>
 
 inline fun <T, E, R> Outcome<T, E>.fold(

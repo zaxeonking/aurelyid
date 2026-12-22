@@ -11,15 +11,6 @@ import id.my.aurely.shared.domain.lyrics.LyricIndexBackfill
 import id.my.aurely.shared.domain.lyrics.lyricBackfillCandidates
 import kotlinx.coroutines.flow.first
 
-/**
- * Mengisi indeks pencarian lirik untuk lagu di "Lagu Disukai", unduhan, dan playlist yang liriknya belum pernah dibuka,
- * supaya "Dari lirik" di tab Cari langsung bisa menemukannya. Bisa dimatikan lewat [FeatureFlagKeys.LYRIC_INDEX_AUTO]. Hanya pembungkus tipis: pemilihan lagu, jeda antar permintaan, dan catatan "sudah
- * dicoba" ada di [LyricIndexBackfill] (diuji tanpa Android).
- *
- * Berjalan hanya saat HP mengisi daya, baterai tidak lemah, dan ada jaringan (lirik yang belum punya salinan offline
- * dicari ke penyedia). Satu putaran dibatasi [BUDGET_MS] dan jumlah lagu per putaran; sisanya menunggu putaran berikutnya.
- * Episode podcast dilewati (tidak punya lirik).
- */
 class LyricIndexWorker(
     context: Context,
     params: WorkerParameters,
@@ -27,7 +18,6 @@ class LyricIndexWorker(
     private val app get() = applicationContext as AurelyApp
 
     override suspend fun doWork(): Result {
-        // Saklar di Pengaturan > Pemutaran: mati = tidak mengisi apa pun (lirik yang sudah terindeks tetap bisa dicari).
         if (!StoredFlag(app.keyValueStore, FeatureFlagKeys.LYRIC_INDEX_AUTO, default = true).get()) return Result.success()
         val downloads = app.downloadRepository.downloads().first().map { it.track }
         val playlists = app.userPlaylistRepository.playlists().first()

@@ -14,26 +14,12 @@ import id.my.aurely.shared.search.PODCAST_TRACK_PREFIX
 import id.my.aurely.shared.search.isSameSong
 import id.my.aurely.shared.search.songRef
 
-/*
- * Fase 24.1 — logika murni layar Unduhan (legacy `components/library/DownloadsSection.tsx` + `LocalFolder.tsx`).
- *
- * Pola sama dengan fase 21-23: keputusan tampilan = fungsi murni tanpa Compose/Android, teks Indonesia ada di
- * `androidApp` (res/values/strings.xml). Di sini hanya STRUKTUR (jenis label, hitungan, kelompok) supaya bisa dites
- * dan dipakai ulang di iOS/desktop.
- */
-
-/** Id kelompok "Lagu satuan" (legacy `'__single'`): lagu terunduh yang tidak ada di playlist mana pun. */
 const val SINGLES_GROUP_ID: String = "__single"
 
-/** Id kelompok “Episode satuan”: episode podcast terunduh (`ytpod:`) yang tidak ada di playlist/podcast mana pun. */
 const val PODCAST_SINGLES_GROUP_ID: String = "__podcast_single"
 
-/** Baris folder Lokal yang tampil sekaligus; daftar bisa ribuan, jadi dibuka bertahap (legacy `PAGE`). */
 const val LOCAL_PAGE_SIZE: Int = 100
 
-// ------------------------------------------------------------------------------------------------ pengelompokan
-
-/** Satu kelompok unduhan = satu playlist beserta lagunya yang SUDAH terunduh. Playlist tanpa unduhan tidak jadi kelompok. */
 data class DownloadGroup(
     val id: String,
     val name: String,
@@ -45,14 +31,6 @@ data class DownloadGroups(
     val singles: List<Download>,
 )
 
-/**
- * Padanan `useMemo` pengelompokan di `DownloadsSection`: tiap playlist memuat lagunya yang sudah terunduh (urutan
- * playlist, tanpa kembar dalam satu playlist); lagu terunduh yang tidak ada di playlist mana pun = [DownloadGroups.singles].
- *
- * Kunci cocok = [downloadKeyOf] (sama dengan `trackKey` legacy). Bila indeks unduhan punya kunci ganda (data impor),
- * entri TERAKHIR yang dipakai untuk kelompok playlist (legacy `new Map(...)`), sedangkan [DownloadGroups.singles] tetap
- * memuat semua entri (legacy `items.filter`).
- */
 fun groupDownloads(
     items: List<Download>,
     playlists: List<UserPlaylist>,
@@ -76,28 +54,17 @@ fun groupDownloads(
     return DownloadGroups(built, items.filter { it.key !in inPlaylist })
 }
 
-/**
- * Daftar terunduh dibagi dua bagian di layar Unduhan: [playlists] (playlist biasa + lagu satuan) dan [podcasts]
- * (playlist yang ditandai podcast + episode satuan). Kelompok tidak berubah isinya, hanya ditempatkan.
- */
 data class DownloadSections(
     val playlists: DownloadGroups,
     val podcasts: DownloadGroups,
 )
 
-/** Episode podcast hasil cari (`ytpod:<videoId>`), dikenali dari id lagunya. */
 fun Download.isPodcastEpisode(episodeIdentities: Set<String> = emptySet()): Boolean =
     track.id.value.startsWith(PODCAST_TRACK_PREFIX) || (episodeIdentities.isNotEmpty() && trackIdentity(track) in episodeIdentities)
 
-/**
- * Membagi [groups] menurut [podcastIds] (id playlist yang ditandai podcast, `mv:podcastPlaylists:v1`). Lagu satuan
- * (tidak ada di playlist mana pun) masuk Podcast bila berupa episode `ytpod:`, selain itu tetap di Playlist.
- * Urutan di dalam tiap bagian = urutan [groups].
- */
 fun splitDownloadGroups(
     groups: DownloadGroups,
     podcastIds: Set<String>,
-    /** Identitas episode yang diketahui: episode terunduh (id sudah bukan `ytpod:`) tetap masuk Podcast. */
     episodeIdentities: Set<String> = emptySet(),
 ): DownloadSections {
     val (podGroups, plainGroups) = groups.groups.partition { it.id in podcastIds }
@@ -108,7 +75,6 @@ fun splitDownloadGroups(
     )
 }
 
-/** Ringkasan di bawah judul halaman. [count] 0 = teks kosong ("Lagu yang disimpan untuk diputar offline"). */
 data class DownloadsSummary(
     val count: Int,
     val bytes: Long,
@@ -116,13 +82,6 @@ data class DownloadsSummary(
 
 fun downloadsSummaryOf(items: List<Download>): DownloadsSummary = DownloadsSummary(items.size, items.sumOf { it.bytes })
 
-// ------------------------------------------------------------------------------------------------ hapus kelompok
-
-/**
- * Isi konfirmasi hapus satu kelompok (`renderRemoveConfirm`). [count] = jumlah BARIS (bukan kunci unik, seperti
- * legacy "Hapus {rows.length} lagu"). [sharedWithOthers] = kunci yang juga ada di kelompok lain: berkas dipakai
- * bersama, jadi lagu itu ikut hilang dari sana. [isSingles] menyembunyikan kalimat "Playlist ... tetap ada".
- */
 data class RemoveConfirm(
     val groupId: String,
     val name: String,
@@ -130,7 +89,6 @@ data class RemoveConfirm(
     val bytes: Long,
     val sharedWithOthers: Int,
     val keys: Set<String>,
-    /** Kelompok dari bagian Podcast (teks konfirmasi berkata "podcast/episode", bukan "playlist/lagu"). */
     val podcast: Boolean = false,
 ) {
     val isSingles: Boolean get() = groupId == SINGLES_GROUP_ID || groupId == PODCAST_SINGLES_GROUP_ID
@@ -153,26 +111,13 @@ fun removeConfirmFor(
     return RemoveConfirm(groupId, name, rows.size, rows.sumOf { it.bytes }, shared.size, keys, podcast)
 }
 
-// ------------------------------------------------------------------------------------------------ antrean
-
-/**
- * Teks status satu lagu di antrean (`transferLabel`). [heldBy] = syarat Wi-Fi/cas yang sedang menahan antrean
- * (`QueueState.unmetCondition`), null bila tak ada.
- *
- * Urutan cabang = legacy: ditahan satu per satu menang atas semuanya; lalu per status. "Dijeda" memakai
- * `paused && !forced` (lagu "unduh sekarang" tetap jalan walau antrean dijeda).
- */
 sealed interface TransferLabel {
-    /** Ditahan pengguna dan masih mengantre. */
     data object Held : TransferLabel
 
-    /** Ditahan pengguna, tetapi persiapannya sudah jalan. */
     data object HeldPreparing : TransferLabel
 
-    /** Antrean dijeda. */
     data object Paused : TransferLabel
 
-    /** Menunggu syarat ([what] = "Wi-Fi", "cas", atau "Wi-Fi dan cas"). */
     data class WaitingFor(
         val what: String,
     ) : TransferLabel
@@ -181,7 +126,6 @@ sealed interface TransferLabel {
 
     data object PreparingThenPaused : TransferLabel
 
-    /** [message] null = tanpa keterangan (pesan kosong juga dianggap tidak ada, seperti truthiness JS). */
     data class Preparing(
         val message: String?,
     ) : TransferLabel
@@ -200,7 +144,6 @@ sealed interface TransferLabel {
         val pausedAfterThis: Boolean,
     ) : TransferLabel
 
-    /** [message] null = pakai teks bawaan "Unduhan gagal". String kosong tetap kosong (`??` JS, bukan `||`). */
     data class Failed(
         val message: String?,
     ) : TransferLabel
@@ -211,7 +154,6 @@ fun transferLabelOf(
     paused: Boolean,
     heldBy: HeldReason?,
 ): TransferLabel {
-    // Lagu yang sedang mengunduh lalu ditahan: tampil "Ditahan" sampai pengunduhnya benar-benar berhenti.
     if (transfer.held && (transfer.status == TransferStatus.Queued || transfer.status == TransferStatus.Downloading)) return TransferLabel.Held
     if (transfer.held && transfer.status == TransferStatus.Resolving) return TransferLabel.HeldPreparing
     val pausedAfterThis = paused && !transfer.forced
@@ -237,7 +179,6 @@ fun transferLabelOf(
     }
 }
 
-/** Ikon kiri satu baris antrean. Pada [Resume], [Paused], [NoWifi], [NoCharge], [Working] ikon itu juga tombol tahan/lanjut. */
 enum class TransferLeading { Error, Resume, Paused, NoWifi, NoCharge, Working, Spinner }
 
 fun transferLeadingOf(
@@ -260,14 +201,12 @@ fun transferLeadingOf(
         else -> TransferLeading.Spinner
     }
 
-/** Tombol/penunjuk yang dimiliki satu baris antrean (legacy: progres hanya saat aktif; "Cari manual" + "Coba lagi" hanya saat gagal). */
 data class TransferAffordances(
     val showProgress: Boolean,
     val determinate: Boolean,
     val canToggleHold: Boolean,
     val showManualSearch: Boolean,
     val showRetry: Boolean,
-    /** Menunggu atau sedang berjalan = batalkan; gagal = buang dari daftar. */
     val showClose: Boolean,
 )
 
@@ -284,7 +223,6 @@ fun transferAffordancesOf(transfer: Transfer): TransferAffordances {
     )
 }
 
-/** Baris tombol di atas antrean. [visible] = ada yang menunggu atau gagal (`waiting > 0 || failed > 0`). */
 data class TransferToolbar(
     val waiting: Int,
     val failed: Int,
@@ -302,7 +240,6 @@ fun transferToolbarOf(transfers: Collection<Transfer>): TransferToolbar =
         working = transfers.any { it.status == TransferStatus.Resolving || it.status == TransferStatus.Downloading },
     )
 
-/** Keterangan kecil di samping tombol toolbar. */
 sealed interface ToolbarNote {
     data class Restored(
         val count: Int,
@@ -333,22 +270,11 @@ fun toolbarNoteOf(
         else -> ToolbarNote.None
     }
 
-/**
- * Kunci yang BARU muncul sejak daftar sebelumnya ([known]); null = daftar pertama kali dibaca, jadi tidak ada yang
- * "baru" (legacy `knownKeys.current === null`). Sampul baris itu membal sekali sebagai tanda berhasil.
- */
 fun freshKeysOf(
     known: Set<String>?,
     now: Set<String>,
 ): Set<String> = if (known == null) emptySet() else now - known
 
-// ------------------------------------------------------------------------------------------------ baris aktif
-
-/**
- * Apakah baris unduhan [rowTrack] (kunci [rowKey]) adalah lagu yang sedang diputar: kunci sama dengan lagu aktif
- * (juga bila diputar dari playlist lain), atau lagu yang sama menurut `isSameSong`. Padanan ekspresi
- * `currentKey === item.key || isSameSong(...)` di `DownloadsSection`/`LocalFolder`.
- */
 fun isCurrentRow(
     rowTrack: Track,
     rowKey: String,
@@ -359,9 +285,6 @@ fun isCurrentRow(
     return isSameSong(rowTrack.songRef(), current.songRef())
 }
 
-// ------------------------------------------------------------------------------------------------ folder Lokal
-
-/** Ringkasan di bawah judul folder "Lokal" (`summary` di `LocalFolder`). */
 sealed interface LocalSummary {
     data class Tracks(
         val count: Int,
@@ -377,7 +300,6 @@ sealed interface LocalSummary {
 
     data object Scanning : LocalSummary
 
-    /** Ready + kosong (atau belum ada status lain): keterangan bawaan "Audio di HP, di luar unduhan Aurely". */
     data object Default : LocalSummary
 }
 
@@ -394,7 +316,6 @@ fun localSummaryOf(state: LocalMediaState): LocalSummary {
     }
 }
 
-/** Isi tubuh folder Lokal saat dibuka (urutan cabang `LocalFolder`; beberapa bisa tampil bersamaan, mis. galat + daftar lama). */
 data class LocalBody(
     val permission: Boolean,
     val unsupported: Boolean,
@@ -417,7 +338,6 @@ fun localBodyOf(state: LocalMediaState): LocalBody {
     )
 }
 
-/** Tombol "Tampilkan N lagu lagi (M tersisa)": null bila semua sudah tampil. */
 data class LocalMore(
     val next: Int,
     val remaining: Int,
@@ -428,5 +348,4 @@ fun localMoreOf(
     shown: Int,
 ): LocalMore? = if (shown < total) LocalMore(minOf(LOCAL_PAGE_SIZE, total - shown), total - shown) else null
 
-/** Tombol pindai ulang nonaktif saat izin ditolak atau platform tak mendukung. */
 fun localRescanEnabled(status: LocalScanStatus): Boolean = status != LocalScanStatus.Denied && status != LocalScanStatus.Unsupported

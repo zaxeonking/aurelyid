@@ -1,10 +1,5 @@
 package id.my.aurely.shared.home
 
-/**
- * Pemilih kotak "Pilih suasanamu" di Beranda. Bentuk grid tetap ([HOME_MOODS]: lebar/tinggi tiap posisi); yang
- * berubah adalah suasana yang mengisi tiap posisi, menurut jam dan selera ([TasteProfile.keywords]). Posisi pertama
- * (terlebar) diisi suasana paling cocok.
- */
 private class MoodRule(
     val id: String,
     val hint: String,
@@ -14,7 +9,6 @@ private class MoodRule(
 
 private val MOOD_RULES: List<MoodRule> =
     listOf(
-        // Lima suasana bawaan (urutan = pemenang seri).
         MoodRule("santai", "Slow and warm", (14..19).toSet(), listOf("acoustic", "lofi", "jazz", "folk", "indie")),
         MoodRule("fokus", "No distractions", (8..16).toSet(), listOf("lofi", "classical", "jazz")),
         MoodRule(
@@ -30,7 +24,6 @@ private val MOOD_RULES: List<MoodRule> =
             listOf("rock", "metal", "hip hop", "dance"),
         ),
         MoodRule("galau", "For the heartbroken", (22..23).toSet() + (0..2), listOf("indie", "pop", "acoustic")),
-        // Tambahan.
         MoodRule("pagi", "Start the day gently", (5..10).toSet(), listOf("acoustic", "folk", "pop")),
         MoodRule("malam", "Late, slow and low", (22..23).toSet() + (0..4), listOf("lofi", "r&b", "jazz")),
         MoodRule("hujan", "Grey skies, warm songs", emptySet(), listOf("indie", "acoustic", "folk")),
@@ -46,7 +39,6 @@ private const val HOUR_FIT = 1.0
 private const val TASTE_FIT = 0.9
 private const val DEFAULT_PRIOR = 0.15
 
-/** Kotak suasana untuk [hour] (0..23) dan [taste]; selalu sebanyak [HOME_MOODS], tiap posisi mewarisi lebar/tinggi. */
 fun personalizedHomeMoods(
     taste: TasteProfile,
     hour: Int,
@@ -68,6 +60,5 @@ fun personalizedHomeMoods(
     }
 }
 
-/** Suasana tambahan memakai warna dan bentuk dari [MOODS] (yang tab Jelajah pakai) dengan petunjuk sendiri. */
 private fun moodAsHome(rule: MoodRule): HomeMood? =
     moodById(rule.id)?.let { HomeMood(it.id, it.title, rule.hint, 2, false, it.from, it.to, it.shape) }

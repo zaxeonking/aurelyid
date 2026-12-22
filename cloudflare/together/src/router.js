@@ -1,25 +1,14 @@
-// Listen Together v1: router Worker. Tidak mengimpor API Cloudflare, jadi bisa dites di Node dengan `env` palsu.
-// POST /v1/together/create        -> { v, code, hostToken }   (hostToken hanya muncul SEKALI)
-// POST /v1/together/invite        -> { ok, accepted, total } (undangan push, hanya host)
-// GET  /v1/together/ws?code=KODE  -> Upgrade WebSocket diteruskan ke Room
-// GET  /v1/together/pchat/ws      -> Upgrade WebSocket ke chat PUBLIK (satu objek global `PublicChat`)
-// GET  /v1/together/health        -> { ok: true }             (tidak menyentuh DO)
-// Klien native (OkHttp), jadi CORS tidak diperlukan. Catatan: docs/catatan/CATATAN-listen-together.md bagian 4, 7.4.
-
 import { PROTOCOL_VERSION, newRoomCode, normalizeRoomCode } from './protocol.js';
 import { allowInvite, cleanUids, sendInvites } from './invite.js';
 import { newHostToken, randomBytes, sha256Hex } from './util.js';
 
-export const MAX_CREATE_BODY_BYTES = 320 * 1024; // metadata + cover JPEG base64 terkompresi
+export const MAX_CREATE_BODY_BYTES = 320 * 1024;
 export const CREATE_LIMIT = { perHour: 10, windowMs: 3_600_000, maxTracked: 2000 };
 const MAX_CREATE_TRIES = 3;
 
-// Rem kasar per isolate (bagian 7.4): panggilan DO tambahan memakan jatah request harian, jadi tidak pakai DO pembatas.
-// Isolate berbeda punya peta berbeda; ini penahan penyalahgunaan sederhana, bukan jaminan.
 const createHits = new Map();
 const inviteHits = new Map();
 
-/** true = boleh membuat room. `hits` disuntik supaya bisa diuji. */
 export function allowCreate(ip, now, hits = createHits, cfg = CREATE_LIMIT) {
   if (hits.size > cfg.maxTracked) {
     for (const [k, v] of hits) if (now - v.start >= cfg.windowMs) hits.delete(k);
@@ -45,7 +34,6 @@ export async function handleRequest(request, env, { now = Date.now(), hits = cre
   const url = new URL(request.url);
 
   if (url.pathname === '/v1/together/health') {
-    // `auth: true` hanya muncul bila FIREBASE_PROJECT_ID terisi (tahap F): cara cepat memastikan login sudah aktif setelah deploy.
     return request.method === 'GET' ? json({ ok: true, v: PROTOCOL_VERSION, ...(env?.FIREBASE_PROJECT_ID ? { auth: true } : {}) }) : json({ err: 'method' }, 405);
   }
 
@@ -53,10 +41,9 @@ export async function handleRequest(request, env, { now = Date.now(), hits = cre
     if (request.method !== 'POST') return json({ err: 'method' }, 405, { allow: 'POST' });
     const ip = request.headers.get('CF-Connecting-IP') ?? 'unknown';
     if (!allowCreate(ip, now, hits)) return json({ err: 'rate' }, 429, { 'retry-after': '600' });
-    // Pembatas GLOBAL (binding Rate Limiting, dibagi antar-isolate). Tanpa binding (dev/tes) dilewati; galatnya tidak memblokir.
     if (env?.CREATE_LIMITER?.limit) {
       let allowed = true;
-      try { allowed = (await env.CREATE_LIMITER.limit({ key: ip })).success !== false; } catch { /* binding gagal: jangan blokir */ }
+      try { allowed = (await env.CREATE_LIMITER.limit({ key: ip })).success !== false; } catch {  }
       if (!allowed) return json({ err: 'rate' }, 429, { 'retry-after': '60' });
     }
     const declaredLength = Number(request.headers.get('Content-Length') || 0);
@@ -89,8 +76,6 @@ export async function handleRequest(request, env, { now = Date.now(), hits = cre
     return json({ err: 'busy' }, 503);
   }
 
-  // POST /v1/together/invite  { code, hostToken, uids: [uid Firebase, maks. 5], hostName? } -> { ok, accepted, total }
-  // Hanya host room (hostToken) yang boleh mengundang; push dikirim lewat Edge Function Supabase (PUSH_URL + PUSH_SECRET).
   if (url.pathname === '/v1/together/invite') {
     if (request.method !== 'POST') return json({ err: 'method' }, 405, { allow: 'POST' });
     if (!env?.PUSH_URL || !env?.PUSH_SECRET) return json({ err: 'unavailable' }, 503);
@@ -133,13 +118,11 @@ export async function handleRequest(request, env, { now = Date.now(), hits = cre
   if (url.pathname === '/v1/together/ws') {
     if (request.method !== 'GET') return json({ err: 'method' }, 405);
     if (request.headers.get('Upgrade') !== 'websocket') return json({ err: 'expected_websocket' }, 426);
-    // Kode salah ditolak di sini, sebelum menyentuh DO (hemat request).
     const code = normalizeRoomCode(url.searchParams.get('code'));
     if (!code) return json({ err: 'bad_code' }, 400);
     return env.ROOM.get(env.ROOM.idFromName(code)).fetch(request);
   }
 
-  // Chat publik: satu ruang untuk semua pengguna (objek DO bernama 'global'). Membaca terbuka; menulis butuh akun (diperiksa di DO).
   if (url.pathname === '/v1/together/pchat/ws') {
     if (request.method !== 'GET') return json({ err: 'method' }, 405);
     if (request.headers.get('Upgrade') !== 'websocket') return json({ err: 'expected_websocket' }, 426);

@@ -56,14 +56,6 @@ import id.my.aurely.shared.search.collectBrowseTracks
 import id.my.aurely.shared.search.filterBrowseGroups
 import id.my.aurely.shared.search.groupBrowse
 
-/**
- * "Artis & Album" (legacy `BrowsePage.tsx`): lagu yang sudah ada di perangkat (Koleksi, Playlist saya, riwayat putar)
- * dikelompokkan per artis atau album, dengan kolom saring nama dan detail per kelompok (Putar semua/Acak + lagu).
- * Tab dan kelompok terpilih disimpan `rememberSaveable` (legacy: `?tab=` dan `?g=`; [AppRoute.Browse] tak membawanya).
- * Tombol kembali: dari detail ke daftar; dari daftar ke Playlist (`AppRoute.Library`).
- *
- * Belum: menu lagu lewat tahan-lama, subjudul baris detail menurut tab.
- */
 @Composable
 fun BrowseScreen(
     model: SearchModel,
@@ -73,15 +65,13 @@ fun BrowseScreen(
     actions: SearchActions,
     modifier: Modifier = Modifier,
     scrollToTopTick: Int = 0,
-    /** Id playlist buatan yang ditandai album (album Spotify/YouTube Music yang disimpan); tampil di tab Album. */
     albumIds: Set<String> = emptySet(),
-    /** Kembalikan album tersimpan ke daftar Playlist. */
     onMoveAlbumBack: (String) -> Unit = {},
 ) {
     val gutter = contentPadding.calculateStartPadding(LayoutDirection.Ltr)
     val listState = remember { LazyListState() }
     LaunchedEffect(scrollToTopTick) { if (scrollToTopTick > 0) listState.smoothScrollToTop() }
-    LaunchedEffect(Unit) { model.follows.start() } // daftar diikuti dimuat walau layar Cari belum pernah dibuka
+    LaunchedEffect(Unit) { model.follows.start() }
 
     val saved by model.saved.collectAsStateCached("browse.saved", emptyList())
     val mine by model.minePlaylists.collectAsStateCached("browse.mine", emptyList())
@@ -92,7 +82,6 @@ fun BrowseScreen(
     androidx.activity.compose.BackHandler(enabled = selected != null) { selected = null }
     var query by id.my.aurely.app.session.rememberPersistedText("browse.query")
     val tab = BrowseTab.fromKey(tabKey)
-    // Tab Artis: bawaan = artis yang DIIKUTI (termasuk hasil sinkron Spotify/YTM); "Dari lagu" = pengelompokan lagu di perangkat.
     var songsSource by rememberSaveable { mutableStateOf(false) }
     val followed by model.follows.list.collectAsState()
     val showFollowed = tab == BrowseTab.Artist && !songsSource
@@ -103,7 +92,6 @@ fun BrowseScreen(
         }
     val groups = remember(all, tab) { groupBrowse(all, tab, model.nameOrder) }
     val active = activeBrowseGroup(groups, selected)
-    // Tab Album (bawaan): hanya album yang artisnya DIIKUTI (lagu di perangkat yang artisnya ada di daftar ikutan).
     val albumsFollowedOnly = tab == BrowseTab.Album && !songsSource
     val shownGroups =
         remember(groups, followed, albumsFollowedOnly) {
@@ -120,7 +108,6 @@ fun BrowseScreen(
             val q = query.trim()
             if (q.isEmpty()) followed else followed.filter { it.artist.name.contains(q, ignoreCase = true) }
         }
-    // Album tersimpan (dari akun Spotify/YTM) digabung di tab Album bersama album dari artis yang diikuti.
     val savedAlbums =
         remember(mine, albumIds, query, tab) {
             if (tab != BrowseTab.Album) {
@@ -166,7 +153,6 @@ fun BrowseScreen(
             )
          }}
         if (active != null && tab == BrowseTab.Album) {
-            // Halaman album: hero yang sama dengan album katalog.
             item(key = "title") { Box(mvItem()) {
                 val first = active.tracks.firstOrNull()
                 AlbumSleeve(active.name, first?.artistText, first?.coverUrl, active.tracks)
@@ -276,7 +262,7 @@ fun BrowseScreen(
                         artist = if (own != null) stringResource(R.string.browse_group_count, own.tracks.size) else "",
                         onClick = {
                             if (own != null) {
-                                selected = own.name // punya lagu di perangkat: buka daftar lagunya
+                                selected = own.name
                             } else {
                                 model.openFollowed(f.artist)
                                 env.navigate(AppRoute.Search())

@@ -42,11 +42,6 @@ import id.my.aurely.shared.sync.SyncProvider
 import java.text.DateFormat
 import java.util.Date
 
-/**
- * Layar `/settings/accounts`: login Spotify / YouTube Music, "Sinkron sekarang", dan sinkron periodik.
- * Login dibuka sebagai tampilan penuh [WebLoginScreen] DI DALAM layar ini (tanpa rute baru); tombol kembali sistem
- * menutupnya dulu. Spotify hanya lewat satu tombol Connect (jalur web).
- */
 @Composable
 fun AccountSyncScreen(
     model: AccountSyncModel,
@@ -121,13 +116,11 @@ fun AccountSyncScreen(
     ) {
         SettingsHeader(stringResource(R.string.nav_settings), onUp, stringResource(R.string.settings_section_accounts), scroll = scroll)
 
-        // Profil/masuk Google dipindah ke halaman Akun sendiri; di sini hanya pintu masuknya.
         AurelyAccountEntry(
             profile = id.my.aurely.app.ui.image.rememberAccountProfile(),
             onClick = { showAccountPage = true },
             modifier = Modifier.mvIn(1),
         )
-        // Pesan hasil masuk/keluar tetap tampil di layar ini.
         MvNoticePopup(
             value = authUi.message,
             ok = { authUi.messageOk },
@@ -147,7 +140,6 @@ fun AccountSyncScreen(
                 id.my.aurely.app.designsystem.MvLoadingDots()
             }
         } else {
-            // --- Spotify ---
             val spotifyRow = ui.rows.firstOrNull { it.provider == SyncProvider.Spotify }
             ProviderCard(
                 modifier = Modifier.mvIn(1),
@@ -162,7 +154,6 @@ fun AccountSyncScreen(
                 onSignOut = { model.signOut(SyncProvider.Spotify) },
             )
 
-            // --- YouTube Music ---
             ProviderCard(
                 modifier = Modifier.mvIn(3),
                 provider = SyncProvider.YoutubeMusic,
@@ -172,7 +163,6 @@ fun AccountSyncScreen(
                 onSignOut = { model.signOut(SyncProvider.YoutubeMusic) },
             )
 
-            // --- Apple Music ---
             ProviderCard(
                 modifier = Modifier.mvIn(4),
                 provider = SyncProvider.AppleMusic,
@@ -182,7 +172,6 @@ fun AccountSyncScreen(
                 onSignOut = { model.signOut(SyncProvider.AppleMusic) },
             )
 
-            // --- Sinkron ---
             BasicText(
                 if (ui.linkCount == 0) stringResource(R.string.account_sync_links_none) else stringResource(R.string.account_sync_links, ui.linkCount),
                 style = MvTheme.type.caption.copy(color = c.inkMuted),
@@ -202,7 +191,6 @@ fun AccountSyncScreen(
                 modifier = Modifier.mvIn(7).padding(horizontal = 4.dp),
             )
 
-            // --- Periodik ---
             MvSettingSwitchRow(
                 modifier = Modifier.mvIn(8),
                 checked = ui.prefs.periodic,
@@ -252,7 +240,6 @@ private fun ProviderCard(
     val signedIn = row?.signedIn == true
     val needs = row?.needsLogin == true
     val active = signedIn && !needs
-    // Nama akun layanan (kalau sudah terbaca) menggantikan tulisan "Signed in".
     val who = if (active) row?.name?.takeIf { it.isNotBlank() } else null
     Row(
         modifier = modifier.fillMaxWidth().mvSurface(MvSurfaceRole.Card, MvTheme.shapes.surface).padding(horizontal = 16.dp, vertical = 12.dp),
@@ -305,18 +292,15 @@ private fun accountMessageText(m: AccountMessage): String =
         AccountMessage.NothingLinked -> stringResource(R.string.account_sync_msg_nothing_linked)
         is AccountMessage.Synced -> {
             val head = stringResource(R.string.account_sync_msg_synced, m.addedToLocal, m.addedToRemote)
-            // Beberapa layanan sekaligus: pakai kata umum "layanan" di alasan.
             id.my.aurely.app.ui.library.withSkipDetail(head, id.my.aurely.app.ui.library.skipSummary(m.skipped, null))
         }
         is AccountMessage.SyncNeedsLogin -> {
-            // `map` inline (boleh memanggil @Composable); `joinToString` bukan inline, jadi dipisah.
             val names = m.providers.map { providerName(it) }
             stringResource(R.string.account_sync_msg_needs_login, names.joinToString(", "))
         }
         AccountMessage.SyncNetwork -> stringResource(R.string.account_sync_msg_network)
         AccountMessage.SyncFailed -> stringResource(R.string.account_sync_msg_failed)
     }
-
 
 private fun AccountMessage.isSuccess(): Boolean =
     when (this) {

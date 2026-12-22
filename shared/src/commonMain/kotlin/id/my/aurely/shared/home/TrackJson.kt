@@ -9,7 +9,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 
-/** Lagu <-> objek JSON ringkas untuk penyimpanan KV (Speed dial, cache Quick picks). Bidang tak dikenal diabaikan. */
 internal fun trackToJson(track: Track): JsonObject =
     JsonObject(
         mapOf(
@@ -24,7 +23,6 @@ internal fun trackToJson(track: Track): JsonObject =
         ),
     )
 
-/** null bila bukan objek atau id/judul kosong (data rusak dibuang, bukan membuat lagu kosong). */
 internal fun trackFromJson(element: JsonElement): Track? {
     val o = element as? JsonObject ?: return null
 

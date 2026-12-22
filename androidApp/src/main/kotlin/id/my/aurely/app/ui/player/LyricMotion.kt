@@ -27,20 +27,14 @@ import kotlin.math.abs
 import kotlin.math.exp
 import kotlinx.coroutines.flow.first
 
-/** Lama gulir antar baris dan kurvanya: mulai pelan, mendarat panjang (tidak menyentak di awal). */
 internal const val LYRIC_SCROLL_MS = 500
 internal val LyricScrollEasing = CubicBezierEasing(0.42f, 0f, 0.16f, 1f)
 
-/** Jeda instrumen sependek ini hanya tarikan napas, tidak diberi titik. */
 internal const val LYRIC_GAP_MIN_S = 4.0
 
 private const val LAG_MS_PER_ROW = 20f
 private const val LAG_MAX_ROWS = 9
 
-/**
- * Efek susul-menyusul (acuan Mochy): saat daftar bergulir, baris di bawah baris aktif tertahan lalu mengejar dengan
- * pegas teredam kritis; makin jauh barisnya makin lambat. Nilai dibaca di fase layer saja.
- */
 @Stable
 internal class LyricStagger(count: Int) {
     private val lag = FloatArray(count)
@@ -50,7 +44,7 @@ internal class LyricStagger(count: Int) {
     var anchor = 0
 
     fun offsetOf(row: Int): Float {
-        tick // langganan gambar ulang
+        tick
         return lag.getOrElse(row) { 0f }
     }
 
@@ -83,7 +77,6 @@ internal class LyricStagger(count: Int) {
         for (i in lag.indices) {
             if (lag[i] == 0f && speed[i] == 0f) continue
             val omega = 1000f / (LAG_MS_PER_ROW * (i - anchor).coerceIn(1, LAG_MAX_ROWS))
-            // Solusi eksak pegas kritis: stabil pada panjang frame berapa pun.
             val t = (speed[i] + omega * lag[i]) * dt
             val e = exp(-omega * dt)
             val nextLag = (lag[i] + t) * e
@@ -97,7 +90,6 @@ internal class LyricStagger(count: Int) {
     }
 }
 
-/** Tiga titik yang menyala bergiliran selama jeda instrumen [start]..[end] (detik lirik). */
 @Composable
 internal fun LyricInterludeDots(
     start: Double,

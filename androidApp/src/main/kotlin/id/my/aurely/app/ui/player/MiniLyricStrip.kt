@@ -33,24 +33,15 @@ import androidx.compose.ui.unit.sp
 import id.my.aurely.app.designsystem.MvTheme
 import kotlinx.coroutines.delay
 
-/** Jeda (ms) di awal teks dan setelah ujung teks terlihat, sebelum gulir berikutnya (`MarqueeText.tsx`). */
 private const val MARQUEE_PAUSE_MS = 1600L
 
-/** Kecepatan gulir (dp per detik) dan lama kembali ke awal (ms), sama dengan legacy. */
 private const val MARQUEE_SPEED_DP_S = 42f
 private const val MARQUEE_RETURN_MS = 700
 
-/** Lama strip bergeser mengikuti kata aktif (legacy `duration-300 ease-out`). */
 private const val SHIFT_MS = 300
 
-/** Selisih lebar teks vs strip yang dianggap muat (px), sama dengan legacy `overflow <= 1`. */
 private const val FIT_SLACK_PX = 1
 
-/**
- * Strip lirik satu baris di kartu mini (`LyricLine.tsx` legacy): WAJIB satu baris, tidak membungkus. Teks biasa
- * menggulir bila kepanjangan; baris berwaktu disapu per kata dan digeser agar kata aktif tetap di tengah.
- * [playing] false: sapuan berhenti di posisi terakhir (dibaca sekali).
- */
 @Composable
 internal fun MiniLyricStrip(
     lyric: MiniLyric,
@@ -72,7 +63,6 @@ private fun TextStrip(
 ) {
     val c = MvTheme.colors
     val style = MvTheme.type.bodyMedium.copy(color = mvAnimatedColor(if (lyric.dim) c.inkMuted else c.ink).value, fontSize = fontSize, textAlign = TextAlign.Center)
-    // Gerak dikurangi: teks terpotong biasa (elipsis), tanpa gulir.
     if (MvTheme.motion.reduce) {
         BasicText(lyric.text, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier.fillMaxWidth())
         return
@@ -86,7 +76,6 @@ private fun TextStrip(
         if (boxW == 0 || textW == 0) return@LaunchedEffect
         val overflow = (textW - boxW).toFloat()
         if (overflow <= FIT_SLACK_PX) {
-            // Muat: diam di tengah.
             x.snapTo((boxW - textW) / 2f)
             ready = true
             return@LaunchedEffect
@@ -127,11 +116,9 @@ private fun WordStrip(
     val c = MvTheme.colors
     val reduce = MvTheme.motion.reduce
     val words = lyric.words
-    // Awal tiap kata di teks gabungan (teks kata membawa spasinya sendiri, jadi gabungan = baris utuh).
     val starts = remember(words) { IntArray(words.size).also { var at = 0; words.forEachIndexed { i, w -> it[i] = at; at += w.text.length } } }
     val style = MvTheme.type.bodyMedium.copy(color = c.ink, fontSize = fontSize, textAlign = TextAlign.Start)
 
-    // Kata aktif diberi tahu oleh KaraokeText (dari loop frame-nya); sapuan, zoom-angkat, dan glow digambar di sana.
     var index by remember(lyric) { mutableIntStateOf(0) }
     var boxW by remember { mutableIntStateOf(0) }
     var textW by remember { mutableIntStateOf(0) }
@@ -146,7 +133,6 @@ private fun WordStrip(
             if (overflow <= FIT_SLACK_PX) {
                 (boxW - textW) / 2f
             } else {
-                // Kata aktif di tengah, dibatasi supaya tidak melewati ujung teks (legacy `recalc`).
                 val layout = layoutHolder.layout
                 if (layout == null) {
                     0f
@@ -157,12 +143,10 @@ private fun WordStrip(
                     (boxW / 2f - (left + right) / 2f).coerceIn(-overflow.toFloat(), 0f)
                 }
             }
-        // Komponen dipasang ulang tiap baris: posisi awal langsung tanpa animasi mundur.
         if (!ready || reduce) shift.snapTo(target) else shift.animateTo(target, tween(SHIFT_MS, easing = EaseOut))
         ready = true
     }
 
-    // Dipotong hanya di kiri/kanan (untuk geser): glow di belakang/bawah teks boleh meluap ke atas dan bawah strip.
     Box(modifier.fillMaxWidth().clipSides().onSizeChanged { boxW = it.width }) {
         Box(
             Modifier
@@ -190,7 +174,6 @@ private fun WordStrip(
     }
 }
 
-/** Memotong hanya sisi kiri dan kanan; atas/bawah dibiarkan meluap (untuk glow dan kata yang terangkat). */
 private fun Modifier.clipSides(): Modifier =
     drawWithContent {
         clipRect(left = 0f, top = -size.height * 2f, right = size.width, bottom = size.height * 3f) {
@@ -198,7 +181,6 @@ private fun Modifier.clipSides(): Modifier =
         }
     }
 
-/** Menyimpan hasil tata letak teks terakhir tanpa memicu komposisi ulang. */
 private class LayoutHolder {
     var layout: TextLayoutResult? = null
 }

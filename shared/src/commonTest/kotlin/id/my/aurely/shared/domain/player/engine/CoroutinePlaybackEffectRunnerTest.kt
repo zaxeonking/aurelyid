@@ -86,7 +86,6 @@ class CoroutinePlaybackEffectRunnerTest {
             return ok
         }
 
-        // Skenario uji memakai jendela peralihan 5 dtk (bukan bawaan aplikasi, 3 dtk).
         override suspend fun prefs(): PlayerPrefs = PlayerPrefs(crossfadeSeconds = 5)
 
         override suspend fun setPrefs(prefs: PlayerPrefs): AppResult<Unit> {
@@ -138,7 +137,7 @@ class CoroutinePlaybackEffectRunnerTest {
             assertEquals(r.coordinator.state.epoch, load.loadId)
             assertTrue(load.autoplay)
             assertEquals(PlaybackStatus.Loading, r.status)
-            assertTrue(r.recorded.isEmpty()) // belum dikonfirmasi mesin
+            assertTrue(r.recorded.isEmpty())
 
             r.engine.emitPlaying()
             runCurrent()
@@ -155,7 +154,7 @@ class CoroutinePlaybackEffectRunnerTest {
         runCurrent()
         r.engine.emitPlaying()
         runCurrent()
-        r.engine.emitTime(185.0) // sisa 15 dtk: dalam jendela preload (20 dtk)
+        r.engine.emitTime(185.0)
         runCurrent()
     }
 
@@ -169,7 +168,7 @@ class CoroutinePlaybackEffectRunnerTest {
             val (audio, key) = r.engine.preloads.single()
             assertEquals(streamFor(tracks(3)[1]), audio)
             assertEquals("t1|", key)
-            assertTrue(r.engine.armed.isEmpty()) // belum masuk jendela peralihan (crossfade 5 dtk)
+            assertTrue(r.engine.armed.isEmpty())
         }
 
     @Test
@@ -178,16 +177,16 @@ class CoroutinePlaybackEffectRunnerTest {
             val r = rig()
             playUntilPreloaded(r)
 
-            r.engine.emitTime(196.0) // sisa 4 dtk <= 5 dtk
+            r.engine.emitTime(196.0)
             runCurrent()
 
             assertEquals(listOf(5_000L), r.engine.armed)
-            assertEquals(2, r.resolver.requests.size) // jawaban dari persiapan, bukan resolve baru
+            assertEquals(2, r.resolver.requests.size)
             assertEquals(2, r.loads.size)
             assertEquals(streamFor(tracks(3)[1]), r.loads[1].audio)
             assertTrue(r.loads[1].cacheKey.orEmpty().startsWith("t1|"))
 
-            r.engine.emitTime(197.0) // lagu lama sudah diganti: tidak memicu lagi
+            r.engine.emitTime(197.0)
             runCurrent()
             assertEquals(1, r.engine.armed.size)
         }
@@ -288,7 +287,6 @@ class CoroutinePlaybackEffectRunnerTest {
             runCurrent()
             assertEquals(1, r.resolver.requests.size)
 
-            // Mesin tidak pernah `Playing`: LoadTimeout 30 dtk, lalu StreamRetry 1,5 dtk, lalu resolve ulang (D12-6).
             advanceTimeBy(PlaybackPolicy.LOAD_TIMEOUT_MS)
             runCurrent()
             assertEquals(1, r.resolver.requests.size)
@@ -314,7 +312,7 @@ class CoroutinePlaybackEffectRunnerTest {
             r.coordinator.dispatch(UserAction.Previous)
             runCurrent()
 
-            assertEquals(2, r.resolver.requests.size) // tidak meminta resolver lagi
+            assertEquals(2, r.resolver.requests.size)
             assertEquals(streamFor(tracks(3)[0]), r.loads.last().audio)
             assertEquals(3, r.loads.size)
         }

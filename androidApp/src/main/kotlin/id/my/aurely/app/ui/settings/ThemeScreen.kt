@@ -150,7 +150,6 @@ private fun writeClipboard(
         cm.setPrimaryClip(ClipData.newPlainText("Aurely", text))
     }.isSuccess
 
-/** Layar `/settings/theme` (legacy `ThemeSettingsPage`): mode, tema siap pakai/kustom, gaya, aksen dinamis, gerakan, tema tersimpan, bagikan. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ThemeScreen(
@@ -162,7 +161,6 @@ fun ThemeScreen(
 ) {
     val ui by model.state.collectAsState()
     val fontUi by fontModel.state.collectAsState()
-    // Pemilih berkas sistem (SAF): isi dibaca langsung lalu disalin, jadi izin baca tidak perlu dipertahankan.
     val fontPicker =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) fontModel.pick(uri) }
     val theme = ui.theme
@@ -201,7 +199,6 @@ fun ThemeScreen(
     )
 
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
-    // Kepala (tombol kembali + judul) sudah tergulir keluar: tombol kembali ikut menempel di atas pratinjau.
     val headerGone by remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex >= 1 } }
 
     LazyColumn(
@@ -217,11 +214,9 @@ fun ThemeScreen(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item { SettingsHeader(stringResource(R.string.nav_settings), onUp, stringResource(R.string.nav_theme)) }
-        // Pratinjau menempel di atas area gulir: perubahan terlihat langsung tanpa naik-turun layar.
         stickyHeader {
             val tokens = deriveTokens(base.accent, base.bg, mode)
             Box(Modifier.fillMaxWidth().background(tokens.bg.rgb()).padding(vertical = 4.dp)) {
-                // Tombol kembali masuk ke dalam pratinjau (bukan ditumpuk di atasnya) supaya tidak menabrak.
                 LivePreview(tokens = tokens, glow = theme.glow, showBack = headerGone, onBack = onUp)
             }
         }
@@ -465,7 +460,6 @@ fun ThemeScreen(
                 checked = MvPerf.highRefresh,
                 onChange = { on ->
                     MvPerf.setHighRefresh(ctx, on)
-                    // Terapkan langsung tanpa menunggu aplikasi dibuka ulang.
                     generateSequence(ctx) { (it as? android.content.ContextWrapper)?.baseContext }
                         .filterIsInstance<android.app.Activity>()
                         .firstOrNull()
@@ -579,7 +573,6 @@ fun ThemeScreen(
 
 private class PresetItem(val id: String, val label: String, val tokens: ThemeTokens)
 
-/** Pemilih berkas: banyak pengelola berkas melaporkan font sebagai `octet-stream`, jadi itu ikut diterima; isi tetap diperiksa. */
 private val FONT_MIME_TYPES =
     arrayOf(
         "font/ttf",
@@ -604,7 +597,6 @@ private fun fontNoticeText(notice: FontNotice): Int =
         FontNotice.StorageFailed -> R.string.theme_font_notice_storage
     }
 
-/** Kartu Font: font yang dipakai sekarang, tombol pilih berkas TTF/OTF dan atur ulang ke font bawaan. */
 @Composable
 private fun FontCard(
     ui: CustomFontUiState,
@@ -619,7 +611,6 @@ private fun FontCard(
             if (choice == null) stringResource(R.string.theme_font_default) else stringResource(R.string.theme_font_using, choice.family),
             style = MvTheme.type.bodyMedium.copy(color = c.ink),
         )
-        // Font yang disediakan aplikasi (tanpa perlu berkas sendiri).
         BasicText(stringResource(R.string.theme_font_presets), style = MvTheme.type.caption.copy(color = c.inkMuted))
         FONT_PRESETS.chunked(2).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -678,7 +669,6 @@ private fun OptionCard(
     }
 }
 
-/** Pilihan tunggal berbentuk pil (legacy `Segmented`). */
 @Composable
 private fun <T> Segmented(
     value: T,
@@ -768,7 +758,6 @@ private fun SwitchRow(
                 .background(mvAnimatedColor(if (checked) c.accent else c.inkMuted.copy(alpha = 0.3f)).value, CircleShape),
             contentAlignment = Alignment.CenterStart,
         ) {
-            // Kenop menggeser (40 - 2*2 - 20 = 16 dp) dan warnanya berganti halus.
             val thumbX by mvAnimatedDp(if (checked) 16.dp else 0.dp, "toggle-thumb", durationMs = 180)
             Box(
                 Modifier
@@ -781,7 +770,6 @@ private fun SwitchRow(
     }
 }
 
-/** Kartu tema: layar mini berwarna dari token tema itu sendiri (bukan tema yang sedang aktif). */
 @Composable
 private fun PresetCard(
     item: PresetItem,
@@ -906,7 +894,6 @@ private fun QuickAccentCard(
     }
 }
 
-/** Pemilih warna sendiri: tiga slider HSL + kode hex (legacy `ColorField`; `input type=color` tidak dipakai). */
 @Composable
 private fun ColorField(
     label: String,
@@ -918,7 +905,6 @@ private fun ColorField(
 ) {
     val c = MvTheme.colors
     val hsl = rgbToHsl(hexToRgb(value))
-    // Warna tak berkromatik (abu-abu) kehilangan hue; jaga hue terakhir supaya slider tidak melompat ke merah.
     var hue by remember { mutableStateOf(hsl.h) }
     val chromatic = hsl.s > 0.02 && hsl.l > 0.02 && hsl.l < 0.98
     LaunchedEffect(hsl.h, chromatic) { if (chromatic) hue = hsl.h }
@@ -1024,7 +1010,6 @@ private fun CodeField(
     }
 }
 
-/** Slider horizontal: ketuk atau seret; dapat dioperasikan aksesibilitas (`setProgress`). Nilai [min]..[max]. */
 @Composable
 private fun ThemeSlider(
     name: String,
@@ -1079,7 +1064,6 @@ private fun ThemeSlider(
     }
 }
 
-/** Pratinjau langsung (ringkas): layar mini yang dicat dari token tema yang SEDANG diatur, bukan tema aktif aplikasi. */
 @Composable
 private fun LivePreview(
     tokens: ThemeTokens,
@@ -1183,7 +1167,6 @@ private fun PreviewChip(
     )
 }
 
-/** Item daftar yang muncul karena kondisi (mis. pilihan kustom): memudar masuk + naik tipis, dimainkan sekali saat dipasang. */
 private fun androidx.compose.foundation.lazy.LazyListScope.animatedItem(content: @Composable () -> Unit) {
     item { androidx.compose.foundation.layout.Box(Modifier.mvIn(0)) { content() } }
 }

@@ -1,3 +1,7 @@
+Aurely 6.1.0
+
+Playlist bareng sekarang diatur langsung dari halaman playlist: tombol + untuk tambah kolaborator dan kirim undangan ke teman. Setelah ada kolaborator muncul tanda api, dan menu titik tiga punya Riwayat. Menu playlist bareng di halaman Teman dihapus.
+
 Aurely 6.0.15
 
 Teman: cari orang baru hanya lewat ID, kode QR, atau tautan, dengan animasi saat kode terbaca. Daftar chat lebih lengkap, "Hapus chat", dan playlist bareng pindah ke halaman Teman.

@@ -18,7 +18,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Tes `KvLyricSettings` (17.5): kunci dan format legacy, pengumuman perubahan, penyelarasan. Belum dijalankan. */
 class KvLyricSettingsTest {
     private class Clk(
         var now: Long = 5_000,

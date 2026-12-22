@@ -23,16 +23,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 
-/**
- * Sync log pemutaran (sumber Listening Recap, Riwayat, dan statistik) lewat Firestore: SATU dokumen
- * `users/{uid}/syncMeta/playLog`. Log lokal dibatasi [MAX_PLAY_LOG_ENTRIES], jadi satu dokumen cukup.
- *
- * Penggabungan = gabungan lokal dan cloud (kunci = waktu + id lagu), jadi pemutaran dari dua perangkat saling
- * melengkapi. Penghapusan ("Hapus dari riwayat" / "Hapus seluruh riwayat") dikenali lewat snapshot unggahan terakhir:
- * kunci yang ada di snapshot tetapi hilang dari lokal = dihapus di perangkat ini, dicatat di daftar `removed` supaya
- * perangkat lain ikut membuangnya dan tidak menghidupkannya lagi. Entri yang hilang karena dipangkas batas jumlah
- * (lebih lama dari entri lokal tertua saat log penuh) tidak dihitung sebagai penghapusan.
- */
 class PlayLogCloudSync(
     private val docs: SyncDocStore,
     private val playLog: PlayLogRepository,
@@ -62,7 +52,6 @@ class PlayLogCloudSync(
         for (e in cloud.entries) if (keyOf(e) !in removed) merged.putIfAbsent(keyOf(e), e)
         val kept = merged.values.sortedByDescending { it.at }.take(MAX_PLAY_LOG_ENTRIES)
 
-        // Terapkan ke lokal: buang yang dihapus di perangkat lain, tambah yang baru dari cloud.
         for (e in localByKey.values) {
             if (keyOf(e) in removed) when (val r = playLog.remove(e)) {
                 is Outcome.Err -> return r
@@ -86,7 +75,6 @@ class PlayLogCloudSync(
                 is Outcome.Ok -> Unit
             }
         }
-        // Snapshot = persis yang barusan diunggah (bukan baca ulang lokal), sama seperti sync playlist.
         return writeSnapshot(uid, uploaded.mapTo(LinkedHashSet()) { keyOf(it) })
     }
 
@@ -135,7 +123,6 @@ class PlayLogCloudSync(
             t.isrc?.let { put("is", JsonPrimitive(it)) }
         }
 
-    /** Dokumen Firestore maks. 1 MiB: bila kebesaran (judul non-Latin = banyak byte), entri terlama dibuang dari unggahan. */
     private fun encode(
         entries: List<PlayLogEntry>,
         removed: List<String>,

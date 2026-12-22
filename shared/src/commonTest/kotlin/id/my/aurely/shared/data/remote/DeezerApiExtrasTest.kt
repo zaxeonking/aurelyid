@@ -31,8 +31,6 @@ class DeezerApiExtrasTest {
 
     private fun <T> value(result: AppResult<T>): T = assertIs<Outcome.Ok<T>>(result).value
 
-    /* ---------- playlist, rilis baru ---------- */
-
     @Test
     fun chartPlaylistsBuildsUrlAndMapsRows() =
         runTest {
@@ -147,8 +145,6 @@ class DeezerApiExtrasTest {
             )
         }
 
-    /* ---------- mood (bertahap) ---------- */
-
     private class MoodRoutes(
         val playlists: Reply,
         val tracksById: Map<Int, Reply> = emptyMap(),
@@ -227,7 +223,6 @@ class DeezerApiExtrasTest {
 
             assertEquals(listOf("Hasil Cari"), tracks.map { it.title })
             assertEquals(5, requests.size)
-            // kata kunci tidak dipangkas (legacy)
             assertEquals("$DZ/search/playlist?q=%20a%20b%20&limit=3", requests.first())
             assertEquals("$DZ/search?q=%20a%20b%20&limit=50", requests.last())
         }
@@ -269,8 +264,6 @@ class DeezerApiExtrasTest {
             val result = api { Reply("""{"error":{"code":4}}""") }.moodTracks("x")
             assertEquals(Outcome.Err(MvError.BadResponse("provider_error")), result)
         }
-
-    /* ---------- radio dengan id, seed, ISRC, BPM, genre album ---------- */
 
     @Test
     fun artistRadioCandidatesCarryDeezerIds() =

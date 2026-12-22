@@ -23,14 +23,14 @@ class PlaylistDuplicateTest {
     fun sameNameAndMostlySameSongsIsDuplicate() {
         val a = keys("A" to "x", "B" to "x", "C" to "x", "D" to "x")
         val b = keys("A" to "x", "B" to "x", "C" to "x", "Z" to "y")
-        assertTrue(isSamePlaylist("JOWO", a, "jowo", b)) // 3/4 = 0,75
+        assertTrue(isSamePlaylist("JOWO", a, "jowo", b))
     }
 
     @Test
     fun sameNameDifferentSongsIsNotDuplicate() {
         val a = keys("A" to "x", "B" to "x", "C" to "x", "D" to "x")
         val b = keys("P" to "q", "R" to "q", "S" to "q", "A" to "x")
-        assertFalse(isSamePlaylist("Favorit", a, "Favorit", b)) // 1/4
+        assertFalse(isSamePlaylist("Favorit", a, "Favorit", b))
     }
 
     @Test

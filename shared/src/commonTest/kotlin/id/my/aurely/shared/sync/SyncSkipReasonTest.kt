@@ -92,12 +92,9 @@ class SyncSkipReasonTest {
 
     private fun playlist(vararg tracks: Track) = UserPlaylist("my", "Favorit", 1L, 1L, tracks.toList())
 
-    // --- rencana (murni) ---
-
     @Test
     fun rencana_laguDihapusSebelumnya_dilaporkanDenganSisiYangBenar() {
         val base = TrackMatcher.ids(a) + TrackMatcher.ids(b)
-        // A dihapus di lokal (remote masih punya); B dihapus di remote (lokal masih punya).
         val plan = planPlaylistSync(listOf(b), listOf(r("ra", a)), base)
         assertEquals(
             listOf(SkippedTrack("A", "Artis", SkipReason.RemovedHere), SkippedTrack("B", "Artis", SkipReason.RemovedThere)),
@@ -111,11 +108,8 @@ class SyncSkipReasonTest {
         val plan = planPlaylistSync(listOf(b), listOf(r("1", c), r("2", c), r("3", b), r("4", blank)), emptySet())
         assertEquals(1, plan.addToLocal.size)
         assertEquals(listOf(SkipReason.DuplicateInList, SkipReason.NoTitle), plan.skipped.map { it.reason })
-        // B ada di kedua sisi: bukan lewatan.
         assertTrue(plan.skipped.none { it.title == "B" })
     }
-
-    // --- mesin ---
 
     @Test
     fun mesin_tidakKetemu_dibedakanTigaAlasan() =
@@ -141,7 +135,6 @@ class SyncSkipReasonTest {
     @Test
     fun mesin_duaLaguCocokKeLaguLayananYangSama_yangKeduaDilaporkanKembar() =
         runTest {
-            // Pencarian menjawab ID yang sama ("same") untuk kedua lagu lokal yang berbeda.
             val remote = SkRemote(search = { track -> Outcome.Ok(listOf(r("same", track))) })
             val report = (engine(SkLocal(playlist(a, b))).sync(link(), remote) as Outcome.Ok).value
             assertEquals(1, report.addedToRemote)
@@ -167,8 +160,6 @@ class SyncSkipReasonTest {
                 report.skipped.associate { it.title to it.reason },
             )
         }
-
-    // --- tambah banyak (domain) ---
 
     @Test
     fun tambahBanyak_mencatatAlasanPerLagu() {

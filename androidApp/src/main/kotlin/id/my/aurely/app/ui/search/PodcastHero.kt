@@ -40,11 +40,6 @@ import id.my.aurely.app.ui.image.CoverImage
 import id.my.aurely.app.ui.image.SoftBackdrop
 import id.my.aurely.shared.search.PodcastShow
 
-/**
- * Hero acara podcast, gayanya sama dengan [ArtistHero]: sampul diburamkan jadi latar (kabut warna), sampul besar
- * bercincin aksen di tengah, judul besar, nama pembuat, dan pil jumlah episode. Sampul podcast persegi, jadi
- * dipotong dengan sudut membulat (bukan lingkaran) supaya tidak terpangkas.
- */
 @Composable
 internal fun PodcastHero(
     show: PodcastShow,
@@ -55,9 +50,6 @@ internal fun PodcastHero(
     val shape = RoundedCornerShape(28.dp)
     Box(modifier.fillMaxWidth()) {
         Box(Modifier.matchParentSize().clipToBounds().mvFadeEdges(top = 72.dp, bottom = 72.dp, start = 40.dp, end = 40.dp)) {
-            // Latar "kabut": gambar dimuat sangat kecil (32 px) lalu direntangkan = sudah buram secara alami. Dulu memakai
-            // Modifier.blur(36.dp) (RenderEffect) pada gambar penuh + pudar-silang 500 ms, yang dihitung ulang tiap frame
-            // dan membuat halaman podcast berat saat dibuka/digulir.
             Box(Modifier.matchParentSize().graphicsLayer { scaleX = 1.5f; scaleY = 1.5f }.alpha(0.55f)) {
                 SoftBackdrop(show.coverUrl, Modifier.matchParentSize())
             }
@@ -115,7 +107,6 @@ internal fun PodcastHero(
     }
 }
 
-/** Tombol lebar \"Simpan ke Podcast\" dengan bentuk kapsul yang sama seperti tombol Acak di [ArtistActions]. */
 @Composable
 internal fun PodcastSaveButton(
     onClick: () -> Unit,

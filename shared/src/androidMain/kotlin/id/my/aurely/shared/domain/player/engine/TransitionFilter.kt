@@ -8,13 +8,11 @@ import java.nio.ByteBuffer
 import kotlin.math.PI
 import kotlin.math.exp
 
-/** Filter high-pass/low-pass (2 tingkat) untuk gaya crossmix. 0 Hz = mati, suara diteruskan apa adanya. */
 @UnstableApi
 internal class TransitionFilter : BaseAudioProcessor() {
     @Volatile var highPassHz = 0f
     @Volatile var lowPassHz = 0f
 
-    // Per kanal: 2 keadaan low-pass untuk tiap filter.
     private var state = FloatArray(0)
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat =
@@ -30,7 +28,6 @@ internal class TransitionFilter : BaseAudioProcessor() {
         while (inputBuffer.remaining() >= 2) {
             var x = inputBuffer.short.toFloat()
             val i = channel * 4
-            // Keadaan selalu diikuti walau mati, supaya menyalakan filter tidak berbunyi "klik".
             for (k in 0..1) {
                 state[i + k] = if (hp > 0f) state[i + k] + hp * (x - state[i + k]) else 0f
                 if (hp > 0f) x -= state[i + k]

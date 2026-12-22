@@ -6,7 +6,6 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class CrossmixTest {
-    // 60 dtk, 120 BPM (klik tiap 50 hop), 6 dtk terakhir pelan.
     private val clicks = FloatArray(6_000) {
         val level = if (it < 5_400) 1f else 0.1f
         if (it % 50 < 5) level else level * 0.5f

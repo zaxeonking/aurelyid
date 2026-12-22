@@ -9,11 +9,6 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import java.util.concurrent.TimeUnit
 
-/**
- * Satu pekerjaan periodik unik: cek episode baru tiap [INTERVAL_HOURS] jam (butuh jaringan apa pun, baterai tidak lemah).
- * [apply] idempoten dan dipanggil tiap aplikasi dimulai, jadi jadwal selamat dari pembaruan aplikasi / pulihkan cadangan.
- * Data kecil (daftar episode), jadi tidak dibatasi Wi-Fi.
- */
 class PodcastUpdateScheduler(
     context: Context,
 ) {

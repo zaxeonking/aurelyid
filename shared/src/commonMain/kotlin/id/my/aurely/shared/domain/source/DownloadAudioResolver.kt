@@ -6,15 +6,6 @@ import id.my.aurely.shared.domain.download.run.DownloadSourceResult
 import id.my.aurely.shared.domain.download.run.ResolvedDownloadSource
 import id.my.aurely.shared.domain.download.run.SourceFailureKind
 
-/**
- * Penyelesai sumber unduhan (menggantikan `UnavailableDownloadResolver`): `fetchPlaybackInfo` legacy dengan
- * `strict: true` (pin manual tetap dihormati oleh [SourceMatcher]). Pemeriksaan ketat artis/versi/durasi dan
- * anggaran waktu 35 dtk ada di matcher. Hasil membawa URL ASLI sumber (bukan proxy lokal) dan User-Agent-nya.
- *
- * Pemetaan gagal: Rejected -> [SourceFailureKind.ClipOnly] (putaran baru, maks. 5), NoMatch -> NoAudio,
- * Timeout/Failed -> Transient. Sumber pihak ketiga ([DownloadSourceRequest.thirdPartyFallback]) tidak dipakai
- * (D18-4).
- */
 class DownloadAudioResolver(
     private val matcher: SourceMatcher,
 ) : DownloadSourceResolver {

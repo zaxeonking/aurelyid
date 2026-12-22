@@ -28,7 +28,6 @@ import kotlin.concurrent.thread
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Notifikasi chat teman ala WhatsApp: satu notifikasi per teman, pesan menumpuk, bisa dibalas langsung. */
 object ChatNotification {
     private const val STORE = "mv_chat_notif"
     private const val MAX_LINES = 8
@@ -51,7 +50,6 @@ object ChatNotification {
     private fun line(key: String, mine: Boolean, text: String, at: Long) =
         JSONObject().put("key", key).put("me", mine).put("text", text).put("at", at)
 
-    /** Memblokir (jaringan): dipanggil dari penerima push. */
     @Synchronized
     fun incoming(context: Context, fid: String, fallbackName: String, fallbackText: String) {
         val lines = load(context, fid)
@@ -80,10 +78,6 @@ object ChatNotification {
         post(context, fid, alert = false)
     }
 
-    /**
-     * Pesan [mid] dihapus pengirimnya: buang barisnya dari notifikasi (dan halaman Notifikasi). Memblokir (jaringan).
-     * Baris cadangan "push..." tidak punya ID pesan, jadi ikut dibuang lalu diisi ulang dari pesan yang masih ada.
-     */
     @Synchronized
     fun retract(context: Context, fid: String, mid: String) {
         val before = load(context, fid)
@@ -110,7 +104,6 @@ object ChatNotification {
             dismiss(context, fid)
         } else {
             save(context, fid, kept)
-            // Hanya perbarui yang masih tampil; jangan memunculkan lagi notifikasi yang sudah ditutup.
             if (showing) post(context, fid, alert = false)
         }
     }
@@ -132,7 +125,6 @@ object ChatNotification {
         val me = Person.Builder().setName(context.getString(R.string.friends_me)).build()
         val style = NotificationCompat.MessagingStyle(me)
         load(context, fid).forEach {
-            // Pengirim null = pesan milik sendiri.
             val from: Person? = if (it.optBoolean("me")) null else friend
             style.addMessage(it.optString("text"), it.optLong("at"), from)
         }
@@ -141,7 +133,6 @@ object ChatNotification {
                 .setAction("id.my.aurely.app.OPEN_FRIEND")
                 .putExtra(PushNotifier.EXTRA_FRIEND, fid)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        // RemoteInput butuh PendingIntent yang boleh diisi sistem.
         val mutable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
         val input = RemoteInput.Builder(ChatNotificationReceiver.KEY_TEXT).setLabel(context.getString(R.string.friends_reply_action)).build()
         val reply =
@@ -175,7 +166,6 @@ object ChatNotification {
             PendingIntent.FLAG_UPDATE_CURRENT or flag,
         )
 
-    /** Foto bulat; null bila gagal diunduh. */
     private fun avatar(url: String): Bitmap? =
         runCatching {
             val connection = URL(url).openConnection().apply {
@@ -192,7 +182,6 @@ object ChatNotification {
         }.getOrNull()
 }
 
-/** Tombol di notifikasi chat: Balas, Tandai dibaca, Senyapkan, dan notifikasi yang digeser. */
 class ChatNotificationReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val fid = intent.getStringExtra(EXTRA_FID) ?: return
@@ -208,7 +197,6 @@ class ChatNotificationReceiver : BroadcastReceiver() {
                     REPLY -> {
                         val sent = Friends.replyFromNotification(fid, text)
                         ChatNotification.replied(app, fid, text, sent)
-                        // Beri waktu permintaan notifikasi ke teman berangkat.
                         if (sent) Thread.sleep(1_500L)
                     }
                     READ -> {

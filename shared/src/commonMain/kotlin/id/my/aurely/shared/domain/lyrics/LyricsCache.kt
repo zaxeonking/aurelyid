@@ -1,19 +1,10 @@
 package id.my.aurely.shared.domain.lyrics
 
-/** Jumlah entri cache lirik persisten (`LIMIT`); yang terlama dibuang bila lebih. */
 const val LYRICS_CACHE_LIMIT = 500
 
-/** Umur entri cache lirik persisten (`TTL_MS`): 30 hari. */
 const val LYRICS_CACHE_TTL_MS = 30L * 24 * 60 * 60 * 1000
 
-/**
- * Cache lirik persisten untuk SEMUA lagu (`native/lyricsCache.ts`), agar lagu streaming tidak dicari ulang tiap sesi.
- * Aturan: "tidak ditemukan" tidak disimpan; entri menyimpan tanda pengaturan ([LyricProviderPrefs.signature]) dan yang
- * tandanya beda dianggap basi; kedaluwarsa [LYRICS_CACHE_TTL_MS]; pembuangan LRU di atas [LYRICS_CACHE_LIMIT].
- * SEMUA operasi best-effort: kegagalan penyimpanan = dianggap tidak ada cache, tidak melempar (kecuali pembatalan).
- */
 interface LyricsCacheStore {
-    /** Hasil tersimpan yang masih segar dan bertanda sama, atau `null`. Membaca menyegarkan umur entri (LRU). */
     suspend fun read(
         key: String,
         signature: String,
@@ -30,7 +21,6 @@ interface LyricsCacheStore {
     suspend fun clear()
 }
 
-/** Tanpa cache persisten (bawaan, dan untuk platform tanpa penyimpanan). */
 object NoLyricsCache : LyricsCacheStore {
     override suspend fun read(
         key: String,
@@ -48,7 +38,6 @@ object NoLyricsCache : LyricsCacheStore {
     override suspend fun clear() = Unit
 }
 
-/** Cache di memori dengan aturan yang sama (tes dan pengembangan). Urutan buang: waktu terlama, seri = kunci. */
 class InMemoryLyricsCache(
     private val limit: Int = LYRICS_CACHE_LIMIT,
     private val ttlMs: Long = LYRICS_CACHE_TTL_MS,

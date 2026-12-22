@@ -59,13 +59,8 @@ import id.my.aurely.shared.home.trackLabel
 private val White75 = Color.White.copy(alpha = 0.75f)
 private val CardShadow = Color.Black.copy(alpha = 0.4f)
 
-/** Jarak antar blok Beranda (rapat seperti Mochy). Diberikan oleh tiap blok yang benar-benar tampil, bukan `LazyColumn`. */
 val HomeBlockSpacing: Dp = 32.dp
 
-/**
- * Judul bagian: susunan ala Mochy (keterangan kecil di ATAS judul, seluruh baris bisa diketuk bila punya tujuan)
- * dengan identitas Aurely (judul tebal + garis coral). [onClick] memunculkan panah di samping judul.
- */
 @Composable
 fun HomeSectionTitle(
     title: String,
@@ -82,7 +77,6 @@ fun HomeSectionTitle(
         } else {
             Modifier
                 .mvPressScale(source, pressedScale = 0.98f)
-                // Tanpa clip: bentuk kapsul memangkas ujung kiri garis coral dan teks.
                 .mvFocusRing(source, MvTheme.shapes.thumb)
                 .mvClickable(source, true, onClick)
         }
@@ -105,7 +99,6 @@ fun HomeSectionTitle(
     }
 }
 
-/** Deretan menyamping yang menembus gutter halaman sampai tepi layar (legacy `HorizontalRow`: `-mx-4 px-4`). */
 @Composable
 fun HomeHorizontalRow(
     gutter: Dp,
@@ -120,7 +113,6 @@ fun HomeHorizontalRow(
     )
 }
 
-/** Tombol putar coral dekoratif (legacy `PlayDisc`); ketukan ditangani kartu pembungkusnya. */
 @Composable
 fun PlayDisc(
     size: Dp,
@@ -135,7 +127,6 @@ fun PlayDisc(
     }
 }
 
-/** Kartu lagu/playlist/album satu ukuran untuk deretan menyamping (legacy `MediaCard`). */
 @Composable
 fun ShelfMediaCard(
     item: ShelfItem,
@@ -151,14 +142,12 @@ fun ShelfMediaCard(
     )
 }
 
-/** Kartu lagu untuk deretan rekomendasi/"Dengar lagi" (legacy `TrackCard`). */
 @Composable
 fun TrackMediaCard(
     track: Track,
     onPlay: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Kartu tidak punya ruang untuk baris \"Sudah ada di ...\": lencana centang di pojok sampul + dibacakan TalkBack.
     val savedIn = id.my.aurely.app.ui.rememberSavedAnywhereLabel(track)
     MvShelfCard(
         title = track.title,
@@ -183,10 +172,6 @@ fun TrackMediaCard(
     )
 }
 
-/**
- * Kartu fitur (legacy `FeatureCard`): artwork penuh, judul besar di kiri bawah; [hero] = judul lebih besar + tombol
- * putar. Sudut daun tidak sama (besar kiri-atas, kecil kanan-bawah).
- */
 @Composable
 fun FeatureCard(
     item: ShelfItem,
@@ -242,7 +227,6 @@ fun FeatureCard(
     }
 }
 
-/** Kartu majalah (legacy `EditorialCard`): artwork 4:5 (atau 16:10 bila [wide]) dengan judul dan keterangan di bawahnya. */
 @Composable
 fun EditorialCard(
     item: ShelfItem,
@@ -297,11 +281,6 @@ fun EditorialCard(
     }
 }
 
-/**
- * Baris lagu ringkas (legacy `CompactTrackRow`): nomor urut (3 teratas coral), sampul 48 sudut `xl` dengan penanda
- * equalizer bila aktif, judul + artis. Aktif = latar aksen 10% dan judul aksen. Seluruh baris = putar dari lagu ini.
- * Tombol menu lagu (titik tiga) BELUM ada: menu lagu milik fase berikutnya.
- */
 @Composable
 fun CompactTrackRow(
     track: Track,
@@ -310,18 +289,14 @@ fun CompactTrackRow(
     onPlay: () -> Unit,
     modifier: Modifier = Modifier,
     rank: Int? = null,
-    /** Tahan lama membuka menu lagu; null = pakai menu umum `LocalTrackMenu` (bila terpasang). */
     onLongClick: (() -> Unit)? = null,
-    /** Tombol `⋯` di kanan ("Opsi untuk <judul>"); null = tidak ada. */
     onMenu: (() -> Unit)? = null,
 ) {
     val c = MvTheme.colors
     val longPress = onLongClick ?: id.my.aurely.app.ui.rememberTrackLongPress(track)
     val shape = MvTheme.shapes.rowLarge
-    val rowShape = RoundedCornerShape(MvTheme.shapes.sheetRadius) // `rounded-2xl` = 16 dp
+    val rowShape = RoundedCornerShape(MvTheme.shapes.sheetRadius)
     val source = remember { MutableInteractionSource() }
-    // Lagu/episode sudah tersimpan di Playlist saya, Koleksi, Lagu Disukai, atau Unduhan? Berlaku di semua layar yang memakai
-    // baris ini (Cari, artis, album, jelajah, podcast, Semua lagu, Beranda), sama dengan halaman sync Spotify / YouTube Music.
     val savedIn = id.my.aurely.app.ui.rememberSavedAnywhereLabel(track)
     Row(
         modifier =
@@ -397,7 +372,6 @@ fun CompactTrackRow(
     }
 }
 
-/** Daftar lagu ringkas satu kolom; [ranked] memberi nomor urut (tangga lagu). [currentKey] = `recentKey` lagu aktif. */
 @Composable
 fun CompactTrackList(
     tracks: List<Track>,
@@ -421,7 +395,6 @@ fun CompactTrackList(
     }
 }
 
-/** Kerangka kartu deretan saat dimuat (legacy `MediaCardSkeleton`). */
 @Composable
 fun MediaCardSkeleton(modifier: Modifier = Modifier) {
     Column(modifier.width(152.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -431,7 +404,6 @@ fun MediaCardSkeleton(modifier: Modifier = Modifier) {
     }
 }
 
-/** Kerangka kartu fitur/majalah saat dimuat (legacy `FeatureSkeleton`, tinggi 17rem). */
 @Composable
 fun FeatureSkeleton(modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth().height(272.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -9,22 +9,15 @@ import id.my.aurely.shared.sync.remote.titleMatches
 import kotlinx.coroutines.CancellationException
 import kotlin.math.abs
 
-/** Selisih durasi terbesar antara lagu dan video musik Apple agar dianggap video lagu yang sama. */
 private const val MAX_DURATION_DIFF_SEC = 6
 
 private val HTTPS_HOST = Regex("^https://([^/?#:]+)")
 
-/** Hanya media dari CDN Apple (`*.apple.com`, `*.mzstatic.com`) lewat https yang dipercaya. */
 internal fun isTrustedAppleMediaUrl(url: String): Boolean {
     val host = HTTPS_HOST.find(url)?.groupValues?.get(1)?.lowercase() ?: return false
     return host == "apple.com" || host.endsWith(".apple.com") || host == "mzstatic.com" || host.endsWith(".mzstatic.com")
 }
 
-/**
- * Pilih klip video musik Apple untuk lagu dari [rows] (hasil iTunes `entity=musicVideo`), atau null bila tidak yakin.
- * Sengaja KETAT (lebih baik tanpa klip daripada klip yang salah): baris harus `music-video` ber-`previewUrl` tepercaya,
- * judul dan artis cocok, dan durasi dalam [MAX_DURATION_DIFF_SEC] detik bila keduanya diketahui.
- */
 internal fun pickAppleMusicVideo(
     rows: List<ItunesRowDto>,
     title: String,
@@ -46,12 +39,6 @@ internal fun pickAppleMusicVideo(
                 )
         }?.previewUrl
 
-/**
- * Klip video musik resmi dari Apple Music sebagai sampul bergerak PER LAGU (diputar bisu dan berulang oleh pemutar
- * sampul bergerak yang sama dengan Canvas Spotify). Ini cuplikan resmi iTunes, bukan video penuh, dan tidak semua lagu
- * punya video musik. Katalog iTunes publik, tanpa akun. Galat jaringan dilempar sebagai [CanvasFetchException] supaya
- * "tidak ada" tidak di-memo; lagu tanpa klip = null.
- */
 class AppleMusicVideoCoverSource(
     private val api: ItunesApi,
     private val storefronts: List<String> = listOf("us", "id"),
@@ -76,7 +63,6 @@ class AppleMusicVideoCoverSource(
                 }
             }
         }
-        // Semua storefront gagal = gangguan sementara (jangan di-memo sebagai "tidak ada").
         if (failed && storefronts.isNotEmpty()) throw CanvasFetchException("apple_video_http")
         return null
     }

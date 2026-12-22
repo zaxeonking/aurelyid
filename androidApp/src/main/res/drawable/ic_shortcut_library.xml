@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Glif menu tahan-lama "Library" (putih, 24dp). Warna glif + latar diberikan AppShortcuts.kt (aksen + latar tema, bawaan hijau/#121212). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"

@@ -48,13 +48,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
-/** Celah antara bar status dan pil notifikasi. */
 private val NOTICE_GAP_BELOW_STATUS = 14.dp
 
-/** Lama animasi keluar [MvSlideUp] (220 ms) + sedikit cadangan, sebelum jendela notifikasi dilepas. */
 private const val EXIT_GRACE_MS = 320L
 
-/** Menaruh jendela di tengah-atas LAYAR (bukan di dalam halaman), tepat di bawah bar status. */
 private class TopCenterPosition(
     private val topPx: Int,
 ) : PopupPositionProvider {
@@ -66,16 +63,6 @@ private class TopCenterPosition(
     ): IntOffset = IntOffset((windowSize.width - popupContentSize.width) / 2, topPx)
 }
 
-/**
- * Notifikasi sukses/info yang turun dari atas layar, di bawah bar status (tidak menimpa jam/ikon), di atas
- * SEMUA lapisan (daftar, dok pemutar, sheet), tidak menutupi tata letak halaman, dan tidak menangkap sentuhan di luar
- * pil. Dipakai menggantikan toast bawah-halaman yang tersangkut di tengah layar. [value] `null` = tidak ada pesan;
- * isi terakhir tetap tergambar selama animasi keluar. Penutupan otomatis tetap tugas pemanggil (lihat `NoticeBar`).
- *
- * Gestur: pil bisa disapu ke ATAS (atau ke kiri/kanan) untuk menutupnya. Ia mengikuti jari; dilepas melewati jarak
- * ambang atau dengan lemparan cepat = meluncur keluar lalu [onDismiss] dipanggil (pemanggil mengosongkan [value]-nya);
- * kurang jauh = memantul kembali. Tanpa [onDismiss], pil tetap disembunyikan sampai [value] berganti.
- */
 @Composable
 fun <T : Any> MvTopNotice(
     value: T?,
@@ -83,7 +70,6 @@ fun <T : Any> MvTopNotice(
     content: @Composable (T) -> Unit,
 ) {
     var windowAlive by remember { mutableStateOf(false) }
-    // Disapu pengguna: sembunyikan sampai pesan berganti / dikosongkan pemanggil.
     var swiped by remember { mutableStateOf(false) }
     LaunchedEffect(value) { swiped = false }
     LaunchedEffect(value != null) {
@@ -96,7 +82,6 @@ fun <T : Any> MvTopNotice(
     }
     if (!windowAlive) return
 
-    // Turun DI BAWAH bar status (jam/ikon) + celah kecil, bukan menimpa bar status di sekitar kamera.
     val density = LocalDensity.current
     val statusTopPx = WindowInsets.statusBars.getTop(density)
     val topPx = statusTopPx + with(density) { NOTICE_GAP_BELOW_STATUS.roundToPx() }
@@ -105,7 +90,6 @@ fun <T : Any> MvTopNotice(
         popupPositionProvider = position,
         properties = PopupProperties(focusable = false, clippingEnabled = false),
     ) {
-        // Frame pertama tanpa isi supaya animasi MASUK (turun dari atas) ikut berjalan.
         var entered by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) { entered = true }
         SwipeToDismissBox(
@@ -120,7 +104,6 @@ fun <T : Any> MvTopNotice(
     }
 }
 
-/** Pil gelap bergaya "pulau kamera": hitam pekat di semua tema supaya menyatu dengan lubang kamera. */
 @Composable
 fun MvNoticePill(
     modifier: Modifier = Modifier,
@@ -138,8 +121,6 @@ fun MvNoticePill(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Pil selalu gelap: Bloub berwarna aksen tema yang dicerahkan (tetap terbaca di latar gelap), mata sewarna pil,
-        // titik komplemen aksen = ada kabar.
         Bloub(
             BloubMood.Notify,
             size = 24.dp,
@@ -150,7 +131,6 @@ fun MvNoticePill(
     }
 }
 
-/** Pil berisi satu baris pesan (toast teks biasa). */
 @Composable
 fun MvToastPill(
     text: String,
@@ -168,11 +148,6 @@ fun MvToastPill(
 
 private const val FLING_OUT_MS = 180
 
-/**
- * Pembungkus gestur sapu-untuk-tutup. Atas = tutup; kiri/kanan = tutup; bawah ditahan (karet) supaya pil tidak ikut turun jauh.
- * [resetKey] berganti (pesan baru) = posisi dikembalikan ke asal. Tidak memakai Animatable: posisi jari ditulis langsung
- * ke state, dan hanya penyelesaian (pantul / luncur keluar) yang dianimasikan.
- */
 @Composable
 private fun SwipeToDismissBox(
     resetKey: Any?,
@@ -186,7 +161,7 @@ private fun SwipeToDismissBox(
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val dismissPx = with(density) { 40.dp.toPx() }
-    val flingPx = with(density) { 700.dp.toPx() } // px per detik
+    val flingPx = with(density) { 700.dp.toPx() }
     val rubberMax = with(density) { 12.dp.toPx() }
 
     LaunchedEffect(resetKey) {

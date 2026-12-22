@@ -2,10 +2,8 @@ package id.my.aurely.shared.domain.lyrics.modules
 
 import id.my.aurely.shared.domain.lyrics.LyricLine
 
-/** Timed caption cue obtained from a caption source that the user/app is authorized to access. */
 data class TimedCaptionCue(val startSeconds: Double, val endSeconds: Double, val text: String)
 
-/** Translation is an injected service: this module does not scrape undocumented consumer endpoints. */
 fun interface LyricsTranslationEngine {
     suspend fun translate(text: String, targetLanguage: String): String?
 }
@@ -18,10 +16,6 @@ class LyricsTranslationService(private val engine: LyricsTranslationEngine) {
         }
 }
 
-/**
- * Conservative caption-to-lyric alignment. It only assigns times when normalized text has a sufficiently strong
- * sequential match; unmatched lyric lines keep their original timestamps.
- */
 object LyricsCaptionAligner {
     fun align(lyrics: List<LyricLine>, captions: List<TimedCaptionCue>, minimumScore: Double = 0.72): List<LyricLine> {
         if (lyrics.isEmpty() || captions.isEmpty()) return lyrics
@@ -67,7 +61,6 @@ object LyricsCaptionAligner {
     }
 }
 
-/** Parses user-provided WebVTT or SRT text; no remote caption scraping is performed. */
 object TimedCaptionParser {
     private val timestamp = Regex("(?:\\d{1,2}:)?\\d{2}:\\d{2}[,.]\\d{3}")
 

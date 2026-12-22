@@ -51,7 +51,6 @@ class DownloadSectionsTest {
         val url = "https://music.youtube.com/watch?v=vidX"
         val original = Track(TrackId("ytpod:vidX"), "Apa Kabar", "Acara", "Acara", 3000, null, url, null)
         val key = downloadKeyOf(original)
-        // Setelah selesai diunduh, id lagu berganti jadi kunci (awalan `ytpod:` hilang); URL tetap.
         val done = Download(key, original.copy(id = TrackId(key)), "f.mp3", null, 1_000L, 0L, true)
         val groups = groupDownloads(listOf(done, saved(song(1))), emptyList())
 

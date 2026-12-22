@@ -45,7 +45,6 @@ import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Layar `/settings/backup` (legacy `BackupPage`): buat cadangan ke berkas pilihan, pulihkan dari berkas `.json`. */
 @Composable
 fun BackupScreen(
     model: BackupModel,
@@ -62,8 +61,6 @@ fun BackupScreen(
     val context = LocalContext.current
     val c = MvTheme.colors
     var fileName by remember { mutableStateOf("") }
-    // Satu flag `busy` untuk semua proses cadangan: catat tombol yang terakhir diketuk supaya titik memuat
-    // hanya muncul di tombol itu (tombol lain tetap redup lewat `enabled`).
     var op by remember { mutableIntStateOf(BACKUP_OP_NONE) }
 
     val saveLauncher =
@@ -94,7 +91,7 @@ fun BackupScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         SettingsHeader(stringResource(R.string.nav_settings), onUp, stringResource(R.string.settings_section_backup), scroll = scroll)
-        val shape = MvTheme.shapes.surface // legacy rounded-lg
+        val shape = MvTheme.shapes.surface
         Column(
             modifier = Modifier.fillMaxWidth().clip(shape).mvSurface(MvSurfaceRole.Card, shape).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -155,7 +152,6 @@ fun BackupScreen(
                         model.cloudRestore()
                     },
                 )
-                // Slot kedua: hanya tampil bila memang ada cadangan sebelumnya di cloud.
                 if (loggedIn && cloudInfo?.previousAtMs != null) {
                     MvButton(
                         text = stringResource(R.string.backup_cloud_restore_previous),
@@ -298,8 +294,6 @@ private fun backupMessageText(m: BackupMessage): String =
         is BackupMessage.CloudFailed -> stringResource(R.string.backup_cloud_failed) + if (m.detail.isBlank()) "" else " [${m.detail}]"
     }
 
-/** Nama berkas = legacy: `aurely-backup-YYYYMMDD-HHmm.json`. */
-/** Waktu slot cadangan untuk ditampilkan; null = "belum ada", 0 = ada tetapi waktunya tak terbaca. */
 @Composable
 private fun slotTimeText(ms: Long?): String =
     when {
@@ -322,7 +316,6 @@ private suspend fun writeText(
         }.getOrDefault(false)
     }
 
-/** Dibaca di thread pemanggil (callback hasil pemilih berkas); berkas cadangan kecil. */
 private fun readTextBlocking(
     context: Context,
     uri: android.net.Uri,

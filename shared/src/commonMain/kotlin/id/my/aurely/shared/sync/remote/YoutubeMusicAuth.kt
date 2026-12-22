@@ -4,15 +4,10 @@ import id.my.aurely.shared.sync.Sha1Hex
 
 internal const val YTM_ORIGIN = "https://music.youtube.com"
 
-/**
- * Header terautentikasi untuk `youtubei` YouTube Music memakai cookie sesi pengguna (cara yang sama dipakai
- * `ytmusicapi`). TIDAK resmi: bisa berubah kapan saja dan melanggar ketentuan layanan; jadikan fitur opsional.
- */
 object YoutubeMusicAuth {
     private const val USER_AGENT =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36"
 
-    /** Nilai cookie [name] dari header `Cookie` ("a=1; b=2"). */
     fun cookieValue(
         cookieHeader: String,
         name: String,
@@ -29,7 +24,6 @@ object YoutubeMusicAuth {
     private fun sapisid(cookieHeader: String): String? =
         cookieValue(cookieHeader, "SAPISID") ?: cookieValue(cookieHeader, "__Secure-3PAPISID")
 
-    /** `SAPISIDHASH <detik>_<sha1("<detik> <SAPISID> <origin>")>`. Null bila cookie belum memuat SAPISID. */
     fun authorization(
         cookieHeader: String,
         nowSeconds: Long,

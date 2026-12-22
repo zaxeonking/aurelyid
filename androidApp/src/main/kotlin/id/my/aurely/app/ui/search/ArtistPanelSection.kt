@@ -101,28 +101,16 @@ private fun AlbumRow(
     )
 }
 
-/**
- * Panel mode Artis (legacy `ArtistSearchPanel.tsx`): Idle = "Terakhir dibuka"; Searching = kerangka; List = artis
- * hasil cari; artis terbuka = tab Lagu (urutan Populer/A-Z) dan Album (album terbuka = lagunya). Semua keputusan
- * status ada di `reduceArtistSearch`/[ArtistSearchRunner]; fungsi ini hanya menggambar.
- *
- * Belum: tombol tempel/menu lagu, animasi ganti tab, gulir ke atas saat artis dibuka.
- */
 fun LazyListScope.artistPanelItems(
     state: ArtistSearchState,
     runner: ArtistSearchRunner,
     env: SearchEnv,
-    /** Artis yang diikuti (terbaru di depan) dan aksi ketuk Ikuti; bawaan = fitur Ikuti tidak tampil. */
     followed: List<FollowedArtist> = emptyList(),
     onToggleFollow: ((Artist) -> Unit)? = null,
-    /** Kolom cari lagu (di bawah "Play all"): menyaring judul lagu; antrean tetap SEMUA lagu. */
     songFilter: String = "",
     onSongFilterChange: (String) -> Unit = {},
-    /** "Tambah ke playlist" untuk album yang terbuka (id album, judul, lagu); null = tanpa tombol. */
     onAddAlbumToLibrary: ((String, String, List<id.my.aurely.shared.domain.track.Track>) -> Unit)? = null,
-    /** True bila album dengan id ini sudah ada di Playlist saya (label "Perbarui playlist"). */
     isAlbumAdded: (String) -> Boolean = { false },
-    /** Masuk mode pilih banyak untuk lagu album yang terbuka; null = tanpa tombol. */
     onSelect: (() -> Unit)? = null,
 ) {
     val selected = state.selected
@@ -143,7 +131,6 @@ fun LazyListScope.artistPanelItems(
                                 items(followed, contentType = { "ArtistPanelSection:items:136" }, key = { it.artist.id }) { f -> Box(mvItem()) {
                                     ArtistBubble(
                                         f.artist,
-                                        // Artis hasil sinkron Spotify/YTM tidak punya id Deezer: cari lewat nama.
                                         onOpen = { if (isRemoteArtistId(f.artist.id)) runner.search(f.artist.name) else runner.open(f.artist, fromRecent = true) },
                                     )
                                  }}

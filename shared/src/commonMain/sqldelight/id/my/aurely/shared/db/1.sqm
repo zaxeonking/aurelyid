@@ -1,5 +1,3 @@
--- v1 -> v2: tabel tautan sinkron playlist (Spotify / YouTube Music). IF NOT EXISTS: build uji yang sudah
--- membawa RemoteLink.sq tidak boleh gagal migrasi. Isi HARUS sama dengan RemoteLink.sq.
 CREATE TABLE IF NOT EXISTS remote_link (
     local_playlist_id TEXT NOT NULL,
     provider TEXT NOT NULL,

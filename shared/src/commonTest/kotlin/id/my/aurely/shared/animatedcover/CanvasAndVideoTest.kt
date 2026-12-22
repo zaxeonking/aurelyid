@@ -34,7 +34,6 @@ private fun hit(
 ) = YoutubeHitDto(id, title, channel, "", sec, "")
 
 class CanvasAndVideoTest {
-    // ---- Spotify Canvas ----
 
     @Test
     fun canvasUsesKnownSpotifyLinkWithoutSearching() =
@@ -87,7 +86,6 @@ class CanvasAndVideoTest {
             assertNull(SpotifyCanvasSource(http, search = { null }).find("L", "P", "A", null, LINK))
             val other = fakeApiHttp { Reply(canvasBody("https://canvaz.scdn.co/x.mp4", id = "0000000000000000000000")) }
             assertNull(SpotifyCanvasSource(other, search = { null }).find("L", "P", "A", null, LINK))
-            // Host yang MENGANDUNG scdn.co tetapi bukan subdomainnya tidak dipercaya.
             assertEquals(false, isTrustedCanvasUrl("https://scdn.co.evil.example/x.mp4"))
             assertEquals(true, isTrustedCanvasUrl("https://canvaz.scdn.co/x.mp4"))
         }
@@ -103,8 +101,6 @@ class CanvasAndVideoTest {
             }
         }
 
-    // ---- Repositori: klip per lagu lebih dulu, lalu album ----
-
     @Test
     fun repositoryPrefersTrackClipAndKeepsTracksOfSameAlbumApart() =
         runTest {
@@ -114,7 +110,6 @@ class CanvasAndVideoTest {
             val album = AnimatedCoverSource { _, _, _ -> albumCalls++; AnimatedCover("https://v/album.m3u8", "apple") }
             val repo = AnimatedCoverRepository(listOf(album), clock, trackSources = listOf(perTrack))
             assertEquals("https://v/satu.mp4", repo.find("Satu", "Penyanyi", "Album")?.videoUrl)
-            // Lagu lain di album yang sama TIDAK mewarisi klip lagu "Satu": jatuh ke sampul album.
             assertEquals("https://v/album.m3u8", repo.find("Dua", "Penyanyi", "Album")?.videoUrl)
             assertEquals(1, albumCalls)
         }
@@ -122,7 +117,6 @@ class CanvasAndVideoTest {
     @Test
     fun slowTrackChainDoesNotBlockAlbumCover() =
         runTest {
-            // Canvas/pihak ketiga macet (tak pernah menjawab): sampul album tetap muncul, bukan menunggu selamanya.
             val stuck = TrackCoverSource { _, _, _, _, _ -> delay(1_000_000); null }
             val album = AnimatedCoverSource { _, _, _ -> AnimatedCover("https://v/album.m3u8", "apple") }
             val repo = AnimatedCoverRepository(listOf(album), TestClock(), trackSources = listOf(stuck))
@@ -153,8 +147,6 @@ class CanvasAndVideoTest {
             assertNotNull(repo.find("L", "P", "A"))
         }
 
-    // ---- Video klip resmi YouTube ----
-
     @Test
     fun picksOfficialVideoMatchingTitleArtistAndDuration() {
         val hits =
@@ -168,17 +160,11 @@ class CanvasAndVideoTest {
 
     @Test
     fun rejectsWhenUnsureInsteadOfGuessing() {
-        // Tanpa penanda "official video" dan bukan dari kanal artisnya.
         assertNull(pickMusicVideo(listOf(hit("a", "Penyanyi - Lagu", channel = "Fan Channel")), "Lagu", "Penyanyi", 200))
-        // Kanal "Topic" = audio otomatis, bukan klip.
         assertNull(pickMusicVideo(listOf(hit("a", "Penyanyi - Lagu", channel = "Penyanyi - Topic")), "Lagu", "Penyanyi", 200))
-        // Artis salah (judul dan kanal tidak memuatnya).
         assertNull(pickMusicVideo(listOf(hit("a", "Lagu (Official Video)", channel = "Lain")), "Lagu", "Penyanyi", 200))
-        // Judul lagu lain.
         assertNull(pickMusicVideo(listOf(hit("a", "Penyanyi - Lagu Baru (Official Video)")), "Lagu", "Penyanyi", 200))
-        // Durasi terlalu jauh.
         assertNull(pickMusicVideo(listOf(hit("a", "Penyanyi - Lagu (Official Video)", sec = 300)), "Lagu", "Penyanyi", 200))
-        // Live / remix / audio.
         assertNull(pickMusicVideo(listOf(hit("a", "Penyanyi - Lagu (Official Video) Live")), "Lagu", "Penyanyi", 200))
         assertNull(pickMusicVideo(listOf(hit("a", "Penyanyi - Lagu (Remix) [Official Video]")), "Lagu", "Penyanyi", 200))
         assertNull(pickMusicVideo(emptyList(), "Lagu", "Penyanyi", 200))

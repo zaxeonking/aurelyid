@@ -132,63 +132,32 @@ import id.my.aurely.shared.legal.LegalDocs
 import id.my.aurely.shared.together.cleanMemberName
 import kotlinx.coroutines.launch
 
-/** Penanda "Selamat datang sudah dilewati" di `KeyValueStore`. Hapus kunci ini untuk melihat layarnya lagi. */
 internal const val WELCOME_DONE_KEY = "aurely:welcome:v1"
 
-/**
- * Tahap pembuka: Loading (baca penanda) -> [Boot: spinner + muat data] -> [Welcome: onboarding] -> [Warm] -> Ready.
- * Pengguna baru: Welcome berhenti sesudah Quick Tour, Warm berjalan sebagai layar "Menyiapkan", lalu kembali ke
- * Welcome di layar Ready (isi aplikasi sudah dikomposisi di baliknya); tombolnya membuka Beranda (fase Ready).
- */
 private enum class OpenPhase { Loading, Boot, Welcome, Warm, AccountGate, Ready }
 
-/**
- * Spinner sesudah splash tampil paling singkat ini (+-3 dtk) dan paling lama menunggu data (offline/lambat).
- * Hitungan mulai saat spinner muncul (= splash selesai), karena kerjaan berat memang baru dimulai saat itu.
- */
 private const val BOOT_MIN_MS = 3_000L
 private const val BOOT_MAX_MS = 12_000L
 
-/**
- * Pemanasan: isi aplikasi dikomposisi di balik spinner, dan spinner baru dibuka bila thread utama benar-benar tenang
- * ([WARM_CALM_MS] berturut-turut tanpa frame lebih lambat dari [WARM_SLOW_FRAME_MS]), bukan setelah timer buta.
- * Paling singkat [WARM_MIN_MS], paling lama [WARM_MAX_MS] (HP lambat tidak boleh macet di layar ini).
- */
 private const val RESTORE_WAIT_MS = 30_000L
 private const val WARM_MIN_MS = 400L
 private const val WARM_MAX_MS = 4_000L
 private const val WARM_CALM_MS = 500L
 private const val WARM_SLOW_FRAME_MS = 40L
 
-/** Isi aplikasi mulai dikomposisi di balik spinner sesudah animasi masuk spinner selesai. */
 private const val EARLY_CONTENT_DELAY_MS = 700L
 
-/** Spinner memudar 400 ms; sesudah ini aplikasi dianggap terlihat dan kerjaan latar boleh jalan. */
 private const val REVEAL_SETTLE_MS = 600L
 
-/**
- * Pembuka aplikasi.
- *
- * Pemasangan baru / habis pembaruan ([BootFlags.needsPreparation]): splash tampil BERSIH (tanpa apa-apa di baliknya,
- * lihat `MvSplashGate`), lalu spinner [BootLoaderScreen] +-3 dtk. Selama spinner: database dibuat,
- * data lama diimpor, konfigurasi dimuat (dimulai `AurelyApp` begitu splash selesai), dan isi aplikasi dikomposisi
- * sekali di baliknya. Pemasangan baru lanjut ke [WelcomeScreen]; sesudah Quick Tour spinner tampil lagi untuk pemanasan
- * ("Menyiapkan"), lalu layar Ready menutup onboarding.
- * Peluncuran biasa: langsung masuk.
- */
 @Composable
 fun WelcomeGate(
     app: AurelyApp,
     content: @Composable () -> Unit,
 ) {
     var phase by remember { mutableStateOf(OpenPhase.Loading) }
-    // null = belum terbaca. Dibaca di tahap Boot (database baru boleh disentuh sesudah splash).
     var welcomeSeen by remember { mutableStateOf<Boolean?>(null) }
-    // Sekali menyala, tetap menyala: isi aplikasi tidak boleh dibuang lalu dikomposisi ulang.
     var earlyContent by remember { mutableStateOf(false) }
-    // Onboarding sedang menjalankan "Menyiapkan" (Warm) di tengah jalan: sesudahnya kembali ke onboarding, bukan ke Beranda.
     var resumeOnboarding by remember { mutableStateOf(false) }
-    // Sekali menyala, tetap menyala: isi aplikasi sudah dikomposisi dan tenang di balik layar penutup onboarding.
     var warmedBehind by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val fontsDone by app.startup.fonts.collectAsState()
@@ -201,25 +170,19 @@ fun WelcomeGate(
         if (phase == OpenPhase.Loading) {
             phase =
                 when {
-                    // Pemasangan baru / habis pembaruan: spinner persiapan dulu (Selamat Datang, bila perlu, sesudahnya).
                     BootFlags.needsPreparation(app) -> OpenPhase.Boot
-                    // Jaga-jaga: versi sudah disiapkan tapi Selamat Datang belum dilewati.
                     app.keyValueStore.get(WELCOME_DONE_KEY) == null -> OpenPhase.Welcome
-                    // Pengguna lama yang belum login dan belum punya profil Guest: pilih dulu salah satunya.
                     needsAccountGate(app) -> OpenPhase.AccountGate
                     else -> OpenPhase.Ready
                 }
         }
     }
-    // Satu cabang per fase. PENTING: efek ini berkunci `phase`, jadi begitu `phase` diubah dari DALAM efek, coroutine
-    // lamanya dibatalkan. Karena itu tiap fase berjalan di coroutine barunya sendiri, bukan lanjutan fase sebelumnya.
     LaunchedEffect(phase) {
         when (phase) {
             OpenPhase.Boot -> {
                 coroutineScope {
                     val minimum = async { delay(BOOT_MIN_MS) }
                     launch {
-                        // Spinner sudah tersusun saat splash mulai keluar; database jangan disentuh sebelum splash hilang.
                         withTimeoutOrNull(BOOT_MAX_MS) { app.startup.splashDone.first { it } }
                         welcomeSeen = app.keyValueStore.get(WELCOME_DONE_KEY) != null
                     }
@@ -231,35 +194,27 @@ fun WelcomeGate(
                 phase = if (welcomeSeen == false) OpenPhase.Welcome else OpenPhase.Warm
             }
             OpenPhase.Warm -> {
-                // Cadangan pilihan onboarding dimuat di sini. Jaringan lambat: lanjut, pemuatan tetap berjalan.
                 withTimeoutOrNull(RESTORE_WAIT_MS) { app.onboardingRestore.runPending() }
                 val startedAt = SystemClock.uptimeMillis()
                 awaitFramesCalm(calmMs = WARM_CALM_MS, maxMs = WARM_MAX_MS, slowFrameMs = WARM_SLOW_FRAME_MS)
                 val left = WARM_MIN_MS - (SystemClock.uptimeMillis() - startedAt)
                 if (left > 0) delay(left)
-                // Tandai SESUDAH selesai: bila proses dimatikan di tengah jalan, persiapan diulang pada pembukaan berikutnya.
                 BootFlags.markPrepared(app, versionNow)
                 if (resumeOnboarding) {
                     resumeOnboarding = false
                     warmedBehind = true
                     phase = OpenPhase.Welcome
                 } else {
-                    // Pengguna lama habis pembaruan: sama, belum login / belum Guest = gate dulu.
                     phase = if (needsAccountGate(app)) OpenPhase.AccountGate else OpenPhase.Ready
                 }
             }
             OpenPhase.Ready -> {
-                // Spinner (bila ada) selesai memudar: baru kerjaan latar yang ditunda di AurelyApp boleh mulai.
                 delay(REVEAL_SETTLE_MS)
                 app.startup.revealSettled()
             }
             else -> Unit
         }
     }
-    // Komposisi pertama isi aplikasi (paling mahal: kode belum dikompilasi/JIT, font + gambar pertama) dimulai di balik
-    // spinner selagi data masih dimuat, bukan sesudahnya. Menunggu font + konfigurasi supaya tidak dikomposisi dua kali,
-    // dan menunggu animasi masuk spinner selesai. Pemasangan baru (Selamat Datang belum dilewati) menunggu tahap Warm
-    // supaya layar Selamat Datang tidak ikut berat.
     LaunchedEffect(phase, fontsDone, configDone, welcomeSeen) {
         if (phase == OpenPhase.Boot && fontsDone && configDone && welcomeSeen == true && !earlyContent) {
             delay(EARLY_CONTENT_DELAY_MS)
@@ -278,7 +233,6 @@ fun WelcomeGate(
 
     Box(Modifier.fillMaxSize().background(MvTheme.colors.bg)) {
         if (earlyContent || warmedBehind || phase == OpenPhase.Warm || phase == OpenPhase.AccountGate || phase == OpenPhase.Ready) content()
-        // Layar penutup memudar keluar di atas Beranda yang sudah siap, bukan terpotong.
         AnimatedVisibility(
             visible = phase == OpenPhase.Welcome,
             enter = EnterTransition.None,
@@ -287,27 +241,21 @@ fun WelcomeGate(
             WelcomeScreen(
                 app = app,
                 warmed = warmedBehind,
-                // Sesudah Quick Tour: spinner "Menyiapkan" (Warm), lalu kembali ke onboarding di layar Ready.
                 onPrepare = {
                     resumeOnboarding = true
                     phase = OpenPhase.Warm
                 },
                 onFinish = {
                     scope.launch {
-                        // Penanda selesai ditulis di sini (tombol di layar Ready), bukan lebih awal.
                         app.keyValueStore.set(WELCOME_DONE_KEY, "1")
-                        // Belum dipanaskan = pilihan tertunda masih harus dimuat di Warm.
                         if (warmedBehind) app.onboardingRestore.clear()
                         app.startup.onboardingSettled()
                         resumeOnboarding = false
-                        // Sudah dipanaskan: langsung masuk. Dibuka ulang langsung di layar Ready (mis. proses
-                        // dimatikan): belum dipanaskan, jadi lewat spinner dulu.
                         phase = if (warmedBehind) OpenPhase.Ready else OpenPhase.Warm
                     }
                 },
             )
         }
-        // Pengguna lama tanpa login/Guest: buat profil Guest atau masuk Google. Hilang selamanya begitu salah satunya ada.
         AnimatedVisibility(
             visible = phase == OpenPhase.AccountGate,
             enter = EnterTransition.None,
@@ -315,8 +263,6 @@ fun WelcomeGate(
         ) {
             AccountGateScreen(app = app, onDone = { phase = OpenPhase.Ready })
         }
-        // Spinner tetap dikomposisi sampai animasi keluarnya selesai. Tanpa animasi masuk saat kembali dari Selamat
-        // Datang ke Warm (langsung menutup supaya komposisi aplikasi tidak terlihat setengah jadi).
         AnimatedVisibility(
             visible = phase == OpenPhase.Boot || phase == OpenPhase.Warm,
             enter = fadeIn(tween(0)),
@@ -327,11 +273,6 @@ fun WelcomeGate(
     }
 }
 
-/**
- * Menunggu sampai thread utama tenang: [calmMs] berturut-turut tanpa jarak antar-frame lebih dari [slowFrameMs]
- * (frame lambat mengulang hitungan). Mengukur frame yang nyata, jadi komposisi pertama yang masih berjalan (JIT,
- * font, gambar) membuat penantian diperpanjang, sampai paling lama [maxMs].
- */
 private suspend fun awaitFramesCalm(
     calmMs: Long,
     maxMs: Long,
@@ -348,11 +289,8 @@ private suspend fun awaitFramesCalm(
     }
 }
 
-/** Langkah onboarding, sesuai urutan. [Profile] = "Make It Yours", [Tour] = Quick Tour, [Ready] = penutup. "Preparing" bukan langkah: itu fase Warm di [WelcomeGate]. [Music] hanya untuk pengguna baru, [Permission] hanya bila ada izin kurang. */
 private enum class WelcomePage { Hello, Policy, Choose, WelcomeBack, Restore, Music, Permission, Profile, CardReveal, Tour, Ready }
 
-/** Easing elemen keluar (blueprint F): (0.4, 0, 1, 1). */
-/** Isi yang lebih tinggi dari layar dikecilkan sampai muat (pengganti gulir). */
 private fun Modifier.fitHeight(centered: Boolean): Modifier =
     layout { measurable, constraints ->
         val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
@@ -368,13 +306,10 @@ private fun Modifier.fitHeight(centered: Boolean): Modifier =
         }
     }
 
-/** Lebar isi paling besar di tablet (blueprint E). */
 private val CONTENT_MAX_WIDTH = 480.dp
 
-/** Langkah terakhir dan jalur, supaya onboarding dilanjutkan bila aplikasi ditutup di tengah jalan. */
 private const val ONBOARDING_STEP_KEY = "aurely:onboarding:v2"
 
-/** Isi: "versi|waktu setuju (ms)". Naikkan [TERMS_VERSION] bila ketentuan berubah. */
 private const val TERMS_KEY = "aurely:terms-accepted"
 private const val TERMS_VERSION = "1"
 
@@ -392,7 +327,6 @@ private fun WelcomeScreen(
     onFinish: () -> Unit,
 ) {
     OnbTheme {
-        // null = posisi tersimpan belum terbaca.
         var saved by remember { mutableStateOf<String?>(null) }
         LaunchedEffect(Unit) { saved = app.keyValueStore.get(ONBOARDING_STEP_KEY).orEmpty() }
         val start = saved
@@ -415,13 +349,11 @@ private fun OnboardingSteps(
     val c = MvTheme.colors
     val context = LocalContext.current
 
-    // Izin notifikasi hanya ada di Android 13+; izin yang sudah diberikan (mis. pasang ulang dengan data) tidak ditawarkan.
     val needsNotification =
         remember {
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         }
-    // Izin audio (folder "Lokal"): READ_MEDIA_AUDIO di Android 13+, READ_EXTERNAL_STORAGE di bawahnya.
     val audioPermissionName = remember { localAudioPermissionFor(Build.VERSION.SDK_INT) }
     val needsAudio =
         remember { context.checkSelfPermission(audioPermissionName) != PackageManager.PERMISSION_GRANTED }
@@ -430,9 +362,7 @@ private fun OnboardingSteps(
         mutableStateOf(WelcomePage.entries.firstOrNull { it.name == saved.substringBefore('|') } ?: WelcomePage.Hello)
     }
     var newUser by rememberSaveable { mutableStateOf(saved.substringAfter('|', "new") == "new") }
-    // Layar cek/pulihkan tidak masuk riwayat: hanya ada selagi sedang dilalui.
     val inBackupSteps = step == WelcomePage.WelcomeBack || step == WelcomePage.Restore
-    // Guest yang kembali dari cadangan sudah punya nama: halaman nama & foto dilewati (bisa diatur nanti).
     val signedIn = app.accountAuthModel.ui.collectAsState().value.session != null
     val restoredGuestName by app.guestProfileStore.name.collectAsState()
     val skipProfile = !newUser && !signedIn && restoredGuestName != null
@@ -445,18 +375,14 @@ private fun OnboardingSteps(
                     ((it != WelcomePage.WelcomeBack && it != WelcomePage.Restore) || inBackupSteps)
             }
         }
-    // Langkah tersimpan bisa sudah tidak berlaku (mis. izin sudah diberikan): pakai langkah berlaku terakhir sebelumnya.
     val index = pages.indexOfLast { it.ordinal <= step.ordinal }.coerceAtLeast(0)
     val page = pages[index]
     LaunchedEffect(step, newUser) {
         app.keyValueStore.set(ONBOARDING_STEP_KEY, "${step.name}|${if (newUser) "new" else "account"}")
     }
-    // Aplikasi dibuka lagi di layar profil atau sesudahnya padahal izin sudah dicabut: izin tetap wajib.
     LaunchedEffect(Unit) { if (step.ordinal >= WelcomePage.Profile.ordinal && needsPermissionPage) step = WelcomePage.Permission }
     var guestName by rememberSaveable { mutableStateOf("") }
     var accepted by rememberSaveable { mutableStateOf(false) }
-    // Dibuka lagi di langkah cadangan tetapi sesi sudah tidak ada: kembali ke pilihan.
-    // Dibaca langsung dari model: state Compose bisa tertinggal satu frame sesudah login berhasil.
     LaunchedEffect(inBackupSteps) {
         if (inBackupSteps && app.accountAuthModel.ui.value.session == null) step = WelcomePage.Choose
     }
@@ -474,12 +400,10 @@ private fun OnboardingSteps(
         app.accountAuthModel.ui.value.session?.userId?.let { app.loginSyncFlow.markRestoreAnswered(it) }
     }
     val scope = rememberCoroutineScope()
-    // Dari tombol: maju dari [from]; ketukan ganda saat transisi tidak melompati langkah.
     var preparing by remember { mutableStateOf(false) }
     fun next(from: WelcomePage) {
         if (from != page) return
         if (from == WelcomePage.Tour) {
-            // Sesudah tur: "Menyiapkan" (fase Warm di WelcomeGate). Sudah dipanaskan (mundur lalu maju lagi): langsung Ready.
             if (!preparing) {
                 preparing = true
                 scope.launch {
@@ -488,7 +412,6 @@ private fun OnboardingSteps(
                         preparing = false
                         return@launch
                     }
-                    // Langkah tujuan disimpan dulu: bila proses mati selagi menyiapkan, onboarding lanjut di Ready.
                     app.keyValueStore.set(ONBOARDING_STEP_KEY, "${WelcomePage.Ready.name}|${if (newUser) "new" else "account"}")
                     onPrepare()
                 }
@@ -498,8 +421,6 @@ private fun OnboardingSteps(
         val following = pages.getOrNull(index + 1)
         if (following == null) onFinish() else step = following
     }
-    // Izin WAJIB: status dibaca langsung dari sistem (bukan dari hasil dialog saja), dan dibaca ulang saat kembali dari
-    // pengaturan sistem, jadi izin yang dinyalakan lewat sana langsung terhitung.
     var notifGranted by remember { mutableStateOf(!needsNotification) }
     var audioGranted by remember { mutableStateOf(!needsAudio) }
     var notifAsked by rememberSaveable { mutableStateOf(false) }
@@ -532,13 +453,11 @@ private fun OnboardingSteps(
         }
     val allGranted = notifGranted && audioGranted
 
-    // Dibaca di komposisi: `transitionSpec` bukan lingkup @Composable.
     val reduceMotion = MvTheme.motion.reduce
     val standardEasing = MvTheme.motion.standard
 
     BackHandler(enabled = legal != null) { legal = null }
     BackHandler(enabled = legal == null && index > 0) { step = pages[index - 1] }
-    // Kembali dimatikan selama pemulihan (didaftarkan belakangan, jadi menang atas handler di atas).
     BackHandler(enabled = page == WelcomePage.Restore) {}
 
     val doc = when (legal) {
@@ -561,7 +480,6 @@ private fun OnboardingSteps(
             Modifier
                 .fillMaxSize()
                 .background(c.bg)
-                // Isi aplikasi bisa sudah dikomposisi di baliknya (sesudah Menyiapkan): ketukan tidak boleh tembus.
                 .pointerInput(Unit) {}
                 .statusBarsPadding()
                 .navigationBarsPadding()
@@ -575,14 +493,12 @@ private fun OnboardingSteps(
                 if (reduceMotion) {
                     fadeIn(tween(120)) togetherWith fadeOut(tween(120))
                 } else {
-                    // Sama dengan geser sampul: selebar layar penuh, pegas teredam kritis, tanpa pudar.
                     slideInHorizontally(spring(dampingRatio = 1f, stiffness = 324f)) { it * dir } togetherWith
                         slideOutHorizontally(spring(dampingRatio = 1f, stiffness = 324f)) { -it * dir }
                 }
             },
             label = "welcomePage",
         ) { p ->
-            // Ukuran area halaman (di luar bilah bawah) dipakai HelloPage supaya hero mengecil di ponsel kecil.
             BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 val viewportWidth = minOf(maxWidth, CONTENT_MAX_WIDTH)
                 val viewportHeight = maxHeight
@@ -664,7 +580,6 @@ private fun OnboardingSteps(
                                             R.string.welcome_perm_notif_d,
                                             permAnswer(notifGranted, notifAsked),
                                         ) {
-                                            // Sudah pernah ditolak: dialog sistem bisa tak muncul lagi, jadi buka pengaturan.
                                             if (notifAsked) openAppSettings(context) else notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                                         }
                                     } else {
@@ -693,12 +608,10 @@ private fun OnboardingSteps(
             modifier = Modifier.widthIn(max = CONTENT_MAX_WIDTH).fillMaxWidth().padding(horizontal = 24.dp).align(Alignment.CenterHorizontally),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // Izin WAJIB dan ketentuan wajib dicentang: tombol bawah mati sampai terpenuhi.
             val needsName = page == WelcomePage.Profile && !signedIn && cleanMemberName(guestName) == null
             val restoreRunning = page == WelcomePage.Ready && app.onboardingRestore.state.collectAsState().value == RestoreState.Running
             val blocked =
                 (page == WelcomePage.Permission && !allGranted) || (page == WelcomePage.Policy && !accepted) || needsName || restoreRunning
-            // Features, Tour, WelcomeBack, dan Restore punya tombol sendiri; Choose maju lewat pilihannya.
             val ownButtons =
                 page == WelcomePage.Hello || page == WelcomePage.CardReveal || page == WelcomePage.Tour || page == WelcomePage.Choose ||
                     page == WelcomePage.WelcomeBack || page == WelcomePage.Restore
@@ -721,7 +634,6 @@ private fun OnboardingSteps(
                                 }
                             }
                             if (page == WelcomePage.Profile && !signedIn) {
-                                // Simpan dulu, baru maju: onboarding tidak boleh selesai tanpa nama tersimpan.
                                 scope.launch {
                                     app.guestProfileStore.save(guestName)
                                     next(WelcomePage.Profile)
@@ -752,7 +664,6 @@ private fun OnboardingSteps(
     }
 }
 
-/** Layar 4: pengguna baru, atau masuk dengan akun yang sudah ada (login memakai [AurelyApp.accountAuthModel]). */
 @Composable
 private fun ChoosePage(
     app: AurelyApp,
@@ -763,9 +674,7 @@ private fun ChoosePage(
     val context = LocalContext.current
     val model = app.accountAuthModel
     val ui by model.ui.collectAsState()
-    // Sesi lama yang masih ada dipulihkan dulu, supaya tidak diminta login dua kali.
     LaunchedEffect(Unit) { if (model.ui.value.session == null) model.restore() }
-    // Pengguna lama punya dua jalan: berkas cadangan (tanpa akun) atau Google.
     var returning by rememberSaveable { mutableStateOf(false) }
     var restoring by remember { mutableStateOf(false) }
     var fileFailed by remember { mutableStateOf(false) }
@@ -782,10 +691,8 @@ private fun ChoosePage(
                                 withContext(Dispatchers.IO) {
                                     context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
                                 }
-                            // Hanya diperiksa; dimuat nanti di layar "Menyiapkan".
                             if (text != null && withContext(Dispatchers.Default) { parseBackupFile(text) } is Outcome.Ok) {
                                 app.onboardingRestore.queueFile(text)
-                                // Profil Guest dipasang sekarang supaya halaman nama & foto bisa dilewati.
                                 id.my.aurely.app.ui.image.restoreGuestProfile(text, app.guestProfileStore, app.profileAvatarStore)
                                 true
                             } else {
@@ -836,7 +743,6 @@ private fun ChoosePage(
     if (returning && error != null && !ui.messageOk) Body(error)
 }
 
-/** Layar 5: dari mana musik datang. Sengaja tanpa pilihan provider. */
 @Composable
 private fun MusicPage() {
     Badge(DiscIcon)
@@ -875,7 +781,6 @@ internal fun Badge(icon: ImageVector) {
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
     LaunchedEffect(Unit) { pop.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 220f)) }
-    // Cincin memancar tiga kali saat halaman masuk, lalu diam.
     LaunchedEffect(Unit) {
         if (!reduce) {
             repeat(3) {
@@ -944,7 +849,6 @@ internal fun Body(text: String) {
     )
 }
 
-/** Huruf A + tiga batang (sama seperti splash): batang tumbuh bergantian, lalu bergoyang pelan seperti equalizer. */
 @Composable
 internal fun AnimatedLogo(size: Dp) {
     val accent = MvTheme.colors.accent
@@ -982,10 +886,6 @@ internal fun AnimatedLogo(size: Dp) {
     }
 }
 
-/**
- * Muncul dari bawah (16 dp) sambil memudar, 320 ms, setelah [delayMs]. Kurangi gerakan: hanya pudar 120 ms, tanpa
- * geser. Hanya `graphicsLayer` yang dianimasikan (tidak ada perubahan ukuran layout).
- */
 @Composable
 internal fun Reveal(
     delayMs: Int,
@@ -1005,13 +905,11 @@ internal fun Reveal(
     ) { content() }
 }
 
-/** true = sudah diizinkan; false = sudah ditanya tapi belum diizinkan (tampilkan jalan ke pengaturan); null = belum ditanya. */
 private fun permAnswer(
     granted: Boolean,
     asked: Boolean,
 ): Boolean? = if (granted) true else if (asked) false else null
 
-/** Satu baris izin di halaman izin: [answer] null = belum ditanya, true = diizinkan, false = ditolak/dilewati. */
 private class PermRow(
     val icon: ImageVector,
     val title: Int,

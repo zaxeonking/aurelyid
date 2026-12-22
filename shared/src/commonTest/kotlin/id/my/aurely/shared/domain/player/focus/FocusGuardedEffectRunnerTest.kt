@@ -27,7 +27,6 @@ import id.my.aurely.shared.domain.player.audio as sampleAudio
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class FocusGuardedEffectRunnerTest {
-    /** Rakitan dengan coordinator + mesin Fase 11 ASLI; hanya mesin audio dan fokus yang palsu. */
     private class Rig(
         scope: TestScope,
     ) {
@@ -68,8 +67,6 @@ class FocusGuardedEffectRunnerTest {
 
     private fun stateWith(status: PlaybackStatus) = MachineState(playback = PlaybackState(status = status))
 
-    // ------------------------------------------------------------ unit: pembungkus
-
     @Test
     fun loadWithAutoplayAcquiresFocusFirstAndForwardsUnchanged() =
         runTest {
@@ -104,9 +101,9 @@ class FocusGuardedEffectRunnerTest {
         runTest {
             val r = Rig(this)
             r.controller.acquireForPlayback()
-            r.runner.run(PlaybackEffect.EngineStop, stateWith(PlaybackStatus.Resolving)) // pindah lagu
+            r.runner.run(PlaybackEffect.EngineStop, stateWith(PlaybackStatus.Resolving))
             assertEquals(0, r.port.abandons)
-            r.runner.run(PlaybackEffect.EngineStop, stateWith(PlaybackStatus.Idle)) // berhenti total
+            r.runner.run(PlaybackEffect.EngineStop, stateWith(PlaybackStatus.Idle))
             assertEquals(1, r.port.abandons)
             r.controller.acquireForPlayback()
             r.runner.run(PlaybackEffect.EngineStop, stateWith(PlaybackStatus.Error))
@@ -124,8 +121,6 @@ class FocusGuardedEffectRunnerTest {
             assertEquals(listOf<PlaybackEffect>(PlaybackEffect.EnginePause), r.forwarded)
         }
 
-    // ------------------------------------------------------------ integrasi dengan mesin Fase 11
-
     @Test
     fun incomingCallPausesThenResumesWhenCallEnds() =
         runTest {
@@ -135,16 +130,16 @@ class FocusGuardedEffectRunnerTest {
             r.coordinator.dispatch(EngineEvent.Playing(load.loadId))
             assertEquals(PlaybackStatus.Playing, r.status)
 
-            r.port.fire(FocusChange.LossTransient) // panggilan masuk
+            r.port.fire(FocusChange.LossTransient)
             assertEquals(PlaybackStatus.Paused, r.status)
             assertNotNull(r.coordinator.state.interruption)
             assertTrue(r.forwarded.contains(PlaybackEffect.EnginePause))
 
-            r.port.fire(FocusChange.Gain) // panggilan selesai
+            r.port.fire(FocusChange.Gain)
             assertEquals(PlaybackStatus.Loading, r.status)
             assertEquals(null, r.coordinator.state.interruption)
             assertTrue(r.forwarded.contains(PlaybackEffect.EnginePlay))
-            assertEquals(1, r.port.requests) // fokus masih dipegang, tidak diminta ulang
+            assertEquals(1, r.port.requests)
         }
 
     @Test
@@ -159,7 +154,7 @@ class FocusGuardedEffectRunnerTest {
             assertEquals(PlaybackStatus.Paused, r.status)
             assertEquals(1, r.port.abandons)
 
-            at(8_000) // tak pernah terlihat sibuk: lanjut setelah 8 dtk
+            at(8_000)
             assertEquals(2, r.port.requests)
             assertEquals(PlaybackStatus.Loading, r.status)
             assertTrue(r.forwarded.contains(PlaybackEffect.EnginePlay))
@@ -175,7 +170,7 @@ class FocusGuardedEffectRunnerTest {
             r.coordinator.dispatch(EngineEvent.Playing(load.loadId))
             r.port.fire(FocusChange.Loss)
 
-            r.coordinator.dispatch(UserAction.Resume) // pengguna menekan putar, lalu jeda
+            r.coordinator.dispatch(UserAction.Resume)
             r.coordinator.dispatch(UserAction.Pause)
             at(60_000)
             assertEquals(PlaybackStatus.Paused, r.status)
@@ -189,7 +184,6 @@ class FocusGuardedEffectRunnerTest {
             val r = Rig(this)
             r.port.nextResult = FocusResult.Denied
             r.startAndResolve()
-            // Audio dimuat tetapi diam; mesin menjeda dan menunggu.
             assertEquals(listOf(false), r.loads.map { it.autoplay })
             assertEquals(PlaybackStatus.Paused, r.status)
             assertNotNull(r.coordinator.state.interruption)

@@ -109,7 +109,7 @@ class DownloadIndexSyncTest {
                     metas = mutableMapOf("sp-a" to buildDownloadMetaJson(download("sp-a")), "sp-b" to "rusak"),
                 )
             val written = DownloadIndexSync(repo, files, clock).backfillMeta()
-            assertEquals(2, written) // sp-b (rusak) dan sp-c (tak ada)
+            assertEquals(2, written)
             assertTrue("sp-c" in files.metas)
             assertEquals(buildDownloadMetaJson(download("sp-b")), files.metas["sp-b"])
         }

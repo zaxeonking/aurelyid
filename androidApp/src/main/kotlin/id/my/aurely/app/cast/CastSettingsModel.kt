@@ -17,11 +17,6 @@ data class CastUi(
     val cast: CastState = CastState(),
 )
 
-/**
- * Pengaturan > Pemutaran > Putar di perangkat lain. Pencarian dijalankan atas permintaan (bukan terus-menerus) supaya
- * radio Wi-Fi tidak ditahan. Pilihan pemutar DISIMPAN ([saved]) dan dipulihkan saat app dibuka; "Kembali ke ponsel" menghapusnya.
- * Bila pemutar tersimpan ternyata mati, mesin otomatis kembali ke ponsel (pilihan tetap tersimpan sampai pengguna memutus).
- */
 class CastSettingsModel(
     private val scope: CoroutineScope,
     private val engine: SwitchablePlaybackEngine,
@@ -34,7 +29,6 @@ class CastSettingsModel(
 
     init {
         scope.launch { engine.castState.collect { cast -> state.value = state.value.copy(cast = cast) } }
-        // Pulihkan pilihan terakhir; bila pengguna sempat memilih lebih dulu, pilihannya yang menang.
         scope.launch {
             val device = saved.load() ?: return@launch
             if (engine.castState.value.device == null && !choiceMade) {
@@ -52,7 +46,6 @@ class CastSettingsModel(
             scope.launch {
                 state.value = state.value.copy(scanning = true)
                 val found = scan()
-                // Pemutar yang sedang dipakai tetap tampil walau tak menjawab kali ini.
                 val active = engine.castState.value.device
                 val merged = if (active != null && found.none { it.id == active.id }) listOf(active) + found else found
                 state.value = state.value.copy(scanning = false, scannedOnce = true, devices = merged)

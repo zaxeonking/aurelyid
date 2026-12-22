@@ -44,14 +44,12 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 
-/** Satu hubungan pertemanan dilihat dari akun ini. */
 data class FriendLink(
     val pair: String,
     val fid: String,
     val name: String,
     val photo: String?,
     val accepted: Boolean,
-    /** true = permintaan masuk yang menunggu jawabanmu. */
     val incoming: Boolean,
     val lastText: String,
     val lastFromMe: Boolean,
@@ -60,19 +58,16 @@ data class FriendLink(
     val readAtMs: Long = 0L,
     val myDeliveredAtMs: Long = 0L,
     val myReadAtMs: Long = 0L,
-    /** Lagu yang sedang didengar teman; kosong = tidak ada. */
     val playing: String = "",
     val playingAtMs: Long = 0L,
     val sharingMine: Boolean = false,
     val streak: Long = 0L,
     val streakDay: Long = 0L,
-    /** Kapan teman terakhir memberi tanda sedang mengetik; 0 = tidak. */
     val typingAtMs: Long = 0L,
 ) {
     val unread: Boolean get() = accepted && !lastFromMe && lastAtMs > myReadAtMs
 }
 
-/** Akun hasil pencarian. [name] dan [username] bisa kosong (akun privat yang dicari lewat ID/username). */
 data class Person(val fid: String, val username: String, val name: String, val photo: String?) {
     val label: String get() = name.ifBlank { if (username.isNotBlank()) "@$username" else fid }
 }
@@ -87,7 +82,6 @@ data class DirectMessage(
     val kind: String = "",
     val ref: String = "",
 ) {
-    /** Balasan hanya pada pesan teks biasa ([kind] kosong); isinya dititipkan di [ref] supaya rules tidak berubah. */
     val reply: ReplyTo? by lazy {
         if (kind.isNotEmpty() || ref.isEmpty()) {
             null
@@ -100,27 +94,19 @@ data class DirectMessage(
     }
 }
 
-/** Kutipan pesan yang dibalas: id pesan, pengirim aslinya, dan potongan teksnya. */
 data class ReplyTo(val mid: String, val from: String, val text: String)
 
-/**
- * Pertemanan dan chat pribadi di Firestore (`friends`, `friends/{pair}/messages`, `blocks`; lihat firestore.rules).
- * Notifikasi (termasuk saat app tertutup) dikirim server Aurely lewat FCM setelah [ping]; lihat cloudflare/together/node/friends.js.
- */
 object Friends {
     private const val TAG = "MvFriends"
     const val ROUTE_PREFIX = "aurely://friends/"
 
-    /** Id-mu di chat publik (sekaligus kode teman); null = belum masuk akun. */
     val me = MutableStateFlow<String?>(null)
     val links = MutableStateFlow<List<FriendLink>>(emptyList())
     val blocked = MutableStateFlow<Map<String, String>>(emptyMap())
     val messages = MutableStateFlow<List<DirectMessage>>(emptyList())
 
-    /** null = kalimat tidak ada galat. */
     val failed = MutableStateFlow(false)
 
-    /** Halaman Teman: null = tertutup, "" = daftar, selain itu = fid lawan chat. */
     val screen = MutableStateFlow<String?>(null)
 
     private var started = false
@@ -130,15 +116,12 @@ object Friends {
     private const val KEY_SHARE = "share_listening"
     private const val MAX_SHARE_FRIENDS = 50
 
-    /** Bagikan "lagi dengerin apa" ke teman (bukan ke publik). Bawaan nyala. */
     val shareListening = MutableStateFlow(true)
 
-    /** Kode room yang diminta digabungi (tombol Gabung); dikonsumsi AppRoot. */
     val joinRequest = MutableStateFlow<String?>(null)
     private var profileReg: ListenerRegistration? = null
     private val http by lazy { OkHttpClient() }
 
-    /** Username dan publik/privat milikmu; null = belum dimuat. */
     val profile = MutableStateFlow<MyProfile?>(null)
     private var linksReg: ListenerRegistration? = null
     private var blocksReg: ListenerRegistration? = null
@@ -151,7 +134,6 @@ object Friends {
 
     const val LINK_BASE = "https://aurely.my.id/f/"
 
-    /** ID dari tautan teman (isi QR); null = bukan tautan teman. */
     fun parseLink(raw: String): String? {
         val text = raw.trim().substringBefore('?').substringBefore('#').trimEnd('/')
         val id =
@@ -182,6 +164,14 @@ object Friends {
         runCatching { AurelyFirebase.auth.addAuthStateListener(::onAuth) }
         publishListening()
         app?.let { a -> scope.launch { syncOwnProfile(a) } }
+        app?.let { a ->
+            scope.launch {
+                syncPublicAvatar(a) { url ->
+                    customPhoto.value = url
+                    me.value?.let { fid -> db().collection("directory").document(fid).update("photo", myPhoto()) }
+                }
+            }
+        }
     }
 
     private fun prefs() = app?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -210,7 +200,6 @@ object Friends {
                     if (text.isEmpty() && sent[pair].isNullOrEmpty() && !stale) continue
                     val value: Any =
                         if (text.isEmpty()) FieldValue.delete() else mapOf("text" to text, "at" to FieldValue.serverTimestamp())
-                    // Sengaja tanpa banner galat: ini pembaruan latar.
                     doc(pair).update("playing.$mine", value).addOnFailureListener { Log.w(TAG, "Listening status failed", it) }
                     sent[pair] = text
                 }
@@ -228,7 +217,6 @@ object Friends {
         closeChat()
         links.value = emptyList()
         blocked.value = emptyMap()
-        // Hanya saat ganti/keluar akun: saat app baru dibuka, halaman yang diminta ketukan notifikasi harus tetap terbuka.
         if (me.value != null) screen.value = null
         me.value = fid
         app?.let { Collabs.onAccount(it, fid) }
@@ -242,7 +230,6 @@ object Friends {
                 if (error != null) return@addSnapshotListener report(error)
                 val next = MyProfile(snap?.getString("username"), snap?.getBoolean("public") == true)
                 profile.value = next
-                // Nama/foto akun bisa berubah: samakan entri publik.
                 val username = next.username
                 if (username != null && snap?.metadata?.hasPendingWrites() != true) {
                     db().collection("directory").document(fid)
@@ -309,7 +296,6 @@ object Friends {
             .addOnFailureListener { Log.w(TAG, "Read mark failed", it) }
     }
 
-    /** Dipanggil dari penerima push (app bisa sedang tertutup): pesan dari [fid] sudah sampai di HP ini. */
     fun markDelivered(fid: String) {
         if (!isCode(fid)) return
         runCatching {
@@ -319,14 +305,12 @@ object Friends {
         }.onFailure { Log.w(TAG, "Delivered mark failed", it) }
     }
 
-    /** Nama dan foto teman untuk notifikasi. Memblokir: panggil di thread latar (juga fungsi di bawahnya). */
     fun senderInfo(fid: String): Pair<String?, String?> =
         runCatching {
             val d = Tasks.await(AurelyFirebase.firestore.collection("directory").document(fid).get(), 4, TimeUnit.SECONDS)
             d.getString("name")?.takeIf { it.isNotBlank() } to d.getString("photo")?.takeIf { it.startsWith("https://") }
         }.getOrDefault(null to null)
 
-    /** Pesan dari [fid] yang belum dibaca (id, isi, waktu), urut lama ke baru. */
     fun unreadFrom(fid: String): List<Triple<String, String, Long>> {
         if (!isCode(fid)) return emptyList()
         return runCatching {
@@ -359,10 +343,6 @@ object Friends {
         muted.value = next
     }
 
-    /**
-     * Balasan dari notifikasi (app bisa sedang tertutup, jadi tidak memakai [me] atau [links]). Memblokir.
-     * true = sudah sampai di server.
-     */
     fun replyFromNotification(fid: String, text: String): Boolean {
         val body = text.trim().take(500)
         if (!isCode(fid) || body.isEmpty()) return false
@@ -407,8 +387,15 @@ object Friends {
         return (user?.displayName?.takeIf { it.isNotBlank() } ?: profile.value?.username ?: "Aurely User").take(80)
     }
 
-    fun myPhoto(): String =
-        AurelyFirebase.auth.currentUser?.photoUrl?.toString()?.takeIf { it.startsWith("https://") && it.length <= 500 }.orEmpty()
+    fun myPhoto(): String {
+        val user = AurelyFirebase.auth.currentUser ?: return ""
+        val custom = app?.let { publicAvatarUrl(it, user.uid) }
+        return (custom ?: user.photoUrl?.toString())?.takeIf { it.startsWith("https://") && it.length <= 500 }.orEmpty()
+    }
+
+    val customPhoto = MutableStateFlow<String?>(null)
+
+    val photos = MutableStateFlow<Map<String, String>>(emptyMap())
 
     fun request(fid: String, name: String, photo: String?) {
         val mine = me.value ?: return
@@ -440,7 +427,6 @@ object Friends {
         ).addOnSuccessListener { ping(link.fid) }.addOnFailureListener(::report)
     }
 
-    /** Tolak, batalkan, atau hapus teman. */
     fun remove(link: FriendLink) {
         failed.value = false
         doc(link.pair).delete().addOnFailureListener(::report)
@@ -488,7 +474,6 @@ object Friends {
                 }
     }
 
-    /** Tanda "sedang mengetik" di dokumen pertemanan. Gagal = diam (hanya hiasan). */
     fun setTyping(link: FriendLink, on: Boolean) {
         val mine = me.value ?: return
         doc(link.pair).update("typing.$mine", if (on) FieldValue.serverTimestamp() else FieldValue.delete())
@@ -502,14 +487,12 @@ object Friends {
         messages.value = emptyList()
     }
 
-    /** "Hapus untuk saya": ID pesan yang disembunyikan per pasangan, di HP ini saja. */
     val hidden = MutableStateFlow<Map<String, Set<String>>>(emptyMap())
 
     fun loadHidden(pair: String) {
         hidden.value = hidden.value + (pair to prefs()?.getStringSet("hidden_$pair", emptySet())?.toSet().orEmpty())
     }
 
-    /** true = pesan terakhir di daftar chat sudah dihapus untuk saya. */
     fun lastHidden(link: FriendLink): Boolean = link.lastAtMs > 0 && prefs()?.getLong("hidden_last_${link.pair}", 0L) == link.lastAtMs
 
     fun deleteForMe(link: FriendLink, message: DirectMessage) {
@@ -520,31 +503,23 @@ object Friends {
         edit?.apply()
     }
 
-    /** "Hapus untuk semua" hanya berlaku selama ini sejak terkirim (firestore.rules menegakkannya dengan jam server). */
     const val DELETE_ALL_WINDOW_MS = 3 * 60_000L
 
     private val quoteRef = Regex("""^\{"mid":"[A-Za-z0-9]{1,40}","from":"[0-9a-f]{12}","text":.*\}$""", RegexOption.DOT_MATCHES_ALL)
 
-    /**
-     * "Hapus untuk semua": hanya pesan sendiri yang belum lewat [DELETE_ALL_WINDOW_MS]. Sekaligus mengosongkan teks
-     * kutipan di balasan yang mengutipnya, lalu meminta server mencabut notifikasinya di HP teman.
-     * [placeholder] jadi cuplikan di daftar chat bila itu pesan terakhir.
-     */
     fun deleteForAll(link: FriendLink, message: DirectMessage, placeholder: String) {
         if (!message.mine || System.currentTimeMillis() - message.atMs >= DELETE_ALL_WINDOW_MS) return
         failed.value = false
         val chat = doc(link.pair)
-        // Satu batch: kalau server menolak (mis. sudah lewat batas), tidak ada yang berubah sebagian.
         val batch = AurelyFirebase.firestore.batch()
         batch.delete(chat.collection("messages").document(message.id))
         messages.value
             .filter { it.id != message.id && it.reply?.mid == message.id && quoteRef.matches(it.ref) }
-            .take(15) // rules membatasi jumlah pemeriksaan dalam satu batch
+            .take(15)
             .forEach {
                 batch.update(chat.collection("messages").document(it.id), "ref", it.ref.substringBefore(",\"text\":") + ",\"text\":\"\"}")
             }
         if (messages.value.lastOrNull()?.id == message.id) {
-            // Waktu (lastAt) sengaja tidak diubah: tidak menaikkan chat atau menandainya belum dibaca lagi.
             batch.update(chat, mapOf("lastText" to placeholder, "lastKind" to "", "lastRef" to ""))
         }
         batch.commit()
@@ -564,13 +539,11 @@ object Friends {
         return post(link, text, "", quote.orEmpty())
     }
 
-    /** Kirim lagu yang sedang dipilih di pemutar; false = tidak ada lagu yang bisa dikirim. */
     fun sendTrack(link: FriendLink, track: Track): Boolean {
         val ref = encodeTrack(track) ?: return false
         return post(link, "\uD83C\uDFB5 ${track.title} - ${track.artistText}", "song", ref)
     }
 
-    /** null = lagu lokal (hanya ada di HP ini) atau terlalu besar. */
     fun encodeTrack(track: Track): String? {
         if (track.externalUrl?.startsWith("local:") == true) return null
         return JSONObject()
@@ -606,11 +579,10 @@ object Friends {
         app?.playbackHost?.dispatch(UserAction.PlayQueue(listOf(track), 0))
     }
 
-    fun sendCollab(link: FriendLink, list: CollabList) {
-        post(link, "Ngajak bikin playlist bareng: ${list.name}", "collab", list.id)
+    fun sendCollab(link: FriendLink, collabId: String, name: String) {
+        post(link, "Ngajak bikin playlist bareng: $name", "collab", collabId)
     }
 
-    /** Streak chat: dihitung bila dua-duanya kirim minimal 1 pesan di hari yang sama. */
     private fun bumpStreak(link: FriendLink, mine: String) {
         val ref = doc(link.pair)
         AurelyFirebase.firestore.runTransaction { tx ->
@@ -629,7 +601,6 @@ object Friends {
         }.addOnFailureListener { Log.w(TAG, "Streak failed", it) }
     }
 
-    /** Ajak Dengar bareng: pakai room yang sedang diikuti, atau buat room privat baru. */
     fun invite(link: FriendLink) {
         val model = app?.togetherModel ?: return
         failed.value = false
@@ -686,13 +657,20 @@ object Friends {
         return true
     }
 
-    // ---- Profil (username, publik/privat) dan cari teman ----
-
     private fun db() = AurelyFirebase.firestore
 
-    fun isUsername(raw: String): Boolean = raw.length in 3..20 && raw.all { it in 'a'..'z' || it in '0'..'9' || it == '.' || it == '_' } && !isCode(raw)
+    fun cleanUsername(raw: String): String = java.text.Normalizer.normalize(raw, java.text.Normalizer.Form.NFKC).lowercase()
 
-    /** Simpan username; semua akun tampil di Cari teman. [done] = true bila tersimpan; false biasanya username sudah dipakai. */
+    private fun isUsernameChar(c: Char) =
+        c.isLetterOrDigit() || c == '.' || c == '_' || c.category == CharCategory.NON_SPACING_MARK || c.category == CharCategory.COMBINING_SPACING_MARK
+
+    fun isUsername(raw: String): Boolean {
+        val scripts = raw.map { Character.UnicodeScript.of(it.code) }.toSet()
+        val lookalike = Character.UnicodeScript.LATIN in scripts &&
+            (Character.UnicodeScript.CYRILLIC in scripts || Character.UnicodeScript.GREEK in scripts)
+        return raw.length in 3..20 && raw == cleanUsername(raw) && raw.all(::isUsernameChar) && !lookalike && !isCode(raw)
+    }
+
     fun saveProfile(username: String, done: (Boolean) -> Unit) {
         val mine = me.value ?: return done(false)
         if (!isUsername(username)) return done(false)
@@ -711,14 +689,12 @@ object Friends {
         }
     }
 
-    /** Username publik [fid] yang benar-benar bisa dicari. Null = belum punya, akun privat, atau gagal dibaca. */
     fun publicUsername(fid: String, done: (String?) -> Unit) {
         db().collection("directory").document(fid).get()
             .addOnSuccessListener { done(shownUsername(fid, it.getString("username"))) }
             .addOnFailureListener { done(null) }
     }
 
-    /** Pin (per pasangan) dan mute (per ID teman), disimpan di HP ini saja. */
     val pinned = MutableStateFlow<Set<String>>(emptySet())
     val muted = MutableStateFlow<Set<String>>(emptySet())
     private const val KEY_PINNED = "pinned"
@@ -734,11 +710,9 @@ object Friends {
         prefs()?.edit()?.putStringSet(key, next)?.apply()
     }
 
-    /** Untuk penerima push, yang bisa jalan sebelum [start]. */
     fun isMuted(context: Context, fid: String): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getStringSet(KEY_MUTED, emptySet())?.contains(fid) == true
 
-    /** Batas "Clear chat" per pasangan: pesan sampai waktu ini disembunyikan di HP ini saja. */
     val cleared = MutableStateFlow<Map<String, Long>>(emptyMap())
 
     fun loadCleared(pair: String) {
@@ -747,20 +721,17 @@ object Friends {
     }
 
     fun clearChat(link: FriendLink) {
-        // Pakai waktu pesan terakhir, bukan jam HP, supaya jam yang meleset tidak menyembunyikan pesan baru.
         val at = maxOf(link.lastAtMs, messages.value.takeIf { chatFid == link.fid }?.maxOfOrNull { it.atMs } ?: 0L)
         prefs()?.edit()?.putLong("clear_${link.pair}", at)?.apply()
         cleared.value = cleared.value + (link.pair to at)
     }
 
-    /** Poin gelar untuk ditampilkan di chat teman. Gagal (mis. rules belum diperbarui) cukup dicatat. */
     fun publishPoints(points: Int) {
         val mine = me.value ?: return
         db().collection("directory").document(mine).update("points", points)
             .addOnFailureListener { Log.w(TAG, "Publish points failed", it) }
     }
 
-    /** Username dan poin gelar pengirim chat, disimpan selama app hidup supaya tiap gelembung tidak membaca ulang. */
     val infos = MutableStateFlow<Map<String, Pair<String?, Int?>>>(emptyMap())
     private val infoLoading = HashSet<String>()
 
@@ -771,7 +742,10 @@ object Friends {
                 infoLoading.remove(fid)
                 val username = shownUsername(fid, it.getString("username"))
                 val points = it.getLong("points")?.toInt()
-                loadProfile(fid) { p -> infos.value = infos.value + (fid to (username to (p?.points ?: points))) }
+                loadProfile(fid) { p ->
+                    p?.photo?.let { photo -> photos.value = photos.value + (fid to photo) }
+                    infos.value = infos.value + (fid to (username to (p?.points ?: points)))
+                }
             }
             .addOnFailureListener { infoLoading.remove(fid) }
     }
@@ -786,7 +760,6 @@ object Friends {
             .addOnFailureListener { done(null, null) }
     }
 
-    /** Username milik sendiri (publik maupun privat). */
     fun ownUsername(done: (String?) -> Unit) {
         val uid = AurelyFirebase.auth.currentUser?.uid ?: return done(null)
         db().collection("handles").document(fidOf(uid)).get()
@@ -794,15 +767,12 @@ object Friends {
             .addOnFailureListener { done(null) }
     }
 
-
-    /** Username untuk ditampilkan: bawaan "user<ID>" (atau kosong) disembunyikan karena cuma mengulang ID. */
     fun shownUsername(fid: String, raw: String?): String? = raw?.takeUnless { it.isBlank() || it == "user$fid" }
 
-    /** Dari nama akun (bukan email); kalau sudah dipakai, ditambah potongan ID. */
     private fun usernameChoices(fid: String): List<String> {
         val base =
-            AurelyFirebase.auth.currentUser?.displayName.orEmpty().lowercase()
-                .filter { it in 'a'..'z' || it in '0'..'9' || it == '.' || it == '_' }.take(14)
+            cleanUsername(AurelyFirebase.auth.currentUser?.displayName.orEmpty())
+                .filter(::isUsernameChar).take(14)
         val named = if (base.length >= 3) listOf(base, base + "." + fid.take(4)) else emptyList()
         return (named + "user$fid").filter(::isUsername)
     }
@@ -820,7 +790,6 @@ object Friends {
             photo = d.getString("photo")?.takeIf { it.startsWith("https://") },
         )
 
-    /** Cari satu akun lewat ID yang persis sama. Tidak ada pencarian nama/username dan tidak ada daftar publik. */
     fun search(raw: String, done: (List<Person>) -> Unit) {
         val mine = me.value ?: return done(emptyList())
         val q = raw.trim().lowercase()
@@ -839,10 +808,8 @@ object Friends {
             }
     }
 
-    /** Minta server mengirim notifikasi ke [fid] (isinya diambil server dari Firestore). Gagal = diam. */
     private fun ping(fid: String) = callServer("notify", JSONObject().put("to", fid))
 
-    /** Minta server mencabut notifikasi pesan yang sudah dihapus di HP [fid]. Gagal = diam. */
     private fun retract(fid: String, message: DirectMessage) =
         callServer("retract", JSONObject().put("to", fid).put("mid", message.id).put("invite", message.kind == "invite"))
 

@@ -1,16 +1,13 @@
+// Portions ported from Mochy Music (GPL-3.0).
 package id.my.aurely.shared.domain.lyrics
 
 import id.my.aurely.shared.domain.lyrics.LyricScript.Script
-
-// Diport dari LyricsHelper.pickBest milik Mochy Music (GPL-3.0): pilih lirik dalam bahasa yang benar-benar dinyanyikan,
-// bukan terjemahan atau lagu lain.
 
 internal data class LyricLanguage(
     val distance: Int,
     val foreign: Boolean,
 )
 
-/** Sumber yang jawabannya berasal dari video ini sendiri, jadi bahasanya = bahasa lagu. */
 private val REFERENCE_LANGUAGE = setOf(LyricOrigin.YtMusic, LyricOrigin.YtSubtitle)
 private val CHINESE = setOf(LyricOrigin.Kugou, LyricOrigin.Netease, LyricOrigin.QqMusic)
 private const val LATIN_KEY = "latin:"
@@ -35,7 +32,6 @@ internal fun matchesSongScript(result: LyricsResult, songScript: Script): Boolea
     return script == songScript || sameFamily(script, songScript)
 }
 
-/** Duet (dua suara atau lebih) dan vokal latar: dua fitur mengalahkan satu, seri dimenangkan duet. */
 internal fun lyricFeatureScore(result: LyricsResult): Int {
     if (result !is LyricsResult.Synced) return 0
     val voices = result.lines.filter { !it.background }.map { it.agent ?: "v1" }.distinct().size
@@ -49,7 +45,6 @@ private fun majority(keys: List<String>, minVotes: Int): String? {
     return top.key.takeIf { top.value >= minVotes && top.value > runnerUp }
 }
 
-/** Kunci bahasa: bahasa untuk lirik Latin yang dikenali, aksara untuk lainnya. */
 private fun keysOf(scripts: List<Script>, languages: List<String?>): List<String> {
     val keys = scripts.indices.map { i ->
         if (scripts[i] == Script.LATIN) languages[i]?.let { LATIN_KEY + it } ?: Script.LATIN.name else scripts[i].name
@@ -67,7 +62,6 @@ internal fun judgeLyricLanguages(offers: List<LyricOffer>, songScript: Script): 
     var reference =
         songScript.takeIf(::isNative)
             ?: offers.indices.filter { offers[it].origin in REFERENCE_LANGUAGE }.map { scripts[it] }.firstOrNull(::isNative)
-    // Judul kanji saja terbaca Han; ada kana berarti lagu Jepang.
     if (reference == Script.HAN && Script.KANA in scripts) reference = Script.KANA
 
     val others = offers.indices.filter { offers[it].origin !in CHINESE && offers[it].origin != LyricOrigin.YtAutoCaption }

@@ -6,10 +6,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/**
- * Nilai ekspektasi diambil dengan MENJALANKAN `buildSearchPlaylist` legacy (`utils/searchPlaylist.ts`) di Node 22
- * (`--experimental-strip-types`) dengan masukan yang sama (21.3). Durasi legacy "3:45" = 225 dtk, "2:00" = 120 dtk.
- */
 class SearchPlaylistBuilderTest {
     private fun top(
         title: String = "Hati-Hati di Jalan",
@@ -46,12 +42,12 @@ class SearchPlaylistBuilderTest {
                 "hati hati di jalan",
                 top(title = "  Hati-Hati di Jalan  "),
                 listOf(
-                    rel("Hati-Hati di Jalan", "Tulus", "ABC123"), // kunci sama dengan hasil teratas
-                    rel("Lain Judul", "Tulus", "ABC123"), // id lagu sama dengan hasil teratas
+                    rel("Hati-Hati di Jalan", "Tulus", "ABC123"),
+                    rel("Lain Judul", "Tulus", "ABC123"),
                     rel("Monokrom", "Tulus", "MON1"),
-                    rel("MONOKROM", "tulus", "MON2"), // duplikat (kunci dinormalkan)
-                    rel("", "X", "EMP1"), // tanpa judul
-                    rel("Unsafe", "X", null, url = "ftp://x/y"), // bukan http(s)
+                    rel("MONOKROM", "tulus", "MON2"),
+                    rel("", "X", "EMP1"),
+                    rel("Unsafe", "X", null, url = "ftp://x/y"),
                     rel("Gajah", "Tulus", "GAJ1"),
                 ),
             )

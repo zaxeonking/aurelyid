@@ -2,21 +2,12 @@ package id.my.aurely.shared.domain.download.local
 
 import id.my.aurely.shared.data.dto.LocalAudioDto
 
-/** Folder salinan publik (`MediaExporter.SUBDIR` di bawah `Music/`), huruf kecil, untuk menyaring hasil pemindaian. */
 const val MEDIA_EXPORT_DIR: String = "music/aurely/"
 
-
-/** Nilai pengganti MediaStore untuk judul/artis yang tidak diketahui. */
 const val MEDIA_STORE_UNKNOWN: String = "<unknown>"
 
-/** Pindai ulang saat app kembali aktif paling cepat tiap ini (`RESUME_RESCAN_MS` di `localMusic.ts`). */
 const val LOCAL_RESCAN_MIN_GAP_MS: Long = 5_000L
 
-/**
- * Satu baris MediaStore Audio yang sudah dibaca adaptor. [relativePath] dan [owner] hanya ada di Android 10+ ([data]
- * di versi lebih lama); yang tidak ada = null. Judul/artis/album "tidak ada" = teks kosong (kolom NULL).
- * [dateAddedSeconds] = `DATE_ADDED` (detik).
- */
 data class MediaStoreAudioRow(
     val id: Long,
     val title: String,
@@ -31,11 +22,6 @@ data class MediaStoreAudioRow(
     val owner: String?,
 )
 
-/**
- * Padanan `LocalAudioScanner.isOwnFile`: berkas milik Aurely sendiri tidak boleh muncul di folder Lokal
- * (tercampur dengan unduhan). Milik app = pemilik paket sama (tanpa membedakan huruf), ada di `Music/Aurely/`,
- * atau ada di `Android/data/<paket>/`. Garis miring terbalik dianggap `/`.
- */
 fun isOwnMediaFile(
     relativePath: String?,
     data: String?,
@@ -55,10 +41,6 @@ fun isOwnMediaFile(
     return false
 }
 
-/**
- * Baris MediaStore -> [LocalAudioDto] (bagian isi loop `scan`). Judul kosong atau `<unknown>` -> nama berkas tanpa
- * ekstensi terakhir (titik di posisi 0 tidak dihitung ekstensi); artis `<unknown>` -> kosong; `DATE_ADDED` detik -> ms.
- */
 fun MediaStoreAudioRow.toLocalAudioDto(): LocalAudioDto {
     val name = displayName
     val resolvedTitle =
@@ -79,7 +61,6 @@ fun MediaStoreAudioRow.toLocalAudioDto(): LocalAudioDto {
     )
 }
 
-/** Isi `scan`: buang berkas milik app sendiri, ubah sisanya. Urutan masukan dipertahankan (JS-lah yang mengurutkan). */
 fun scanMediaStoreRows(
     rows: Sequence<MediaStoreAudioRow>,
     packageName: String,

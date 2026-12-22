@@ -22,10 +22,6 @@ import androidx.compose.ui.unit.dp
 private val BarDurations = intArrayOf(900, 1100, 1000)
 private const val REST_SCALE = 0.6f
 
-/**
- * Indikator equalizer lagu aktif (legacy `PlayingBars`): tiga batang 3 dp, tinggi 14 dp, naik-turun saat [playing];
- * jeda atau kurangi-gerakan = diam di tinggi sedang (0,6). Dekoratif untuk TalkBack.
- */
 @Composable
 fun MvPlayingBars(
     playing: Boolean,
@@ -33,8 +29,6 @@ fun MvPlayingBars(
     modifier: Modifier = Modifier,
 ) {
     val animate = playing && !MvTheme.motion.reduce
-    // Nilai animasi dibaca di fase gambar (Canvas), bukan di komposisi: dulu tiap frame menyusun ulang komponen ini
-    // (+ alokasi FloatArray) untuk setiap indikator lagu yang sedang diputar.
     val bars: Array<State<Float>>? =
         if (animate) {
             val transition = rememberInfiniteTransition(label = "playingBars")

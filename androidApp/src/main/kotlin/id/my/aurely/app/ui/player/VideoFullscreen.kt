@@ -74,7 +74,6 @@ import kotlinx.coroutines.delay
 
 private const val FULLSCREEN_CONTROLS_MS = 3_000L
 
-/** Video layar penuh MIRING: activity diputar ke landscape selama layar ini tampil, lalu dikembalikan. */
 @Composable
 fun MvVideoFullscreen(
     video: VideoModeState,
@@ -96,7 +95,6 @@ fun MvVideoFullscreen(
     val exit = { video.fullscreen = false }
     BackHandler(onBack = exit)
 
-    // Video tegak (mis. 9:16) tidak dipaksa miring.
     DisposableEffect(context, ratio >= 1f) {
         val activity = context.findActivity()
         val previous = activity?.requestedOrientation
@@ -136,7 +134,6 @@ fun MvVideoFullscreen(
             delay(500)
         }
     }
-    // Kecerahan hanya untuk layar ini; dikembalikan saat keluar.
     val window = remember(context) { context.findActivity()?.window }
     val original = remember(window) { window?.attributes?.screenBrightness ?: -1f }
     var brightness by remember {
@@ -155,7 +152,6 @@ fun MvVideoFullscreen(
     }
 
     val (gestures, fast) = rememberVideoGestures(video.podcast) { controls = !controls }
-    // Terkunci: ketukan hanya memunculkan tombol buka kunci, tanpa gestur lain.
     val lockedTap = Modifier.pointerInput(Unit) { detectTapGestures { controls = !controls } }
     BoxWithConstraints(
         Modifier.fillMaxSize().background(Color.Black).then(if (screenLocked) lockedTap else gestures),
@@ -166,7 +162,7 @@ fun MvVideoFullscreen(
             val wider = maxWidth / maxHeight > ratio
             val byWidth = if (zoom) wider else !wider
             val w = if (byWidth) maxWidth else maxHeight * ratio
-            Box(Modifier.requiredSize(w, w / ratio)) { VideoCoverSurface(coverPlayer, Modifier.fillMaxSize()) }
+            Box(Modifier.requiredSize(w, w / ratio)) { VideoCoverSurface(coverPlayer, Modifier.fillMaxSize(), priority = id.my.aurely.app.ui.image.VIDEO_SURFACE_FULLSCREEN) }
         } else {
             MvSpinner(Color.White, 32.dp)
         }
@@ -219,7 +215,6 @@ fun MvVideoFullscreen(
                 }
                 Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) {
                     FlagshipSeekBar(positionMs = positionMs, durationMs = durationMs, onSeek = { touch++; onSeek(it) }, enabled = !locked)
-                    // Cahaya dan suara = penggeser mendatar di bawah bar progres, jadi tidak menimpa tombol apa pun.
                     val levels: @Composable () -> Unit = {
                         LevelSlider(brightness, SunIcon, stringResource(R.string.video_fs_brightness)) {
                             touch++
@@ -235,7 +230,6 @@ fun MvVideoFullscreen(
                         }
                     }
                     BoxWithConstraints(Modifier.fillMaxWidth()) {
-                        // Layar sempit (video tegak): penggeser mendapat barisnya sendiri.
                         val wide = maxWidth >= 600.dp
                         Column(Modifier.fillMaxWidth()) {
                             if (!wide) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { levels() }
@@ -282,7 +276,6 @@ private fun SkipText(
     }
 }
 
-/** Penggeser mendatar ringkas: ikon lalu garis tipis berkenop. Ketuk atau seret. */
 @Composable
 private fun LevelSlider(
     value: Float,

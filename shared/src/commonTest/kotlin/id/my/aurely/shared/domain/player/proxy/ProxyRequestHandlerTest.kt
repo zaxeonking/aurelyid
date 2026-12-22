@@ -11,10 +11,6 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 
-/**
- * Skenario dan angkanya dicocokkan dengan cermin Python (`/tmp/mirror/mirror.py`, 14 skenario) yang menjalankan
- * logika yang sama berurutan dengan waktu virtual. Kotlin sendiri BELUM dikompilasi/dijalankan.
- */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ProxyRequestHandlerTest {
     private val chunk = 1024 * 1024
@@ -77,7 +73,7 @@ class ProxyRequestHandlerTest {
                 listOf(0L to 1_048_575L, 1_048_576L to 2_097_151L, 1_053_576L to 2_102_151L, 2_102_152L to 2_109_496L),
                 up.calls,
             )
-            assertEquals(0L, currentTime) // ada kemajuan: tanpa jeda
+            assertEquals(0L, currentTime)
         }
 
     @Test
@@ -87,7 +83,7 @@ class ProxyRequestHandlerTest {
             val w = serve(up)
             assertContentEquals(data, w.body.toByteArray())
             assertEquals(3, up.calls.count { it.first == 0L })
-            assertEquals(1_500L, currentTime) // 500 + 1000
+            assertEquals(1_500L, currentTime)
         }
 
     @Test
@@ -107,7 +103,7 @@ class ProxyRequestHandlerTest {
             val up = FakeUpstream(data) { i, _, _ -> if (i == 1) Behavior.Status(403) else Behavior.Ok() }
             val w = RecordingWriter()
             assertFailsWith<UpstreamStatusException> { handler(up, Net(this)).handle("GET /s/tok HTTP/1.1", null, w) }
-            assertEquals(chunk, w.body.size()) // potongan pertama sempat terkirim
+            assertEquals(chunk, w.body.size())
         }
 
     @Test
@@ -116,7 +112,7 @@ class ProxyRequestHandlerTest {
             val up = FakeUpstream(data) { i, _, _ -> if (i == 1) Behavior.IoFail else Behavior.Ok() }
             val w = serve(up, net = Net(this, onlineFromMs = 5_000))
             assertContentEquals(data, w.body.toByteArray())
-            assertEquals(5_500L, currentTime) // tunggu sampai 5000, lalu jeda 500
+            assertEquals(5_500L, currentTime)
         }
 
     @Test
@@ -127,7 +123,7 @@ class ProxyRequestHandlerTest {
             assertFailsWith<UpstreamIoException> { handler(up, Net(this)).handle("GET /s/tok HTTP/1.1", null, w) }
             assertEquals(0, w.body.size())
             assertEquals(9, up.calls.size)
-            assertEquals(18_000L, currentTime) // 500+1000+...+4000
+            assertEquals(18_000L, currentTime)
         }
 
     @Test

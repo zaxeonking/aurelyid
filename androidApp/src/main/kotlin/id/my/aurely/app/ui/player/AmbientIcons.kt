@@ -2,12 +2,7 @@ package id.my.aurely.app.ui.player
 
 import id.my.aurely.app.designsystem.mvStrokeIcon
 
-/**
- * Ikon mode ambient (garis 24x24, gaya lucide, digambar ulang seperti [PlayerIcons]). Geometri belum dilihat di
- * perangkat **[?]**.
- */
 object AmbientIcons {
-    /** Tombol pembuka mode ambient: piringan (sama dengan sampul berbentuk piringan di layar ambient). */
     val Disc = mvStrokeIcon("AmbientDisc", "M12 2 A10 10 0 1 0 12 22 A10 10 0 1 0 12 2 Z M12 10 A2 2 0 1 0 12 14 A2 2 0 1 0 12 10 Z")
 
     val Wifi =
@@ -23,10 +18,8 @@ object AmbientIcons {
                 "M22 8.82 A15 15 0 0 0 10.71 5.06 M2 2 L22 22",
         )
 
-    /** Data seluler: lima batang naik. */
     val Cellular = mvStrokeIcon("AmbientCellular", "M2 20 H2.01 M7 20 V16 M12 20 V12 M17 20 V8 M22 20 V4")
 
-    /** Ethernet / jaringan lain (VPN, dsb.): bola dunia. */
     val Globe =
         mvStrokeIcon(
             "AmbientGlobe",

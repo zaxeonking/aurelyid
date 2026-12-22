@@ -30,29 +30,13 @@ import kotlin.random.Random
 
 private const val COLLECTION = "sharedPlaylists"
 
-/** Indeks pemilik: `users/{uid}/shares/{kode}` (id playlist asal, judul, waktu). Satu-satunya tempat pemilik tercatat. */
 private const val OWNER_COLLECTION = "shares"
 private const val MAX_PLAYLIST_ID = 300
 private const val TIMEOUT_MS = 15_000L
 private const val CODE_TRIES = 3
 
-/** Batas dokumen Firestore 1 MiB; disisakan ruang untuk kolom lain. Batas karakter (400.000) dijaga aturan Firestore. */
 private const val MAX_TRACKS_BYTES = 900_000
 
-/**
- * Database bagikan mode AKUN: dokumen `sharedPlaylists/{kode}` di Firestore (aturan: `firestore.rules`).
- *
- * - Siapa pun yang punya kode boleh MEMBACA satu dokumen (`get`), tidak ada daftar publik (`list` ditolak). Dokumen publik
- *   TIDAK memuat uid pemilik: pembaca tautan hanya melihat judul, lagu, jumlah, dan waktu.
- * - Pemilik dicatat di indeks `users/{uid}/shares/{kode}` (hanya terbaca oleh akunnya sendiri). Dokumen publik dan indeks
- *   SELALU ditulis bersama dalam satu transaksi; aturan menolak yang timpang. Hanya akun dengan indeks yang boleh
- *   memperbarui/menghapus dokumen publik, jadi tautan bisa dikelola dari perangkat mana pun yang login ke akun yang sama.
- * - Indeks menyimpan id playlist asal, sehingga [listOwned] membuat perangkat baru mengenali tautan lama (tidak membuat kembar).
- * - Semua tulis lewat transaksi: gagal cepat saat offline (tulis biasa Firestore diantre diam-diam dan bisa terbit
- *   belakangan tanpa sepengetahuan pengguna). Kode dibuat di perangkat dengan [random] yang kuat; bentrok kode (sangat
- *   jarang) diulang dengan kode baru.
- * - [manageToken] dari [ShareBackend] tidak dipakai: pemilik diperiksa lewat login Firebase.
- */
 class FirestoreShareBackend(
     private val firestore: FirebaseFirestore,
     private val auth: FirebaseAuth,
@@ -116,7 +100,6 @@ class FirestoreShareBackend(
     }
 
     override suspend fun fetch(code: String): AppResult<SharedPlaylist> {
-        // Selalu dari server: tautan yang sudah dicabut tidak boleh tetap terbuka dari cache.
         val snap =
             when (val r = call { doc(code).get(Source.SERVER).await() }) {
                 is Outcome.Err -> return r
@@ -161,14 +144,12 @@ class FirestoreShareBackend(
         manageToken: String,
     ): AppResult<Unit> {
         val uid = auth.currentUser?.uid ?: return Outcome.Err(MvError.BadResponse("http_401"))
-        // Dokumen publik dan indeksnya dihapus bersama (aturan menolak salah satunya saja).
         return owned(code, uid) { tx, ref, index ->
             tx.delete(ref)
             tx.delete(index)
         }
     }
 
-    /** Tautan milik akun ini dari indeks (terbaru dulu, maks. [OWNED_LIST_LIMIT]); dibaca dari server, bukan cache. */
     override suspend fun listOwned(): AppResult<List<ShareRecord>> {
         val uid = auth.currentUser?.uid ?: return Outcome.Err(MvError.BadResponse("http_401"))
         val snap =
@@ -206,11 +187,6 @@ class FirestoreShareBackend(
         )
     }
 
-    /**
-     * Jalankan [write] hanya bila dokumen publik ada DAN akun ini punya indeksnya; selain itu not_found / forbidden.
-     * - indeks ada, dokumen publik hilang: indeks yatim dibersihkan, jawabannya not_found;
-     * - dokumen publik ada, indeks tidak ada: milik akun lain, forbidden (tanpa menulis apa pun).
-     */
     private suspend fun owned(
         code: String,
         uid: String,
@@ -262,12 +238,10 @@ class FirestoreShareBackend(
             Outcome.Err(MvError.BadResponse("share_response"))
         }
 
-    /** Kode Firestore -> kode galat bagikan / status HTTP tiruan (`http_NNN`) yang dipahami UI ([id.my.aurely.shared.share.toShareFailure]). */
     private fun detailOf(code: FirebaseFirestoreException.Code): String =
         when (code) {
             FirebaseFirestoreException.Code.UNAVAILABLE, FirebaseFirestoreException.Code.CANCELLED -> "http_503"
             FirebaseFirestoreException.Code.DEADLINE_EXCEEDED -> "http_504"
-            // Aturan menolak (belum dipasang / token kedaluwarsa): sama dengan kunci ditolak.
             FirebaseFirestoreException.Code.PERMISSION_DENIED -> "http_403"
             FirebaseFirestoreException.Code.UNAUTHENTICATED -> "http_401"
             FirebaseFirestoreException.Code.RESOURCE_EXHAUSTED -> ShareErrors.RATE_LIMITED

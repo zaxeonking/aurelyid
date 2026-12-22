@@ -20,12 +20,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
-/**
- * Notifikasi sistem untuk host: (1) orang yang minta masuk room, (2) saran lagu dari tamu. Tiap permintaan = satu
- * notifikasi dengan tombol Terima/Tolak (gabung) atau Tambah/Tolak (saran) yang langsung menjawab tanpa membuka app.
- * Notifikasi dibuang otomatis begitu permintaan terjawab (di app, lewat notifikasi, atau room berakhir).
- * Izin notifikasi ditolak = diam. Ketukan badan notifikasi membuka halaman room (`aurely://together`).
- */
 internal class TogetherRequestNotifier(
     context: Context,
     private val model: TogetherModel,
@@ -33,7 +27,6 @@ internal class TogetherRequestNotifier(
     private val app = context.applicationContext
     private val nm = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
-    /** key permintaan ("j:<id>" / "s:<sid>") -> id notifikasi. Hanya diakses dari satu coroutine (thread utama). */
     private val shown = HashMap<String, Int>()
     private var nextId = ID_BASE
 
@@ -54,10 +47,8 @@ internal class TogetherRequestNotifier(
             hostRoom.requests.forEach { r -> wanted["j:${r.id}"] = { postJoin(r.id, r.name) } }
             suggestions.forEach { sg -> wanted["s:${sg.sid}"] = { postSuggestion(sg) } }
         }
-        // Yang sudah terjawab / room berakhir: buang notifikasinya.
         val gone = shown.keys.filter { it !in wanted }
         gone.forEach { key -> shown.remove(key)?.let { nm.cancel(it) } }
-        // Yang baru: kirim sekali.
         wanted.forEach { (key, post) ->
             if (key !in shown) {
                 val id = nextId++
@@ -182,7 +173,6 @@ internal class TogetherRequestNotifier(
     }
 }
 
-/** Tombol Terima/Tambah/Tolak di notifikasi permintaan Listen Together: menjawab langsung lewat model, lalu menutup notifikasinya. */
 class TogetherRequestActionReceiver : BroadcastReceiver() {
     override fun onReceive(
         context: Context,
@@ -192,7 +182,6 @@ class TogetherRequestActionReceiver : BroadcastReceiver() {
         val app = context.applicationContext as? AurelyApp ?: return
         val id = intent.getStringExtra(EXTRA_ID) ?: return
         val allow = intent.getBooleanExtra(EXTRA_ALLOW, false)
-        // onReceive berjalan di thread utama, sama dengan thread model Together.
         when (intent.getStringExtra(EXTRA_KIND)) {
             KIND_JOIN -> app.togetherModel.decide(id, allow)
             KIND_SUGGEST -> app.togetherModel.answerSuggestion(id, allow)

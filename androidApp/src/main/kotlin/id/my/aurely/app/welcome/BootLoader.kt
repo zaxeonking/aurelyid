@@ -39,25 +39,14 @@ import androidx.compose.ui.viewinterop.AndroidView
 import id.my.aurely.app.R
 import id.my.aurely.app.designsystem.MvTheme
 
-/** Langkah persiapan yang sedang berjalan, untuk teks status di bawah spinner. */
 internal enum class BootStep { Fonts, Config, Data, Warm, Done }
 
-/**
- * Layar spinner sesudah splash pada pemasangan baru / habis pembaruan: di sinilah database dibuat, data lama diimpor,
- * konfigurasi dimuat, dan isi aplikasi dikomposisi pertama kali (bukan di balik splash lagi).
- *
- * Spinner "Orbit EQ" ([R.drawable.mv_boot_spinner]) sengaja berupa `AnimatedVectorDrawable` di `ImageView`, bukan animasi
- * Compose: animasinya dijalankan RenderThread, jadi tetap mulus walau thread utama tersendat menyusun aplikasi (kode
- * belum dikompilasi AOT di pemasangan pertama). Teks di bawahnya hampir statis supaya tidak ikut tersendat.
- * Menelan sentuhan dan tombol Kembali; animasi keluar (memudar) dipegang [WelcomeGate].
- */
 @Composable
 internal fun BootLoaderScreen(step: BootStep) {
     val c = MvTheme.colors
     val reduce = MvTheme.motion.reduce
     val accent = c.accent.toArgb()
     BackHandler(enabled = true) { }
-    // Masuk sekali: spinner membesar sedikit + teks memudar (singkat, di awal saat thread utama masih lega).
     val enter = remember { Animatable(if (reduce) 1f else 0f) }
     LaunchedEffect(Unit) { enter.animateTo(1f, tween(520, easing = FastOutSlowInEasing)) }
     val description = stringResource(R.string.prep_title)
@@ -89,7 +78,6 @@ internal fun BootLoaderScreen(step: BootStep) {
                 update = { view ->
                     val avd = view.drawable as? AnimatedVectorDrawable
                     avd?.setTint(accent)
-                    // "Kurangi gerakan": bingkai diam (busur + batang logo), tanpa putaran.
                     if (reduce) {
                         avd?.stop()
                     } else if (avd != null && !avd.isRunning) {

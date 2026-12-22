@@ -8,15 +8,8 @@ import id.my.aurely.shared.domain.repository.UserPlaylistRepository
 import id.my.aurely.shared.domain.track.Track
 import kotlinx.coroutines.flow.first
 
-/** Maks. lagu di playlist "baru kutemukan" satu bulan. */
 const val DISCOVERY_PLAYLIST_MAX: Int = 100
 
-/**
- * Lagu yang PERTAMA KALI diputar dalam [days] hari terakhir (hari ini termasuk), dari seluruh [log]. Aturannya sama
- * dengan "penemuan baru" di [computeRecap]: yang dihitung baru = waktu putar pertama di seluruh riwayat jatuh di
- * dalam jendela; entri tanpa waktu (`at <= 0`) membuat lagunya dianggap lama. Urutan: paling sering diputar dulu,
- * seri = yang lebih dulu ditemukan. Dibatasi [limit].
- */
 fun recentDiscoveries(
     log: List<PlayLogEntry>,
     days: Int,
@@ -29,10 +22,6 @@ fun recentDiscoveries(
     return discoveriesBetween(log, windowStart, Long.MAX_VALUE, offsetMs, limit)
 }
 
-/**
- * Inti [recentDiscoveries] untuk jendela hari lokal [fromDay]..[toDay] (termasuk). Lagu dihitung baru bila waktu putar
- * PERTAMA di seluruh [log] jatuh di jendela; jumlah putar hanya dari dalam jendela.
- */
 fun discoveriesBetween(
     log: List<PlayLogEntry>,
     fromDay: Long,
@@ -62,7 +51,6 @@ fun discoveriesBetween(
         .take(limit)
 }
 
-/** Hasil [DiscoveryPlaylistSaver.save]. */
 sealed interface DiscoverySaveResult {
     data class Created(
         val count: Int,
@@ -72,16 +60,11 @@ sealed interface DiscoverySaveResult {
         val added: Int,
     ) : DiscoverySaveResult
 
-    /** Playlist bulan ini sudah berisi semua lagu itu. */
     data object UpToDate : DiscoverySaveResult
 
     data object Failed : DiscoverySaveResult
 }
 
-/**
- * Menyimpan penemuan baru jadi playlist bernama [name] (satu per bulan). Ada playlist bernama sama = hanya lagu yang
- * belum ada ditambahkan (tidak pernah membuat kembar, tidak menghapus apa pun).
- */
 class DiscoveryPlaylistSaver(
     private val playlists: UserPlaylistRepository,
 ) {
@@ -105,12 +88,8 @@ class DiscoveryPlaylistSaver(
     }
 }
 
-// ------------------------------------------------------------------ otomatis tiap awal bulan
-
-/** Kunci KV: bulan terakhir ("2026-10") yang playlist penemuannya sudah diproses otomatis. */
 const val DISCOVERY_AUTO_DONE_KEY: String = "mv2:discovery-auto-done:v1"
 
-/** Tanggal sipil (tahun, bulan 1..12, hari) dari nomor hari sejak 1970-01-01 (algoritma kalender proleptik Gregorian). */
 fun civilFromDays(days: Long): Triple<Int, Int, Int> {
     val z = days + 719_468L
     val era = (if (z >= 0) z else z - 146_096L) / 146_097L
@@ -124,7 +103,6 @@ fun civilFromDays(days: Long): Triple<Int, Int, Int> {
     return Triple(y.toInt(), m.toInt(), d.toInt())
 }
 
-/** Kebalikan [civilFromDays]. */
 fun daysFromCivil(
     year: Int,
     month: Int,
@@ -139,7 +117,6 @@ fun daysFromCivil(
     return era * 146_097L + doe - 719_468L
 }
 
-/** Penemuan satu bulan kalender yang sudah selesai. [monthKey] = "YYYY-MM". [tracks] bisa kosong. */
 data class MonthlyDiscoveryPlan(
     val monthKey: String,
     val year: Int,
@@ -152,11 +129,6 @@ private fun monthKeyOf(
     month: Int,
 ): String = year.toString().padStart(4, '0') + "-" + month.toString().padStart(2, '0')
 
-/**
- * Rencana playlist penemuan untuk BULAN LALU (bulan yang sudah lengkap) pada hari [nowMs]. Null bila bulan itu (atau yang
- * lebih baru) sudah diproses menurut [lastDoneKey]. Bulan yang berjalan tidak pernah dibuat otomatis: ia masih berubah, dan
- * kartu di Rekap tetap bisa menyimpannya dengan tangan.
- */
 fun planMonthlyDiscovery(
     log: List<PlayLogEntry>,
     nowMs: Long,
@@ -174,17 +146,11 @@ fun planMonthlyDiscovery(
     return MonthlyDiscoveryPlan(key, prevYear, prevMonth, discoveriesBetween(log, from, to, offsetMs, limit))
 }
 
-/**
- * Menjalankan [planMonthlyDiscovery] dan menyimpannya lewat [saver]. Dipanggil saat aplikasi dibuka; aman diulang (bulan
- * yang sudah diproses dilewati, playlist bernama sama hanya ditambah). Gagal menyimpan = tidak ditandai selesai, jadi
- * dicoba lagi pada pembukaan berikutnya. Bulan tanpa penemuan ditandai selesai tanpa membuat playlist kosong.
- */
 class MonthlyDiscoveryRunner(
     private val store: KeyValueStore,
     private val saver: DiscoveryPlaylistSaver,
     private val nameFor: (year: Int, month: Int) -> String,
 ) {
-    /** Hasil penyimpanan; null = tidak ada yang perlu dilakukan (sudah diproses, atau bulan itu kosong). */
     suspend fun run(
         log: List<PlayLogEntry>,
         nowMs: Long,

@@ -14,8 +14,8 @@ class HomeMoodPickTest {
             val moods = personalizedHomeMoods(TasteProfile.EMPTY, hour)
             assertEquals(HOME_MOODS.map { it.span to it.tall }, moods.map { it.span to it.tall })
             assertEquals(moods.size, moods.map { it.id }.toSet().size)
-            assertEquals(HOME_MOODS.size, placeMoodGrid(moods).size) // semua muat di grid
-            assertTrue(moods.all { moodById(it.id) != null }) // setiap id bisa dibuka di Jelajah
+            assertEquals(HOME_MOODS.size, placeMoodGrid(moods).size)
+            assertTrue(moods.all { moodById(it.id) != null })
         }
     }
 

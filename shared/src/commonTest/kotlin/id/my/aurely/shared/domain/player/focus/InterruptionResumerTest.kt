@@ -73,7 +73,7 @@ class InterruptionResumerTest {
             r.probe.quiet = true
             at(5_999)
             assertEquals(0, r.host.resumes)
-            at(6_000) // sepi terlihat pada 4000, siap pada 6000
+            at(6_000)
             assertEquals(1, r.host.resumes)
         }
 
@@ -83,10 +83,10 @@ class InterruptionResumerTest {
             val r = Rig(this)
             r.probe.quiet = false
             r.resumer.begin()
-            at(1_000) // terlihat sibuk; pengecekan berikutnya 4000
+            at(1_000)
             r.probe.quiet = true
             at(1_500)
-            r.probe.fire() // app lain berhenti: periksa sekarang, sepi dimulai pada 1500
+            r.probe.fire()
             at(3_499)
             assertEquals(0, r.host.resumes)
             at(3_500)
@@ -140,7 +140,7 @@ class InterruptionResumerTest {
             r.resumer.begin()
             at(86_400_000)
             assertEquals(0, r.host.gaveUps)
-            at(86_401_000) // pengecekan pertama setelah melewati batas
+            at(86_401_000)
             assertEquals(1, r.host.gaveUps)
             assertFalse(r.resumer.isWaiting)
             assertEquals(0, r.host.resumes)

@@ -15,7 +15,6 @@ class MiniDiscFlyTest {
             assertTrue(v >= prev)
             prev = v
         }
-        // mulai cepat: di 20% waktu sudah lewat 40% jarak
         assertTrue(miniSettle(0.2f) > 0.4f)
     }
 
@@ -36,7 +35,6 @@ class MiniDiscFlyTest {
 
     @Test
     fun cardGrowStartsFromLiftedDisc() {
-        // Disc diangkat 40 dp ke atas dan 10 dp ke kiri: lingkaran awal ikut bergeser, titik akhir tak berubah.
         val s = miniCardGrow(0f, 1, 360f, 120f, offX = -10f, offY = -40f)
         assertEquals(120f - BUBBLE_SIZE - 40f, s.clip.top, 0.001f)
         assertEquals(40f, s.clip.bottom, 0.001f)

@@ -8,10 +8,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/**
- * Jalur relatif -> `File` di bawah [root], atau null bila tidak aman (`externalFile` legacy: tolak `..`, awalan `/`,
- * dan jalur kosong). Dipakai semua adaptor tahap akhir.
- */
 internal fun resolveSafe(
     root: File,
     path: String?,
@@ -20,7 +16,6 @@ internal fun resolveSafe(
     return File(root, path)
 }
 
-/** [AudioFilePort] di atas `java.io` + `MediaMetadataRetriever` (`probeDuration` legacy). */
 class AndroidAudioFiles(
     private val root: File,
     private val io: CoroutineDispatcher = Dispatchers.IO,
@@ -55,7 +50,6 @@ class AndroidAudioFiles(
                 try {
                     r.release()
                 } catch (ignored: RuntimeException) {
-                    // sudah lepas
                 }
             }
         }

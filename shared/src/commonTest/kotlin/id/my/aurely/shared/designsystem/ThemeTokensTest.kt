@@ -6,12 +6,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/**
- * Ekspektasi dihasilkan dengan menjalankan `deriveTokens`/`clampBg` asli `src/utils/theme.ts` (legacy 0.5.54.7) di Node:
- * 16 preset x 2 mode + 140 pasangan acak (benih 20261115), dan 60 latar acak untuk `clampBg`.
- * Format kasus: `aksen,latar,D|L,bg|card|raised|raisedHover|ink|inkMuted|inkFaint|veil|accent|soft|deep|onAccent|danger|onDanger`.
- * Skrip: `docs/migration/19-1-golden.mjs`.
- */
 class ThemeTokensGoldenTest {
     private val cases =
         listOf(

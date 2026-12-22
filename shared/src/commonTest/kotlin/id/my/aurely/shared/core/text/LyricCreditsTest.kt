@@ -3,7 +3,6 @@ package id.my.aurely.shared.core.text
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Ekspektasi dihasilkan dengan menjalankan `CREDIT_LINE`/`stripCredits` asli `lyricsApi.ts` di Node. */
 class LyricCreditsTest {
     @Test
     fun dropsCreditLinesAndKeepsLyrics() {

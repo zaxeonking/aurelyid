@@ -1,6 +1,3 @@
--- Tautan playlist lokal <-> playlist remote (Spotify / YouTube Music). TANPA cookie atau token: sesi login disimpan
--- terenkripsi di Keystore (AccountSessionStore), bukan di basis data.
--- base_keys = identitas lagu (TrackMatcher.ids) dari sinkron terakhir, dipisah baris baru.
 CREATE TABLE remote_link (
     local_playlist_id TEXT NOT NULL,
     provider TEXT NOT NULL,

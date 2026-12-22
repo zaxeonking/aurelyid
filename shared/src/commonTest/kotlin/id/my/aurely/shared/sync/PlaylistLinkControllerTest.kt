@@ -112,7 +112,6 @@ class PlaylistLinkControllerTest {
         runTest {
             val result = controller().exportNew("my-a", SyncProvider.Spotify)
             val ok = assertIs<LinkResult.Ok<SyncReport>>(result)
-            // Lagu uji tanpa ID layanan dan tanpa kandidat pencarian: keduanya "tak ketemu", bukan galat.
             assertEquals(2, ok.value.unmatched)
             val saved = store.link("my-a", SyncProvider.Spotify)
             assertEquals("remote-1", saved?.remoteId)
@@ -194,7 +193,6 @@ class PlaylistLinkControllerTest {
     fun playlistLokalDihapus_tautanYatimDibuangSaatSinkron_bukanGalat() =
         runTest {
             controller().exportNew("my-a", SyncProvider.Spotify)
-            // Playlist lokal dihapus pengguna: mesin berikut tidak lagi menemukannya.
             val emptyLocal = LnkLocal(mutableMapOf())
             val orphanEngine = PlaylistSyncEngine(emptyLocal, store, LnkClock())
             val sc =
@@ -211,7 +209,6 @@ class PlaylistLinkControllerTest {
             val c = controller()
             assertEquals(LinkResult.Failed, c.exportNew("my-a", SyncProvider.Spotify))
             assertEquals("remote-1", store.link("my-a", SyncProvider.Spotify)?.remoteId)
-            // Percobaan ulang ditolak, bukan membuat playlist remote kedua.
             assertEquals(LinkResult.AlreadyLinked, c.exportNew("my-a", SyncProvider.Spotify))
             assertEquals(1, remote.created)
         }

@@ -18,28 +18,17 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 
-/**
- * Poster PLAYLIST: tiga sampul bertumpuk (tengah tegak, kiri-kanan miring dan terselip), judul, jumlah lagu.
- * Ukuran 1200x630 = ukuran gambar pratinjau tautan (Open Graph), jadi poster di aplikasi, gambar yang disimpan ke
- * Galeri, dan gambar yang tampil saat tautan ditempel di chat memakai SATU desain.
- * Padanannya di web: `web-share/og.mjs` (angka tata letak di bawah harus sama dengan di sana).
- *
- * Mau ganti latar: ubah [POSTER_BACKDROP] saja; tata letak dan teks menyesuaikan.
- */
 internal enum class PosterBackdrop {
-    /** Sampul pertama diperbesar + diburamkan + digelapkan (teks putih). */
     BlurredCover,
 
-    /** Kertas terang abu-abu keputihan seperti kartu lama (teks gelap). */
     Paper,
 }
 
 internal val POSTER_BACKDROP: PosterBackdrop = PosterBackdrop.BlurredCover
 
-// Tata letak dalam satuan 1200x630. Samakan dengan web-share/og.mjs.
 internal const val POSTER_W = 1200
 internal const val POSTER_H = 630
-private const val POSTER_SCALE = 2 // bitmap 2400x1260 supaya tajam di layar dan Galeri
+private const val POSTER_SCALE = 2
 private const val CENTER_SIZE = 330f
 private const val SIDE_SIZE = 290f
 private const val SIDE_DX = 215f
@@ -51,7 +40,6 @@ private const val TITLE_BASELINE = 492f
 private const val COUNT_BASELINE = 548f
 private const val TEXT_MAX_W = 1020f
 
-/** [covers] = url sampul (https) urut dari lagu pertama; boleh kurang dari 3 (sisanya gradien cadangan). */
 suspend fun buildPlaylistPoster(
     title: String,
     countLine: String,
@@ -59,13 +47,11 @@ suspend fun buildPlaylistPoster(
     covers: List<String>,
 ): Bitmap =
     withContext(Dispatchers.IO) {
-        // Satu unduhan per alamat unik: sampul yang diulang di sisi kipas memakai bitmap yang sama.
         val byUrl =
             coroutineScope {
                 covers.take(3).distinct().map { u -> async { u to loadCover(u) } }.awaitAll().toMap()
             }
         val loaded = (0 until 3).map { i -> covers.getOrNull(i)?.let { byUrl[it] } }
-        // Alamat yang gagal dimuat (404/kedaluwarsa) memakai sampul lain yang berhasil, bukan gradien kosong.
         val ok = loaded.filterNotNull()
         val filled = if (ok.isEmpty()) loaded else loaded.mapIndexed { i, b -> b ?: ok[i % ok.size] }
         renderPlaylistPoster(title, countLine, seed, filled)
@@ -82,7 +68,6 @@ private fun renderPlaylistPoster(
     val fb = fallbackCover(seed)
     val dark = POSTER_BACKDROP == PosterBackdrop.BlurredCover
 
-    // Latar.
     if (dark) {
         val bg = backdrop(covers.firstOrNull(), fb.from.toInt(), fb.to.toInt(), bmp.width, bmp.height)
         c.drawBitmap(bg, 0f, 0f, null)
@@ -106,7 +91,6 @@ private fun renderPlaylistPoster(
     val cyCenter = COVER_TOP + CENTER_SIZE / 2f
     val cySide = COVER_TOP + SIDE_DY + SIDE_SIZE / 2f
 
-    // Urutan gambar: kiri, kanan, lalu tengah di atas (menutupi sisi kedua sampul samping).
     drawCover(c, covers.getOrNull(1), "$seed-b", cx - SIDE_DX, cySide, SIDE_SIZE, -SIDE_ROTATION)
     drawCover(c, covers.getOrNull(2), "$seed-c", cx + SIDE_DX, cySide, SIDE_SIZE, SIDE_ROTATION)
     drawCover(c, covers.getOrNull(0), seed, cx, cyCenter, CENTER_SIZE, 0f)
@@ -175,7 +159,6 @@ private fun drawCover(
     c.restore()
 }
 
-/** Judul terlalu panjang dipotong dengan "…" supaya tetap satu baris di dalam poster. */
 private fun ellipsize(
     text: String,
     paint: Paint,

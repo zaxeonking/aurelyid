@@ -36,7 +36,7 @@ class HomeShelfStoreTest {
             val store = newStore()
             store.ensure(releases)
             assertEquals(ShelfState.Loading, store.stateOf(releases.id))
-            store.ensure(releases) // sudah dimulai: tidak memuat lagi
+            store.ensure(releases)
             advanceUntilIdle()
             assertIs<ShelfState.Ready>(store.stateOf(releases.id))
             assertEquals(1, source.count("newReleases"))

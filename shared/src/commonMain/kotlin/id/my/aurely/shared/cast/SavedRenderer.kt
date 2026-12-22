@@ -7,10 +7,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 
-/** Kunci baru: pemutar DLNA/UPnP terakhir yang dipilih pengguna (objek JSON). */
 const val CAST_DEVICE_KEY: String = "mv2:cast-device:v1"
 
-/** Teks JSON untuk disimpan. */
 fun savedRendererText(device: RendererDevice): String =
     buildJsonObject {
         put("id", JsonPrimitive(device.id))
@@ -20,11 +18,6 @@ fun savedRendererText(device: RendererDevice): String =
         put("service", JsonPrimitive(device.avTransportServiceType))
     }.toString()
 
-/**
- * Baca pemutar tersimpan. Data rusak = null. Alamatnya diperiksa ulang seperti [UpnpDescription.parse] (http, IPv4
- * lokal, host deskripsi = host kendali), karena yang tersimpan bisa saja berubah/rusak dan app akan mengirim
- * permintaan ke alamat itu.
- */
 fun parseSavedRenderer(raw: String?): RendererDevice? {
     if (raw == null) return null
     val obj =
@@ -47,7 +40,6 @@ fun parseSavedRenderer(raw: String?): RendererDevice? {
     return RendererDevice(id, name, location, control, service)
 }
 
-/** Simpan/baca/hapus pilihan pemutar di [KeyValueStore]. */
 class SavedRendererStore(
     private val store: KeyValueStore,
 ) {

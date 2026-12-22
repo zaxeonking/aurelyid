@@ -2,16 +2,10 @@ package id.my.aurely.app.playback
 
 import android.media.audiofx.LoudnessEnhancer
 
-/**
- * Efek `android.media.audiofx.LoudnessEnhancer` pada sesi audio pemutar (volume boost). Semua panggilan aman:
- * perangkat/ROM tanpa efek, sesi yang sudah mati, atau pemasangan ganda hanya membuat [supported] false atau efek
- * dilepas, tidak pernah melempar ke pemanggil. Panggil dari satu thread (Main).
- */
 class VolumeBoostEngine {
     private var effect: LoudnessEnhancer? = null
     private var session: Int? = null
 
-    /** false = perangkat menolak membuat efek (kontrol tetap tampil dengan keterangan, lagu tetap diputar). */
     var supported: Boolean = true
         private set
 
@@ -50,7 +44,6 @@ class VolumeBoostEngine {
         try {
             effect?.release()
         } catch (_: RuntimeException) {
-            // efek sudah dilepas sistem
         }
         effect = null
         session = null

@@ -28,10 +28,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 
-/**
- * Permukaan bottom sheet (legacy: `rounded-t-2xl bg-card`, pegangan 40x4, 03 §9.6). Hanya TAMPILAN
- * isi sheet; scrim, tutup, animasi `sheet-up`, dan penempatan ada di `MvOverlayHost` (irisan 19.5).
- */
 @Composable
 fun MvSheetSurface(
     modifier: Modifier = Modifier,
@@ -64,11 +60,6 @@ fun MvSheetSurface(
     }
 }
 
-/**
- * Baris aksi di sheet: pil gelap datar berjarak, ikon + label saja. [hint] hanya tampil bila [keepHint] (isinya informasi,
- * bukan penjelasan) atau barisnya nonaktif (alasan). [selected] = centang di kanan.
- * [danger] = teks dan ikon `danger`; nonaktif 40%.
- */
 @Composable
 fun MvSheetAction(
     label: String,
@@ -81,10 +72,8 @@ fun MvSheetAction(
     keepHint: Boolean = false,
     selected: Boolean = false,
     selectedState: Boolean? = null,
-    /** Badge status: titik berwarna di kiri dan teks [status] di kanan (menggantikan centang). */
     dot: androidx.compose.ui.graphics.Color? = null,
     status: String? = null,
-    /** true = titik memuat di kanan, baris tidak bisa diketuk tapi tidak diredupkan (beda dengan [enabled] = false). */
     loading: Boolean = false,
 ) {
     val c = MvTheme.colors
@@ -129,7 +118,6 @@ fun MvSheetAction(
     }
 }
 
-/** Dua aksi utama di puncak menu lagu: kartu berdampingan. Taruh di dalam `Row` dan beri `Modifier.weight(1f)`. */
 @Composable
 fun MvSheetCard(
     label: String,
@@ -159,12 +147,6 @@ fun MvSheetCard(
     }
 }
 
-/**
- * Konfirmasi tindakan berisiko. Legacy tidak punya modal tengah-layar: ia memakai kartu inline `alertdialog`
- * (`bg-card rounded-lg p-4`, `btn-danger` + `btn-secondary` berbagi lebar, 03 §9.6). Di Compose tetap kartu
- * dengan isi yang sama, tetapi ditampilkan di jendela dialog sistem supaya fokus TalkBack/papan ketik terkurung
- * dan tombol Kembali menutupnya (padanan perilaku alertdialog).
- */
 @Composable
 fun MvConfirmDialog(
     title: String,
@@ -175,7 +157,6 @@ fun MvConfirmDialog(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     danger: Boolean = true,
-    /** Aksi ketiga opsional (mis. "Tetap ganti"), tampil selebar penuh di bawah dua tombol utama. */
     extraText: String? = null,
     onExtra: (() -> Unit)? = null,
 ) {

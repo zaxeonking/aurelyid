@@ -8,17 +8,11 @@ const val REMOTE_AUTO_CHECKED_KEY = "aurely:remote-auto-checked:v1"
 
 private const val MAX_REMEMBERED = 1000
 
-/**
- * Ingatan PERMANEN playlist Spotify / YouTube Music yang sudah menjalani pemeriksaan "tambah otomatis saat dibuka"
- * (satu kali seumur hidup per playlist). Pemeriksaan ulang dilakukan manual lewat tombol di halaman playlist.
- * Kunci = `provider:idPlaylist`. Paling banyak [MAX_REMEMBERED] terbaru yang diingat.
- */
 class RemoteAutoCheckStore(
     private val store: KeyValueStore,
 ) {
     private val lock = Mutex()
 
-    /** True bila [id] BARU pertama kali ditandai (pemeriksaan boleh jalan); false bila sudah pernah. */
     suspend fun markIfNew(id: String): Boolean =
         lock.withLock {
             val seen = store.get(REMOTE_AUTO_CHECKED_KEY)?.split('\n')?.filter { it.isNotEmpty() }.orEmpty()

@@ -1,12 +1,7 @@
 package id.my.aurely.shared.home
 
-/** Bentuk hiasan sampul suasana (legacy `Cover.shape`). */
 enum class MoodShape { Rings, Bars, Sun, Dots }
 
-/**
- * Suasana tab Cari (legacy `MOODS`). [query] dipakai mencari playlist kurasi Deezer (`DeezerApi.moodTracks`).
- * Warna ARGB (alfa penuh) dipilih tangan oleh legacy; tidak butuh gambar dari jaringan.
- */
 data class Mood(
     val id: String,
     val title: String,
@@ -42,14 +37,8 @@ val MOODS: List<Mood> =
         mood("tidur", "Bedtime", "sleep piano", 0x3d5a80, 0x101c2e, MoodShape.Sun),
     )
 
-/** Suasana menurut id; null bila tidak ada (id dari alamat `?view=mood&id=` bisa saja ngawur). */
 fun moodById(id: String): Mood? = MOODS.firstOrNull { it.id == id }
 
-/**
- * Kotak "Jelajah suasana" di Beranda (legacy `HOME_MOODS`). [id] menunjuk satu [Mood], jadi isinya dimuat lewat jalur
- * yang sama dengan tab Jelajah. [span] = lebar dari grid 6 kolom; [tall] = dua baris. Warna kotak milik kotak sendiri
- * (bukan milik [Mood]) karena legacy memang memberi warna berbeda.
- */
 data class HomeMood(
     val id: String,
     val label: String,
@@ -81,13 +70,11 @@ val HOME_MOODS: List<HomeMood> =
         homeMood("galau", "Heartbreak", "For the heartbroken", 6, 0xec4899, 0x4a0f33, MoodShape.Rings),
     )
 
-/** Sumber isi satu deretan Beranda (legacy `ShelfSource`). */
 sealed interface ShelfSource {
     data object Releases : ShelfSource
 
     data object ChartPlaylists : ShelfSource
 
-    /** Tiap kata kunci mengambil [perQuery] playlist teratas; digabung tanpa duplikat. */
     data class Playlists(
         val queries: List<String>,
         val perQuery: Int,
@@ -99,7 +86,6 @@ sealed interface ShelfSource {
     ) : ShelfSource
 }
 
-/** Bentuk tampilan deretan (legacy `ShelfLayout`; bawaan [Row]). */
 enum class ShelfLayout { Feature, Magazine, Chart, Row }
 
 data class ShelfDef(
@@ -109,14 +95,9 @@ data class ShelfDef(
     val layout: ShelfLayout = ShelfLayout.Row,
     val subtitle: String? = null,
     val emoji: String? = null,
-    /**
-     * Penanda aliran (huruf kecil, dari [TASTE_KEYWORDS]) untuk personalisasi: deretan bertanda saling bertukar
-     * tempat menurut selera ([rankShelves]); deretan tanpa tanda tetap di posisinya.
-     */
     val tags: List<String> = emptyList(),
 )
 
-/** Urutan dan isi deretan Beranda (legacy `HOME_SHELVES`); ganti di sini untuk mengubah Beranda. */
 val HOME_SHELVES: List<ShelfDef> =
     listOf(
         ShelfDef("new-releases", "New releases", ShelfSource.Releases, ShelfLayout.Feature),

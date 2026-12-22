@@ -154,7 +154,6 @@ class DownloadJobRunnerTest {
         runTest {
             val rig = rig()
             var calls = 0
-            // Putaran awal lolos; titik aman sebelum berkas diunduh menghentikan.
             val result = rig.run(interrupted = { ++calls > 1 })
             assertEquals(JobResult.Interrupted, result)
             assertEquals(1, rig.resolver.requests.size)
@@ -239,7 +238,6 @@ class DownloadJobRunnerTest {
                     network = net,
                 )
             assertIs<JobResult.Done>(rig.run())
-            // 2 dtk jeda naik + 3 dtk menunggu internet (3 pemeriksaan offline, 1 detik tiap kali).
             assertEquals(5_000L, currentTime)
             assertEquals(4, net.polls)
         }
@@ -348,9 +346,7 @@ class DownloadJobRunnerTest {
         runTest {
             val rig = rig(resolver = listOf(foundManual()))
             assertIs<JobResult.Done>(rig.run())
-            // Hanya integritas berkas yang dijaga (durasi playlist 200 dtk vs pilihan 250 dtk tidak boleh menolak).
             assertTrue(rig.finish.requests.single().free)
-            // Sisa .part dari sumber otomatis yang gagal tidak disambung ke sumber pilihan.
             assertEquals(listOf("k1"), rig.transfer.deleted)
         }
 

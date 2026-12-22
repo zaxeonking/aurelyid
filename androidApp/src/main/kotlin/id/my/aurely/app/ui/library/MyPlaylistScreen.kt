@@ -162,27 +162,14 @@ import id.my.aurely.shared.library.myPlaylistBody
 import id.my.aurely.shared.library.refreshSourceOf
 
 class MyPlaylistActions(
-    /** Bagikan satu lagu lewat tautan (menu lagu); null = entri Bagikan tidak tampil. */
     val shareSong: ((Track) -> Unit)? = null,
     val up: () -> Unit,
     val playTracks: (List<Track>, Int) -> Unit,
-    /** Jeda / lanjut (tombol utama saat daftar ini yang aktif). */
     val togglePlayPause: () -> Unit,
-    /** Menu lagu "Mulai radio": putar lagu ini lalu isi antrean dengan lagu mirip. */
     val startRadio: (Track) -> Unit,
-    /** Radio mulai-manual tidak menemukan lagu mirip. */
     val radioNothingFound: kotlinx.coroutines.flow.Flow<Unit>,
 )
 
-/**
- * Detail "Playlist saya" (legacy `MyPlaylistPage`; PAR-MYPL-02, 05..08, 11; screenshot #25): tombol kembali "Koleksi",
- * sampul + label + judul (+ ganti nama inline), aksi (putar, acak, pilih banyak, sematkan, hapus dengan konfirmasi
- * inline), baris lagu dengan naik/turun/hapus, dan multi-pilih. Pemetaan ikon aksi legacy ke handler belum terbaca
- * (03 §10 #25) **[?]**; urutannya mengikuti screenshot tanpa unduh/sinkron (22.4/22.5).
- * Salin/pindah (22.4): ikon di baris aksi = seluruh playlist, tombol "Salin/pindah (N)" di mode pilih = lagu terpilih.
- * Segarkan dari Spotify, cek ketersediaan, dan Cari manual (22.5) ada di item "tools" dan panel di bawahnya.
- * Belum: menu lagu, unduh semua, geser-untuk-memilih.
- */
 @Composable
 fun MyPlaylistScreen(
     model: MyPlaylistModel,
@@ -191,23 +178,18 @@ fun MyPlaylistScreen(
     id: String,
     contentPadding: PaddingValues,
     actions: MyPlaylistActions,
-    /** Panel "Sinkron ke YouTube Music / Spotify" di menu ⋯. */
     links: PlaylistLinkModel,
     onOpenAccounts: () -> Unit,
     playback: PlaybackState,
-    /** Bagikan tautan di menu ⋯. null = tombolnya tidak tampil. */
     shareLinks: ShareLinkModel? = null,
-    /** Status acak pemutar (satu-satunya sumber; sama dengan tombol Acak di pemutar penuh). Hanya untuk warna tombol. */
     shuffleOn: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val gutter = contentPadding.calculateStartPadding(LayoutDirection.Ltr)
-    val reduceMotion = MvTheme.motion.reduce // dibaca di luar builder LazyColumn (getter @Composable)
+    val reduceMotion = MvTheme.motion.reduce
     val storedPlaylist by remember(model, id) { model.playlist(id) }.collectAsStateCached<id.my.aurely.shared.domain.playlist.UserPlaylist?>("mypl.pl.$id", null)
     val likedIdentities by model.likedKeys.collectAsStateCached("mypl.liked", emptySet<String>())
     val posted by model.notice.collectAsState()
-    // Urutan sementara (optimistis) sesudah baris dilepas: daftar langsung memakai urutan baru tanpa menunggu penyimpanan,
-    // jadi baris yang dilepas bisa langsung meluncur ke slotnya (seperti antrean). Dibuang begitu urutan tersimpan berubah.
     var optimistic by remember(id) { mutableStateOf<Pair<Int, Int>?>(null) }
     val playlist =
         remember(storedPlaylist, optimistic) {
@@ -219,8 +201,6 @@ fun MyPlaylistScreen(
                 p
             }
         }
-    // Kunci ke playlist ini saja (bukan seluruh daftar playlist): perubahan di playlist lain tidak membangun ulang
-    // ratusan TrackRowState (podcast 700+ episode).
     val body = remember(id, playlist) { myPlaylistBody(id, listOfNotNull(playlist)) }
     val trackCount = playlist?.tracks?.size ?: 0
     val onSheetNotice = remember(model) { { notice: id.my.aurely.shared.library.LibraryNotice -> model.post(notice) } }
@@ -232,9 +212,7 @@ fun MyPlaylistScreen(
     val trackMenu = rememberTrackMenu(model, sheets, tools, actions.playTracks, actions.startRadio, podcastIds, actions.shareSong)
 
     var selection by remember(id) { mutableStateOf(SelectionState<String>()) }
-    // Kembali di mode pilih = keluar dari mode (terdaftar setelah BackHandler shell, jadi dieksekusi lebih dulu).
     BackHandler(enabled = selection.active) { selection = selection.exit() }
-    // Pilihan terakhir dibatalkan (ketuk/geser/"Batal pilih") = langsung keluar dari mode pilih.
     LaunchedEffect(selection.active, selection.count) {
         if (selection.active && selection.count == 0) selection = selection.exit()
     }
@@ -245,8 +223,6 @@ fun MyPlaylistScreen(
     var filtering by remember(id) { mutableStateOf(false) }
     var filter by remember(id) { mutableStateOf("") }
     val listState = rememberLazyListState()
-    // Urut ulang dengan seret pegangan 6 titik. Fase: NONE -> DRAG (jari menahan) -> SETTLE (dilepas: urutan baru langsung
-    // dipakai secara optimistis, baris meluncur ke slot barunya sementara penyimpanan berjalan paralel) -> NONE.
     val reorderScope = rememberCoroutineScope()
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
@@ -255,26 +231,20 @@ fun MyPlaylistScreen(
     var activeId by remember { mutableStateOf<String?>(null) }
     var activeFrom by remember { mutableIntStateOf(-1) }
     var pendingSig by remember { mutableIntStateOf(0) }
-    var dragDy by remember { mutableFloatStateOf(0f) } // posisi baris relatif slot asalnya (sudah termasuk gulir)
-    var fingerY by remember { mutableFloatStateOf(0f) } // posisi jari di layar; HANYA bergerak oleh jari, bukan oleh gulir
+    var dragDy by remember { mutableFloatStateOf(0f) }
+    var fingerY by remember { mutableFloatStateOf(0f) }
     val settle = remember { Animatable(0f) }
-    // dragDy mentah mengikuti jari (boleh lewat batas daftar); yang dipakai untuk menggambar/menentukan slot dibatasi
-    // di antara baris pertama dan terakhir, supaya baris tidak "nyangkut" di atas daftar (area pengaturan) dan langsung
-    // mengikuti jari lagi begitu jari kembali ke dalam daftar.
     fun clampDrag(dy: Float): Float =
         if (activeFrom < 0 || rowHeight <= 0f) dy else dy.coerceIn(-activeFrom * rowHeight, (trackCount - 1 - activeFrom) * rowHeight)
     var viewTop by remember { mutableFloatStateOf(0f) }
     var viewBottom by remember { mutableFloatStateOf(0f) }
     val topInset = with(density) { contentPadding.calculateTopPadding().toPx() }
     val bottomInset = with(density) { (contentPadding.calculateBottomPadding() + 72.dp).toPx() }
-    // Urutan yang benar-benar tersimpan (bukan yang optimistis), dipakai untuk mendeteksi penyimpanan sudah selesai.
     val orderSig = remember(storedPlaylist?.tracks) { storedPlaylist?.tracks.orEmpty().fold(1) { h, t -> 31 * h + t.id.value.hashCode() } }
     val dragging = phase == PH_DRAG
-    // Tujuan slot saat menyeret: derivedStateOf supaya baris hanya recompose saat slot berganti, bukan di setiap gerakan jari.
     val dragTarget by remember(trackCount) {
         derivedStateOf { if (phase == PH_DRAG) reorderTarget(activeFrom, clampDrag(dragDy), rowHeight, trackCount) else -1 }
     }
-    // Gulir otomatis di tepi area yang benar-benar terlihat; jarak gulir ditambahkan ke dragDy supaya baris tetap di bawah jari.
     LaunchedEffect(dragging) {
         if (!dragging) return@LaunchedEffect
         var lastFrame = withFrameNanos { it }
@@ -287,11 +257,9 @@ fun MyPlaylistScreen(
             if (step != 0) dragDy += listState.scrollBy(step * d * frameScale)
         }
     }
-    // Urutan tersimpan sudah berubah: urutan optimistis tidak diperlukan lagi (isinya sama, tidak ada lompatan).
     LaunchedEffect(orderSig) {
         if (optimistic != null && orderSig != pendingSig) optimistic = null
     }
-    // Pengaman: bila penyimpanan gagal, kembali ke urutan tersimpan.
     LaunchedEffect(optimistic) {
         if (optimistic == null) return@LaunchedEffect
         delay(1500)
@@ -299,12 +267,8 @@ fun MyPlaylistScreen(
     }
     val filterFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
-    // Tombol cari ditekan: kolom membuka tinggi mulus (MvReveal), fokus + papan ketik diminta langsung (tanpa menunggu
-    // gulir selesai) supaya tidak ada jeda/kedip, sementara daftar menggulir mulus ke kolom di waktu yang sama.
-    // Tutup: sembunyikan papan ketik.
     LaunchedEffect(filtering) {
         if (filtering) {
-            // Kolom baru masuk komposisi pada bingkai ini; tunggu satu bingkai agar FocusRequester sudah terpasang.
             androidx.compose.runtime.withFrameNanos { }
             runCatching { filterFocus.requestFocus() }
             keyboard?.show()
@@ -313,8 +277,6 @@ fun MyPlaylistScreen(
             keyboard?.hide()
         }
     }
-    // Papan ketik pernah tampil lalu hilang sementara kolom masih kosong (mis. tombol kembali): tutup kolom cari juga,
-    // jadi tidak tertinggal kolom kosong tanpa papan ketik. Kalau sudah ada ketikan, kolom tetap.
     val imeVisible = WindowInsets.ime.getBottom(density) > 0
     var imeSeen by remember(id) { mutableStateOf(false) }
     LaunchedEffect(filtering, imeVisible) {
@@ -328,25 +290,26 @@ fun MyPlaylistScreen(
         }
     }
     val overlays = LocalMvOverlays.current
+    val collab = rememberCollab(id)
+    val peopleTitle = stringResource(R.string.collab_people)
+    val historyTitle = stringResource(R.string.collab_history)
+    val inviteTitle = stringResource(R.string.collab_add_person)
     val moreTitle = stringResource(R.string.mypl_more)
     val context = LocalContext.current
     LaunchedEffect(actions.radioNothingFound, model) {
         actions.radioNothingFound.collect { model.post(LibraryNotice.RadioNothingFound) }
     }
     LaunchedEffect(playlist?.tracks) {
-        // Hanya perlu saat mode pilih aktif; di luar itu tidak ada yang dibuang (hindari memetakan 700+ id tiap perubahan).
         if (selection.active) playlist?.let { selection = selection.retain(it.tracks.map { t -> t.id.value }) }
     }
 
     Box(modifier.fillMaxSize()) {
-        // Lazy: hanya dihitung saat petunjuk geser butuh (bukan tiap daftar playlist berubah / saat halaman dibuka).
         val likedIdsAll = remember(likedIdentities) { lazy(LazyThreadSafetyMode.NONE) { likedIdentities } }
         val songMatcher = remember(playlist?.tracks, playback.currentTrack) {
             makeSongMatcher(playlist?.tracks.orEmpty().map { it.songRef() }, playback.currentTrack?.songRef())
         }
         LazyColumn(
             state = listState,
-            // imePadding: saat papan ketik terbuka daftar menyusut, jadi kolom cari tidak tertutup keyboard.
             modifier =
                 Modifier.fillMaxSize().imePadding().onGloballyPositioned {
                     val b = it.boundsInRoot()
@@ -358,7 +321,6 @@ fun MyPlaylistScreen(
                     top = contentPadding.calculateTopPadding() + 8.dp,
                     bottom = contentPadding.calculateBottomPadding() + 72.dp,
                 ),
-            // Legacy: `space-y-6` antar blok (24 dp), tetapi baris lagu rapat (64 dp per baris). Jarak dipasang per item.
             verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
             if (body == MyPlaylistBody.NotFound) {
@@ -384,10 +346,7 @@ fun MyPlaylistScreen(
                     item(key = "header") {
                         Box(Modifier.padding(bottom = 16.dp)) {
                             if (isPodcastPage && !renaming) {
-                                // Podcast tersimpan: hero yang sama dengan halaman acara di Cari (dan halaman artis): sampul diburamkan
-                                // jadi latar, sampul besar bercincin aksen, judul, dan pil jumlah episode. Ganti nama memakai hero biasa.
                                 val showCover = remember(tracks) { tracks.firstNotNullOfOrNull { t -> t.coverUrl?.takeIf { u -> u.isNotBlank() } } }
-                                // Turun sedikit: tombol kembali/cari melayang di atas hero.
                                 Box(Modifier.padding(top = 36.dp)) {
                                     PodcastHero(
                                         show = PodcastShow(id = id, title = header.name, author = "", coverUrl = showCover),
@@ -401,6 +360,19 @@ fun MyPlaylistScreen(
                                     seed = id,
                                     gutter = gutter,
                                     renaming = renaming,
+                                    people = {
+                                        if (!isLikedPlaylistId(id)) {
+                                            PlaylistPeople(collab) {
+                                                overlays.showSheet(peopleTitle) { dismiss ->
+                                                    PeopleSheet(id) {
+                                                        dismiss()
+                                                        val name = playlist?.name ?: header.name
+                                                        overlays.showSheet(inviteTitle) { _ -> InviteSheet(id, name, tracks) }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    },
                                     onRename = { name -> model.rename(id, name) { ok -> if (ok) renaming = false } },
                                     onCancelRename = { renaming = false },
                                 )
@@ -425,6 +397,12 @@ fun MyPlaylistScreen(
                                 val refreshBusy = playlist != null && playlist.id in refreshing
                                 overlays.showSheet(if (isPodcastPage) context.getString(R.string.mypl_pod_more) else moreTitle) { dismiss ->
                                     Column {
+                                        collab?.takeIf { it.members.size >= 2 }?.let { shared ->
+                                            MvSheetAction(label = historyTitle, onClick = {
+                                                dismiss()
+                                                overlays.showSheet(historyTitle) { _ -> CollabHistorySheet(shared.id) }
+                                            })
+                                        }
                                         if (header.canRename) {
                                             MvSheetAction(label = context.getString(R.string.mypl_rename), onClick = {
                                                 dismiss()
@@ -458,7 +436,14 @@ fun MyPlaylistScreen(
                                                         copy()
                                                     } else {
                                                         overlays.showSheet(title) { close ->
-                                                            ShareChoiceSheet(id, name, onCopy = { close(); copy() }, onTogether = close)
+                                                            ShareChoiceSheet(
+                                                                id,
+                                                                onCopy = { close(); copy() },
+                                                                onTogether = {
+                                                                    close()
+                                                                    overlays.showSheet(inviteTitle) { _ -> InviteSheet(id, name, tracks) }
+                                                                },
+                                                            )
                                                         }
                                                     }
                                                 },
@@ -516,8 +501,6 @@ fun MyPlaylistScreen(
                         }
                     }
                     if (tracks.isNotEmpty()) {
-                        // Item selalu ada; hanya isinya yang membuka/menutup tinggi (tanpa animateItem), jadi tidak ada
-                        // sisip/hapus item yang memicu kedip dan daftar di bawahnya turun/naik mulus bersama tinggi kolom.
                         item(key = "filter") {
                             MvReveal(filtering) {
                                 FilterField(
@@ -530,8 +513,6 @@ fun MyPlaylistScreen(
                             }
                         }
                     }
-                    // Bilah pilih selalu ada sebagai item; MvReveal memudar + membuka tinggi saat mode pilih menyala/mati,
-                    // jadi daftar di bawahnya turun/naik mulus (bukan muncul tiba-tiba).
                     run {
                         item(key = "selbar") {
                           MvReveal(selection.active) {
@@ -555,12 +536,9 @@ fun MyPlaylistScreen(
                             MvEmptyState(MvIcons.Music, stringResource(R.string.mypl_empty), mvItem().padding(horizontal = gutter), compact = true)
                         }
                     } else if (body is MyPlaylistBody.Tracks) {
-                        // likedIds / isPlayingRow dihitung di luar isi LazyColumn (di-remember): dulu dihitung ulang O(jumlah lagu suka + lagu daftar)
-                        // tiap isi daftar dijalankan ulang (tiap status pemutaran berubah), yang membuat halaman podcast panjang berat.
                         val likedIds = likedIdsAll
                         val isPlayingRow = songMatcher
                         val activity = rowActivityOf(playback.status)
-                        // Hapus/pindah baris: baris memudar keluar dan sisanya bergeser dengan pegas; gerak dikurangi = langsung.
                         val needle = filter.trim().lowercase()
                         val shownRows =
                             if (needle.isEmpty()) {
@@ -582,8 +560,6 @@ fun MyPlaylistScreen(
                             }
                         }
                         items(shownRows, contentType = { "MyPlaylistScreen:items:547" }, key = { it.track.id.value }) { row ->
-                            // zIndex harus di pembungkus item LazyColumn (bukan di dalam Box ini), kalau tidak baris yang
-                            // diseret tetap tergambar di belakang baris sesudahnya.
                             Box(Modifier.zIndex(if (row.track.id.value == activeId && phase != PH_NONE) 10f else 0f)) {
                                 val t = row.track
                                 val blocked = model.offlineBlocked(t, downloaded)
@@ -594,11 +570,7 @@ fun MyPlaylistScreen(
                                 val rowShape = MvTheme.shapes.row
                                 val liveTo = dragTarget
                                 val shiftTarget = if (liveTo >= 0) rowShift(row.index, activeFrom, liveTo, rowHeight) else 0f
-                                // Begitu urutan di penyimpanan berubah, posisi layout baris sudah pindah satu slot; geseran
-                                // visual harus langsung 0 (snap). Kalau dianimasikan menuju 0, baris tampil bergeser ganda
-                                // lalu "melompat" kembali. Animasi hanya dipakai saat seret (baris lain membuka celah).
                                 val orderApplied = phase == PH_SETTLE
-                                // Baris yang tidak sedang terdampak seretan tidak membuat animasi sama sekali (ringan seperti Mochy).
                                 val shiftShown =
                                     if (phase == PH_NONE && liveTo < 0) {
                                         0f
@@ -613,7 +585,6 @@ fun MyPlaylistScreen(
                                 TrackItem(
                                     modifier =
                                         (
-                                            // Selama seret/meluncur, posisi diurus manual; animasi penempatan LazyColumn dimatikan agar tidak dobel.
                                             if (reduceMotion || phase != PH_NONE) {
                                                 Modifier.animateItem(fadeInSpec = null, placementSpec = null, fadeOutSpec = null)
                                             } else {
@@ -664,7 +635,6 @@ fun MyPlaylistScreen(
                                                         reorderScope.launch {
                                                             settle.snapTo(r.settleOffset)
                                                             if (mv != null) {
-                                                                // Urutan baru dipakai seketika; simpan berjalan paralel, animasi tidak menunggunya.
                                                                 pendingSig = orderSig
                                                                 optimistic = mv
                                                             }
@@ -709,7 +679,6 @@ fun MyPlaylistScreen(
                                             else -> actions.playTracks(tracks, row.index)
                                         }
                                     },
-                                    // Tahan lama = pilih lagu ini (masuk mode pilih); menu lagu lewat tombol ⋯.
                                     onLongClick = { selection = selection.longPress(t.id.value) },
                                     onMenu = {
                                         playlist?.let { p -> trackMenu.show(t, p, downloaded) }
@@ -721,7 +690,6 @@ fun MyPlaylistScreen(
                 }
             }
         }
-        // Tombol kembali + cari MELAYANG di atas daftar: tetap di layar saat digulir (dulu ikut tergulir pergi bersama sampul).
         if (body is MyPlaylistBody.Tracks || body is MyPlaylistBody.Empty) {
             val scrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 } }
             val container by mvAnimatedColor(if (scrolled) MvTheme.colors.bg.copy(alpha = 0.92f) else MvTheme.colors.bg.copy(alpha = 0.6f), "mylFloatBtn")
@@ -760,11 +728,6 @@ fun MyPlaylistScreen(
     }
 }
 
-/**
- * Header playlist layar penuh (gaya halaman hasil Cari): mosaik sampul lagu (2x2) selebar layar yang memudar ke latar,
- * tombol kembali (kiri atas) dan cari-di-playlist (kanan atas), lalu judul + "N lagu • durasi" di bawah. Tidak ada
- * ikon pensil; ganti nama lewat menu ⋯ (kolom ganti nama tampil di tempat judul).
- */
 @Composable
 private fun MyPlaylistHero(
     header: MyPlaylistHeader,
@@ -772,6 +735,7 @@ private fun MyPlaylistHero(
     seed: String,
     gutter: Dp,
     renaming: Boolean,
+    people: @Composable () -> Unit,
     onRename: (String) -> Unit,
     onCancelRename: () -> Unit,
 ) {
@@ -790,8 +754,6 @@ private fun MyPlaylistHero(
         }
     Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
         CoverMosaic(urls, seed, Modifier.fillMaxSize())
-        // Pudar atas: tepi atas sampul memudar dari warna header (`bg`) ke transparan, jadi header dan sampul menyatu
-        // tanpa garis batas keras (efek blur halus). Ikut tergulir bersama sampul.
         Box(
             Modifier
                 .fillMaxWidth()
@@ -808,8 +770,6 @@ private fun MyPlaylistHero(
                     ),
                 ),
         )
-        // Blur progresif bawah (Android 12+): salinan mosaik yang diburamkan, hanya terlihat di separuh bawah (ditopeng
-        // gradasi), jadi sampul makin buram menuju judul dan tidak ada detail gambar yang tersisa di belakang teks.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && MvPerf.blurOn) {
             CoverMosaic(
                 urls,
@@ -832,8 +792,6 @@ private fun MyPlaylistHero(
                     .mvSoftBlur(),
             )
         }
-        // Gelapkan bawah: lebih awal dan lebih landai supaya sampul benar-benar lebur ke latar di belakang judul/info
-        // dan tidak ada tepi sampul yang tampak di batas bawah hero.
         Box(
             Modifier
                 .fillMaxSize()
@@ -886,6 +844,7 @@ private fun MyPlaylistHero(
                     modifier = Modifier.semantics { heading() },
                 )
             }
+            if (!renaming) people()
             BasicText(
                 subtitle,
                 style = MvTheme.type.body.copy(color = c.inkMuted),
@@ -906,14 +865,12 @@ private fun ActionRow(
     onPlay: () -> Unit,
     shuffleActive: Boolean,
     onShuffle: () -> Unit,
-    /** Segarkan dari sumber sedang berjalan: tombol Muat ulang berputar muncul di samping sampai selesai. */
     refreshing: Boolean,
     onMore: () -> Unit,
     onCancelDelete: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val c = MvTheme.colors
-    // Putar BULAT (56 dp terisi), Acak dan Lainnya (⋯) bulat 44 dp. Unduh semua, Perbarui, Sematkan, Ganti nama, Hapus ada di menu ⋯.
     Column(Modifier.padding(horizontal = gutter).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             MvRoundAction(
@@ -989,7 +946,6 @@ private fun TrackItem(
                     null
                 } else {
                     {
-                        // Titik tiga tegak = menu (hapus, dll); di kanannya pegangan 6 titik untuk seret urut ulang.
                         MvIconButton(MvIcons.MoreVertical, stringResource(R.string.menu_options_for, t.title), onMenu, boxSize = ROW_BUTTON, iconSize = ROW_ICON)
                         if (dragHandle != null) DragHandle(dragHandle)
                     }
@@ -998,11 +954,6 @@ private fun TrackItem(
     }
 }
 
-/**
- * Baris lagu halaman playlist (legacy `TrackLine`): `px-2 py-2`, sampul 48 dp dengan lapisan hitam 40% + ikon putar
- * (batang equalizer saat aktif), judul `text-sm font-medium`, artis `text-xs`. Baris aktif = latar `raised`; mode pilih =
- * lingkaran centang 24 dp di kiri dan latar aksen 10% bila terpilih. Berbeda dari `MvTrackRow` (judul 16 / artis 14).
- */
 @Composable
 private fun PlaylistTrackLine(
     title: String,
@@ -1085,8 +1036,6 @@ private fun PlaylistTrackLine(
     }
 }
 
-
-/** Pegangan seret urut ulang baris playlist (titik 6, sama dengan antrean). */
 private class DragHandleSpec(
     val onStart: (Float) -> Unit,
     val onDelta: (Float) -> Unit,
@@ -1096,7 +1045,6 @@ private class DragHandleSpec(
 
 @Composable
 private fun DragHandle(spec: DragHandleSpec) {
-    // Simpan referensi koordinat saja; posisi dihitung hanya saat seretan mulai (bukan tiap frame gulir).
     val coords = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
     var gripTick by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val current by rememberUpdatedState(spec)
@@ -1137,14 +1085,12 @@ private fun DragHandle(spec: DragHandleSpec) {
     }
 }
 
-/** Ukuran legacy halaman playlist (Tailwind: `space-y-6`, `w-28`, `text-2xl`, `icon-btn h-9 w-9`, ikon `h-4 w-4`). */
 private val SECTION_GAP = 24.dp
 
 private const val PH_NONE = 0
 private const val PH_DRAG = 1
 private const val PH_SETTLE = 3
 
-/** Indeks item kolom cari di LazyColumn: header = 0, baris aksi = 1, kolom cari = 2. */
 private const val FILTER_ITEM_INDEX = 2
 private val ROW_BUTTON = 44.dp
 private val ROW_ICON = 20.dp

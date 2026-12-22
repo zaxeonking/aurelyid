@@ -20,7 +20,6 @@ import id.my.aurely.shared.domain.track.toStoredTrack
 import kotlinx.coroutines.withContext
 import kotlin.math.floor
 
-/** [PlayerSessionRepository] di atas SQLDelight. Antrean + sesi ditulis dalam satu transaksi. */
 class SqlPlayerSessionRepository(
     private val db: AurelyDb,
     private val dispatchers: AppDispatchers,
@@ -70,8 +69,6 @@ class SqlPlayerSessionRepository(
                 ?: return@withContext null
             val queue = q.selectQueueTracks(::trackOf).executeAsList()
             val index = row.first.toInt()
-            // Antrean kosong atau indeks di luar antrean menolak seluruh sesi (playerSession.ts). ID ganda BOLEH
-            // (D15-1): playlist yang memuat lagu sama dua kali adalah dua entri terpisah; tabel berkunci posisi.
             if (queue.isEmpty() || index !in queue.indices) return@withContext null
 
             val order = row.second?.let { parseShuffleOrder(it, queue.size) }
@@ -118,7 +115,6 @@ class SqlPlayerSessionRepository(
         }
 }
 
-/** Urutan acak tersimpan: permutasi sah dari 0 until [size], selain itu null (`loadPlayerSession`). */
 private fun parseShuffleOrder(
     text: String,
     size: Int,

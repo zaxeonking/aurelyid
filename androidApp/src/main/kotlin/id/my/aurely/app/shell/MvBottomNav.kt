@@ -1,3 +1,4 @@
+// Portions ported from Mochy Music (GPL-3.0).
 package id.my.aurely.app.shell
 
 import androidx.compose.animation.core.Animatable
@@ -77,33 +78,17 @@ import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-// Angka-angka di bawah disalin dari bilah navigasi Mochy (AppNavigation.kt, NavPill.kt, Press3D.kt, FrostedGlass.kt).
-
-/** Tinggi bilah 64 dp (sama dengan sebelumnya, jadi tata letak mini player/halaman tidak bergeser). */
 private val NAV_HEIGHT = 64.dp
 private val NAV_MAX_WIDTH = 448.dp
 
-/**
- * Margin kiri-kanan bilah di dalam dok. Dok sudah memberi 12 dp di tiap sisi (`MvAppShell`), jadi 0 = bilah selebar
- * kartu mini player (maks. 448 dp) seperti sebelum port Mochy. Mochy memakai 24 dp, yang membuat bilah jadi sempit
- * (12 + 24 = 36 dp per sisi); naikkan nilai ini bila ingin lebih ramping.
- */
 private val NAV_SIDE_MARGIN = 0.dp
 
-/** Pil sorot duduk 8 dp dari atas/bawah/ujung; separuh jarak antar-pil (4 dp) jadi padding baris, separuhnya di dalam tiap slot. */
-private val PILL_INSET = 4.dp // v20: padding bilah 4 dp + lensa 56 dp = tinggi 64 dp (sebelumnya 8 dp -> pil hanya 48 dp)
+private val PILL_INSET = 4.dp
 private val PILL_GAP = 4.dp
 private val ROW_PADDING = PILL_INSET - PILL_GAP / 2
 
-/** Lebar bilah saat menciut jadi satu tombol bulat (Pengaturan, awal Together): sama dengan tingginya, jadi lingkaran. */
 private val COLLAPSED_BAR_WIDTH = NAV_HEIGHT
 
-/**
- * Node selebar penuh (rata tengah saat terbuka) yang lebar KOTAKNYA menyusut ke [collapsedWidth] dan bergeser ke tepi kiri
- * seiring [progress] (0 = bilah penuh, 1 = satu tombol di kiri), seperti bilah v20. Dekorasi setelah modifier ini ikut
- * ukuran yang menyusut. Lebar penuh dicatat di [fullSink] supaya isi tetap diukur selebar penuh ([pinnedFullWidth]).
- * Dibaca di fase layout: tanpa recomposition per frame.
- */
 private fun Modifier.collapsingBarWidth(progress: () -> Float, fullMax: Dp, collapsedWidth: Dp, fullSink: IntArray): Modifier =
     layout { measurable, constraints ->
         val avail = constraints.maxWidth
@@ -116,7 +101,6 @@ private fun Modifier.collapsingBarWidth(progress: () -> Float, fullMax: Dp, coll
         layout(avail, placeable.height) { placeable.place(x, 0) }
     }
 
-/** Isi bilah selalu diukur selebar bilah PENUH walau kotak luarnya sedang menyusut. */
 private fun Modifier.pinnedFullWidth(fullSink: IntArray): Modifier =
     layout { measurable, constraints ->
         val w = if (fullSink[0] > 0) fullSink[0] else constraints.maxWidth
@@ -124,32 +108,18 @@ private fun Modifier.pinnedFullWidth(fullSink: IntArray): Modifier =
         layout(min(w, constraints.maxWidth), placeable.height) { placeable.place(0, 0) }
     }
 
-/** Ikon tab yang tidak menyala (Mochy: 0,7). */
 private const val UNLIT_ICON_ALPHA = 0.7f
 
-/** Garis tepi 2 piksel nyata (bukan 2 dp), putih 5%. */
 private const val OUTLINE_PX = 2f
 
-// Sisi depan pil melompat ke tab baru lebih cepat dari sisi belakang: pil melar ke arah tab lalu mengendap.
 private val PillLead = spring<Float>(dampingRatio = 0.82f, stiffness = 700f)
 private val PillTrail = spring<Float>(dampingRatio = 0.82f, stiffness = 320f)
 
-// Naik di bawah jari sedikit melampaui target (seperti tetes diangkat); kembali lebih lembut.
 private val PillRise = spring<Float>(dampingRatio = 0.55f, stiffness = 420f)
 private val PillSettle = spring<Float>(dampingRatio = 0.7f, stiffness = 300f)
 
-// Setelah ketukan biasa, klik tab yang memilih halaman; bila tak ada yang berubah sampai sini, pil kembali ke tab menyala.
 private const val TAP_SETTLE_MS = 450L
 
-/**
- * Bilah navigasi bawah gaya Mochy: pil panjang berisi ikon saja, margin kiri-kanan 24 dp, SATU pil sorot yang melar dari tab
- * ke tab (sisi depan lebih cepat), terangkat dan mengikuti jari saat disentuh/digeser, ikon aktif menyala penuh dan
- * lainnya redup, bilah miring tipis (3D) + ikon menciut saat ditekan, bayangan tipis dan garis tepi 2 px.
- *
- * Kaca blur mengikuti saklar `LIVE_BACKDROP_BLUR` (mati = latar kartu hampir pekat, ringan). [collapsed] dan [iconsOnly]
- * [collapsed] (Pengaturan, halaman awal Together): bilah menciut jadi satu lingkaran di kiri berisi ikon tab pemilik halaman
- * (seperti v20); tab lain memudar. [iconsOnly] dipertahankan agar pemanggil tidak berubah (bilah memang selalu ikon saja).
- */
 @Composable
 fun MvBottomNav(
     tabs: List<TopLevelTab>,
@@ -193,7 +163,6 @@ fun MvBottomNav(
                 .shadow(10.dp, shape, ambientColor = shadowColor, spotColor = shadowColor)
                 .clip(shape)
                 .then(blurModifier)
-                // `raised` (lebih terang dari `card`) + tepi lebih tegas, supaya bilah terpisah dari latar halaman.
                 .background(if (glass) (if (outlineStyle) c.bg else c.raised).copy(alpha = 0.80f) else c.raised.copy(alpha = 0.98f), shape)
                 .drawWithContent {
                     drawContent()
@@ -209,7 +178,6 @@ fun MvBottomNav(
                 .selectableGroup()
                 .semantics { contentDescription = description },
         ) {
-          // Isi diukur selebar bilah penuh dan digeser ke kiri sehingga tab terpilih berhenti di tengah lingkaran.
           Box(
             Modifier
                 .pinnedFullWidth(fullBar)
@@ -237,10 +205,8 @@ fun MvBottomNav(
                     MvBottomNavItem(
                         tab = tab,
                         isSelected = tab == selected,
-                        // Mochy: Home dan Search 22 dp, sisanya 24 dp.
                         iconSize = if (i < 2) 22.dp else 24.dp,
                         onPick = { onSelectNow(tab) },
-                        // Menciut: hanya tab terpilih yang tinggal; yang lain memudar (di luar lingkaran juga terpotong).
                         fade = if (tab == selected) null else ({ 1f - collapseState.value }),
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                     )
@@ -291,19 +257,12 @@ private fun MvBottomNavItem(
     }
 }
 
-// ---------------------------------------------------------------------------------------------------------------------
-// Pil sorot (Mochy NavPill.kt)
-// ---------------------------------------------------------------------------------------------------------------------
-
-/** Posisi pil dalam satuan tab: sisi belakang dan depan, plus seberapa terangkat oleh jari. */
 @Stable
 private class NavPillState(initial: Int) {
     val start = Animatable(initial.coerceAtLeast(0).toFloat())
     val end = Animatable(initial.coerceAtLeast(0).toFloat())
     val lift = Animatable(0f)
 
-    // Halaman tab baru disusun tepat di bingkai pil bergerak: pegas pil jalan di jam bingkai terbatas ([smoothFrames], seperti
-    // Mochy) supaya meluncur melewatinya, bukan tertahan lalu meloncat ("nyangkut").
     suspend fun moveTo(target: Float) =
         smoothFrames {
             val movingRight = target > (start.value + end.value) / 2f
@@ -319,7 +278,6 @@ private fun rememberNavPill(selectedIndex: Int): NavPillState {
     return pill
 }
 
-/** Pil di belakang tab menyala; hanya dibaca di fase gambar, jadi tidak pernah merekomposisi bilah. */
 private fun Modifier.navHighlight(pill: NavPillState, tabCount: Int, color: Color, fade: () -> Float = { 1f }): Modifier =
     drawBehind {
         if (tabCount == 0) return@drawBehind
@@ -330,7 +288,6 @@ private fun Modifier.navHighlight(pill: NavPillState, tabCount: Int, color: Colo
         val right = (pill.end.value + 1f) * slot - halfGap
         val top = inset
         val bottom = size.height - inset
-        // Terangkat: membengkak sedikit melewati slotnya dan lebih terang, seolah naik dari bilah.
         val lift = pill.lift.value
         val grow = lift * 3.dp.toPx()
         drawRoundRect(
@@ -341,13 +298,10 @@ private fun Modifier.navHighlight(pill: NavPillState, tabCount: Int, color: Colo
         )
     }
 
-/** Jari di bilah mengangkat pil di bawahnya; geseran ke samping mengambil alih dari tab dan memilih tab tempat berakhir. */
 private fun Modifier.navPillGesture(pill: NavPillState, tabCount: Int, selectedIndex: () -> Int, onPick: (Int) -> Unit): Modifier =
     pointerInput(pill, tabCount) {
         if (tabCount == 0) return@pointerInput
         coroutineScope {
-            // Nomor sentuhan terbaru: pil yang menunggu dikembalikan ke tab menyala ([TAP_SETTLE_MS]) tidak boleh menyentak pil
-            // yang sedang dipegang jari pada sentuhan berikutnya.
             var latestGesture = 0
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -367,7 +321,6 @@ private fun Modifier.navPillGesture(pill: NavPillState, tabCount: Int, selectedI
                     x = change.position.x
                     if (!dragging && abs(travel) > viewConfiguration.touchSlop) dragging = true
                     if (dragging) {
-                        // Mengambil gerakan di sini membatalkan tekan tab sendiri, jadi seretan tidak sekaligus mengetuk tab awalnya.
                         change.consume()
                         launch { pill.moveTo(tabAt(x)) }
                     }
@@ -388,10 +341,6 @@ private fun Modifier.navPillGesture(pill: NavPillState, tabCount: Int, selectedI
             }
         }
     }
-
-// ---------------------------------------------------------------------------------------------------------------------
-// Miring 3D saat ditekan (Mochy Press3D.kt)
-// ---------------------------------------------------------------------------------------------------------------------
 
 private val TiltSpring = spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 420f)
 

@@ -5,7 +5,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 
-/** `estimateActive` dari `useLyricTiming.ts` legacy (salinan tangan di `17-1-golden.mjs`; 100+ titik cocok di cermin Python). */
 class LyricTimingTest {
     private val texts = listOf("Halo dunia kita semua", "", "FULi FULi yo", "こんにちは世界のみなさん", "Penutup yang agak panjang di sini")
 
@@ -18,7 +17,6 @@ class LyricTimingTest {
         assertEquals(3, at(76.0))
         assertEquals(3, at(120.0))
         assertEquals(4, at(122.0))
-        // Di luar rentang dijepit ke baris pertama / terakhir.
         assertEquals(0, at(-5.0))
         assertEquals(4, at(250.0))
     }
@@ -38,7 +36,6 @@ class LyricTimingTest {
         assertEquals(6.0, lineWeight("abc"))
         assertEquals(9.0, lineWeight("こんにちは"))
         assertEquals(6.0, lineWeight("a b"))
-        // 7 emoji (pasangan surrogate) = 7 huruf biasa, bukan 14.
         assertEquals(7.0, lineWeight("😀😀😀😀😀😀😀"))
         assertEquals(18.9, lineWeight("Halo dunia kita semua"), 1e-9)
     }
@@ -49,7 +46,7 @@ class LyricTimingTest {
         assertEquals(LyricTiming(TimingMode.Exact, 1.0), timingFor(200.0, null))
         assertEquals(LyricTiming(TimingMode.Exact, 1.0), timingFor(0.0, 200.0))
         assertEquals(TimingMode.Exact, timingFor(201.9, 200.0).mode)
-        assertEquals(TimingMode.Exact, timingFor(272.2, 269.0).mode) // selisih kecil: tidak diskalakan
+        assertEquals(TimingMode.Exact, timingFor(272.2, 269.0).mode)
         assertEquals(TimingMode.Scaled, timingFor(210.0, 200.0).mode)
         assertEquals(1.05, timingFor(210.0, 200.0).ratio, 1e-12)
         assertEquals(TimingMode.Scaled, timingFor(160.0, 200.0).mode)
@@ -73,10 +70,8 @@ class LyricTimingTest {
         val near = LyricVersion(emptyList(), 201.0)
         val far = LyricVersion(emptyList(), 260.0)
         assertSame(near, pickVersion(primary, listOf(far, near), 200.0))
-        // Alternatif hanya 1 dtk lebih dekat: tetap versi utama.
         val p2 = LyricVersion(emptyList(), 203.0)
         assertSame(p2, pickVersion(p2, listOf(LyricVersion(emptyList(), 202.0)), 200.0))
-        // Belum ada durasi audio / tanpa alternatif: belum memilih.
         assertNull(pickVersion(primary, listOf(near), null))
         assertNull(pickVersion(primary, listOf(near), 0.0))
         assertNull(pickVersion(primary, emptyList(), 200.0))
@@ -86,10 +81,8 @@ class LyricTimingTest {
     fun activeLineUsesLyricTimeOffsetAndLead() {
         val lines = parseLrc("[00:10.00]a\n[00:20.00]b\n[00:30.00]c")
         val exact = timingFor(null, null)
-        // LEAD 0,45: baris b mulai ~19,55 detik posisi audio (dites dengan jarak aman dari batas, hindari galat desimal).
         assertEquals(0, activeLineIndex(lines, exact, 19.5, 0.0, null))
         assertEquals(1, activeLineIndex(lines, exact, 19.6, 0.0, null))
-        // Offset positif memajukan lirik; negatif menundanya.
         assertEquals(1, activeLineIndex(lines, exact, 18.6, 1.0, null))
         assertEquals(0, activeLineIndex(lines, exact, 19.6, -1.0, null))
         assertEquals(-1, activeLineIndex(lines, exact, 9.5, 0.0, null))
@@ -99,7 +92,6 @@ class LyricTimingTest {
     fun activeLineScaledAndEstimated() {
         val lines = parseLrc("[00:10.00]a\n[00:20.00]b\n[00:30.00]c")
         val scaled = timingFor(210.0, 200.0)
-        // 21 dtk audio = 20 dtk lirik; +0,45 lead.
         assertEquals(1, activeLineIndex(lines, scaled, 21.0, 0.0, 210.0))
         val estimated = timingFor(100.0, 200.0)
         assertEquals(estimateActive(lines.map { it.text }, 50.0, 100.0), activeLineIndex(lines, estimated, 50.0, 5.0, 100.0))
@@ -110,11 +102,9 @@ class LyricTimingTest {
         val a = parseLrc("[00:10.00]a\n[00:20.00]b")
         val b = parseLrc("[00:05.00]x")
         val t = timingFor(null, null)
-        // Fungsi murni: urutan seek maju-mundur memberi jawaban yang sama untuk posisi yang sama.
         val first = activeLineIndex(a, t, 25.0, 0.0, null)
         activeLineIndex(a, t, 3.0, 0.0, null)
         assertEquals(first, activeLineIndex(a, t, 25.0, 0.0, null))
-        // Ganti lagu: lirik lama tidak terbawa.
         assertEquals(0, activeLineIndex(b, t, 25.0, 0.0, null))
     }
 
@@ -132,7 +122,6 @@ class LyricTimingTest {
 
     @Test
     fun staleAudioDurationIsDroppedSoActiveLineDoesNotJumpToTheEnd() {
-        // Posisi 5 dtk pada "durasi" 1 dtk = progres 500%: dulu baris terakhir, sekarang tanpa tebakan.
         assertNull(sanitizeAudioDuration(1.0, 5.0))
         assertEquals(-1, estimateActive(listOf("a", "b", "c", "d"), 5.0, 1.0))
         assertEquals(200.0, sanitizeAudioDuration(200.0, 199.0))

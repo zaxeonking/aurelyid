@@ -29,14 +29,6 @@ class DownloadEvent(
 
 enum class InstallResult { Launched, NoFile, NeedPermission, Failed }
 
-/**
- * Sisi Android pembaruan APK; padanan bagian pembaruan `AurelyNativePlugin.java` legacy: unduh lewat
- * `DownloadManager` (progres di notifikasi sistem, tetap jalan walau aplikasi ditutup), lalu buka installer paket.
- * Berkas di `files/app-update/aurely-update.apk` (folder khusus, bukan "Download": folder lagu tidak boleh tersentuh).
- *
- * Butuh di manifest: izin `REQUEST_INSTALL_PACKAGES` dan provider `UpdateFileProvider` dengan authority
- * `${applicationId}.updatefileprovider` (lihat catatan fase). BELUM dicoba di perangkat.
- */
 class ApkUpdater(
     private val context: Context,
 ) {
@@ -45,7 +37,6 @@ class ApkUpdater(
 
     private fun updateFile(): File = File(context.getExternalFilesDir(UPDATE_DIR), UPDATE_FILE)
 
-    /** Padanan `App.getInfo().version`: versionName terpasang. */
     fun installedVersion(): String? =
         try {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName?.takeIf { it.isNotBlank() }
@@ -53,7 +44,6 @@ class ApkUpdater(
             null
         }
 
-    /** versionCode terpasang (dipakai [id.my.aurely.shared.update.canInstallOver]); null bila tak terbaca. */
     @Suppress("DEPRECATION")
     fun installedVersionCode(): Long? =
         try {
@@ -63,7 +53,6 @@ class ApkUpdater(
             null
         }
 
-    /** Teks JSON rilis terbaru dari GitHub, atau null (gagal jaringan, bukan 200, terlalu besar). Dipanggil di thread IO. */
     suspend fun fetchLatestReleaseJson(repo: String): String? =
         withContext(Dispatchers.IO) {
             var connection: HttpURLConnection? = null
@@ -86,15 +75,12 @@ class ApkUpdater(
             }
         }
 
-    /** Mulai unduh; false bila alamat bukan https atau unduhan tidak bisa dimulai. Unduhan lama dibatalkan dan berkas sisa dihapus. */
     suspend fun startDownload(
         url: String,
         version: String,
     ): Boolean =
         withContext(Dispatchers.IO) {
             if (!url.startsWith("https://")) return@withContext false
-            // Hanya aset rilis repo ini di GitHub (github.com/<repo>/releases/download/...). Android tetap menolak APK
-            // bertanda tangan lain, tetapi unduhan dari host/jalur sembarang tidak perlu pernah dimulai.
             if (!url.startsWith("https://github.com/${id.my.aurely.shared.update.UPDATE_REPO}/releases/download/")) return@withContext false
             val dm = downloads ?: return@withContext false
             val previous = prefs.getLong(PREF_ID, -1)
@@ -117,7 +103,6 @@ class ApkUpdater(
             }
         }
 
-    /** Padanan `getUpdateState`: (sedang diunduh, sudah selesai). */
     suspend fun state(): Pair<Boolean, Boolean> =
         withContext(Dispatchers.IO) {
             val id = prefs.getLong(PREF_ID, -1)
@@ -135,10 +120,6 @@ class ApkUpdater(
             if (c.moveToFirst()) c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) else null
         }
 
-    /**
-     * Mengamati unduhan terakhir tiap 0,5 detik sampai selesai/gagal (padanan `watchDownload`/`pollDownload`). Entri hilang
-     * (dibatalkan dari notifikasi) = Failed. Tidak memancarkan apa pun bila belum pernah ada unduhan.
-     */
     fun watch(): Flow<DownloadEvent> =
         flow {
             val id = prefs.getLong(PREF_ID, -1)
@@ -167,10 +148,8 @@ class ApkUpdater(
             }
         }.flowOn(Dispatchers.IO)
 
-    /** True bila izin "pasang dari sumber ini" sudah ada (atau tidak diperlukan, Android < 8). */
     fun canInstall(): Boolean = Build.VERSION.SDK_INT < 26 || context.packageManager.canRequestPackageInstalls()
 
-    /** Membuka installer untuk berkas pembaruan; tanpa izin, membuka layar izinnya dan mengembalikan [InstallResult.NeedPermission]. */
     fun install(): InstallResult {
         val file = updateFile()
         if (!file.exists() || file.length() == 0L) return InstallResult.NoFile
@@ -181,7 +160,6 @@ class ApkUpdater(
             try {
                 context.startActivity(settings)
             } catch (e: RuntimeException) {
-                // tetap kabari pemanggil lewat NeedPermission
             }
             return InstallResult.NeedPermission
         }
@@ -198,11 +176,6 @@ class ApkUpdater(
         }
     }
 
-    /**
-     * Dipanggil sekali tiap aplikasi dibuka (padanan `cleanupStaleUpdate`): hapus berkas pembaruan beserta entri
-     * DownloadManager-nya bila sudah terpasang (versionCode <= yang berjalan), rusak, atau sisa unduhan tidak aktif.
-     * Unduhan yang sedang berjalan dan APK yang lebih baru dari yang berjalan dibiarkan. Upaya terbaik; tidak pernah melempar.
-     */
     suspend fun cleanupStale() {
         withContext(Dispatchers.IO) {
             try {
@@ -232,7 +205,6 @@ class ApkUpdater(
                     if (f.isFile && f.name.lowercase().endsWith(".apk")) f.delete()
                 }
             } catch (e: Exception) {
-                // pembersihan hanya upaya terbaik
             }
         }
     }

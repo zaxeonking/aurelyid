@@ -45,15 +45,6 @@ import id.my.aurely.app.designsystem.mvPressScale
 import id.my.aurely.app.designsystem.mvSurface
 import id.my.aurely.app.ui.image.CoverImage
 
-/**
- * Isi sheet "Bagikan tautan" (menu kartu playlist dan menu ⋯ halaman playlist). Tiga fase dalam satu bentuk:
- *  1. Pratinjau: kipas tiga sampul + judul, catatan (lagu perangkat tak ikut / terpotong), tombol "Buat tautan".
- *  2. Membuat: pemutar kecil, tombol dikunci.
- *  3. Aktif: kapsul tautan + Salin, tiga tombol bulat (Kirim, WhatsApp, Pesan).
- * Tidak ada tombol "Matikan tautan": tautan hidup selama playlistnya ada (hapus playlist = data bagikannya ikut
- * terhapus di database) dan kedaluwarsa sendiri setelah 30 hari.
- * Sengaja BUKAN kartu miring di atas kertas: pratinjaunya tegak dan berwarna aksen tema.
- */
 @Composable
 fun ShareLinkSheet(
     model: ShareLinkModel,
@@ -216,19 +207,13 @@ private fun Note(
     )
 }
 
-/**
- * Pratinjau: tiga sampul bertumpuk seperti sleeve piringan (kiri dan kanan sedikit miring, depan tegak) di atas
- * gradien aksen tema, judul dan jumlah lagu di bawahnya. Sampul kosong memakai gradien cadangan aplikasi.
- */
 @Composable
 internal fun CoverFan(
     title: String,
     count: Int,
     covers: List<String>,
     live: Boolean,
-    /** Pengganti jumlah lagu di baris kecil (artis untuk lagu tunggal). */
     subtitle: String? = null,
-    /** Lagu tunggal: hanya satu sampul tegak di tengah (tanpa dua sampul samping). */
     single: Boolean = false,
 ) {
     val c = MvTheme.colors
@@ -293,7 +278,6 @@ private fun Sleeve(
     }
 }
 
-/** Kapsul tautan: ikon, alamat (terpotong di tengah layar sempit), dan tombol Salin. */
 @Composable
 private fun LinkChip(
     display: String,
@@ -327,7 +311,6 @@ private fun LinkChip(
     }
 }
 
-/** Tombol bulat 56 dp dengan label di bawahnya. */
 @Composable
 private fun ActionTile(
     label: String,

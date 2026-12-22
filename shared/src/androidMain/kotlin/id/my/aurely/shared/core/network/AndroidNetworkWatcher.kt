@@ -7,20 +7,6 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.Build
 
-/**
- * Pengawas perubahan jaringan (Fase 12, irisan 12.6): mengirim `onChange(online)` saat status daring berubah, untuk
- * `SystemEvent.NetworkChanged` (mesin Fase 11 menunggu jaringan lalu me-resolve/memuat ulang). Pelengkap
- * [androidNetworkStatus] yang hanya polling. Butuh `ACCESS_NETWORK_STATE` (sudah ada di manifest).
- *
- * PERHATIAN: callback datang di thread `ConnectivityThread`, BUKAN thread utama; pemanggil mengalihkan ke dispatcher
- * coordinator dan menyaring duplikat ([DistinctOnline]).
- *
- * - API 24+: `registerDefaultNetworkCallback` (jaringan bawaan): `onAvailable` = daring, `onLost` = luring (tidak ada
- *   jaringan bawaan; bila ada pengganti, `onAvailable` menyusul), `onCapabilitiesChanged` = ada/tidaknya INTERNET.
- * - API 23 (minSdk): `registerNetworkCallback` dengan syarat INTERNET; callback hanya memicu pembacaan ulang
- *   [status] (`activeNetwork` saat `onLost` mungkin belum diperbarui **[I]**; belum diuji).
- * Tanpa `ConnectivityManager` atau pendaftaran gagal (izin hilang) = diam (fail-open, seperti [androidNetworkStatus]).
- */
 class AndroidNetworkWatcher(
     context: Context,
     private val status: NetworkStatus,
@@ -68,7 +54,6 @@ class AndroidNetworkWatcher(
             }
             callback = cb
         } catch (e: RuntimeException) {
-            // izin hilang / batas callback sistem: tanpa pengawas (status polling tetap jalan)
         }
     }
 
@@ -78,11 +63,9 @@ class AndroidNetworkWatcher(
         try {
             manager?.unregisterNetworkCallback(cb)
         } catch (e: IllegalArgumentException) {
-            // sudah terlepas
         }
     }
 
-    /** [trusted] (API 24+) = nilai dari callback dipercaya; selain itu baca ulang [status]. */
     private inline fun report(
         trusted: Boolean,
         value: () -> Boolean,

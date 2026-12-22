@@ -69,8 +69,8 @@ test('room penuh: anggota ke-9 ditolak, perangkat yang sama masuk lagi tetap bol
   assert.equal(closes(full)[0].close, 'cx');
   const again = room.handle('cy', hello('d3'), T0 + 101);
   assert.equal(sentTo(again, 'cy', 'welcome').length, 1);
-  assert.equal(sentTo(again, 'cy', 'welcome')[0].you, 'm4'); // id lama dipertahankan
-  assert.equal(closes(again)[0].close, 'c3'); // koneksi lama diganti
+  assert.equal(sentTo(again, 'cy', 'welcome')[0].you, 'm4');
+  assert.equal(closes(again)[0].close, 'c3');
   assert.equal(room.conns.size, L.maxMembers);
 });
 
@@ -90,7 +90,7 @@ test('state dari host: disiarkan ke yang lain dengan cap server, dan tidak ke ho
   assert.equal(b.msg.s, T0 + 10);
   assert.equal(b.msg.posMs, 5000);
   assert.equal(b.msg.track.id, 'a');
-  assert.ok(r.saveRoom); // state pertama disimpan
+  assert.ok(r.saveRoom);
 });
 
 test('seq basi/ganda dibuang', () => {
@@ -105,7 +105,7 @@ test('tamu baru mendapat state gabungan: antrean lama dipertahankan bila host ti
   const room = withHostAndGuest();
   const queue = [track('a'), track('b'), track('c')];
   room.handle('c1', st(1, { queue, index: 1, track: track('b'), repeat: 'all', shuffle: false }), T0 + 10);
-  room.handle('c1', st(2, { posMs: 20_000, track: track('b') }), T0 + 5_000); // koreksi: tanpa antrean
+  room.handle('c1', st(2, { posMs: 20_000, track: track('b') }), T0 + 5_000);
   const r = room.handle('c3', hello('d3'), T0 + 6_000);
   const w = sentTo(r, 'c3', 'welcome')[0];
   assert.equal(w.state.queue.length, 3);
@@ -131,7 +131,7 @@ test('koreksi rutin tidak ditulis ke SQL; ganti lagu/jeda/geser jauh ditulis', (
   assert.equal(heartbeat.saveRoom, false);
   assert.ok(room.handle('c1', st(3, { posMs: 26_000, playing: false }), T0 + 26_010).saveRoom);
   assert.ok(room.handle('c1', st(4, { posMs: 26_000, playing: false, track: track('z') }), T0 + 27_000).saveRoom);
-  assert.ok(room.handle('c1', st(5, { posMs: 1_000, playing: false, track: track('z') }), T0 + 28_000).saveRoom); // geser jauh
+  assert.ok(room.handle('c1', st(5, { posMs: 1_000, playing: false, track: track('z') }), T0 + 28_000).saveRoom);
 });
 
 test('sync dibalas dengan jam server', () => {
@@ -221,7 +221,7 @@ test('dua host mengaku: yang bertoken cocok menang, host lama dicopot', () => {
 
 test('perangkat host sama tapi tanpa token: jadi tamu, host dianggap hilang', () => {
   const room = withHostAndGuest();
-  room.handle('c7', hello('d1'), T0 + 30); // tanpa hostOk
+  room.handle('c7', hello('d1'), T0 + 30);
   assert.equal(room.conns.get('c7').role, 'guest');
   assert.equal(room.hostLeftAt, T0 + 30);
 });
@@ -244,7 +244,7 @@ test('snapshot + restore: state, seq, dan kehadiran host pulih; anggota dari lam
   assert.equal(back.hostLeftAt, T0 + 20_000);
   assert.equal(back.state.queue.length, 2);
   assert.ok(back.isJoined('c2'));
-  assert.equal(bcast(back.handle('c2', st(7), T0 + 30_100), 'state').length, 0); // c2 tamu: forbidden
+  assert.equal(bcast(back.handle('c2', st(7), T0 + 30_100), 'state').length, 0);
   const g = back.handle('c4', hello('d4'), T0 + 31_000);
   assert.equal(sentTo(g, 'c4', 'welcome')[0].state.seq, 7);
 });
@@ -295,7 +295,7 @@ test('caps anggota ikut di daftar anggota; welcome memuat caps server', () => {
   const [w] = sentTo(r1, 'c1', 'welcome');
   assert.deepEqual(w.caps, ['ready', 'hs', 'vol', 'restart']);
   assert.deepEqual(w.members.find((m) => m.id === w.you).caps, ['ready', 'hs']);
-  const r2 = room.handle('c2', hello('d2', 'Lama'), T0 + 2); // klien lama: tanpa caps
+  const r2 = room.handle('c2', hello('d2', 'Lama'), T0 + 2);
   const [w2] = sentTo(r2, 'c2', 'welcome');
   assert.equal(w2.members.find((m) => m.id === w2.you).caps, undefined);
   assert.deepEqual(room.attachmentOf('c1').caps, ['ready', 'hs']);
@@ -362,7 +362,6 @@ test('direktori publik hanya menampilkan host aktif dan metadata aman', () => {
   assert.equal(room.publicSummary('abc234'), null);
 });
 
-
 test('room privat tidak menghasilkan ringkasan direktori publik dan status privasi bertahan di snapshot', () => {
   const r = new RoomLogic({ hostTokenHash: 'hash', createdAt: 1, makeId: () => 'id', isPublic: false });
   r.conns.set('host-conn', { connId: 'host-conn', role: 'host', name: 'Host', pending: false });
@@ -402,7 +401,7 @@ function roomWithAccounts() {
   const room = newRoom();
   room.handle('c1', hello('d1', 'Host'), T0 + 1, { hostOk: true, ...acct('uh') });
   room.handle('c2', hello('d2', 'Tamu2'), T0 + 2, acct('u2'));
-  room.handle('c3', hello('d3', 'Tamu3'), T0 + 3); // tamu tanpa akun
+  room.handle('c3', hello('d3', 'Tamu3'), T0 + 3);
   return room;
 }
 
@@ -460,7 +459,7 @@ test('chat: host mematikan = pesan ditolak chat_off dan riwayat dibuang; menyala
   room.handle('c1', { t: 'settings', chat: true }, T0 + 40);
   const w = sentTo({ effects: room.handle('c5', hello('d5', 'Lain'), T0 + 50).effects }, 'c5', 'welcome')[0];
   assert.equal(w.chat, true);
-  assert.equal(w.chatLog, undefined); // riwayat lama sudah dibuang
+  assert.equal(w.chatLog, undefined);
 });
 
 test('chat: tamu (bukan host) tidak bisa mengubah pengaturan chat; snapshot membawa status chat', () => {
@@ -491,7 +490,6 @@ test('kontrol tamu: ditolak bila room tidak mengizinkan, diteruskan ke host bila
   const fwd = rOn.effects.find((e) => e.to === 'c1' && e.msg.t === 'ctl');
   assert.equal(fwd.msg.act, 'seek');
   assert.equal(fwd.msg.pos, 1234);
-  // host tidak boleh memakai ctl
   const rHost = on.handle('c1', { t: 'ctl', act: 'next' }, T0 + 4);
   assert.equal(rHost.effects.some((e) => e.msg.t === 'ctl'), false);
 });
@@ -520,15 +518,11 @@ test('host mengganti nama room dan tampil di Active rooms setelah room dibuat; s
   assert.equal(b.msg.title, 'Ruang baru');
   assert.equal(b.msg.isPublic, false);
   assert.ok(r.saveRoom);
-  // disembunyikan = tidak ada ringkasan direktori
   assert.equal(room.publicSummary('abc234'), null);
-  // ditampilkan lagi: judul direktori memakai nama room
   room.handle('c1', { t: 'settings', isPublic: true }, T0 + 4);
   assert.equal(room.publicSummary('abc234').title, 'Ruang baru');
-  // nama kosong = kembali ke bawaan (judul lagu / "Dengar bersama")
   room.handle('c1', { t: 'settings', title: '' }, T0 + 5);
   assert.equal(room.publicSummary('abc234').title, 'Dengar bersama');
-  // bertahan setelah pemulihan
   room.handle('c1', { t: 'settings', title: 'Tetap' }, T0 + 6);
   const restored = RoomLogic.restore(room.snapshot(), [], { makeId: () => 'x' });
   assert.equal(restored.roomTitle, 'Tetap');
@@ -562,30 +556,25 @@ test('kode baru: hanya host, ada jeda, dan semua anggota menerima kode baru', ()
   const [b] = bcast(applied, 'code');
   assert.equal(b.msg.code, 'xyz789');
   assert.ok(applied.saveRoom);
-  // terlalu cepat setelah pergantian: dibuang diam-diam
   const again = room.checkNewCode('c1', T0 + 11_000);
   assert.equal(again.ok, false);
   assert.equal(again.res.effects.length, 0);
-  // setelah jeda boleh lagi
   assert.equal(room.checkNewCode('c1', T0 + 16_000).ok, true);
 });
 
 test('host mengubah izin tamu (kontrol musik, request lagu) setelah room dibuat; berlaku seketika dan bertahan', () => {
   const room = withHostAndGuest();
-  // bawaan: tamu tidak boleh mengontrol, boleh request
   assert.equal(sentTo(room.handle('c2', { t: 'ctl', act: 'pause' }, T0 + 3), 'c2', 'err')[0].code, 'forbidden');
   const on = room.handle('c1', { t: 'settings', guestControl: true, guestRequests: false }, T0 + 4);
   const [b] = bcast(on, 'settings');
   assert.equal(b.msg.guestControl, true);
   assert.equal(b.msg.guestRequests, false);
   assert.ok(on.saveRoom);
-  // kontrol kini diteruskan ke host; request ditolak
   assert.equal(sentTo(room.handle('c2', { t: 'ctl', act: 'pause' }, T0 + 5), 'c1', 'ctl').length, 1);
   assert.equal(sentTo(room.handle('c2', { t: 'suggest', sid: 's1', track: { id: 'a', title: 'x' } }, T0 + 6), 'c2', 'suggest_result')[0].accept, false);
   const restored = RoomLogic.restore(room.snapshot(), [], { makeId: () => 'x' });
   assert.equal(restored.guestControl, true);
   assert.equal(restored.guestRequests, false);
-  // dimatikan lagi
   room.handle('c1', { t: 'settings', guestControl: false }, T0 + 7);
   assert.equal(sentTo(room.handle('c2', { t: 'ctl', act: 'pause' }, T0 + 8), 'c2', 'err')[0].code, 'forbidden');
 });
@@ -596,15 +585,13 @@ test('tamu tidak boleh mengubah izin tamu', () => {
   assert.equal(sentTo(r, 'c2', 'err')[0].code, 'forbidden');
 });
 
-// ---- push pesan chat (chatpush.js): keputusan siapa yang dituju ada di logika ----
-
 import { CHAT_PUSH } from '../src/room-logic.js';
 
 function roomForPush() {
   const room = newRoom();
   room.handle('c1', hello('d1', 'Host'), T0 + 1, { hostOk: true, ...acct('uh') });
   room.handle('c2', hello('d2', 'Tamu2'), T0 + 2, acct('u2'));
-  room.handle('c3', hello('d3', 'Tamu3'), T0 + 3); // tamu tanpa akun: tidak punya token
+  room.handle('c3', hello('d3', 'Tamu3'), T0 + 3);
   room.handle('c4', hello('d4', 'Tamu4'), T0 + 4, acct('u4'));
   return room;
 }
@@ -622,7 +609,6 @@ test('chat push: cooldown per penerima, lalu boleh lagi setelah lewat', () => {
   const room = roomForPush();
   assert.equal(room.handle('c2', { t: 'chat', text: 'a' }, T0 + 30).pushes.length, 1);
   assert.equal(room.handle('c2', { t: 'chat', text: 'b' }, T0 + 3_000).pushes.length, 0);
-  // penerima lain yang belum kena cooldown tetap dituju: c1 membalas, u2 belum pernah di-push
   const reply = room.handle('c1', { t: 'chat', text: 'c' }, T0 + 6_000);
   assert.deepEqual(reply.pushes[0].uids, ['u2']);
   assert.equal(room.handle('c2', { t: 'chat', text: 'd' }, T0 + 30 + CHAT_PUSH.cooldownMs + 1).pushes.length, 1);
@@ -652,12 +638,9 @@ test('chat push: penerima per pesan dibatasi maxUids', () => {
   assert.ok(r.pushes[0].uids.length <= CHAT_PUSH.maxUids);
 });
 
-// ---- chat room: tautan, balasan (docs/catatan/CATATAN-chat-tautan-balasan-publik-v2.md) ----
-
 import { CHAT_INDEX } from '../src/room-logic.js';
 import { parseClientMessage } from '../src/protocol.js';
 
-/** Pesan klien lewat validasi protokol (seperti di room.js), lalu ke logika. */
 const wire = (room, connId, raw, now) => {
   const p = parseClientMessage(JSON.stringify(raw));
   assert.ok(p.ok, `pesan ditolak protokol: ${JSON.stringify(raw)}`);
@@ -759,10 +742,10 @@ test('chat push: pratinjau pesan tautan-saja = penanda + domain, bukan alamat le
 
 test('chat push: balasan ke pesan seseorang menembus cooldown-nya, orang lain tetap terkena cooldown', () => {
   const room = roomForPush();
-  const first = bcast(room.handle('c2', { t: 'chat', text: 'tanya' }, T0 + 30), 'chat')[0].msg; // u4 & uh di-push, cooldown dimulai
-  room.handle('c1', { t: 'chat', text: 'jawab', reply: first.mid }, T0 + 1_000); // u2 di-push (cooldown u2 mulai); u4 masih cooldown
-  const again = room.handle('c4', { t: 'chat', text: 'tambahan', reply: first.mid }, T0 + 2_000); // membalas pesan milik u2
-  assert.deepEqual(again.pushes[0].uids, ['u2']); // u2 menembus cooldown; uh dan sisanya tidak
+  const first = bcast(room.handle('c2', { t: 'chat', text: 'tanya' }, T0 + 30), 'chat')[0].msg;
+  room.handle('c1', { t: 'chat', text: 'jawab', reply: first.mid }, T0 + 1_000);
+  const again = room.handle('c4', { t: 'chat', text: 'tambahan', reply: first.mid }, T0 + 2_000);
+  assert.deepEqual(again.pushes[0].uids, ['u2']);
 });
 
 test('chat push: balasan ke diri sendiri tidak mem-push diri sendiri', () => {

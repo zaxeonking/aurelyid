@@ -30,20 +30,9 @@ import androidx.media3.exoplayer.source.MediaSource
 import java.io.File
 import java.util.Locale
 
-/*
- * Penanganan Canvas / sampul bergerak ala Mochy (`CanvasArtworkPlayer.kt`):
- *  - SATU thread khusus menjalankan semua pemutar canvas, jadi membangun/melepas pemutar tidak pernah menahan thread
- *    utama di tengah scroll atau animasi sheet;
- *  - penyangga kecil (klip canvas hanya beberapa detik; bawaan media3 mengklaim ~131 MB untuk video);
- *  - TextureView hidup lebih lama daripada sesi ([CanvasTexture]), jadi URL baru (cadangan) memakai tampilan yang sama;
- *  - cache disk TERPISAH dari cache video YouTube (768 MB, di-prefetch) supaya loop kecil tidak terusir olehnya;
- *  - trek audio dimatikan: tidak ada AudioTrack kedua yang bisa mengganggu mesin audio utama.
- */
-
 private const val CANVAS_CACHE_FOLDER = "canvas_video"
 private const val CANVAS_CACHE_BYTES = 300L * 1024 * 1024
 
-/** Cache disk loop canvas (satu [SimpleCache] per proses; dua instance pada folder yang sama menyebabkan crash). */
 internal object CanvasVideoCache {
     @Volatile private var cache: SimpleCache? = null
 
@@ -56,7 +45,6 @@ internal object CanvasVideoCache {
             }
         }
 
-    /** Kosongkan; canvas yang sedang membaca berkas masih memegangnya terbuka. */
     fun clear(context: Context) {
         val all = get(context)
         all.keys.toList().forEach { key -> runCatching { all.removeResource(key) } }
@@ -65,7 +53,6 @@ internal object CanvasVideoCache {
     fun bytes(context: Context): Long =
         File(context.applicationContext.cacheDir, CANVAS_CACHE_FOLDER).walkTopDown().filter { it.isFile }.sumOf { it.length() }
 
-    /** Pabrik sumber media: baca dari cache bila ada, selebihnya dari jaringan. */
     fun mediaSourceFactory(context: Context): MediaSource.Factory {
         val http =
             DefaultHttpDataSource.Factory()
@@ -82,14 +69,12 @@ internal object CanvasVideoCache {
     }
 }
 
-/** Penghemat data menyala (dan jaringannya berbayar): canvas tetap di versi ringan walau kualitas terbaik dipilih. */
 internal fun isDataSaverActive(context: Context): Boolean =
     runCatching {
         val cm = context.getSystemService(ConnectivityManager::class.java) ?: return false
         cm.isActiveNetworkMetered && cm.restrictBackgroundStatus == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED
     }.getOrDefault(false)
 
-/** Tautan canvas berupa playlist HLS atau MP4 polos; null = biarkan media3 menebak dari isi. */
 internal fun canvasMimeType(url: String): String? {
     val lower = url.lowercase(Locale.ROOT)
     val path = lower.substringBefore('?')
@@ -101,7 +86,6 @@ internal fun canvasMimeType(url: String): String? {
     }
 }
 
-/** Kejadian dari pemutar, SELALU dikirim di thread utama. */
 internal interface CanvasEvents {
     fun onFirstFrame()
 
@@ -114,17 +98,14 @@ internal interface CanvasEvents {
     fun onError()
 }
 
-// Satu thread untuk semua pemutar canvas.
 private object CanvasVideoThread {
     val handler: Handler by lazy { Handler(HandlerThread("MvCanvasVideo").apply { start() }.looper) }
 }
 
-/** Pemutar satu klip canvas; disentuh hanya di thread canvas, thread utama cuma mengirim perintah. */
 internal class CanvasVideoSession(
     context: Context,
     private val mediaSourceFactory: MediaSource.Factory,
     playing: Boolean,
-    // Versi paling tajam yang sanggup dibawa dekoder, bukan yang kecil dan cepat mulai.
     private var bestQuality: Boolean,
     private val events: CanvasEvents,
 ) {
@@ -159,7 +140,6 @@ internal class CanvasVideoSession(
     init {
         handler.post {
             if (released) return@post
-            // Klip canvas pendek dan berulang: batasi penyangga, jangan klaim jatah 131 MB bawaan media3 untuk video.
             val loadControl =
                 DefaultLoadControl.Builder()
                     .setBufferDurationsMs(2_000, 6_000, 500, 1_000)
@@ -173,7 +153,6 @@ internal class CanvasVideoSession(
                     .build()
                     .apply {
                         applyQuality(bestQuality)
-                        // Canvas bisu: tanpa trek audio sama sekali (hemat dekoder, tak ada sesi audio kedua).
                         trackSelectionParameters = trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true).build()
                         volume = 0f
                         repeatMode = Player.REPEAT_MODE_ONE
@@ -190,7 +169,6 @@ internal class CanvasVideoSession(
         handler.post { player?.let { if (it.playWhenReady != playing) it.playWhenReady = playing } }
     }
 
-    // Perubahan mengganti gambar di tempat, tanpa muat ulang.
     fun setBestQuality(best: Boolean) =
         handler.post {
             if (best == bestQuality) return@post
@@ -198,7 +176,6 @@ internal class CanvasVideoSession(
             player?.applyQuality(best)
         }
 
-    // Apple mengirim ukuran sampai 4K, dan ExoPlayer membuang semua yang lebih besar dari layar kecuali diminta lain.
     private fun ExoPlayer.applyQuality(best: Boolean) {
         trackSelectionParameters =
             trackSelectionParameters.buildUpon().apply {
@@ -206,7 +183,6 @@ internal class CanvasVideoSession(
                     clearVideoSizeConstraints()
                     setMaxVideoBitrate(Int.MAX_VALUE)
                     clearViewportSizeConstraints()
-                    // Gambar terbesar yang bisa diputar dekoder, pada bitrate terbaik untuk ukuran itu.
                     setForceHighestSupportedBitrate(true)
                 } else {
                     setMaxVideoSize(1280, 1280)
@@ -238,7 +214,6 @@ internal class CanvasVideoSession(
             surface = Surface(texture).also { player?.setVideoSurface(it) }
         }
 
-    // Menunggu di sini, di luar thread utama, sampai dekoder melepas texture, baru mengembalikannya untuk dibebaskan.
     fun detach(texture: SurfaceTexture) =
         handler.post {
             surface?.let { player?.clearVideoSurface(it) }
@@ -259,7 +234,6 @@ internal class CanvasVideoSession(
     }
 }
 
-/** Menjaga texture tampilan tetap hidup sampai thread canvas selesai memakainya, dan memberikannya ke sesi yang berlaku. */
 internal class CanvasTexture : TextureView.SurfaceTextureListener {
     private var available: SurfaceTexture? = null
 
@@ -282,7 +256,6 @@ internal class CanvasTexture : TextureView.SurfaceTextureListener {
         available = null
         val current = session ?: return true
         current.detach(texture)
-        // false: texture dibebaskan setelah dekoder melepasnya, bukan selagi masih menggambar ke sana.
         return false
     }
 

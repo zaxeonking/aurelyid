@@ -15,21 +15,10 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
-/** Id penyedia: kunci `plugin:applepodcast` di daftar `avoid` dan di log. */
 const val APPLE_PODCAST_PLUGIN_ID = "applepodcast"
 
 private const val REMEMBER_MAX = 80
 
-/**
- * Cadangan audio untuk EPISODE PODCAST bila YouTube Music/YouTube tidak punya: katalog Apple Podcasts lewat iTunes
- * Search (publik, tanpa akun). `episodeUrl` adalah berkas audio PENUH dari umpan RSS acara (mp3/m4a biasa, tanpa DRM),
- * jadi lolos pemeriksaan klip/durasi seperti sumber lain.
- *
- * Sengaja HANYA untuk podcast ([supports]): lagu musik Apple Music tidak punya audio penuh yang bisa diambil
- * (hanya cuplikan 30 dtk dan stream FairPlay), jadi tidak dijadikan sumber lagu.
- *
- * Gagal = melempar [SourceRequestException] (kode saja, tanpa URL); pembatalan merambat apa adanya.
- */
 class ApplePodcastSourcePlugin(
     private val api: ItunesApi,
     private val storefronts: List<String> = listOf("us", "id"),
@@ -37,7 +26,6 @@ class ApplePodcastSourcePlugin(
     override val id: String = APPLE_PODCAST_PLUGIN_ID
     override val displayName: String = "Apple Podcasts"
 
-    // id episode -> URL audio dari hasil pencarian terakhir, supaya streams() tidak perlu jaringan lagi.
     private val remembered = MutableStateFlow<Map<String, String>>(emptyMap())
 
     override fun supports(wanted: WantedTrack): Boolean = wanted.podcast
@@ -59,7 +47,6 @@ class ApplePodcastSourcePlugin(
                 }
             }
         }
-        // Semua storefront gagal = gangguan nyata; sebagian berhasil (walau kosong) = pencarian biasa.
         if (rows.isEmpty() && firstError != null && perStore.none { it is Outcome.Ok }) {
             throw SourceRequestException(errorKind(firstError))
         }
@@ -117,14 +104,12 @@ class ApplePodcastSourcePlugin(
             if (merged.size <= REMEMBER_MAX) {
                 merged
             } else {
-                // Buang yang paling lama (urutan sisip LinkedHashMap).
                 merged.entries.toList().takeLast(REMEMBER_MAX).associate { it.key to it.value }
             }
         }
     }
 }
 
-/** Baris iTunes -> hit; artis/album = nama acara (sama seperti episode `ytpod:`). Tanpa id/judul/audio = null. */
 internal fun ItunesRowDto.toHit(): SourceHit? {
     val id = trackId?.takeIf { it.isNotBlank() } ?: return null
     val title = trackName?.takeIf { it.isNotBlank() } ?: return null

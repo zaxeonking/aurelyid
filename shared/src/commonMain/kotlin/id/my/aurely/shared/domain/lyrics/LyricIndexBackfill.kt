@@ -14,25 +14,16 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.longOrNull
 
-/** Kunci KV baru (fitur baru): lagu yang sudah dicoba diisi liriknya (kunci lagu -> waktu coba, ms). */
 const val LYRIC_BACKFILL_TRIED_KEY: String = "mv2:lyric-index-tried:v1"
 
-/** Lagu yang gagal (tak ada lirik, galat jaringan) dicoba lagi setelah ini. */
 const val LYRIC_BACKFILL_RETRY_MS: Long = 14L * 86_400_000L
 
-/** Maks. lagu per putaran. */
 const val LYRIC_BACKFILL_BATCH: Int = 120
 
-/** Jeda antar permintaan supaya tidak membanjiri penyedia lirik. */
 const val LYRIC_BACKFILL_PAUSE_MS: Long = 400L
 
 private const val TRIED_MAX_ENTRIES = 3000
 
-/**
- * Pilih lagu yang perlu diisi: belum terindeks dan belum dicoba dalam [LYRIC_BACKFILL_RETRY_MS]. Jumlah dibatasi
- * [limit] DAN sisa tempat indeks ([LYRIC_INDEX_MAX_TRACKS] dikurangi yang sudah ada), supaya pengisian tidak
- * menyingkirkan lirik yang baru dibuka pengguna. Urutan kandidat dipertahankan; lagu kembar (kunci sama) sekali.
- */
 fun planLyricBackfill(
     candidates: List<Track>,
     indexedKeys: Set<String>,
@@ -56,11 +47,6 @@ fun planLyricBackfill(
     return out
 }
 
-/**
- * Daftar kandidat pengisian indeks, berurutan menurut kemungkinan dibuka lagi: "Lagu Disukai", lalu unduhan, lalu
- * playlist lain (yang disematkan dulu, sisanya sesuai urutan simpan). Episode podcast dan playlist "Podcast Disukai"
- * dibuang (tak ada lirik); lagu kembar (kunci sama) hanya sekali. Hanya lagu unduhan bila [includePlaylists] false.
- */
 fun lyricBackfillCandidates(
     playlists: List<UserPlaylist>,
     downloads: List<Track>,
@@ -71,7 +57,7 @@ fun lyricBackfillCandidates(
         if (includePlaylists) {
             playlists
                 .filter { it.id != LIKED_ID && it.id != LIKED_PODCASTS_ID }
-                .sortedByDescending { it.pinned } // sortedBy stabil: urutan simpan terjaga di dalam kelompok
+                .sortedByDescending { it.pinned }
                 .flatMap { it.tracks }
         } else {
             emptyList()
@@ -80,19 +66,12 @@ fun lyricBackfillCandidates(
     return (liked + downloads + others).filter { !isPodcastEpisodeTrack(it) && seen.add(radioTrackKey(it)) }
 }
 
-/** Ringkasan satu putaran [LyricIndexBackfill.run]. */
 data class LyricBackfillReport(
     val attempted: Int,
     val indexed: Int,
-    /** Lagu yang masih menunggu (belum terindeks, belum dicoba) setelah putaran ini. */
     val remaining: Int,
 )
 
-/**
- * Mengisi indeks lirik untuk lagu yang belum pernah dibuka (mis. unduhan), dipanggil pekerja latar belakang saat HP
- * mengisi daya. [prefetch] = `LyricsLoader.prefetch` (membaca salinan offline/cache, kalau tak ada baru mencari ke
- * jaringan, lalu mencatat ke indeks). Berhenti lebih awal bila [shouldContinue] false (waktu kerja habis, batal).
- */
 class LyricIndexBackfill(
     private val store: KeyValueStore,
     private val index: LyricSearchIndex,

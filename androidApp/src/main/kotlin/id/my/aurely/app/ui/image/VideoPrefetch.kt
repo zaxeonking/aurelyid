@@ -25,16 +25,13 @@ import java.io.File
 import java.io.IOException
 import kotlin.coroutines.coroutineContext
 
-/** Batas cache video di disk (LRU). Prefetch berhenti bila ruang ini hampir penuh. */
 private const val CACHE_MAX_BYTES = 768L * 1024L * 1024L
 
-/** Satu blok prefetch; selesai satu blok langsung lanjut ke berikutnya tanpa jeda. */
 internal const val PREFETCH_BLOCK_BYTES = 2L * 1024L * 1024L
 
 private const val RETRIES = 3
 private const val LENGTH_WAIT_MS = 5_000L
 
-/** Cache disk video bersama (satu [SimpleCache] per proses; dua instance pada folder yang sama menyebabkan crash). */
 internal object VideoCache {
     @Volatile private var cache: SimpleCache? = null
 
@@ -47,14 +44,12 @@ internal object VideoCache {
             }
         }
 
-    /** Kunci stabil per video + format (URL googlevideo berganti tiap kali, `id` + `itag` tidak). */
     fun keyFor(url: String): String {
         val u = Uri.parse(url)
         val id = u.getQueryParameter("id")
         return if (!id.isNullOrEmpty()) "mvvideo:$id:${u.getQueryParameter("itag").orEmpty()}" else url
     }
 
-    /** Pabrik sumber data pemutar: baca dari cache disk, kekurangannya dari [upstream] (berpotongan). */
     fun playerFactory(
         context: Context,
         upstream: DataSource.Factory,
@@ -70,14 +65,6 @@ private fun contentLength(
     key: String,
 ): Long = cache.getContentMetadata(key).get(ContentMetadata.KEY_CONTENT_LENGTH, C.LENGTH_UNSET.toLong())
 
-/**
- * Unduh SELURUH video ke cache disk secepat jaringan, blok demi blok ([PREFETCH_BLOCK_BYTES]), tanpa menunggu pemutar:
- * penyangga di depan (dan di belakang) posisi putar terisi sampai penuh, jadi menyangga tidak terjadi lagi. Mulai dari
- * perkiraan posisi putar ([startFraction] 0..1, mis. episode yang dilanjutkan di tengah), lalu terus ke ujung, lalu
- * kembali mengisi bagian awal. Berhenti bila coroutine dibatalkan (pemutar ditutup), URL ditolak/kedaluwarsa (401/403/410),
- * berkas habis, atau ruang cache hampir penuh. Blokir-bila-dikunci supaya tidak mengunduh dua kali bagian yang sedang
- * dimuat pemutar.
- */
 internal suspend fun prefetchWholeVideo(
     context: Context,
     url: String,
@@ -102,7 +89,6 @@ internal suspend fun prefetchWholeVideo(
     val block = PREFETCH_BLOCK_BYTES
     val startByte =
         if (total > 0 && startFraction != null && startFraction > 0.0) {
-            // Mundur 4 MB dari perkiraan (bitrate tak rata) lalu rata ke blok.
             (((startFraction * total).toLong() - 4L * 1024L * 1024L).coerceAtLeast(0L) / block) * block
         } else {
             0L
@@ -129,7 +115,6 @@ internal suspend fun prefetchWholeVideo(
         if (result == BlockResult.STOP) break
         if (total <= 0) {
             total = contentLength(cache, key)
-            // Total belum diketahui: blok yang tersimpan kurang dari diminta = ujung berkas.
             if (cache.getCachedBytes(key, pos, len) < len) break
         }
         pos += len
@@ -154,7 +139,6 @@ private suspend fun fetchBlock(
             return BlockResult.OK
         } catch (e: HttpDataSource.InvalidResponseCodeException) {
             coroutineContext.ensureActive()
-            // 416 = lewat ujung berkas; 401/403/410 = URL ditolak/kedaluwarsa. Keduanya: berhenti.
             if (e.responseCode in setOf(401, 403, 410, 416)) return BlockResult.STOP
             if (attempt == RETRIES) return BlockResult.STOP
             delay(1_000L * attempt)

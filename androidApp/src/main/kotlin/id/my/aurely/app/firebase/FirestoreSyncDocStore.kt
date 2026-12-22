@@ -14,12 +14,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeoutOrNull
 
-/**
- * Penyimpanan dokumen sync akun di Firestore: `users/{uid}/{koleksi}/{id}`. uid selalu dari sesi Firebase yang sedang
- * masuk (rules: hanya pemilik). Baca memakai [Source.SERVER] supaya merge tidak berjalan di atas cache basi (offline =
- * gagal, WorkManager mengulang). Tulis diberi batas waktu karena `set().await()` menunggu konfirmasi server dan akan
- * menggantung saat offline; tulisan yang sudah masuk antrean Firestore tetap terkirim nanti (idempoten: isinya sama).
- */
 internal class FirestoreSyncDocStore(
     private val firestore: FirebaseFirestore,
     private val auth: FirebaseAuth,
@@ -78,8 +72,6 @@ internal class FirestoreSyncDocStore(
     ): AppResult<Unit> =
         try {
             val col = collection(collection) ?: return Outcome.Err(MvError.BadResponse("account_session_missing"))
-            // `Task<Void>.await()` mengembalikan null saat BERHASIL, jadi nilainya tidak boleh dipakai sebagai tanda selesai:
-            // blok mengembalikan true, dan hanya null dari withTimeoutOrNull yang berarti batas waktu habis.
             val done = withTimeoutOrNull(WRITE_TIMEOUT_MS) {
                 col.document(id).set(fields, SetOptions.merge()).await()
                 true
@@ -91,10 +83,6 @@ internal class FirestoreSyncDocStore(
             Outcome.Err(MvError.Unexpected(describe(e)))
         }
 
-    /**
-     * Nama kelas + kode Firestore (mis. `FirebaseFirestoreException:PERMISSION_DENIED`). Pesan lengkap TIDAK dibawa ke
-     * [MvError.Unexpected] (kontraknya: tanpa pesan, supaya tidak membawa rahasia); hanya ke logcat perangkat sendiri.
-     */
     private fun describe(e: Exception): String {
         android.util.Log.w("MvFirestoreSync", "Sync document operation failed", e)
         val code = (e as? FirebaseFirestoreException)?.code?.name

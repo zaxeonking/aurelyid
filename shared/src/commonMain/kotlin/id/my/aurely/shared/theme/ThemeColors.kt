@@ -6,10 +6,8 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
-/** Warna RGB 0..255 (Double supaya campuran tidak kehilangan ketelitian sebelum dibulatkan, seperti legacy). */
 data class Rgb(val r: Double, val g: Double, val b: Double)
 
-/** Hue, saturasi, lightness semuanya 0..1. */
 data class Hsl(val h: Double, val s: Double, val l: Double)
 
 fun hexToRgb(hex: String): Rgb {
@@ -19,7 +17,6 @@ fun hexToRgb(hex: String): Rgb {
 
 private fun channel(v: Double): Int = max(0.0, min(255.0, v)).roundToInt()
 
-/** Warna jadi bilangan 0xRRGGBB (tanpa alfa). */
 fun pack(c: Rgb): Int = (channel(c.r) shl 16) or (channel(c.g) shl 8) or channel(c.b)
 
 fun rgbToHex(c: Rgb): String = "#" + pack(c).toString(16).padStart(6, '0')
@@ -85,7 +82,6 @@ fun hslToRgb(c: Hsl): Rgb {
     return Rgb(hue(c.h + 1.0 / 3) * 255, hue(c.h) * 255, hue(c.h - 1.0 / 3) * 255)
 }
 
-/** Batas HSL latar per mode supaya teks tetap terbaca (legacy `BG_LIMITS`). */
 data class BgLimits(val minL: Double, val maxL: Double, val maxS: Double)
 
 fun bgLimits(mode: ResolvedMode): BgLimits =
@@ -94,7 +90,6 @@ fun bgLimits(mode: ResolvedMode): BgLimits =
         ResolvedMode.Light -> BgLimits(0.86, 0.95, 0.6)
     }
 
-/** Latar dipaksa masuk rentang mode-nya, apa pun warna yang dipilih. */
 fun clampBg(
     hex: String,
     mode: ResolvedMode = ResolvedMode.Dark,
@@ -108,10 +103,8 @@ fun clampBg(
 private val White = Rgb(255.0, 255.0, 255.0)
 private val Black = Rgb(0.0, 0.0, 0.0)
 
-// Bukan hitam pekat: hitam murni di atas latar terang membuat huruf "bergetar" dan melelahkan mata (legacy).
 private val InkLightMode = Rgb(30.0, 35.0, 33.0)
 
-/** Token warna turunan; tiap warna berupa bilangan 0xRRGGBB (tanpa alfa). Padanan `ThemeTokens` legacy. */
 data class ThemeTokens(
     val bg: Int,
     val card: Int,
@@ -120,7 +113,6 @@ data class ThemeTokens(
     val ink: Int,
     val inkMuted: Int,
     val inkFaint: Int,
-    /** Warna lapisan transparan (hover/tekan/garis): putih di mode gelap, hitam di mode terang. */
     val veil: Int,
     val accent: Int,
     val accentSoft: Int,
@@ -128,7 +120,6 @@ data class ThemeTokens(
     val onAccent: Int,
     val danger: Int,
     val onDanger: Int,
-    /** Hex latar (untuk warna bilah sistem). */
     val bgHex: String,
 )
 
@@ -141,14 +132,12 @@ fun deriveTokens(
     val bg = hexToRgb(bgFixed)
     var accent = hexToRgb(accentHex)
     if (mode == ResolvedMode.Dark) {
-        // Aksen terlalu gelap untuk latar ini: diterangkan bertahap.
         var i = 0
         while (i < 10 && contrast(accent, bg) < 3) {
             accent = mix(accent, White, 0.12)
             i += 1
         }
     } else {
-        // Di atas latar terang aksen pucat "hilang": butuh kontras lebih tinggi.
         var i = 0
         while (i < 10 && contrast(accent, bg) < 3.8) {
             accent = mix(accent, Black, 0.12)
@@ -175,7 +164,6 @@ fun deriveTokens(
             bgHex = bgFixed,
         )
     } else {
-        // Mode terang: permukaan LEBIH terang dari latar (bukan lebih gelap), supaya kartu tampak "mengambang".
         ThemeTokens(
             bg = pack(bg),
             card = pack(mix(bg, White, 0.4)),
@@ -196,7 +184,6 @@ fun deriveTokens(
     }
 }
 
-/** Mode yang berlaku; 'Auto' mengikuti [systemLight] (sistem sedang memakai tema terang). */
 fun resolveMode(
     state: ThemeState,
     systemLight: Boolean,
@@ -207,7 +194,6 @@ fun resolveMode(
         ThemeMode.Auto -> if (systemLight) ResolvedMode.Light else ResolvedMode.Dark
     }
 
-/** Pasangan warna dasar (aksen, latar) untuk state dan mode ini. */
 data class BaseColors(val accent: String, val bg: String)
 
 fun resolveColors(
@@ -221,19 +207,16 @@ fun resolveColors(
     return if (mode == ResolvedMode.Light) BaseColors(p.accentLight, p.bgLight) else BaseColors(p.accent, p.bgDark)
 }
 
-/** Hasil akhir yang dibaca lapisan UI: token warna + parameter bentuk/teks/cahaya. */
 data class ResolvedTheme(
     val mode: ResolvedMode,
     val tokens: ThemeTokens,
     val radiusFactor: Double,
     val textScalePercent: Double,
     val glow: Boolean,
-    /** Opasitas cahaya latar (0..1) untuk mode yang berlaku; berarti hanya bila [glow]. */
     val glowAlpha: Double,
     val surface: SurfaceStyle,
 )
 
-/** [coverAccentHex]: warna sampul lagu aktif untuk "Aksen ikut sampul" (null bila tidak ada). */
 fun resolveTheme(
     state: ThemeState,
     systemLight: Boolean,
@@ -253,7 +236,6 @@ fun resolveTheme(
     )
 }
 
-/** Tema kustom acak yang serasi: satu rona untuk aksen dan latar (padanan `randomThemePatch`). */
 fun ThemeState.withRandomColors(random: Random): ThemeState {
     fun rand(
         lo: Double,

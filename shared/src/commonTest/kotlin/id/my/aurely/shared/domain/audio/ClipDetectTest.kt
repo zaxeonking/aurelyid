@@ -6,7 +6,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Angka dari cermin Python `16-rules-mirror.py` (algoritma `clipDetect.ts`). */
 class ClipDetectTest {
     @Test
     fun shortAudioFarFromExpectedIsAClip() {

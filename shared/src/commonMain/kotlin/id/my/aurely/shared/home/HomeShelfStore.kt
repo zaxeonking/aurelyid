@@ -9,14 +9,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
-/**
- * Penampung status semua deretan Beranda (legacy `hooks/useHomeShelf.ts`, satu salinan per deretan). Disimpan di luar
- * komposisi supaya gulir `LazyColumn` (item keluar lalu masuk lagi) tidak memuat ulang atau mengosongkan deretan.
- *
- * [ensure] dipanggil saat deretan masuk komposisi (padanan "dekat layar" 800 px, D21-14): hanya yang BELUM pernah
- * dimulai yang dimuat; sesudahnya status tetap (`Ready`/`Empty`) sampai [reset]. Gagal atau kosong = [ShelfState.Empty]
- * (deretan tidak tampil), seperti legacy. Panggil dari satu thread (UI).
- */
 class HomeShelfStore(
     private val scope: CoroutineScope,
     private val service: HomeFeedService,
@@ -43,7 +35,6 @@ class HomeShelfStore(
             }
     }
 
-    /** Batalkan pemuatan yang berjalan dan lupakan semua status (Beranda dibuka ulang / tarik-segarkan). */
     fun reset() {
         jobs.forEach { it.cancel() }
         jobs.clear()

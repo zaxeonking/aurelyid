@@ -4,10 +4,6 @@ import android.content.Context
 import android.os.PowerManager
 import id.my.aurely.shared.domain.player.service.WakeLockPort
 
-/**
- * `PARTIAL_WAKE_LOCK` untuk pemutar (nama sama dengan legacy: `Aurely:playback`). Tidak dihitung-referensi,
- * jadi [acquire] berulang hanya mengganti batas waktunya. `PowerManager` tidak ada = tidak berbuat apa-apa.
- */
 internal class PowerManagerWakeLockPort(
     context: Context,
 ) : WakeLockPort {

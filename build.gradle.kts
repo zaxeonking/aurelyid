@@ -24,7 +24,6 @@ spotless {
     }
 }
 
-// Kunci versi transitif. Berkas kunci dibuat dengan `--write-locks` (lihat docs/migration/06-foundation.md).
 allprojects {
     dependencyLocking {
         lockAllConfigurations()

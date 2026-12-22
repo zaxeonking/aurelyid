@@ -14,10 +14,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
-/** true = baris ada di dalam [MvSettingsGroup], jadi tidak menggambar kartunya sendiri. */
 internal val LocalMvGrouped = compositionLocalOf { false }
 
-/** Satu kartu berisi beberapa baris pengaturan, dengan label kecil opsional di atasnya. */
 @Composable
 fun MvSettingsGroup(
     modifier: Modifier = Modifier,

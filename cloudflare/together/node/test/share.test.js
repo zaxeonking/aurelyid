@@ -1,4 +1,3 @@
-// Bagikan tanpa akun: simpan, baca, ubah, cabut, kedaluwarsa, batas laju. Memakai berkas sementara.
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -57,7 +56,7 @@ test('kedaluwarsa 30 hari, diperbarui memperpanjang, dibersihkan', () => {
   assert.equal(store.handle('get', { code }, 'a').ok, true);
   t += 2000;
   assert.equal(store.handle('get', { code }, 'a').error, 'not_found');
-  assert.equal(store.sweep(), 0); // belum lewat sehari
+  assert.equal(store.sweep(), 0);
   t += 86_400_000;
   assert.equal(store.sweep(), 1);
   assert.equal(existsSync(join(dir, 'shares', `${code}.json`)), false);

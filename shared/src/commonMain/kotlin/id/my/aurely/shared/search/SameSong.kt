@@ -11,7 +11,6 @@ import id.my.aurely.shared.domain.track.Track
 private val NOT_LETTER_DIGIT_SPACE = Regex("[^\\p{L}\\p{N}$JS_WS_BODY]")
 private val ARTIST_LIST_SEPARATOR = Regex("$JS_SPACE*(?:,|&|;| feat\\.? | ft\\.? | and | x )$JS_SPACE*")
 
-/** Bagian lagu yang cukup untuk mengenali lagu yang sama (legacy `SongRef`, `utils/sameSong.ts`). */
 data class SongRef(
     val id: String?,
     val title: String,
@@ -44,11 +43,6 @@ private fun sameKey(
     return ka.artists.any { name -> name in kb.artists }
 }
 
-/**
- * Lagu yang sama walau datang dari sumber berbeda (hasil cari, album, lagu artis, playlist, unduhan, lokal): ID atau URL
- * yang persis sama, atau judul sama dan artis beririsan (bila salah satu tanpa artis, judul saja cukup). Versi lain
- * (mis. "(Live)") dianggap lagu lain. Padanan `isSameSong`.
- */
 fun isSameSong(
     a: SongRef,
     b: SongRef,
@@ -58,10 +52,6 @@ fun isSameSong(
     return sameKey(keyOf(a), keyOf(b))
 }
 
-/**
- * Pencocokan untuk daftar (`makeSongMatcher`): bila lagu aktif ada di daftar dengan ID yang persis sama, hanya baris
- * itu yang aktif; bila tidak, semua baris yang lagu yang sama. Tanpa lagu aktif = tidak ada yang cocok.
- */
 fun makeSongMatcher(
     list: List<SongRef>,
     playing: SongRef?,
@@ -79,5 +69,4 @@ fun makeSongMatcher(
     }
 }
 
-/** `songTitleKey`: judul yang sudah dinormalkan, kunci pengelompokan sebelum [isSameSong]. */
 fun songTitleKey(song: SongRef): String = keyOf(song).title

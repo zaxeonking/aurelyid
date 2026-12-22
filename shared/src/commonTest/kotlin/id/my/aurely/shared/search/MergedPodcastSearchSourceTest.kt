@@ -116,7 +116,6 @@ class MergedPodcastSearchSourceTest {
         val ap =
             listOf(ytTrack("apple.9", "#12 Obrolan Santai Tentang Hidup", sec = 3010))
         assertEquals(1, mergeEpisodes(yt, ap).size)
-        // Eps 1 vs Eps 10: judul pendek tidak digabung.
         assertEquals(2, mergeEpisodes(listOf(ytTrack("a", "Eps 1")), listOf(ytTrack("apple.b", "Eps 10"))).size)
     }
 }

@@ -41,18 +41,15 @@ enum class ResultFilter(val label: Int, val kind: CatalogKind? = null) {
     Album(R.string.search_filter_album, CatalogKind.Album),
     Artist(R.string.search_filter_artist, CatalogKind.Artist),
 
-    /** Tanpa [kind]: bukan bagian katalog, mengetuknya pindah ke mode Podcast (lihat [catalogChips]). */
     Podcast(R.string.search_filter_podcast),
 }
 
 class CatalogState {
     var filter by mutableStateOf(ResultFilter.All)
 
-    /** Belum ada entri = masih memuat. */
     val results = mutableStateMapOf<CatalogKind, List<CatalogItem>>()
 }
 
-/** [query] null = hasil yang tampil bukan pencarian judul (mis. tautan), jadi tanpa chip. */
 @Composable
 fun rememberCatalog(model: SearchModel, query: String?): CatalogState {
     val state = remember(query) { CatalogState() }
@@ -77,7 +74,6 @@ fun CatalogChips(selected: ResultFilter, onSelect: (ResultFilter) -> Unit) {
     }
 }
 
-/** Di "Semua": tiga teratas per bagian. Di chip Video/Album/Artis: semua hasil bagian itu. */
 fun LazyListScope.catalogSections(
     state: CatalogState,
     gutter: androidx.compose.ui.unit.Dp,

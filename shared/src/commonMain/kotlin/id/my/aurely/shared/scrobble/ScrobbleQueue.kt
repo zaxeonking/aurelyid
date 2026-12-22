@@ -26,7 +26,6 @@ enum class ScrobbleProvider(
     }
 }
 
-/** Scrobble yang menunggu terkirim (disimpan agar bertahan saat offline / aplikasi ditutup). */
 data class PendingScrobble(
     val id: String,
     val provider: ScrobbleProvider,
@@ -39,16 +38,13 @@ data class PendingScrobble(
     val nextAttemptAtMs: Long = 0L,
 )
 
-/** Kunci baru, bukan impor legacy. */
 const val SCROBBLE_PENDING_KEY: String = "mv2:scrobble:pending:v1"
 
-/** Antrean dibatasi agar KV tidak membengkak bila akun lama tak pernah tersambung. Yang tertua dibuang. */
 const val MAX_PENDING_SCROBBLES: Int = 500
 
 const val BASE_RETRY_MS: Long = 30_000L
 const val MAX_RETRY_MS: Long = 6L * 60 * 60 * 1000
 
-/** Jeda percobaan ulang eksponensial (30 dtk, 1, 2, ... maks 6 jam); [retryAfterMs] dari server menang bila lebih lama. */
 fun nextAttemptDelayMs(
     attempts: Int,
     retryAfterMs: Long? = null,
@@ -58,7 +54,6 @@ fun nextAttemptDelayMs(
     return maxOf(backoff, retryAfterMs ?: 0L)
 }
 
-/** Antrean tahan-restart di atas [KeyValueStore]. Semua operasi diserialkan satu kunci. */
 class PendingScrobbleQueue(
     private val store: KeyValueStore,
 ) {

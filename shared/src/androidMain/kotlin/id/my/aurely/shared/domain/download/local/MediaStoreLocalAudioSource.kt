@@ -24,19 +24,9 @@ private const val COVER_SIZE = 512
 private const val COVER_QUALITY = 85
 private const val EMBEDDED_COVER_MAX_SIDE = 1024
 
-/**
- * `DATA` ditandai usang sejak Android 10, tetapi satu-satunya cara menyaring berkas app sendiri di Android 9 ke
- * bawah.
- */
 @Suppress("DEPRECATION")
 private const val DATA_COLUMN = MediaStore.Audio.Media.DATA
 
-/**
- * [LocalAudioSource] di atas MediaStore (`LocalAudioScanner.java`). Hanya MEMBACA. Sampul disimpan di
- * `cacheDir/localcovers/<id>.jpg` (cache aplikasi: boleh dibersihkan sistem, dibuat ulang saat diminta).
- * Kueri: durasi > 0, ukuran > 0, bukan nada dering/notifikasi/alarm. Berkas milik app sendiri disaring
- * ([isOwnMediaFile]).
- */
 class MediaStoreLocalAudioSource(
     private val context: Context,
     private val permission: LocalAudioPermission,
@@ -50,7 +40,7 @@ class MediaStoreLocalAudioSource(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: SecurityException) {
-                Outcome.Err(LocalScanError.Permission) // izin dicabut di tengah jalan
+                Outcome.Err(LocalScanError.Permission)
             } catch (e: RuntimeException) {
                 Outcome.Err(LocalScanError.Failed)
             }
@@ -71,7 +61,6 @@ class MediaStoreLocalAudioSource(
         }
     }
 
-    // `RELATIVE_PATH`/`OWNER_PACKAGE_NAME` hanya dibaca bila `q` (Android 10+); lint tak melacak variabel lokal.
     @Suppress("NewApi")
     private fun scanBlocking(): List<LocalAudioDto> {
         val q = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
@@ -106,7 +95,7 @@ class MediaStoreLocalAudioSource(
         }
     }
 
-    @Suppress("NewApi") // lihat scanBlocking
+    @Suppress("NewApi")
     private fun rowOf(
         c: Cursor,
         q: Boolean,
@@ -135,7 +124,6 @@ class MediaStoreLocalAudioSource(
         )
     }
 
-    /** Padanan `LocalAudioScanner.cover`; null = tak punya sampul atau berkas tak terbaca. */
     private fun coverBlocking(id: Long): File? {
         val dir = File(context.cacheDir, COVER_DIR)
         val file = File(dir, "$id.jpg")
@@ -163,7 +151,6 @@ class MediaStoreLocalAudioSource(
         return file
     }
 
-    /** Android 10+: thumbnail MediaStore (termasuk cover.jpg di folder album); lebih lama: gambar tersemat. */
     private fun loadCoverBitmap(uri: android.net.Uri): Bitmap? =
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -172,12 +159,11 @@ class MediaStoreLocalAudioSource(
                 embeddedPicture(uri)
             }
         } catch (e: IOException) {
-            null // tak punya sampul / berkas tak terbaca
+            null
         } catch (e: RuntimeException) {
             null
         }
 
-    /** Android 9 ke bawah: gambar yang disematkan di tag, diperkecil bila sisinya >= 1024. */
     private fun embeddedPicture(uri: android.net.Uri): Bitmap? {
         val r = MediaMetadataRetriever()
         try {
@@ -193,7 +179,6 @@ class MediaStoreLocalAudioSource(
             try {
                 r.release()
             } catch (ignored: Exception) {
-                // abaikan
             }
         }
     }

@@ -2,10 +2,6 @@ package id.my.aurely.app.ui.settings
 
 import id.my.aurely.app.designsystem.mvStrokeIcon
 
-/**
- * Ikon Pengaturan (padanan lucide: `Radio`, `PhoneCall`, `Wifi`, `BatteryCharging`, `HardDriveDownload`, `RefreshCw`, `ShieldCheck`, `FileText`),
- * digambar ulang sebagai jalur 24x24 bergaya garis (D19-6). Geometri dari ingatan, BELUM dilihat di perangkat.
- */
 object SettingsIcons {
     val Lock = mvStrokeIcon("Lock", "M5 11 H19 V21 H5 Z M8 11 V7 C8 4.8 9.8 3 12 3 C14.2 3 16 4.8 16 7 V11")
     val Radio =

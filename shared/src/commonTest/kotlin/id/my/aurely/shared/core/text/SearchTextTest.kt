@@ -3,7 +3,6 @@ package id.my.aurely.shared.core.text
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Ekspektasi dari `normalizeSearchText` legacy yang dijalankan di Node (`08` §5). */
 class SearchTextTest {
     @Test
     fun stripsAccentsLowercasesAndCollapsesSpaces() {

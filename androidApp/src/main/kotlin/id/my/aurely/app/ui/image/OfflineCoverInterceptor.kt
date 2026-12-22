@@ -16,14 +16,6 @@ import okhttp3.Request
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
-/**
- * Padanan `OfflineArtworkInterceptor` Auralys untuk Coil 3. Untuk alamat http(s):
- * 1. berkas sudah ada di [OfflineCoverStore] -> pakai berkas itu (jalan tanpa internet);
- * 2. belum ada -> unduh versi [CoverSize.Stored] (dirapikan [resizeCoverUrl]), simpan, lalu pakai berkas itu;
- * 3. unduhan gagal (offline, 404, bukan gambar) -> lanjutkan permintaan asli supaya Coil/UI menangani galatnya
- *    (gradien cadangan tetap tampil).
- * Alamat lain (`file://`, `content://`, resource) tidak disentuh.
- */
 class OfflineCoverInterceptor(
     private val store: OfflineCoverStore,
     private val client: OkHttpClient =
@@ -41,7 +33,6 @@ class OfflineCoverInterceptor(
         return chain.withRequest(request).proceed()
     }
 
-    /** Satu unduhan per sampul: baris lain yang meminta sampul sama menunggu lalu memakai berkas yang sudah tersimpan. */
     private suspend fun fetchOnce(url: String): java.io.File? {
         val lock = locks.getOrPut(store.fileFor(url).name) { Mutex() }
         return lock.withLock {
@@ -71,9 +62,9 @@ class OfflineCoverInterceptor(
     private fun looksLikeImage(b: ByteArray): Boolean =
         b.size > 12 &&
             (
-                (b[0] == 0xFF.toByte() && b[1] == 0xD8.toByte()) || // JPEG
-                    (b[0] == 0x89.toByte() && b[1] == 'P'.code.toByte()) || // PNG
-                    (b[0] == 'R'.code.toByte() && b[8] == 'W'.code.toByte()) // WEBP (RIFF....WEBP)
+                (b[0] == 0xFF.toByte() && b[1] == 0xD8.toByte()) ||
+                    (b[0] == 0x89.toByte() && b[1] == 'P'.code.toByte()) ||
+                    (b[0] == 'R'.code.toByte() && b[8] == 'W'.code.toByte())
             )
 
     private val locks = ConcurrentHashMap<String, Mutex>()

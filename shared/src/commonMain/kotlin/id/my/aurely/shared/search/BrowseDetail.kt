@@ -8,12 +8,6 @@ import id.my.aurely.shared.home.HomeFeedService
 import id.my.aurely.shared.home.moodById
 import id.my.aurely.shared.navigation.SearchView
 
-/**
- * Petunjuk tampilan untuk halaman detail yang dibuka dari kartu (legacy membawanya di alamat: `name`, `artist`,
- * `cover`; [id.my.aurely.shared.navigation.AppRoute.Search] hanya punya `view` dan `id`, D21-13). Pemanggil
- * mengisi [put] SEBELUM berpindah halaman; detail membacanya. Satu per proses, hanya memori (hilang saat proses
- * dimatikan: detail lalu memakai cadangan dari data yang dimuat). Bukan thread-safe; panggil dari thread UI.
- */
 class BrowseHints {
     data class Hint(
         val name: String? = null,
@@ -49,7 +43,6 @@ class BrowseHints {
     }
 }
 
-/** Yang detail butuh dari jaringan; semuanya `null` = gagal (legacy `getXxx` mengembalikan `null`). */
 interface BrowseDetailSource {
     suspend fun moodTracks(query: String): List<Track>?
 
@@ -57,10 +50,8 @@ interface BrowseDetailSource {
 
     suspend fun genreArtists(genreId: String): List<Artist>?
 
-    /** Nama genre menurut id (dari daftar genre ber-cache); null bila tak ketemu. */
     suspend fun genreName(genreId: String): String?
 
-    /** Judul + lagu playlist Deezer. */
     suspend fun playlist(playlistId: String): Pair<String, List<Track>>?
 
     suspend fun albumSongs(
@@ -69,7 +60,6 @@ interface BrowseDetailSource {
     ): List<Track>?
 }
 
-/** [BrowseDetailSource] di atas [HomeFeedService] (mood/genre/playlist, ber-cache) dan [ArtistSearchSource] (album). */
 class HomeBrowseSource(
     private val service: HomeFeedService,
     private val artists: ArtistSearchSource,
@@ -96,36 +86,21 @@ class HomeBrowseSource(
         }
 }
 
-/** Status halaman detail (legacy `Phase`: loading/ready/error). */
 sealed interface BrowseDetailState {
     data object Loading : BrowseDetailState
 
     data class Ready(
         val title: String,
-        /** Album: nama artis (legacy `${artist} · N lagu`); kosong untuk jenis lain. */
         val artistName: String?,
         val tracks: List<Track>,
-        /** Hanya genre: artis teratas. */
         val artists: List<Artist>,
     ) : BrowseDetailState
 
     data object Error : BrowseDetailState
 }
 
-/** Judul cadangan bila tak ada petunjuk dan data tak memberi (legacy `title = mood?.title ?? name ?? 'Jelajah'`). */
 const val BROWSE_DEFAULT_TITLE = "Browse"
 
-/**
- * Pemuat isi satu suasana/genre/playlist/album (legacy `BrowseDetail.tsx`). Fungsi suspend tanpa status sendiri:
- * pemanggil memakai `LaunchedEffect(view, id)` supaya pembatalan otomatis menggantikan flag `off` legacy.
- * [CancellationException][kotlinx.coroutines.CancellationException] tidak ditelan.
- *
- * - Suasana tak dikenal -> [BrowseDetailState.Error] tanpa memanggil jaringan.
- * - Genre: lagu, LALU artis teratas (berurutan seperti legacy; artis gagal = daftar kosong, bukan galat).
- * - Daftar lagu kosong atau null = Error.
- * - Judul: suasana = judul katalog; lainnya petunjuk `name`, lalu data (nama genre, judul playlist, album dari lagu
- *   pertama), lalu [BROWSE_DEFAULT_TITLE] (D21-21).
- */
 class BrowseDetailLoader(
     private val source: BrowseDetailSource,
     private val hints: BrowseHints,

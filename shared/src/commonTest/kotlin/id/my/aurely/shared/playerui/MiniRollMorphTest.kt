@@ -47,7 +47,6 @@ class MiniRollMorphTest {
         val d = miniRollDisc(0.0001f, 1, 360f, 120f, cx = 38f, cy = 40f, cw = 44f)
         assertEquals(38f - BUBBLE_SIZE / 2f, d.x, 0.5f)
         assertEquals(44f / BUBBLE_SIZE, d.scale, 0.01f)
-        // pusat disc (y + tinggi/2 dari dasar kartu) = pusat sampul
         assertEquals(40f - 120f + BUBBLE_SIZE / 2f, d.y, 0.5f)
     }
 

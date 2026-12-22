@@ -25,17 +25,8 @@ private val ARTIST_SEPARATOR = Regex("$JS_SPACE*[,&;]$JS_SPACE*")
 private const val DURATION_TOLERANCE_S = 2.5
 private const val MAX_ALIASES = 6
 
-/** Batas cache sesi (legacy tanpa batas); saat penuh cache dikosongkan, bukan satu per satu. */
 private const val MAX_CACHED = 500
 
-/**
- * Nama lain lagu yang SAMA dalam bahasa/aksara lain (judul Spotify "Yuzutsu" = "夕星-ゆうづつ-" di YouTube Music),
- * dari katalog iTunes di storefront us/jp/kr. Padanan `fetchTitleAliases`/`peekAliases` (`titleAliases.ts`).
- * Hasil hanya dipakai bila durasinya sama (selisih <= 2,5 dtk) dan artisnya cocok atau beda aksara.
- *
- * Tidak melempar kecuali pembatalan. Hasil di-cache selama sesi; kegagalan jaringan (semua storefront gagal) TIDAK
- * di-cache supaya dicoba lagi lain kali.
- */
 class ItunesAliasProvider(
     private val api: ItunesApi,
     private val storefronts: List<String> = listOf("us", "jp", "kr"),
@@ -47,7 +38,6 @@ class ItunesAliasProvider(
     override suspend fun fetch(wanted: WantedTrack): List<TrackAlias> {
         val key = aliasKey(wanted)
         cache.value[key]?.let { return it }
-        // Tanpa durasi acuan tidak ada cara memastikan itu lagu yang sama.
         val expected = wanted.durationSeconds?.toDouble() ?: return emptyList()
         val title = stripArtistPrefix(wanted.title, wanted.artists)
         val artist = wanted.artists.split(ARTIST_SEPARATOR).firstOrNull()?.trimJs().orEmpty()
@@ -58,7 +48,6 @@ class ItunesAliasProvider(
             coroutineScope { storefronts.map { country -> async { rowsOrNull(term, country) } }.awaitAll() }
 
         val found = ArrayList<TrackAlias>()
-        // Kunci = judul + artis: nama lain bisa berupa judul yang sama dengan artis beda aksara.
         val seen = hashSetOf("${normalizeSearchText(title)}|${normalizeSearchText(artist)}")
         val wantArtist = normalizeSearchText(artist)
         loop@ for (rows in settled) {
@@ -82,7 +71,6 @@ class ItunesAliasProvider(
                 if (found.size >= MAX_ALIASES) break@loop
             }
         }
-        // Hanya hasil nyata yang di-cache.
         if (settled.any { it != null }) {
             val result = found.toList()
             cache.update { current -> (if (current.size >= MAX_CACHED) emptyMap() else current) + (key to result) }
@@ -90,7 +78,6 @@ class ItunesAliasProvider(
         return found
     }
 
-    /** Baris satu storefront, atau null bila gagal (jaringan, respons rusak). Pembatalan merambat. */
     private suspend fun rowsOrNull(
         term: String,
         country: String,

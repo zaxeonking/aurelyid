@@ -16,10 +16,8 @@ import id.my.aurely.app.designsystem.MvTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Potongan romaji untuk karakter [start, end) pada teks Jepang. */
 internal data class RomajiPart(val start: Int, val end: Int, val text: String)
 
-/** Kana = tanda lagu Jepang (kanji saja bisa jadi lagu Mandarin). */
 internal fun hasKana(s: String) = s.any { it in '\u3041'..'\u30FF' }
 
 private fun isJapanese(c: Char) = c in '\u3041'..'\u30FF' || c in '\u4E00'..'\u9FFF' || c == '々'
@@ -35,7 +33,6 @@ private val KANA: Map<String, String> =
         .split(' ').chunked(2).associate { it[0] to it[1] }
 
 private fun toRomaji(kana: String): String {
-    // Hiragana disamakan ke katakana.
     val k = kana.map { if (it in '\u3041'..'\u3096') it + 0x60 else it }.joinToString("")
     val out = StringBuilder()
     var double = false
@@ -75,7 +72,6 @@ private fun romanize(text: String): List<RomajiPart> {
         }
         val start = if (pendingStart >= 0) pendingStart else t.position
         reading = pending + reading
-        // っ di ujung token digabung dengan token berikutnya supaya konsonannya bisa digandakan.
         if (reading.endsWith('ッ') || reading.endsWith('っ')) {
             pendingStart = start
             pending = reading
@@ -89,10 +85,6 @@ private fun romanize(text: String): List<RomajiPart> {
     return parts
 }
 
-/**
- * Menggambar romaji tepat di bawah tiap kata, mengikuti tata letak teks Jepang (termasuk saat terlipat),
- * jadi sapuan per kata tetap bekerja. Kamus dimuat di luar thread utama.
- */
 @Composable
 internal fun rememberRomajiModifier(
     enabled: Boolean,
@@ -106,7 +98,6 @@ internal fun rememberRomajiModifier(
     }
     val measurer = rememberTextMeasurer()
     val style = MvTheme.type.body.copy(fontSize = 13.sp, color = color)
-    // Dalam sp supaya ikut membesar bersama huruf (skala font sistem).
     val bottomSpace = with(LocalDensity.current) { 18.sp.toDp() }
     return Modifier
         .drawWithContent {
@@ -119,7 +110,6 @@ internal fun rememberRomajiModifier(
                 val line = l.getLineForOffset(p.start)
                 if (line != row) { row = line; minX = 0f }
                 val left = l.getBoundingBox(p.start).left
-                // Kata yang terpotong ke baris berikut: pakai tepi kanan baris ini.
                 val right = if (l.getLineForOffset(p.end - 1) == line) l.getBoundingBox(p.end - 1).right else l.getLineRight(line)
                 val m = measurer.measure(p.text, style, softWrap = false, maxLines = 1)
                 val x = maxOf((left + right - m.size.width) / 2f, minX).coerceAtMost(maxOf(0f, size.width - m.size.width))

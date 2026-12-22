@@ -1,10 +1,5 @@
-// Listen Together: push pesan chat ke anggota BERAKUN yang sedang di room. Worker TIDAK menyimpan token FCM; ia memanggil Edge Function
-// `send-push` (Supabase) memakai PUSH_SECRET, sama seperti undangan (invite.js). Siapa yang dituju, laju, dan anggaran per jam diputuskan
-// di room-logic.js (murni, teruji); berkas ini hanya membentuk pesan dan mengirimnya. Klien membuang push ini bila app sedang tampil.
-
 import { WEB_BASE, clean } from './invite.js';
 
-/** Isi permintaan ke `send-push` untuk SATU uid (ditandai uid: akun lain di perangkat itu membuangnya). */
 export function chatMessage({ code, fromName, text, roomTitle, uid }) {
   const who = clean(fromName, 40) || 'Seseorang';
   const room = clean(roomTitle, 60);
@@ -17,7 +12,6 @@ export function chatMessage({ code, fromName, text, roomTitle, uid }) {
   };
 }
 
-/** Kirim semua push antrean [pushes] ({ uids, fromName, text, roomTitle }). Mengembalikan { ok, accepted, total }; tidak pernah melempar. */
 export async function sendChatPushes({ env, fetchImpl = fetch, code, pushes }) {
   if (!env?.PUSH_URL || !env?.PUSH_SECRET || !code) return { ok: false, err: 'push_not_configured' };
   const jobs = [];

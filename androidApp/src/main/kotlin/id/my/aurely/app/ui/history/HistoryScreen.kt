@@ -76,7 +76,6 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
-/** Aksi yang dibutuhkan halaman Riwayat dari shell/pemutar. */
 class HistoryActions(
     val up: () -> Unit,
     val navigate: (AppRoute) -> Unit,
@@ -94,11 +93,6 @@ private sealed interface HistoryItem {
     data class Row(val entry: PlayLogEntry) : HistoryItem
 }
 
-/**
- * Riwayat (legacy `HistoryPage`; PAR-HIS-02/03): judul + jumlah putaran, tombol "Rangkuman", kartu Statistik (lagu dan
- * artis terbanyak), lalu daftar dikelompokkan per label tanggal. Ketuk baris atau tombol putar = putar lagu itu; TAHAN
- * LAMA = menu lagu (termasuk "Hapus dari riwayat"). "Hapus seluruh riwayat" langsung tanpa konfirmasi/Urungkan (D3).
- */
 @Composable
 fun HistoryScreen(
     model: HistoryModel,
@@ -113,7 +107,6 @@ fun HistoryScreen(
     val posted by model.notice.collectAsState()
 
     val stats = remember(log) { computeHistoryStats(log) }
-    // Gelar sama persis dengan kartu identitas: jumlah lagu unik di semua playlist.
     val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as? AurelyApp
     val listsFlow = remember(app) { app?.userPlaylistRepository?.playlistsShared ?: flowOf(emptyList()) }
     val lists by listsFlow.collectAsState(emptyList())
@@ -149,7 +142,6 @@ fun HistoryScreen(
     val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
     val dateFormat =
         remember {
-            // dayIndex * 86.400.000 = tengah malam lokal bila diformat di UTC.
             SimpleDateFormat("EEEE, d MMMM yyyy", Locale.ENGLISH).apply { timeZone = TimeZone.getTimeZone("UTC") }
         }
     val dayLabel: @Composable (HistoryDay) -> String = { d ->
@@ -172,7 +164,6 @@ fun HistoryScreen(
                 ),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // Tombol kembali menempel di atas saat daftar digulir (+4 dp = jarak 12 dp antar anak kepala yang dulu).
             stickyHeader(key = "back") {
                 MvBackGlass(
                     label = stringResource(AppRoute.Library.titleRes()),
@@ -297,7 +288,6 @@ private fun HistoryHeader(
                 variant = MvButtonVariant.Secondary,
             )
             if (total > 0) {
-                // D3: tanpa konfirmasi dan tanpa Urungkan (sama dengan legacy).
                 val clearSource = remember { MutableInteractionSource() }
                 BasicText(
                     stringResource(R.string.history_clear_all),

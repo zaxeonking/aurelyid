@@ -4,7 +4,6 @@ import id.my.aurely.shared.core.error.PlayerErrorCode
 import id.my.aurely.shared.domain.audio.ResolvedAudio
 import id.my.aurely.shared.domain.player.EngineEvent
 
-/** Panggilan yang diterima [FakePlaybackEngine], berurutan. */
 sealed interface EngineCall {
     data class Load(
         val loadId: Long,
@@ -35,11 +34,6 @@ sealed interface EngineCall {
     data object Release : EngineCall
 }
 
-/**
- * Mesin palsu untuk tes (Fase 12, 12.1). Hanya mencatat panggilan dan memberi pemicu peristiwa yang DISTEMPEL
- * `loadId` aktif sesuai kontrak [PlaybackEngine]. Tidak mensimulasikan waktu atau buffering sendiri: tes yang
- * memicu `emit*` secara eksplisit.
- */
 class FakePlaybackEngine : PlaybackEngine {
     override var sink: EngineEventSink? = null
     override var activeLoadId: Long? = null
@@ -51,7 +45,6 @@ class FakePlaybackEngine : PlaybackEngine {
     var volume: Float = 1f
         private set
 
-    /** Tes mengaktifkan untuk menguji jalur crossfade runner; bawaan = mesin tanpa pemain kedua. */
     override var supportsCrossfade: Boolean = false
 
     val preloads = mutableListOf<Pair<ResolvedAudio, String?>>()
@@ -68,7 +61,6 @@ class FakePlaybackEngine : PlaybackEngine {
         armed += durationMs
     }
 
-    /** Nilai `audioSessionId` yang dipakai setelah [load] (tes bisa mengubahnya). */
     var sessionIdOnLoad: Int? = 1
 
     override fun load(
@@ -121,8 +113,6 @@ class FakePlaybackEngine : PlaybackEngine {
         sink = null
     }
 
-    // --- Pemicu peristiwa: no-op bila tidak ada muatan aktif (sesuai kontrak butir 1). ---
-
     fun emitPlaying() = emit { EngineEvent.Playing(it) }
 
     fun emitWaiting() = emit { EngineEvent.Waiting(it) }
@@ -139,7 +129,6 @@ class FakePlaybackEngine : PlaybackEngine {
         seekable: Boolean = true,
     ) = emit { EngineEvent.Time(it, positionSeconds, durationSeconds, seekable) }
 
-    /** Laporan dengan `loadId` lain: untuk menguji bahwa penerima mengabaikan muatan basi. */
     fun emitStale(
         loadId: Long,
         build: (Long) -> EngineEvent = { EngineEvent.Playing(it) },

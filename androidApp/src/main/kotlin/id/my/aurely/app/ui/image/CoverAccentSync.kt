@@ -18,17 +18,11 @@ import kotlinx.coroutines.withContext
 private const val SAMPLE = 32
 private const val CACHE_MAX = 60
 
-/** Cache per URL (legacy `useCoverGlow`): hasil null (sampul tak terbaca) tidak disimpan, supaya dicoba lagi. */
 private val accentCache =
     object : LinkedHashMap<String, String>(CACHE_MAX, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>) = size > CACHE_MAX
     }
 
-/**
- * "Aksen ikut sampul": membaca warna dominan sampul lagu aktif lalu memberikannya ke [onAccent] (hex `#RRGGBB`).
- * [enabled] mati, tidak ada lagu, atau sampul gagal dibaca = [onAccent] menerima null (aksen tema yang dipakai).
- * Pasang sekali di akar; padanan `ThemeAccentSync.tsx` legacy.
- */
 @Composable
 fun CoverAccentSync(
     coverUrl: String?,
@@ -59,9 +53,4 @@ fun CoverAccentSync(
     }
 }
 
-/**
- * Warna aksen sampul yang SUDAH ada di cache (tanpa memuat apa pun), atau null. Dibaca langsung saat komposisi pertama supaya
- * kartu/lapisan yang baru dibuat ulang (mini player sesudah pemutar penuh menutup) tidak mulai dari warna bawaan tema lalu
- * berpindah ke warna sampul satu frame kemudian (itu yang tampak sebagai kedip aksen).
- */
 fun cachedCoverAccent(coverUrl: String?): String? = coverUrl?.let { u -> synchronized(accentCache) { accentCache[u] } }

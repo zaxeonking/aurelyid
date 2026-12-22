@@ -1,13 +1,4 @@
 #!/bin/bash
-# Deploy Worker "aurely-together" TANPA wrangler (cukup node + token Cloudflare).
-# Taruh file ini di folder cloudflare/together (sejajar dengan folder src), lalu:
-#   export CF_API_TOKEN=TOKEN_BARU        (template "Edit Cloudflare Workers")
-#   bash deploy-together.sh               (deploy pertama: pasang migrasi Room)
-#   bash deploy-together.sh ulang         (deploy ulang: tanpa migrasi, hanya bila Worker SUDAH punya semua kelas)
-#   bash deploy-together.sh tambah v1     (Worker lama masih di migrasi v1 -> pasang PublicRoomDirectory + PublicChat)
-#   bash deploy-together.sh tambah v2     (Worker lama sudah di v2 -> pasang PublicChat saja: chat publik)
-# Opsional: export BLOCKED_UIDS="uid1,uid2" (blokir akun; uid ada di Firebase Console > Authentication)
-# Opsional: export CF_ACCOUNT_ID=... (kalau tidak diisi, diambil otomatis dari token)
 
 cd "$(dirname "$0")" || exit 1
 MODE="${1:-pertama}"

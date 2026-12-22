@@ -17,11 +17,6 @@ import id.my.aurely.app.designsystem.Bloub
 import id.my.aurely.app.designsystem.BloubMood
 import id.my.aurely.shared.core.error.MvError
 
-/**
- * Padanan "error boundary" yang JUJUR (D7-3): menampilkan state galat dari state holder, atau [content] bila tidak
- * ada galat. Ia TIDAK menangkap exception komposisi (Compose tidak mengizinkannya); itu tugas `launchGuarded`
- * (galat jadi state) dan [RedactingCrashHandler] (pencatatan).
- */
 @Composable
 fun ErrorBoundary(
     error: MvError?,

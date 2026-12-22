@@ -14,13 +14,6 @@ import id.my.aurely.shared.update.ReleaseInfo
 import id.my.aurely.shared.update.UpdateNotifyPolicy
 import id.my.aurely.shared.update.releaseHighlight
 
-/**
- * Notifikasi sistem "ada pembaruan" (dikirim [UpdateCheckWorker] walau aplikasi tertutup). Satu notifikasi tetap
- * (id [NOTIFICATION_ID]) yang diganti bila ada rilis lebih baru lagi. Ketukan membuka Pengaturan > Pembaruan lewat
- * tautan dalam `aurely://settings/update`; unduh/pasang tetap dilakukan pengguna di layar itu.
- * Versi yang terakhir diberitahukan disimpan supaya rilis yang sama tidak dikirim berulang tiap 6 jam.
- * Izin notifikasi ditolak = diam, dan versinya TIDAK dicatat (diberitahukan nanti bila izin sudah ada).
- */
 internal class UpdateNotifier(
     context: Context,
 ) {
@@ -30,7 +23,6 @@ internal class UpdateNotifier(
 
     fun lastNotified(): String? = prefs.getString(KEY_VERSION, null)
 
-    /** True bila notifikasi benar-benar dikirim (dan versinya dicatat). */
     fun post(
         installed: String,
         release: ReleaseInfo,
@@ -69,7 +61,6 @@ internal class UpdateNotifier(
         }
     }
 
-    /** Hapus notifikasi lama bila versi terpasang sudah menyamai/melampaui yang diberitahukan. Murah: tanpa jaringan. */
     fun clearIfInstalled(installed: String?) {
         if (UpdateNotifyPolicy.isObsolete(installed, lastNotified())) manager.cancel(NOTIFICATION_ID)
     }

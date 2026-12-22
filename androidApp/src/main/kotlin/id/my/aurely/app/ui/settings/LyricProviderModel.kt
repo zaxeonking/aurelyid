@@ -11,11 +11,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
-/**
- * Pengaturan > Pemutaran > Lirik (legacy `LyricProviderSettings`). Memakai [KvLyricSettings] milik `LyricsHost`
- * (instans yang sama), jadi `savePrefs` ikut mengumumkan perubahan dan pemuat lirik membuang sesinya. Setelah tulis,
- * nilai DIBACA ULANG dari penyimpanan: tulis gagal = tampilan kembali ke yang tersimpan.
- */
 class LyricProviderModel(
     private val scope: CoroutineScope,
     private val settings: KvLyricSettings,
@@ -38,12 +33,10 @@ class LyricProviderModel(
 
     fun toggle(id: WordProviderId) = change { LyricPrefsEdit.toggle(it, id) }
 
-    /** Mode "cari di semua sumber dulu": semua sumber dicari, yang persis dipilih, per kata diutamakan. */
     fun setBestMatch(on: Boolean) = change { LyricPrefsEdit.setBestMatch(it, on) }
 
     fun setWordFirst(on: Boolean) = change { LyricPrefsEdit.setWordFirst(it, on) }
 
-    /** Geser sumber pada daftar prioritas semua sumber. */
     fun moveSource(
         index: Int,
         delta: Int,

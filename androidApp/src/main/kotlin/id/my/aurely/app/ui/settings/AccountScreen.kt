@@ -104,17 +104,6 @@ import id.my.aurely.app.ui.image.ProfileAvatar
 import id.my.aurely.app.ui.search.BackPill
 import kotlinx.coroutines.launch
 
-/**
- * Halaman Akun Aurely (dibuka dari kotak "Account" di Pengaturan).
- *
- * - Belum masuk: halaman akun tamu ([GuestAccountPage]); tombol "Sambungkan ke Google" membuka layar masuk
- *   ([AccountGoogleLoginScreen]); setelah berhasil halaman ini otomatis berisi profil.
- * - Sudah masuk: foto profil di tengah atas, di bawahnya username, lalu kotak ganti username, kotak Sign out, dan
- *   "Remove account" sebagai teks biasa (tanpa kotak).
- *
- * Latar bergambar Bumi ([AccountEarthHero]) memakai warna tema aktif. Semua kotak/tombol memakai liquid glass
- * ([mvLiquidGlass]); header aplikasi diganti bilah atas sendiri ([AccountTopBar]).
- */
 @Composable
 fun AccountScreen(
     model: AccountAuthModel,
@@ -122,7 +111,6 @@ fun AccountScreen(
     onUp: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Selalu gelap seperti angkasa, apa pun tema (aksen tetap ikut tema).
     id.my.aurely.app.designsystem.MvDarkScope { AccountScreenBody(model, contentPadding, onUp, modifier) }
 }
 
@@ -136,8 +124,6 @@ private fun AccountScreenBody(
     modifier: Modifier,
 ) {
     val ui by model.ui.collectAsState()
-    // Belum masuk: halaman akun tamu dulu; layar masuk Google hanya setelah tombol sambungkan ditekan. X / Back di layar
-    // masuk kembali ke halaman tamu. Setelah berhasil masuk, halaman berganti ke profil dengan memudar.
     var connecting by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(ui.session != null) { if (ui.session != null) connecting = false }
     val page =
@@ -167,15 +153,12 @@ private fun SignedInPage(
     modifier: Modifier,
 ) {
     val ui by model.ui.collectAsState()
-    // Sesi bisa hilang sesaat sebelum Crossfade di atas berganti (keluar): jangan gambar apa pun di frame itu.
     if (ui.session == null) return
     BackHandler(enabled = !ui.busy, onBack = onUp)
-    // Header aplikasi (logo + gear) disembunyikan; bilah atas halaman ini (tombol kembali + judul) menggantikannya.
     MvHideShellHeader()
 
     val c = MvTheme.colors
     val appContext = LocalContext.current
-    // Keluar/hapus akun mengosongkan sesi selagi layar ini masih tersusun: jangan crash, layar ditutup oleh navigasi.
     val session = ui.session ?: return
 
     LaunchedEffect(session.userId) { model.refreshPasskeyStatus() }
@@ -184,7 +167,6 @@ private fun SignedInPage(
     val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
 
     Box(modifier.fillMaxSize().background(c.bg)) {
-        // Latar SAMA dengan layar masuk: Bumi di dasar layar (lengkap dengan lampu kota & awan), naik pelan + memudar masuk.
         val reduce = MvTheme.motion.reduce
         val rise = remember { androidx.compose.animation.core.Animatable(if (reduce) 1f else 0f) }
         LaunchedEffect(Unit) {
@@ -206,10 +188,7 @@ private fun SignedInPage(
             Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
-                // Papan ketik terbuka (ganti username): area gulir menyusut setinggi keyboard supaya kolom nama bisa
-                // digulir ke atas keyboard (edge-to-edge: adjustResize saja tidak mengecilkan layar).
                 .imePadding()
-                // Halaman TERKUNCI (tidak bisa digulir) kecuali papan ketik terbuka, supaya kolom username tetap bisa dijangkau.
                 .verticalScroll(rememberScrollState(), enabled = keyboardOpen)
                 .padding(
                     start = contentPadding.calculateStartPadding(LayoutDirection.Ltr) + 18.dp,
@@ -230,8 +209,6 @@ private fun SignedInPage(
     }
 }
 
-// ---------- Sudah masuk ----------
-
 @Composable
 private fun SignedInContent(
     model: AccountAuthModel,
@@ -249,7 +226,6 @@ private fun SignedInContent(
     val scope = rememberCoroutineScope()
     var avatarNote by remember { mutableStateOf<AvatarNote?>(null) }
 
-    // Foto/nama tampil setelah semuanya selesai dimuat (tanpa kedipan foto Google -> foto kustom).
     var avatarReady by remember(userId) { mutableStateOf(false) }
     LaunchedEffect(userId) {
         try {
@@ -277,7 +253,6 @@ private fun SignedInContent(
     val sFailed = stringResource(R.string.acct_avatar_failed)
     val sBackGoogle = stringResource(R.string.acct_back_google_photo)
     val sBackGoogleCloud = stringResource(R.string.acct_back_google_photo_cloud)
-    // Hasil import (dari editor crop atau GIF/WebP bergerak yang disalin apa adanya) -> catatan + unggah ke cloud.
     suspend fun finishAvatarImport(result: AvatarImportResult) {
         avatarNote =
             when (result) {
@@ -299,7 +274,6 @@ private fun SignedInContent(
             }
     }
 
-    // Foto diam yang baru dipilih -> editor crop (geser/zoom/putar). Null = editor tertutup.
     var cropUri by remember { mutableStateOf<android.net.Uri?>(null) }
     val pickAvatar =
         rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { picked ->
@@ -330,7 +304,6 @@ private fun SignedInContent(
     var confirmDelete by remember { mutableStateOf(false) }
     val shownName = username.ifBlank { session.email?.substringBefore('@').orEmpty().ifBlank { "Aurely User" } }
 
-    // --- Foto profil di tengah atas ---
     if (!profileReady) {
         Box(Modifier.size(100.dp), contentAlignment = Alignment.Center) { id.my.aurely.app.designsystem.MvLoadingDots() }
         Spacer(Modifier.height(80.dp))
@@ -352,7 +325,6 @@ private fun SignedInContent(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 12.dp, start = 8.dp, end = 8.dp).mvIn(1),
         )
-        // Email dalam kapsul kaca.
         Box(Modifier.padding(top = 8.dp).mvIn(2).widthIn(max = 300.dp).mvLiquidGlass(CircleShape).padding(horizontal = 14.dp, vertical = 5.dp)) {
             BasicText(
                 session.email.orEmpty(),
@@ -387,11 +359,9 @@ private fun SignedInContent(
     Spacer(Modifier.height(22.dp))
     if (!profileReady) return
 
-    // --- Kartu username (liquid glass) ---
     val keyboard = LocalSoftwareKeyboardController.current
     val nameFocus = remember { FocusRequester() }
     val nameInView = remember { BringIntoViewRequester() }
-    // Teks yang diedit, kursor di akhir (versi String menaruh kursor di awal).
     var draft by remember(userId) { mutableStateOf(TextFieldValue(username, TextRange(username.length))) }
     fun startEdit() {
         draft = TextFieldValue(username, TextRange(username.length))
@@ -409,14 +379,12 @@ private fun SignedInContent(
             stopEdit()
         }
     }
-    // Masuk mode ganti: fokus langsung + keyboard muncul otomatis.
     LaunchedEffect(editing) {
         if (editing) {
             nameFocus.requestFocus()
             keyboard?.show()
         }
     }
-    // Setiap tinggi keyboard berubah selama mengedit (muncul / animasinya naik), gulir kartu supaya tepat di atas keyboard.
     val density = LocalDensity.current
     val imeBottom = WindowInsets.ime.getBottom(density)
     LaunchedEffect(editing, imeBottom) {
@@ -506,7 +474,6 @@ private fun SignedInContent(
 
     Spacer(Modifier.height(10.dp))
 
-    // --- Sign out ---
     val outSource = remember { MutableInteractionSource() }
     Box(
         Modifier
@@ -521,7 +488,6 @@ private fun SignedInContent(
         BasicText(stringResource(R.string.acct_sign_out), style = MvTheme.type.buttonLarge.copy(color = c.ink))
     }
 
-    // --- Passkey: satu baris ringkas (hapus akun cukup sidik jari / PIN); hanya muncul bila layanan siap ---
     when (ui.passkey) {
         PasskeyStatus.NotSet -> {
             Spacer(Modifier.height(10.dp))
@@ -529,8 +495,6 @@ private fun SignedInContent(
                 Modifier
                     .fillMaxWidth()
                     .mvIn(6)
-                    // Kartu ini jatuh tepat di atas pendar tepi Bumi yang terang; kaca tembus pandang saja membuat teks
-                    // tenggelam. Lapisan gelap di bawah kaca menjaga kontras teks tanpa mengubah tampilan kartu lain.
                     .clip(MvTheme.shapes.card)
                     .background(Color.Black.copy(alpha = 0.58f))
                     .mvLiquidGlass(MvTheme.shapes.card)
@@ -562,7 +526,6 @@ private fun SignedInContent(
         PasskeyStatus.Unavailable -> Unit
     }
 
-    // --- Remove account: teks merah biasa, tanpa kotak ---
     BasicText(
         stringResource(R.string.acct_remove_account),
         style = MvTheme.type.button.copy(color = c.danger, textAlign = TextAlign.Center),
@@ -571,7 +534,6 @@ private fun SignedInContent(
                 .padding(top = 6.dp)
                 .mvIn(7)
                 .clickable(enabled = !ui.busy, role = Role.Button) {
-                    // Tanpa passkey tidak ada yang perlu dikonfirmasi: model langsung menampilkan petunjuk (buat passkey dulu).
                     if (ui.passkey == PasskeyStatus.Active) confirmDelete = true else model.deleteAccount(appContext)
                 }
                 .padding(horizontal = 24.dp, vertical = 10.dp),
@@ -594,7 +556,6 @@ private fun SignedInContent(
     }
 }
 
-/** Tombol kapsul liquid glass. [accent] = teks berwarna aksen tema; [compact] = lebih kecil (chip). */
 @Composable
 private fun GlassPill(
     text: String,

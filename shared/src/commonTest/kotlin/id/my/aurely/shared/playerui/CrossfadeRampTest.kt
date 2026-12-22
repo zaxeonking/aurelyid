@@ -19,7 +19,7 @@ class CrossfadeRampTest {
     fun fadeLengthRules() {
         assertEquals(5.0, fadeLengthS(5, 200.0), 1e-9)
         assertEquals(0.6, fadeLengthS(0, 200.0), 1e-9)
-        assertEquals(3.0, fadeLengthS(12, 9.0), 1e-9) // lagu pendek: sepertiga
+        assertEquals(3.0, fadeLengthS(12, 9.0), 1e-9)
         assertEquals(0.5, fadeLengthS(0, 1.5), 1e-9)
     }
 

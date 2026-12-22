@@ -38,13 +38,6 @@ import androidx.compose.ui.graphics.Color
 import id.my.aurely.app.designsystem.MvTheme
 import id.my.aurely.shared.history.ListenerTitle
 
-/**
- * Tingkat efek tiap gelar:
- * 0 polos (New Listener - Beat Seeker),
- * 1 kilau di chip/pill (Song Hunter - Playlist Legend),
- * 2 kilau lebih terang + kartu berwarna gelar (Vinyl Master - Music Virtuoso),
- * 3 kilau juga menyapu seluruh kartu, bingkai lebih tebal, cincin piringan lebih rapat (Eternal Echo ke atas).
- */
 val ListenerTitle.fxLevel: Int
     get() = when {
         ordinal >= ListenerTitle.EternalEcho.ordinal -> 3
@@ -53,14 +46,9 @@ val ListenerTitle.fxLevel: Int
         else -> 0
     }
 
-/** Seberapa kuat warna gelar menggeser warna tema pada kartu (0..1). */
 val ListenerTitle.cardTintMix: Float
     get() = when (fxLevel) { 0 -> 0f; 1 -> 0.25f; 2 -> 0.5f; else -> 0.7f }
 
-/**
- * Kilau diagonal yang menyapu sekali tiap ~3,4 detik (diam sisanya). Dimatikan bila [enabled] false atau
- * pengguna memilih kurangi gerak. Dipasang SETELAH clip bentuk agar kilau ikut terpotong.
- */
 @Composable
 fun Modifier.titleShimmer(enabled: Boolean, strength: Float = 0.3f): Modifier {
     if (!enabled || MvTheme.motion.reduce) return this
@@ -96,10 +84,6 @@ private fun DrawScope.drawSparkle(c: Offset, r: Float, color: Color) {
     drawPath(p, color)
 }
 
-/**
- * Bintang kecil berkelap-kelip (empat sudut) yang tersebar di belakang isi, seperti pill Cosmic di video.
- * Posisi tetap per [seed]; kedipnya bergeser antar bintang. Kurangi gerak = bintang diam setengah terang.
- */
 @Composable
 fun Modifier.sparkleField(count: Int, color: Color, seed: Int, maxRadius: Dp = 5.dp): Modifier {
     if (count <= 0) return this
@@ -121,10 +105,6 @@ fun Modifier.sparkleField(count: Int, color: Color, seed: Int, maxRadius: Dp = 5
     }
 }
 
-/**
- * Medali gelar di sudut foto kartu: ikon gelar di lingkaran berbingkai. Mulai Vinyl Master dimahkotai,
- * mulai Eternal Echo dikelilingi cincin putus-putus yang berputar pelan.
- */
 @Composable
 fun TitleMedallion(title: ListenerTitle, modifier: Modifier = Modifier) {
     val tint = title.tint()

@@ -14,12 +14,6 @@ import id.my.aurely.shared.domain.track.Track
 import id.my.aurely.shared.together.TogetherRole
 import id.my.aurely.shared.together.TogetherStatus
 
-/**
- * Entri menu room Dengar bareng yang dipakai di semua menu lagu dan playlist. HOST melihat "Tambah playlist ke antrean room"
- * (playlist saja); TAMU melihat "Sarankan ke host". Entri "Sarankan ke host" hanya tampil bila kita TAMU di room
- * Dengar bareng. Satu lagu = saran satuan; lebih dari satu lagu (playlist) = satu saran massal bernama [label].
- * Host yang menerima (atau menyalakan setujui otomatis) memasukkan semuanya ke akhir antrean.
- */
 @Composable
 fun TogetherSuggestAction(
     tracks: List<Track>,
@@ -31,8 +25,6 @@ fun TogetherSuggestAction(
     val status by model.status.collectAsState()
     val role = (status as? TogetherStatus.InRoom)?.role
     if (tracks.isEmpty()) return
-    // Host: playlist ditambahkan langsung ke akhir antrean room tanpa mengganggu pemutaran. (Lagu satuan sudah punya
-    // entri "Tambah ke antrean" di menu lagu yang bekerja sama, jadi tidak digandakan di sini.)
     if (role == TogetherRole.Host) {
         if (tracks.size < 2) return
         val noneText = stringResource(R.string.together_host_add_none)
@@ -51,7 +43,6 @@ fun TogetherSuggestAction(
     }
     val asGuest = role == TogetherRole.Guest
     if (!asGuest) return
-    // Host mematikan "Members can request songs" saat membuat room: entri saran disembunyikan.
     val requestsAllowed by model.guestRequestsAllowed.collectAsState()
     if (!requestsAllowed) return
     val many = tracks.size > 1

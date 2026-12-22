@@ -12,11 +12,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 
-/**
- * Permukaan "liquid glass" yang mengikuti tema aktif: isi bening bertint [MvTheme.colors] aksen, kilau putih-ink
- * dari atas ke bawah (efek cairan), dan garis tepi bergradasi (terang di sudut kiri-atas & kanan-bawah, redup di tengah).
- * Tidak bergantung pada gaya permukaan (solid/kaca/garis), jadi tetap tampil kaca di dalam [MvDarkScope].
- */
 @Composable
 fun Modifier.mvLiquidGlass(shape: Shape): Modifier {
     val c = MvTheme.colors
@@ -38,17 +33,9 @@ fun Modifier.mvLiquidGlass(shape: Shape): Modifier {
         .border(1.dp, rim, shape)
 }
 
-/**
- * Sentuhan "liquid glass" HALUS untuk permukaan umum (kartu, baris, tombol, chip): kilau tipis di separuh atas dan garis tepi
- * bergradasi (terang di kiri-atas, redup di tengah, agak terang di kanan-bawah). Digambar DI ATAS isi yang sudah ada
- * (warna kartu / tombol tidak diganti), jadi aman dipakai pada permukaan solid maupun tembus pandang. Sengaja jauh lebih
- * ringan daripada [mvLiquidGlass] (tanpa tint aksen) supaya tidak berlebihan. [strength] 1 = bawaan; kecil untuk elemen mungil.
- * Mode terang memakai kilau putih (bukan veil hitam) supaya terlihat seperti kaca, bukan bayangan.
- */
 @Composable
 fun Modifier.mvGlassFinish(shape: Shape, strength: Float = 1f): Modifier {
     val c = MvTheme.colors
-    // Gaya Solid = matte/datar: tanpa kilau atas dan tepi bergradasi (itu ciri Kaca), hanya garis tipis rata.
     if (c.surface == SurfaceStyle.Solid) return this.mvMatteFinish(shape)
     val dark = c.isDark
     val finish =
@@ -77,10 +64,6 @@ fun Modifier.mvGlassFinish(shape: Shape, strength: Float = 1f): Modifier {
         .border(1.dp, finish.second, shape)
 }
 
-/**
- * Hasil akhir gaya Solid: matte. Latar pekat polos + garis tepi tipis SATU warna (tanpa gradasi, tanpa kilau atas), sehingga jelas
- * berbeda dari Kaca yang memakai [mvGlassFinish] (kilau + tepi terang di sudut). Garis mengikuti mode: terang di gelap, gelap di terang.
- */
 @Composable
 fun Modifier.mvMatteFinish(shape: Shape): Modifier {
     val c = MvTheme.colors

@@ -37,12 +37,6 @@ import id.my.aurely.app.designsystem.MvSurfaceRole
 import id.my.aurely.shared.domain.track.Track
 import id.my.aurely.shared.library.AvailabilitySummary
 
-/**
- * `AvailabilityPanel` (PAR-LIB-07; teks dan urutan keadaan dari `AvailabilityPanel.tsx` legacy): offline, memeriksa
- * (n/total + bilah), semua ditemukan, atau ringkasan masalah dengan daftar "Lihat" dan tombol Cari manual per lagu.
- * Legacy memakainya di `PlaylistView` (playlist Spotify dari Cari), BUKAN di "Playlist saya"; dipasang di
- * `trackResultsItems` (layar Cari).
- */
 @Composable
 fun AvailabilityPanel(
     summary: AvailabilitySummary,
@@ -51,18 +45,15 @@ fun AvailabilityPanel(
     onRerun: () -> Unit,
     onManual: (Track) -> Unit,
     modifier: Modifier = Modifier,
-    /** Bentuk ringkas (detail playlist remote): sudut 8 dp, bantalan kecil, tanpa teks petunjuk. */
     compact: Boolean = false,
 ) {
     if (summary.total == 0) return
     val c = MvTheme.colors
     var open by remember { mutableStateOf(false) }
-    // Bentuk kartu (bukan pil): panel berisi teks multi-baris + tombol, sudut pil memotong teks.
     val shape = if (compact) MvTheme.shapes.surface else MvTheme.shapes.card
     val px = if (compact) 14.dp else 20.dp
     val py = if (compact) 12.dp else 16.dp
     val box = modifier.fillMaxWidth().clip(shape).mvSurface(MvSurfaceRole.Card, shape)
-    // Keadaan panel berganti (memeriksa -> selesai -> masalah) dengan memudar + naik tipis, tinggi kartu ikut berubah mulus.
     val kind =
         when {
             offline -> 0
@@ -82,7 +73,6 @@ fun AvailabilityPanel(
         1 ->
             Column(box.padding(horizontal = px, vertical = py), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 BasicText(stringResource(R.string.avail_progress, summary.done, summary.total), style = MvTheme.type.bodyMedium.copy(color = c.ink))
-                // Isi bilah mengalir ke nilai baru tiap satu lagu selesai diperiksa (tidak melompat).
                 val motion = MvTheme.motion
                 val filled by animateFloatAsState(
                     targetValue = (summary.done.toFloat() / summary.total).coerceIn(0f, 1f),
@@ -135,7 +125,6 @@ fun AvailabilityPanel(
                         PanelButton(stringResource(R.string.avail_rerun), onRerun)
                     }
                 }
-                // Daftar lagu bermasalah membuka/menutup dengan memudar + tinggi, bukan muncul mendadak.
                 MvReveal(visible = open) {
                     Column {
                         missing.forEachIndexed { i, t ->
@@ -159,7 +148,6 @@ fun AvailabilityPanel(
     }
 }
 
-/** Tombol kecil seragam di panel (40 dp, padding 16 dp) supaya tidak menjulang dan tidak berdesakan. */
 @Composable
 private fun PanelButton(
     text: String,

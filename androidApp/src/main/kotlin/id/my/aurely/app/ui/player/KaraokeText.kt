@@ -35,54 +35,21 @@ import id.my.aurely.shared.domain.lyrics.LyricWord
 import id.my.aurely.shared.domain.lyrics.activeWordIndex
 import id.my.aurely.shared.domain.lyrics.wordFill
 
-/** Lebar tepi lembut sorotan (pecahan lebar kata), `SWEEP_FEATHER` legacy = 20%. */
 private const val FEATHER = 0.2f
 
-/** Lebar tepi lembut sapuan nada, dalam kelipatan ukuran huruf (tetap, tidak tergantung panjang kata). */
 private const val FEATHER_EM = 0.9f
 
-/** Seberapa besar kata yang sedang dinyanyikan membesar (zoom) dan terangkat (em), puncaknya di tengah kata. */
 private const val ZOOM = 0.09f
 private const val LIFT_EM = 0.16f
 
-/**
- * Legacy (`KaraokeWords.tsx`) hanya menyapu warna per huruf: tidak ada zoom/angkat/glow. Efek itu menggambar kata aktif
- * terpisah dari baris lainnya sehingga tampak melompat di batas kata; dimatikan supaya gerak persis legacy.
- */
 private const val WORD_EMPHASIS = false
 
-/**
- * Konstanta waktu PER TAHAP penghalus tepi sapuan (detik). Dua tahap berantai (lihat [FrontSmoother]) = kecepatan tepi
- * berubah bertahap (tidak melonjak di awal kata / saat ada jeda antar kata), jadi gerak tidak patah-patah.
- */
 private const val FRONT_TAU_S = 0.025f
 
-/** Dua tahap penghalus menunda tepi ~2 x tau pada gerak lurus; sapuan dimajukan segini supaya tetap selaras dengan suara. */
 private const val FRONT_LEAD_S = 0.02
 
-/** Jejak glow setelah kata selesai, sebelum kata berikutnya mulai (detik). */
 private const val GLOW_TAIL_S = 0.35
 
-/**
- * Teks lirik berkata-kata dengan sorotan menyapu HALUS, padanan `KaraokeWords.tsx` legacy, plus:
- *  - kata yang sedang disorot membesar (zoom) dan terangkat sedikit, mengikuti sapuan (naik di awal kata, turun di akhir);
- *  - glow lembut di belakang dan di bawah teks yang mengikuti tepi sapuan (dan bersinar pada huruf kata aktif).
- *
- * Kenapa halus: semua digambar di fase DRAW dari satu variabel frame ([withFrameNanos], ~60/90/120 Hz), bukan lewat
- * komposisi ulang dan penyusunan ulang teks per huruf tiap 33 ms seperti sebelumnya. Posisi waktu dibaca lewat [now]
- * tiap frame (harus sumber posisi hidup, lihat `PlaybackHost.livePositionSeconds`). Gradien sapuan per piksel dalam
- * kata (bukan per huruf), tepi lembut 20% seperti `sweepGradient` legacy.
- *
- * Teks yang ditampilkan = gabungan `text` semua [words] (tiap kata membawa spasinya). [BasicText] tetap dipakai untuk
- * ukuran, tata letak, dan aksesibilitas, tapi digambar transparan; yang terlihat adalah gambar kita.
- *
- * [playing] false: digambar sekali di posisi sekarang lalu berhenti (hemat baterai). [emphasis] false: hanya sapuan
- * (tanpa zoom/angkat/glow), dipakai untuk baris romanisasi. Gerak dikurangi: kata menyala utuh saat gilirannya,
- * tanpa zoom/angkat/glow.
- *
- * [onActive] dipanggil saat kata yang sedang dinyanyikan berganti (mini player memakainya untuk menggeser strip).
- * [onTextLayout] meneruskan tata letak teks (mini player memakainya untuk menghitung posisi kata aktif).
- */
 @Composable
 internal fun KaraokeText(
     words: List<LyricWord>,
@@ -108,7 +75,6 @@ internal fun KaraokeText(
     val onActiveState by rememberUpdatedState(onActive)
     val onLayoutState by rememberUpdatedState(onTextLayout)
 
-    // Satu variabel frame: dibaca HANYA di fase draw, jadi tiap frame hanya menggambar ulang (tanpa komposisi/tata letak).
     val frozen = LocalMiniMotionFrozen.current
     var frame by remember { mutableLongStateOf(0L) }
     LaunchedEffect(words, playing) {
@@ -130,7 +96,6 @@ internal fun KaraokeText(
     val smoother = remember(words) { FrontSmoother() }
     val restPath = remember { Path() }
     val litPath = remember { Path() }
-    // Tata letak satu kata (untuk digambar terangkat/membesar); dibuat sekali per kata, bukan per frame.
     val wordStyle = style.copy(color = Color.White, textAlign = TextAlign.Start)
     val wordLayouts = remember(words, wordStyle) { arrayOfNulls<TextLayoutResult>(words.size) }
 
@@ -145,15 +110,12 @@ internal fun KaraokeText(
         },
         modifier =
             modifier.drawBehind {
-                if (frame < 0L) return@drawBehind // membaca `frame` supaya draw ikut tiap frame
+                if (frame < 0L) return@drawBehind
                 val layout = holder.layout ?: return@drawBehind
                 if (segs.layout !== layout) segs.build(layout, starts, words)
                 val t = nowState() + (if (playing) FRONT_LEAD_S else 0.0)
                 val fontPx = (if (style.fontSize.isSpecified) style.fontSize else 16.sp).toPx()
 
-                // Sapuan nada BERKELANJUTAN per huruf (bukan per kata): tepi sorotan bergerak mulus melintasi huruf dan
-                // melewati batas kata tanpa putus. Per baris dipakai dua nilai: `done` (batas keras: semua di kirinya sudah
-                // pekat) dan `front` (ujung tepi lembut yang sedang berjalan, lebar [FEATHER_EM] kali ukuran huruf).
                 val n = layout.lineCount
                 if (segs.done.size != n) { segs.done = FloatArray(n); segs.front = FloatArray(n) }
                 val done = segs.done
@@ -188,8 +150,6 @@ internal fun KaraokeText(
                 }
                 val featherPx = fontPx * FEATHER_EM
                 val pad = fontPx
-                // Tepi sapuan MELUNCUR (eksponensial) menuju sasarannya, bukan melompat di batas kata / jeda antar kata;
-                // mundur jauh (seek, baris baru) atau tidak sedang memutar = langsung. Garis batas keras ikut tidak melampaui tepi.
                 smoother.step(front, done, snap = !playing || reduce, backSnapPx = fontPx * 2f)
                 for (l in 0 until n) {
                     val top = layout.getLineTop(l)
@@ -200,17 +160,11 @@ internal fun KaraokeText(
                     val lineR = right + pad
                     val x = front[l].coerceIn(left, right)
                     if (x <= left + 0.01f) {
-                        // Belum tersentuh: seluruh baris redup.
                         clipRect(lineL, top, lineR, bottom) { drawText(layout, color = rest) }
                     } else {
-                        // SATU gradien mulus untuk seluruh baris (tanpa batas keras): kiri tepi = terang, kanan = redup. Tepi lembut
-                        // berpindah dari sepenuhnya di kiri x (awal baris) ke sepenuhnya di kanan x (akhir baris) sesuai kemajuan
-                        // `p`, jadi huruf pertama menyala dari redup dan huruf terakhir selalu terisi penuh. Sebelumnya batas
-                        // keras `done` + gradien berganti-ganti dan membuat tepi "melompat" tiap pergantian kata.
                         val p = ((x - left) / (right - left).coerceAtLeast(1f)).coerceIn(0f, 1f)
                         val startX = x - featherPx * (1f - p)
                         val endX = startX + featherPx
-                        // alpha = 1f WAJIB: tata letak dasar bertinta Transparent; tanpa ini drawText(brush) mewarisi alpha 0.
                         clipRect(lineL, top, lineR, bottom) {
                             drawText(layout, brush = Brush.horizontalGradient(0f to lit, 1f to rest, startX = startX, endX = endX), alpha = 1f)
                         }
@@ -220,17 +174,11 @@ internal fun KaraokeText(
     )
 }
 
-/**
- * Penghalus tepi sapuan per baris (dibaca/ditulis di fase gambar saja): dua penyaring eksponensial berantai (setara pegas
- * teredam kritis). Satu tahap saja membuat tepi langsung melesat penuh begitu sasaran melompat (awal kata, selesai jeda);
- * dua tahap membuat percepatannya bertahap sehingga gerak mulus walau waktu kata dari sumber tidak rata.
- */
 private class FrontSmoother {
     private var stage1 = FloatArray(0)
     private var shown = FloatArray(0)
     private var lastNanos = 0L
 
-    /** Ganti isi [front] dengan tepi yang sudah dihaluskan; [done] dijepit agar tidak melewati tepi itu (tidak lagi dipakai menggambar). */
     fun step(
         front: FloatArray,
         done: FloatArray,
@@ -248,7 +196,6 @@ private class FrontSmoother {
         for (l in front.indices) {
             val target = front[l]
             if (snap || target < shown[l] - backSnapPx) {
-                // Seek mundur / berhenti memutar / baris baru: langsung, tanpa meluncur mundur.
                 stage1[l] = target
                 shown[l] = target
             } else {
@@ -261,15 +208,10 @@ private class FrontSmoother {
     }
 }
 
-/** Menyimpan tata letak terakhir tanpa memicu komposisi ulang. */
 private class LayoutBox {
     var layout: TextLayoutResult? = null
 }
 
-/**
- * Persegi tiap kata di dalam tata letak (satu per baris yang disentuh kata itu). Dihitung sekali per tata letak,
- * bukan per frame. Batas kata jatuh di spasi, jadi memotong di sini tidak memotong huruf.
- */
 private class Segments(
     count: Int,
 ) {
@@ -305,10 +247,6 @@ private class Segments(
                         val ls = maxOf(s, layout.getLineStart(line))
                         val le = minOf(e, layout.getLineEnd(line))
                         val a = layout.getHorizontalPosition(ls, true)
-                        // Kata yang berakhir tepat di ujung baris (mis. kata terakhir sebelum teks turun ke baris berikutnya):
-                        // offset `le` sudah milik baris BERIKUTNYA, jadi getHorizontalPosition(le) mengembalikan tepi KIRI baris
-                        // berikutnya dan persegi kata jadi terbalik/pendek. Akibatnya sapuan berhenti di awal kata itu dan
-                        // hurufnya tidak pernah terisi penuh. Pakai tepi kanan baris untuk kasus ini.
                         val b = if (le >= layout.getLineEnd(line)) layout.getLineRight(line) else layout.getHorizontalPosition(le, true)
                         Rect(minOf(a, b), layout.getLineTop(line), maxOf(a, b), layout.getLineBottom(line))
                     }
@@ -323,10 +261,8 @@ private fun smooth(x: Float): Float {
     return c * c * (3f - 2f * c)
 }
 
-/** 0..1: naik cepat di awal kata, bertahan, turun di akhir kata (kata yang sangat pendek tetap mulus karena halus). */
 private fun envelope(f: Float): Float = minOf(smooth(f / 0.18f), smooth((1f - f) / 0.22f))
 
-/** Gradien sapuan: terang di belakang tepi, redup di depan, tepi lembut [FEATHER] (padanan `sweepGradient`). */
 private fun sweepBrush(
     fill: Float,
     left: Float,
@@ -339,7 +275,6 @@ private fun sweepBrush(
     return Brush.horizontalGradient(0f to lit, start to lit, end to rest, 1f to rest, startX = left, endX = right)
 }
 
-/** Kata yang sedang dinyanyikan: sapuan + zoom + angkat + glow pada hurufnya, digambar di atas posisi aslinya. */
 private fun DrawScope.drawActiveWord(
     wordLayout: TextLayoutResult,
     seg: Rect,
@@ -364,10 +299,6 @@ private fun DrawScope.drawActiveWord(
     }
 }
 
-/**
- * Glow di belakang dan sedikit di bawah teks, berpusat di tepi sapuan kata terakhir yang sudah mulai. Saat kata
- * berjalan mengikuti tepi; setelah selesai memudar [GLOW_TAIL_S] detik, jadi berpindah mulus antar kata tanpa kedip.
- */
 private fun DrawScope.drawGlow(
     rects: Array<Rect>,
     fill: Double,

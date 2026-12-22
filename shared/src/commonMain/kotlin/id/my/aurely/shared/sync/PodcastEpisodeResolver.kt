@@ -14,31 +14,16 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 
-/** Awalan id episode hasil impor Spotify (`spotify-ep-<id>`): hanya metadata, belum punya audio/video yang bisa diputar. */
 const val SPOTIFY_EPISODE_ID_PREFIX = "spotify-ep-"
 
 private const val RESOLVE_PARALLEL = 4
 private const val RESOLVE_TIMEOUT_MS = 8_000L
 
-/** Selisih durasi (detik) terbesar agar hasil dianggap episode yang sama; judul yang sama dengan durasi jauh = episode lain. */
 private const val RESOLVE_MAX_GAP_S = 120
 
-/**
- * Mengubah episode podcast hasil impor Spotify menjadi episode yang BISA diputar, lewat katalog yang sama dengan
- * pencarian Podcast: YouTube Music (audio + mode Video) dan Apple Podcasts (cadangan audio). Hasilnya episode berid
- * `ytpod:<videoId>` (atau `ytpod:apple.<id>`), persis seperti episode yang dicari dan diputar dari tab Cari.
- *
- * Spotify tidak memberi audio/video, jadi episode `spotify-ep-...` yang disimpan apa adanya tidak punya sumber putar
- * dan tidak dikenali mode Video. Episode yang tidak ketemu padanannya dikembalikan apa adanya (tidak ada yang hilang).
- */
 class PodcastEpisodeResolver(
     private val catalog: PodcastSearchSource,
 ) {
-    /**
-     * Padanan [track] di katalog; null bila bukan episode Spotify atau tidak ketemu. [claimed] = id hasil yang sudah
-     * dipakai episode lain dalam satu impor: satu video TIDAK boleh menjadi padanan dua episode berbeda (id/tautan sama =
-     * dibuang sebagai kembar saat masuk playlist, jadi episode "hilang" dan tampil sebagai "dilewati").
-     */
     suspend fun resolve(
         track: Track,
         claimed: MutableSet<String> = HashSet(),
@@ -68,7 +53,6 @@ class PodcastEpisodeResolver(
         return null
     }
 
-    /** [tracks] dengan setiap episode Spotify diganti padanannya (urutan sama); yang tidak ketemu tetap. */
     suspend fun resolveAll(tracks: List<Track>): List<Track> {
         if (tracks.none { it.id.value.startsWith(SPOTIFY_EPISODE_ID_PREFIX) }) return tracks
         val gate = Semaphore(RESOLVE_PARALLEL)

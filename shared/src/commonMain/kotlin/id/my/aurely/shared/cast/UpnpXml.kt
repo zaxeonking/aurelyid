@@ -1,12 +1,6 @@
 package id.my.aurely.shared.cast
 
-/**
- * Pembaca XML seperlunya untuk UPnP (deskripsi perangkat dan balasan SOAP). Bukan parser XML umum: tanpa
- * namespace sungguhan (awalan diabaikan), tanpa tag bersarang dengan nama sama. Cukup untuk dokumen kecil dari
- * pemutar di jaringan rumah; masukan dibatasi pemanggil (<= 512 KB).
- */
 object UpnpXml {
-    /** Lolos-kan teks untuk isi elemen/atribut; karakter kontrol yang dilarang XML dibuang. */
     fun escape(text: String): String =
         buildString(text.length + 16) {
             for (ch in text) {
@@ -21,7 +15,6 @@ object UpnpXml {
             }
         }
 
-    /** Kebalikan [escape]: lima entitas dasar dan rujukan numerik (`&#65;`, `&#x41;`). Entitas tak dikenal dibiarkan. */
     fun unescape(text: String): String {
         if ('&' !in text) return text
         val out = StringBuilder(text.length)
@@ -65,7 +58,6 @@ object UpnpXml {
     private fun codePointText(code: Int?): String? =
         if (code != null && code in 1..0xFFFF && code !in 0xD800..0xDFFF) code.toChar().toString() else null
 
-    /** Isi mentah semua elemen `<tag>…</tag>` (awalan namespace diabaikan), urut kemunculan. */
     fun blocks(
         xml: String,
         tag: String,
@@ -79,7 +71,6 @@ object UpnpXml {
         return pattern.findAll(xml).map { it.groupValues[1] }.toList()
     }
 
-    /** Teks elemen pertama bernama [tag], dipangkas dan sudah di-unescape; null bila tak ada atau kosong. */
     fun text(
         xml: String,
         tag: String,

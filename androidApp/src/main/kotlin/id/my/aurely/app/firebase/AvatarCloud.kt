@@ -13,7 +13,6 @@ import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** Hasil unggah foto profil ke Worker. */
 internal sealed interface AvatarCloudUpload {
     data object Ok : AvatarCloudUpload
 
@@ -24,11 +23,9 @@ internal sealed interface AvatarCloudUpload {
     data class Failed(val reason: String) : AvatarCloudUpload
 }
 
-/** Hasil unduh foto profil dari Worker. */
 internal sealed interface AvatarCloudDownload {
     class Ok(val bytes: ByteArray, val mime: String) : AvatarCloudDownload
 
-    /** Belum ada foto di cloud. */
     data object None : AvatarCloudDownload
 
     data object NeedLogin : AvatarCloudDownload
@@ -36,19 +33,16 @@ internal sealed interface AvatarCloudDownload {
     data class Failed(val reason: String) : AvatarCloudDownload
 }
 
-/** Penanda foto kustom di Firestore `users/{uid}` (`avatarUpdatedAt`, `avatarHasCloud`): dasar rekonsiliasi antar-HP. */
 internal class AvatarRemoteMeta(val stamp: Long, val has: Boolean)
 
 internal sealed interface AvatarMetaResult {
     class Found(val meta: AvatarRemoteMeta) : AvatarMetaResult
 
-    /** Dokumen/field belum ada (akun yang belum pernah menyinkronkan foto lewat versi ini). */
     data object Absent : AvatarMetaResult
 
     data object Failed : AvatarMetaResult
 }
 
-/** Klien HTTP tipis untuk `/v1/avatar` di Worker (B2). Token Firebase = Bearer; uid ditentukan server dari token. */
 internal class AvatarCloudClient(private val baseUrl: String) {
     val configured: Boolean get() = baseUrl.isNotBlank()
 
@@ -80,7 +74,6 @@ internal class AvatarCloudClient(private val baseUrl: String) {
             }
         }
 
-    /** Balik (kode, isi, jenis). Isi null bila bukan 200 atau melebihi [MAX_BYTES]. */
     suspend fun get(idToken: String): Triple<Int, ByteArray?, String?> =
         withContext(Dispatchers.IO) {
             val conn = open()
@@ -123,15 +116,10 @@ internal class AvatarCloudClient(private val baseUrl: String) {
         }
 
     companion object {
-        /** Sama dengan batas foto bergerak di app (6 MB) dan `MAX_AVATAR_BYTES` bawaan Worker. */
         const val MAX_BYTES = 6 * 1024 * 1024
     }
 }
 
-/**
- * Sinkron foto profil kustom ke cloud: satu foto per akun (`avatars/{uid}/current` di bucket).
- * Semua fungsi aman dipanggil tanpa jaringan/login: galat jadi hasil biasa, tidak pernah melempar (selain pembatalan coroutine).
- */
 internal class FirebaseAvatarCloud(
     private val client: AvatarCloudClient,
     private val auth: FirebaseAuth,
@@ -141,7 +129,6 @@ internal class FirebaseAvatarCloud(
 
     private fun userDoc() = auth.currentUser?.uid?.let { firestore?.collection("users")?.document(it) }
 
-    /** Baca penanda foto di Firestore. Tanpa Firestore/login = [AvatarMetaResult.Failed] (rekonsiliasi dilewati). */
     suspend fun readMeta(): AvatarMetaResult =
         try {
             val doc = userDoc() ?: return AvatarMetaResult.Failed
@@ -155,7 +142,6 @@ internal class FirebaseAvatarCloud(
             AvatarMetaResult.Failed
         }
 
-    /** Tulis penanda foto (digabung, tidak menyentuh field profil lain). true = tersimpan. */
     suspend fun writeMeta(
         stamp: Long,
         has: Boolean,
@@ -206,7 +192,6 @@ internal class FirebaseAvatarCloud(
             AvatarCloudDownload.Failed(e.javaClass.simpleName)
         }
 
-    /** Hapus foto di cloud (dipakai saat "Pakai foto Google"). true = berhasil atau memang tidak ada. */
     suspend fun delete(): Boolean =
         try {
             val token = currentToken() ?: return false
@@ -218,13 +203,6 @@ internal class FirebaseAvatarCloud(
         }
 }
 
-/**
- * Backup foto di cloud SELALU mengikuti foto lokal:
- * - Ganti foto -> foto baru menimpa backup lama (`PUT` menimpa `avatars/{uid}/current`).
- * - "Pakai foto Google" -> backup dihapus.
- * Kalau unggah/hapus gagal (offline, token habis), penanda "tertunda" disimpan dan dicoba lagi di [reconcile],
- * supaya backup lama tidak tertinggal lalu menghidupkan foto lama di HP lain atau setelah pasang ulang.
- */
 internal suspend fun FirebaseAvatarCloud.pushLocal(
     store: ProfileAvatarStore,
     userId: String,
@@ -242,12 +220,11 @@ internal suspend fun FirebaseAvatarCloud.pushLocal(
             stamp = System.currentTimeMillis()
             store.setLocalStamp(userId, stamp)
         }
-        writeMeta(stamp, true) // gagal = tidak fatal: reconcile berikutnya melengkapi penanda
+        writeMeta(stamp, true)
     }
     return r
 }
 
-/** Dipanggil setelah foto lokal dihapus ([ProfileAvatarStore.remove]). true = backup sudah terhapus (atau memang tidak ada). */
 internal suspend fun FirebaseAvatarCloud.dropCloud(
     store: ProfileAvatarStore,
     userId: String,
@@ -266,13 +243,11 @@ internal suspend fun FirebaseAvatarCloud.dropCloud(
     return ok
 }
 
-/** Jalankan saat layar akun dibuka: tuntaskan kerjaan tertunda dulu, baru (bila tidak ada) tarik/unggah seperlunya. */
 internal suspend fun FirebaseAvatarCloud.reconcile(
     store: ProfileAvatarStore,
     userId: String,
 ) {
     when (store.pendingCloud(userId)) {
-        // Foto lokal = kebenaran. Jangan pernah menarik foto cloud selama masih ada kerjaan tertunda.
         ProfileAvatarStore.PENDING_PUT -> pushLocal(store, userId)
         ProfileAvatarStore.PENDING_DELETE -> {
             if (store.localCopy(userId) != null) pushLocal(store, userId) else dropCloud(store, userId)
@@ -281,12 +256,6 @@ internal suspend fun FirebaseAvatarCloud.reconcile(
     }
 }
 
-/**
- * Tanpa kerjaan tertunda: bandingkan stempel waktu foto lokal dengan penanda di Firestore. Yang LEBIH BARU menang:
- * - cloud lebih baru -> foto cloud menggantikan lokal (atau lokal dihapus bila HP lain memilih foto Google);
- * - lokal lebih baru -> unggah ulang (menimpa cloud);
- * - sama -> tidak berbuat apa-apa. Penanda belum ada (akun lama) -> pakai jalur lama: HP tanpa foto menarik, HP berfoto mengunggah.
- */
 private suspend fun FirebaseAvatarCloud.reconcileWithRemote(
     store: ProfileAvatarStore,
     userId: String,
@@ -323,11 +292,9 @@ private suspend fun FirebaseAvatarCloud.reconcileWithRemote(
                             writeMeta(now, true)
                         }
                     } else {
-                        // Foto cloud sudah ada tetapi penanda belum: lengkapi dengan stempel lokal.
                         val stamp = localStamp.takeIf { it > 0L } ?: System.currentTimeMillis().also { store.setLocalStamp(userId, it) }
                         writeMeta(stamp, true)
                     }
-                // Foto lokal yang dipasang SEBELUM fitur sinkron ada: cloud masih kosong, unggah sekali.
                 AvatarCloudDownload.None -> if (hasLocal) pushLocal(store, userId)
                 else -> Unit
             }

@@ -19,44 +19,28 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** Konstanta PAR-LIB-07 (`useTrackAvailability`, **[F1]**: nilai dari dokumen 02, kode legacy belum dibaca). */
 const val AVAILABILITY_CONCURRENCY = 2
 const val AVAILABILITY_GAP_MS = 250L
 const val AVAILABILITY_TTL_MS = 12L * 60L * 60L * 1000L
 const val AVAILABILITY_MAX_ENTRIES = 2000
 
-/** Keadaan satu lagu di [AvailabilityPanel]. */
 enum class Availability {
-    /** Belum diperiksa, atau pemeriksaan gagal sementara (jaringan/waktu habis) dan boleh diulang. */
     Unknown,
     Checking,
     Available,
     Unavailable,
 }
 
-/** Hasil satu pemeriksaan. [Unknown] tidak disimpan di cache supaya bisa diulang. */
 enum class ProbeResult { Available, Unavailable, Unknown }
 
-/** Memeriksa apakah sebuah lagu punya sumber audio. Boleh melempar; pembatalan tetap merambat. */
 fun interface AvailabilityProbe {
     suspend fun check(track: Track): ProbeResult
 }
 
-/**
- * Pemetaan hasil resolve ke [ProbeResult] (legacy `checkOne`): `Ok` = ada; SEMUA hasil lain (tidak ketemu, ditolak,
- * stream tak terbaca, batas waktu cek) = tidak ditemukan, supaya lagunya bisa dicari manual / dicek ulang. "Belum
- * bisa dicek" ([ProbeResult.Unknown]) hanya untuk probe yang melempar galat.
- */
 fun ResolveOutcome.toProbeResult(): ProbeResult = if (this == ResolveOutcome.Ok) ProbeResult.Available else ProbeResult.Unavailable
 
-/** Kunci "lagu yang sama" untuk cek ketersediaan: sama dengan kunci cache resolve (judul + artis huruf kecil). */
 fun availabilityKey(track: Track): String = ResolveCache.cacheKeyOf(track.toWanted())
 
-/**
- * Cache "ada" (hanya hasil positif) selama 12 jam, maksimum 2.000 entri; yang paling lama disimpan dibuang lebih
- * dulu. Hasil "tidak ada" sengaja tidak disimpan: pengguna bisa memeriksa ulang setelah memilih sumber manual atau
- * sinyalnya membaik. Aman dipakai dari beberapa coroutine.
- */
 class AvailabilityCache(
     private val clock: Clock,
     private val ttlMs: Long = AVAILABILITY_TTL_MS,
@@ -93,11 +77,6 @@ class AvailabilityCache(
     suspend fun size(): Int = mutex.withLock { entries.size }
 }
 
-/**
- * Pemeriksa ketersediaan di latar (PAR-LIB-07): [concurrency] pekerja, jeda [gapMs] setelah tiap pemeriksaan nyata,
- * lagu yang sama (kunci sama) diperiksa sekali, hasil "ada" yang masih segar dilewati. [onUpdate] dipanggil dari
- * coroutine pekerja (bisa beda thread): penerimanya harus aman untuk itu (mis. `MutableStateFlow.update`).
- */
 class AvailabilityChecker(
     private val probe: AvailabilityProbe,
     private val cache: AvailabilityCache,
@@ -140,17 +119,14 @@ class AvailabilityChecker(
         }
     }
 
-    /** Dipanggil setelah pengguna memilih sumber manual: lagu itu dianggap ada tanpa jaringan (pin = mutlak). */
     suspend fun markAvailable(track: Track) = cache.remember(keyOf(track))
 
-    /** Membuang catatan "ada" (mis. pilihan manual dilepas) supaya pemeriksaan berikutnya benar-benar memeriksa. */
     suspend fun forget(track: Track) = cache.forget(keyOf(track))
 
     private suspend fun safeProbe(track: Track): ProbeResult =
         try {
             probe.check(track)
         } catch (e: CancellationException) {
-            // Pembatalan nyata merambat; CancellationException nyasar (mis. dari batas waktu) hanya "belum diketahui".
             currentCoroutineContext().ensureActive()
             ProbeResult.Unknown
         } catch (e: Exception) {
@@ -158,7 +134,6 @@ class AvailabilityChecker(
         }
 }
 
-/** Ringkasan untuk panel. [pending] = Unknown + Checking yang belum selesai. */
 data class AvailabilitySummary(
     val total: Int,
     val available: Int,
@@ -169,7 +144,6 @@ data class AvailabilitySummary(
     val done: Int get() = available + unavailable
     val finished: Boolean get() = checking == 0
 
-    /** Panel hanya perlu tampil bila ada yang bermasalah (tidak ada / belum bisa diperiksa) atau sedang berjalan. */
     val needsAttention: Boolean get() = unavailable > 0 || unknown > 0 || checking > 0
 }
 
@@ -192,29 +166,16 @@ fun summarizeAvailability(
     return AvailabilitySummary(tracks.size, available, unavailable, checking, unknown)
 }
 
-/**
- * Lagu terkunci SELAMA pengecekan berjalan: belum punya hasil ([Availability.Unknown] / [Availability.Checking] / belum
- * ada) DAN yang sudah dinyatakan tidak ketemu ([Availability.Unavailable]); hanya yang [Availability.Available] boleh
- * diputar. Setelah pengecekan selesai atau dihentikan tidak ada yang terkunci (yang tidak ketemu tetap bisa dicari
- * manual lewat panel). Android meredupkan baris dan menolak ketukan/menu/geser.
- */
 fun isTrackLocked(
     checking: Boolean,
     state: Availability?,
 ): Boolean = checking && state != Availability.Available
 
-/** Lagu yang dinyatakan tidak ada (urutan playlist dipertahankan). */
 fun unavailableTracks(
     tracks: List<Track>,
     states: Map<String, Availability>,
 ): List<Track> = tracks.filter { states[it.id.value] == Availability.Unavailable }
 
-/**
- * Pemeriksa nyata di atas [SourceMatcher] (jalur sama dengan pemutaran, `searchOnly`: batas waktu per lagu dan probe
- * pendek; lagu yang sudah dipin pengguna dianggap ada tanpa jaringan). Lagu lokal dan lagu terunduh dicek ke
- * [StoredAudioLookup] dulu, persis urutan [id.my.aurely.shared.domain.source.TrackAudioResolver]. Belum dites
- * (butuh matcher utuh); logika di sekitarnya dites lewat [AvailabilityProbe] palsu.
- */
 class MatcherAvailabilityProbe(
     private val matcher: SourceMatcher,
     private val stored: StoredAudioLookup,

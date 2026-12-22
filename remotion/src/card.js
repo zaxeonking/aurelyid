@@ -1,4 +1,3 @@
-// Kartu profil (bentuk tetap) + hiasan per title. cardSvg(index, detik) -> SVG.
 import {BADGES, badgeSvg} from './badge';
 
 const f = (v) => +v.toFixed(2);

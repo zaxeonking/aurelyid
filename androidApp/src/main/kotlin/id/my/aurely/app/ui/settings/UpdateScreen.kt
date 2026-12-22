@@ -62,7 +62,6 @@ import id.my.aurely.app.designsystem.MvSurfaceRole
 import id.my.aurely.app.ui.search.BackPill
 import kotlin.math.roundToInt
 
-/** Layar `/settings/update` (legacy `UpdateSettingsPage`): versi terpasang, cek versi baru, unduh dan pasang APK. */
 @Composable
 fun UpdateScreen(
     model: UpdateModel,
@@ -73,7 +72,7 @@ fun UpdateScreen(
     val ui by model.state.collectAsState()
     val uriHandler = LocalUriHandler.current
     val c = MvTheme.colors
-    val shape = MvTheme.shapes.surface // legacy rounded-lg
+    val shape = MvTheme.shapes.surface
     val phase = ui.phase
     val percent = ui.progress?.let { (it * 100).roundToInt() }
     val busy = phase == UpdatePhase.Checking || phase == UpdatePhase.Downloading
@@ -117,7 +116,7 @@ fun UpdateScreen(
             BasicText(stringResource(R.string.settings_update_installed), style = MvTheme.type.caption.copy(color = c.inkMuted))
             BasicText(
                 ui.installed?.let { "v$it" } ?: "—",
-                style = MvTheme.type.button.copy(color = c.ink), // legacy font-semibold
+                style = MvTheme.type.button.copy(color = c.ink),
             )
         }
 
@@ -128,17 +127,15 @@ fun UpdateScreen(
             val swap = mvSwap()
             val iconSwap = mvIconSwap()
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                // Ikon bertukar (cek <-> segarkan) dengan mengecil/membesar; saat memeriksa/mengunduh, ikon segarkan berputar.
                 AnimatedContent(targetState = phase == UpdatePhase.UpToDate, transitionSpec = { iconSwap }, label = "update-icon") { ok ->
                     MvIcon(
                         if (ok) SettingsIcons.CheckCircle else SettingsIcons.RefreshCw,
                         contentDescription = null,
                         tint = c.accent,
-                        size = MvTheme.dims.icon, // legacy h-5 w-5
+                        size = MvTheme.dims.icon,
                         modifier = Modifier.spinWhile(!ok && busy),
                     )
                 }
-                // Teks status berganti dengan memudar + naik tipis, bukan terganti mendadak.
                 AnimatedContent(
                     targetState = status,
                     transitionSpec = { swap },
@@ -161,7 +158,7 @@ fun UpdateScreen(
                             .fillMaxWidth()
                             .heightIn(max = 160.dp)
                             .clip(MvTheme.shapes.thumb)
-                            .background(Color.Black.copy(alpha = 0.2f), MvTheme.shapes.thumb) // legacy rounded-md bg-black/20
+                            .background(Color.Black.copy(alpha = 0.2f), MvTheme.shapes.thumb)
                             .verticalScroll(rememberScrollState())
                             .padding(12.dp),
                 ) {
@@ -210,7 +207,7 @@ fun UpdateScreen(
                         text = stringResource(R.string.settings_update_check_again),
                         variant = MvButtonVariant.Secondary,
                         minHeight = 40.dp,
-                        onClick = { model.check() }, // legacy px-4, tanpa flex-1
+                        onClick = { model.check() },
                     )
                 }
             }
@@ -218,11 +215,6 @@ fun UpdateScreen(
     }
 }
 
-/**
- * Bilah progres unduhan (legacy `bg-veil/10`, isi aksen). Ada persentase: isi mengalir halus ke nilai baru (bukan
- * melompat tiap pembaruan). Belum ada persentase: segmen 1/3 meluncur bolak-balik (indeterminate). Kurangi-gerakan:
- * isi langsung pindah, segmen indeterminate diam di awal.
- */
 @Composable
 private fun UpdateProgressBar(progress: Float?) {
     val c = MvTheme.colors
@@ -250,7 +242,7 @@ private fun UpdateProgressBar(progress: Float?) {
                 .fillMaxWidth()
                 .height(4.dp)
                 .clip(CircleShape)
-                .background(c.veil(0.10f)) // legacy bg-veil/10
+                .background(c.veil(0.10f))
                 .semantics {
                     progressBarRangeInfo =
                         if (progress == null) ProgressBarRangeInfo.Indeterminate else ProgressBarRangeInfo(progress, 0f..1f)
@@ -271,7 +263,6 @@ private fun UpdateProgressBar(progress: Float?) {
     }
 }
 
-/** Berputar terus (900 ms/putaran) hanya selama [active]; transisi tak-hingga baru dibuat saat aktif supaya tidak menahan frame saat diam. */
 @Composable
 private fun Modifier.spinWhile(active: Boolean): Modifier {
     if (!active || MvTheme.motion.reduce) return this

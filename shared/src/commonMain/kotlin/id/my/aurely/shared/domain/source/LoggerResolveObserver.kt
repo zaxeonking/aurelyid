@@ -2,7 +2,6 @@ package id.my.aurely.shared.domain.source
 
 import id.my.aurely.shared.core.log.Logger
 
-/** Adaptor [ResolveObserver] -> [Logger] (D18-2). Kejadian tidak membawa URL, jadi aman dicatat apa adanya. */
 class LoggerResolveObserver(
     private val logger: Logger,
 ) : ResolveObserver {

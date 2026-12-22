@@ -1,9 +1,9 @@
+// Portions ported from Mochy Music (GPL-3.0).
 package id.my.aurely.app.designsystem
 
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.spring
 
-/** Nilai gerak disalin dari Mochy Music (`MochyMotion`, `RevealOnAppear`). */
 object MochyMotion {
     fun <T> sheet(visibilityThreshold: T? = null) = spring(0.92f, 340f, visibilityThreshold)
     fun <T> fade() = spring<T>(1f, 480f)

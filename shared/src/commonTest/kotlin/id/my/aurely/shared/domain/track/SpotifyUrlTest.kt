@@ -6,7 +6,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Ekspektasi diambil dari `validateSpotifyPlaylistUrl`/`extractTrackId` legacy yang dijalankan di Node. */
 class SpotifyUrlTest {
     private val id = "37i9dQZF1DXcBWIGoYBM5M"
     private val normalized = "https://open.spotify.com/playlist/$id"

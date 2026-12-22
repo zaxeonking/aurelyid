@@ -36,7 +36,6 @@ internal fun homePlaylist(
 
 private val unavailable: AppResult<Nothing> = Outcome.Err(MvError.Network(timedOut = false))
 
-/** Sumber palsu: setiap pemanggilan dihitung di [calls]; bawaan semuanya gagal (jaringan). */
 internal class FakeHomeSource : HomeDataSource {
     val calls = ArrayList<String>()
 

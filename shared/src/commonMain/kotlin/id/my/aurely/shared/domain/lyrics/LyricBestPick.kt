@@ -2,34 +2,22 @@ package id.my.aurely.shared.domain.lyrics
 
 import kotlin.math.abs
 
-/** Selisih durasi terbesar yang masih dianggap rekaman PERSIS sama (detik); lebih dari ini = hanya "mirip". */
 const val EXACT_DURATION_DIFF_S = 3.0
 
-/** Seberapa cocok satu hasil dengan lagu yang diminta. */
 enum class MatchGrade {
-    /** Judul dan artis sama, durasi selisih <= [EXACT_DURATION_DIFF_S] (atau hasil provider kata yang lolos [plausibleFor]). */
     Exact,
 
-    /** Lolos [matchesTrack] / saringan durasi biasa, tetapi tidak sampai persis (durasi/artis tidak diketahui atau agak beda). */
     Close,
 }
 
-/** Apakah waktu lirik sama dengan audio lagu ini. */
 enum class TimeMatch {
-    /** Terbukti sama: durasi rekaman selisih kecil, atau waktunya cocok dengan sumber lain yang durasinya terbukti sama. */
     Same,
 
-    /** Terbukti beda: durasi/akhir lirik tidak cocok, atau waktunya menyimpang dari sumber yang terbukti sama. */
     Different,
 
-    /** Belum bisa dipastikan (belum ada pembanding). */
     Unknown,
 }
 
-/**
- * Satu hasil lirik dari satu sumber, siap dibandingkan. [durationGap] = selisih durasi dengan lagu bila diketahui.
- * [timeMatch] `null` = turunkan dari [grade] (Exact = [TimeMatch.Same], selain itu [TimeMatch.Unknown]).
- */
 data class LyricOffer(
     val origin: LyricOrigin,
     val result: LyricsResult,
@@ -40,22 +28,14 @@ data class LyricOffer(
     val baseMatch: TimeMatch get() = timeMatch ?: if (grade == MatchGrade.Exact) TimeMatch.Same else TimeMatch.Unknown
 }
 
-/** Selisih mulai baris (median, detik) yang masih dianggap waktu SAMA antara dua sumber. */
 const val SAME_TIMING_MEDIAN_S = 1.2
 
 private const val MIN_AGREE_LINES = 3
 
-/** Akhir lirik per kata harus tidak melewati durasi lagu lebih dari ini (detik). */
 private const val WORD_END_OVERRUN_S = EXACT_DURATION_DIFF_S
 
-/** Lirik per kata yang berakhir sebelum bagian ini dari lagu (lagu >= 60 dtk) dianggap versi lain. */
 private const val WORD_END_MIN_FRACTION = 0.5
 
-/**
- * Pemeriksaan tanpa pembanding untuk hasil provider kata (tidak membawa durasi): [TimeMatch.Different] bila lirik
- * berakhir melewati durasi lagu atau berakhir terlalu dini, selain itu [TimeMatch.Unknown] (durasi tak diketahui juga
- * Unknown). Tidak pernah [TimeMatch.Same]: itu butuh pembanding ([LyricPicker]).
- */
 fun wordTimeCheck(
     lines: List<LyricLine>,
     durationSeconds: Double?,
@@ -68,10 +48,6 @@ fun wordTimeCheck(
     return TimeMatch.Unknown
 }
 
-/**
- * Median jarak mulai baris [candidate] ke baris [reference] (detik); baris yang teksnya sama dicocokkan ke teks yang
- * sama, selain itu ke mulai baris terdekat. `null` bila baris terlalu sedikit untuk dibandingkan.
- */
 fun medianStartOffset(
     candidate: List<LyricLine>,
     reference: List<LyricLine>,
@@ -90,10 +66,6 @@ fun medianStartOffset(
     return diffs[diffs.size / 2]
 }
 
-/**
- * Menilai rekaman dari sumber per baris (LRCLIB / NetEase / ovh / YouTube Music): [MatchGrade.Exact] bila judul (setelah
- * dibersihkan) sama persis, artis saling memuat dan KEDUA durasi diketahui dengan selisih <= [EXACT_DURATION_DIFF_S].
- */
 fun gradeRecord(
     trackName: String,
     artistName: String,
@@ -112,7 +84,6 @@ fun gradeRecord(
     return if (abs(recordDurationSeconds - wantedDuration) <= EXACT_DURATION_DIFF_S) MatchGrade.Exact else MatchGrade.Close
 }
 
-/** Selisih durasi rekaman dengan lagu, `null` bila salah satunya tidak diketahui. */
 fun durationGapOf(
     recordDurationSeconds: Double?,
     lookup: LyricsLookup,
@@ -126,23 +97,8 @@ private fun LyricsResult.isLyric(): Boolean = this is LyricsResult.Synced || thi
 
 private fun LyricsResult.isWordSynced(): Boolean = this is LyricsResult.Synced && wordSynced
 
-/**
- * Memilih satu hasil dari semua yang terkumpul (mode "cari di semua sumber dulu"). Tingkat, yang lebih kecil menang:
- * 0. Per kata ASLI dan waktunya sama dengan lagu (bila [LyricProviderPrefs.wordFirst]).
- * 1. Berwaktu dan waktunya sama (per baris dari sumber mana pun yang durasinya terbukti cocok; per kata yang belum
- *    bisa dibuktikan tapi tidak bertentangan juga di sini bila "Utamakan per kata" mati).
- * 2. Berwaktu tetapi waktunya beda / belum pasti.
- * 3. Lirik polos.
- * Dalam satu tingkat: waktu terbukti sama sebelum yang belum pasti, lalu urutan prioritas pengguna
- * ([LyricProviderPrefs.sourceOrder]), lalu selisih durasi terkecil.
- *
- * Waktu lirik per kata tidak membawa durasi, jadi dibandingkan dengan sumber per baris yang durasinya terbukti sama
- * ([medianStartOffset] <= [SAME_TIMING_MEDIAN_S]) dari SEMUA sumber yang sudah menjawab. Tanpa pembanding, dipakai
- * pemeriksaan akhir lirik vs durasi ([wordTimeCheck]).
- */
 class LyricPicker(
     private val prefs: LyricProviderPrefs,
-    /** Judul + artis + album: bukti bahasa asli lagu. Kosong = hanya dari lirik yang masuk. */
     songText: String = "",
 ) {
     private val songScript = LyricScript.dominantScript(songText)
@@ -152,13 +108,10 @@ class LyricPicker(
 
     private data class Rank(
         val lastResort: Int,
-        /** 1 = sumber Tiongkok untuk lagu yang bukan berbahasa Mandarin. */
         val foreign: Int,
-        /** Jarak dari hasil yang bahasanya paling cocok (0 = cocok). */
         val language: Int,
         val tier: Int,
         val unproven: Int,
-        /** Duet dan vokal latar (negatif = lebih kaya). */
         val features: Int,
         val order: Int,
         val gap: Double,
@@ -182,7 +135,6 @@ class LyricPicker(
         val foreign: Boolean,
     )
 
-    /** Waktu tiap tawaran: hasil per kata yang belum Same dibandingkan dengan semua sumber yang terbukti Same. */
     private fun judge(offers: List<LyricOffer>): List<Judged> {
         val refs =
             offers.filter { it.baseMatch == TimeMatch.Same && it.result is LyricsResult.Synced }
@@ -233,13 +185,8 @@ class LyricPicker(
         judge(offers.map { it.copy(result = repairLyrics(it.result)) }.filter { it.result.isLyric() })
             .minByOrNull { rankOf(it) }
 
-    /** Hasil terbaik, `null` bila tidak ada satu pun lirik (instrumental/kosong tidak dihitung). */
     fun pick(offers: List<LyricOffer>): LyricOffer? = best(offers)?.offer
 
-    /**
-     * Batas atas terbaik yang MUNGKIN dari sumber yang belum menjawab: per kata bila sumbernya provider kata, waktunya
-     * sama, pada posisinya di urutan.
-     */
     private fun optimistic(origin: LyricOrigin): Rank =
         Rank(
             lastResort = if (origin == LyricOrigin.YtAutoCaption) 1 else 0,
@@ -252,20 +199,13 @@ class LyricPicker(
             gap = 0.0,
         )
 
-    /**
-     * `true` bila hasil terbaik sekarang tidak mungkin dikalahkan sumber yang masih ditunggu: pencarian boleh
-     * dihentikan. Hasil per kata yang waktunya belum terbukti Same tetap menunggu sumber per baris yang bisa
-     * menjadi pembandingnya.
-     */
     fun canStop(
         offers: List<LyricOffer>,
         pending: Collection<LyricOrigin>,
     ): Boolean {
         val best = best(offers) ?: return false
         if (best.offer.result.isWordSynced() && best.match != TimeMatch.Same && pending.any { it in REFERENCE_ORIGINS }) return false
-        // Judul beraksara non-Latin tetapi hasil terbaik bukan aksara itu (terjemahan/romanisasi): terus cari.
         if (pending.isNotEmpty() && !matchesSongScript(best.offer.result, songScript)) return false
-        // Fitur (duet/latar) sumber yang belum menjawab tidak diketahui: tidak menahan henti dini.
         val current = rankOf(best).copy(features = 0)
         return pending.none { optimistic(it) < current }
     }
@@ -273,10 +213,8 @@ class LyricPicker(
     private companion object {
         const val UNKNOWN_GAP = 99.0
 
-        /** Provider yang tidak pernah memberi waktu per kata. */
         val LINE_ONLY = setOf(LyricOrigin.YtSubtitle, LyricOrigin.YtAutoCaption)
 
-        /** Sumber per baris yang durasinya bisa dibuktikan, jadi bisa menjadi pembanding waktu. */
         val REFERENCE_ORIGINS = setOf(LyricOrigin.YtMusic, LyricOrigin.Lrclib, LyricOrigin.Netease, LyricOrigin.Ovh)
     }
 }

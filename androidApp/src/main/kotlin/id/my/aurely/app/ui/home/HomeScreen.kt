@@ -91,31 +91,18 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import id.my.aurely.shared.home.sameArtist
 
-/** Yang Beranda butuh dari luar; semuanya lambda supaya layar tidak mengenal `AurelyApp`/pemutar. */
 class HomeActions(
     val navigate: (AppRoute) -> Unit,
     val playTracks: (List<Track>, Int) -> Unit,
-    /** Buka halaman artis: tampilannya 21.5, pemanggil menyusul `navigate(AppRoute.Search())`. */
     val openArtist: (ArtistOpen) -> Unit,
-    /** Muat playlist Koleksi lewat tautan di tab Cari (21.5). */
     val loadSavedPlaylist: (url: String) -> Unit,
-    /** Petunjuk judul/artis/sampul untuk detail playlist/album yang akan dibuka (D21-13, 21.5b). */
     val rememberHint: (SearchView, String, BrowseHints.Hint) -> Unit = { _, _, _ -> },
-    /** Mulai radio dari lagu ini (petak "Kejutan" Speed dial). */
     val startRadio: (Track) -> Unit = {},
-    /** Buka playlist Koleksi dari data perangkat di tab Cari (tanpa jaringan, tanpa fokus kolom cari). */
     val openSaved: (id.my.aurely.shared.domain.playlist.RemotePlaylist) -> Unit = {},
 )
 
 private const val TOAST_MS = 2_600L
 
-/**
- * Layar Beranda (tata letak gaya Mochy, rupa Aurely): kepala, lalu blok dari `homeBlocks` dalam
- * `LazyColumn` (item malas: deretan kurasi baru dimuat saat masuk komposisi, D21-14). [contentPadding] dari shell:
- * gutter horizontal dipakai untuk blok, deretan menyamping menembus sampai tepi.
- *
- * Belum: animasi `Reveal`/`mv-in`, tarik-untuk-segarkan, menu lagu, dan hentikan-saat-hasil-cari (21.5).
- */
 @Composable
 fun HomeScreen(
     model: HomeModel,
@@ -126,7 +113,6 @@ fun HomeScreen(
     actions: HomeActions,
     modifier: Modifier = Modifier,
     scrollToTopTick: Int = 0,
-    /** Null = tombol sleep timer disembunyikan; [sleepTimerActive] menyalakan titik koral (23.1). */
     onSleepTimer: (() -> Unit)? = null,
     sleepTimerActive: Boolean = false,
 ) {
@@ -137,7 +123,6 @@ fun HomeScreen(
     val surpriseFormat = stringResource(R.string.home_surprise_toast, "\u0000")
     val surpriseToast = { title: String -> surpriseFormat.replace("\u0000", title) }
 
-    // Beri halaman dua frame untuk tergambar dulu sebelum data mulai diolah.
     LaunchedEffect(Unit) {
         androidx.compose.runtime.withFrameNanos { }
         androidx.compose.runtime.withFrameNanos { }
@@ -152,26 +137,21 @@ fun HomeScreen(
         }
     }
 
-    // Perakitan feed di thread latar; pembaruan beruntun digabung (hanya yang terbaru dipakai).
     val liveFlow = remember(model) { model.runner.feed.flowOn(Dispatchers.Default).conflate() }
     val live by liveFlow.collectAsState(initial = remember(model) { model.runner.current })
     val recent by model.recent.collectAsStateCached("home.recent", emptyList())
-    // Dibaca lewat `.value` di tempat yang butuh, supaya satu deretan selesai tidak menyusun ulang seluruh Beranda.
     val shelfStates = model.shelves.states.collectAsState()
-    // Tampil seadanya dulu (cara Mochy): bahan lokal dan cache langsung muncul, bagian jaringan menyusul satu per satu.
     if (live.ready) SideEffect { model.shown = live }
     val prior = model.shown
     val feed =
         when {
             live.ready || prior == null -> live
-            // Memuat ulang: isi lama tetap; hanya Quick picks (bahan Speed dial) yang boleh berganti duluan.
             else -> {
                 val quick = live.sections.firstOrNull { it.id == QUICK_PICKS_SECTION_ID }
                 if (quick == null) prior else prior.copy(sections = listOf(quick) + prior.sections.filter { it.id != QUICK_PICKS_SECTION_ID })
             }
         }
     val recentTracks = remember(recent) { recentlyPlayed(recent) }
-    // Pembukaan pertama: blok dipasang satu per satu (tiap dua frame), bukan semua dalam satu frame.
     var mounted by remember { mutableStateOf(if (prior != null) Int.MAX_VALUE else 0) }
     LaunchedEffect(Unit) {
         while (mounted < STAGGERED_BLOCKS) {
@@ -197,8 +177,6 @@ fun HomeScreen(
                 speedDialLinks = links,
             )
         }
-    // Stale-while-revalidate: jika Speed dial lama masih tersedia, pertahankan kartu tersebut
-    // saat Quick picks dihitung ulang. Skeleton hanya untuk pemuatan pertama tanpa konten lama.
     val hasSpeedDialContent = blocks.any { it is HomeBlock.SpeedDial }
     val dialLoading = model.speedDial != null && live.quickLoading && !hasSpeedDialContent
     val surprisePinnedMsg = stringResource(R.string.notice_speed_dial_surprise_pinned)
@@ -214,8 +192,6 @@ fun HomeScreen(
             },
             onFailed = { toast = surpriseFailedMsg },
         )
-    // Ketuk artis yang belum punya profil: cari dulu yang namanya sama dan buka profilnya langsung; hanya bila
-    // tidak ketemu / lambat (> 4 dtk) jatuh ke daftar hasil pencarian nama itu.
     val openArtistNamed: (String) -> Unit = { name ->
         scope.launch {
             val hit =
@@ -225,7 +201,6 @@ fun HomeScreen(
             actions.navigate(AppRoute.Search())
         }
     }
-    // Membuka tautan Speed dial: dipakai ketukan kartu dan Kejutan yang jatuh pada tautan tanpa bibit radio.
     val openLink: (PinnedLink) -> Unit = { link ->
         when (link.kind) {
             LinkKind.Mine -> actions.navigate(AppRoute.MyPlaylist(link.id))
@@ -263,7 +238,6 @@ fun HomeScreen(
         }
     }
 
-    // Lapor posisi gulir asli ke shell begitu masuk zona dekat-atas, supaya disc mini player tidak nyangkut saat Beranda sudah di atas.
     val pageProbe = id.my.aurely.app.shell.LocalPageScrollProbe.current
     val nearTopPx = with(androidx.compose.ui.platform.LocalDensity.current) { id.my.aurely.shared.playerui.SCROLL_NEAR_TOP_DP.dp.toPx() }
     LaunchedEffect(listState, pageProbe, nearTopPx) {
@@ -275,7 +249,6 @@ fun HomeScreen(
             }
     }
 
-    // Cahaya puncak mengambil warna sampul pertama yang tampil (petak Speed dial, kalau kosong: terakhir diputar).
     val glowCover =
         blocks.filterIsInstance<HomeBlock.SpeedDial>().firstOrNull()?.let { dial ->
             dial.links.firstNotNullOfOrNull { it.coverUrl } ?: firstCoverOf(dial.tracks)
@@ -283,7 +256,6 @@ fun HomeScreen(
     val nearTop by remember { derivedStateOf { listState.firstVisibleItemIndex <= 1 } }
 
     Box(modifier.fillMaxSize()) {
-        // Cahaya digambar dari tepi layar paling atas (di belakang bilah status); daftarnya tetap mulai di bawah bilah status.
         HomeTopGlow(glowCover, visible = nearTop, extraHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
         LazyColumn(
             state = listState,
@@ -303,8 +275,6 @@ fun HomeScreen(
              }}
             if (dialLoading && blocks.none { it is HomeBlock.SpeedDial }) item(key = "dial-loading") { SpeedDialSkeleton(gutter) }
             items(blocks.take(mounted), contentType = { it::class }, key = { it.key }) { block -> Box(mvPlace()) {
-                // Animasi gulir (MvScrollFx): blok yang BARU masuk dari bawah layar karena digulir; blok yang sudah
-                // terlihat saat halaman dibuka tampil penuh seperti biasa. Playlist favorit memakai stagger di kartunya.
                 val blockIndex = blocks.indexOf(block)
                 val scrollFx =
                     when (block) {
@@ -390,13 +360,8 @@ fun HomeScreen(
     }
 }
 
-/** Sebanyak ini blok pertama dipasang bertahap; cukup untuk mengisi layar. */
 private const val STAGGERED_BLOCKS = 6
 
-/**
- * Pemuatan Speed dial: tiga titik, bukan 9 kotak kerangka (tiap kotak = satu animasi tak berujung, lag parah di Beranda).
- * Tingginya mendekati blok Speed dial supaya daftar di bawahnya tak melompat jauh saat data masuk.
- */
 @Composable
 private fun SpeedDialSkeleton(gutter: androidx.compose.ui.unit.Dp) {
     MvLoadingDotsBlock(Modifier.padding(horizontal = gutter).padding(top = HomeBlockSpacing), height = 120.dp)

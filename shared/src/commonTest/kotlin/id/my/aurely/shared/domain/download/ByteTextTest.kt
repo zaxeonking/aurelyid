@@ -3,7 +3,6 @@ package id.my.aurely.shared.domain.download
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Ekspektasi dari `formatBytes` legacy (`utils/formatTime.ts`) yang dijalankan di Node [V]. */
 class ByteTextTest {
     @Test
     fun belowOneMebibyteIsRoundedKilobytesWithMinimumOne() {

@@ -10,7 +10,6 @@ private val NOT_LETTER_DIGIT_SPACE = Regex("[^\\p{L}\\p{N}$JS_WS_BODY]")
 private val ARTIST_LIST_SEPARATOR = Regex("$JS_SPACE*(?:,|&|;| feat\\.? | ft\\.? | and | x )$JS_SPACE*")
 private val TITLE_SEPARATOR = Regex("$JS_SPACE+[-\\u2013\\u2014|]$JS_SPACE+")
 
-/** Padanan `plain` di `utils/trackTitle.ts`: kunci banding tanpa tanda baca. */
 private fun plain(value: String): String =
     normalizeSearchText(value).replace(NOT_LETTER_DIGIT_SPACE, " ").collapseJsWhitespace().trimJs()
 
@@ -26,12 +25,6 @@ private fun isArtist(
     return names.any { n -> p == n || (p.length >= 3 && n.contains(p)) || (n.length >= 3 && p.contains(n)) }
 }
 
-/**
- * Padanan `stripArtistPrefix`: HANYA untuk pencocokan dan pencarian. Judul playlist kadang "Artis - Judul"; bagian
- * artis dibuang supaya perbandingan adil. Hasilnya tidak pernah disimpan atau ditampilkan. Hanya membuang bagian yang
- * jelas nama artis (utuh, minimal 3 huruf) dan tidak pernah menghasilkan judul yang terlalu pendek ("Ho-Kago Tea Time"
- * tidak boleh jadi "Ho").
- */
 fun stripArtistPrefix(
     title: String,
     artists: String,
@@ -48,7 +41,6 @@ fun stripArtistPrefix(
 
     fun after(sep: MatchResult): String = trimmed.substring(sep.range.last + 1)
 
-    // Nama artis yang sendiri memuat pemisah: segmen awal/akhir yang PERSIS nama artis dibuang.
     for (sep in seps) {
         val rest = after(sep).trimJs()
         if (usable(rest) && plain(before(sep)) in names) return rest
@@ -59,7 +51,6 @@ fun stripArtistPrefix(
     }
     val first = seps.first()
     val firstRest = after(first).trimJs()
-    // Kedua sisi sama-sama terbaca sebagai artis: ambigu, jangan dipotong.
     if (firstRest.isNotEmpty() && usable(firstRest) && isArtist(before(first), names) && !isArtist(firstRest, names)) {
         return firstRest
     }

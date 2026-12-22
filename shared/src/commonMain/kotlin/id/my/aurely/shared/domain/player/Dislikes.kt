@@ -9,24 +9,16 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
-/** Kunci baru (fitur baru): larik JSON berisi [radioTrackKey] lagu yang ditandai "tidak suka". */
 const val DISLIKES_KEY: String = "mv2:dislikes:v1"
 
-/** Batas daftar; yang tertua dibuang agar KV tidak membengkak. */
 const val MAX_DISLIKES: Int = 2000
 
-/**
- * Lagu "tidak suka": tidak pernah dipilih radio otomatis/Mulai radio. Tidak menyentuh antrean yang pengguna susun
- * sendiri atau playlist. Kuncinya [radioTrackKey] (judul + artis pertama), jadi versi lagu yang sama dari sumber lain
- * ikut terblokir.
- */
 class DislikedTracks(
     private val store: KeyValueStore,
 ) {
     private val keys = MutableStateFlow<List<String>>(emptyList())
     private var loaded = false
 
-    /** Kunci yang terblokir (urutan: tertua dulu). */
     val blocked: StateFlow<List<String>> get() = keys
 
     suspend fun restore() {
@@ -41,7 +33,6 @@ class DislikedTracks(
 
     fun isDisliked(track: Track): Boolean = radioTrackKey(track) in keys.value
 
-    /** Tandai/batalkan. Mengembalikan daftar baru; no-op bila sudah sesuai. */
     suspend fun set(
         track: Track,
         disliked: Boolean,
@@ -69,7 +60,6 @@ class DislikedTracks(
     }
 }
 
-/** Data rusak/bukan larik = kosong; elemen bukan teks dibuang; duplikat dibuang (urutan pertama menang). */
 fun parseDislikes(raw: String?): List<String> {
     if (raw == null) return emptyList()
     val array =

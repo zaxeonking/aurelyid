@@ -1,16 +1,7 @@
 package id.my.aurely.shared.navigation
 
-/**
- * Pembaca jalur/tautan menjadi [AppRoute]. Murni (tanpa `Uri` Android) supaya bisa dites di JVM.
- *
- * Diterima: `/library`, `library`, `/search?view=mood&id=x`, `/my/my-liked`, `aurely://library`,
- * `aurely:///settings/theme`. Jalur tak dikenal = `null` (legacy memetakan `*` ke Beranda; pemanggil memilih
- * lewat [RouteCodec.parseOrHome]).
- */
 object RouteCodec {
     const val SCHEME = "aurely"
-
-    /** Skema lama, tetap diterima (pintasan, notifikasi, tautan yang sudah tersebar). */
 
     fun parse(raw: String): AppRoute? {
         var text = raw.trim()
@@ -34,7 +25,6 @@ object RouteCodec {
 
     private fun stripScheme(text: String): String? {
         val colon = text.indexOf(':')
-        // Hanya skema aurely yang dikenal; "https://..." dan skema lain ditolak (bukan tugas aplikasi ini).
         if (colon > 0 && !text.startsWith("/") && !text.substring(0, colon).contains('/')) {
             val scheme = text.substring(0, colon).lowercase()
             if (scheme != SCHEME) return null
@@ -69,7 +59,6 @@ object RouteCodec {
                 id.my.aurely.shared.sync.SyncProvider.fromKey(second.orEmpty())?.let { AppRoute.RemoteLibrary(it) }
             head == "my" && segments.size == 2 -> decodeUriComponent(segments[1])?.takeIf { it.isNotEmpty() }
                 ?.let { AppRoute.MyPlaylist(it) }
-            // Tautan bagikan: `aurely://p/<kode>`. Kode rusak = null (jatuh ke Beranda), bukan layar impor kosong.
             head == "p" && segments.size == 2 ->
                 segments[1].lowercase().takeIf { id.my.aurely.shared.share.isValidShareCode(it) }
                     ?.let { AppRoute.ImportShare(it) }
@@ -92,10 +81,6 @@ object RouteCodec {
     }
 }
 
-/**
- * Padanan `decodeURIComponent` (UTF-8). `null` bila ada `%` tak lengkap/bukan heksadesimal atau urutan UTF-8 rusak
- * (JS melempar `URIError`). [plusIsSpace] untuk nilai query.
- */
 internal fun decodeUriComponent(
     text: String,
     plusIsSpace: Boolean = false,
@@ -104,7 +89,6 @@ internal fun decodeUriComponent(
     val out = StringBuilder(text.length)
     val pending = ArrayList<Byte>()
 
-    // Melempar CharacterCodingException bila byte terkumpul bukan UTF-8 sah (ditangkap di bawah).
     fun flush() {
         if (pending.isEmpty()) return
         out.append(pending.toByteArray().decodeToString(throwOnInvalidSequence = true))

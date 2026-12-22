@@ -125,7 +125,6 @@ class SaveSourcePlaylistTest {
         runTest {
             val mine = FakeMine()
             saveSourcePlaylist(mine, "SRC1", "Easy Pace Podcast", listOf(track(1), track(2)))
-            // Sumber beda, nama sama (beda huruf besar/kecil + tanda baca), isi beda jauh: tetap digabung.
             val r = (saveSourcePlaylist(mine, "SRC2", "easy pace  podcast!", listOf(track(3), track(4))) as Outcome.Ok).value
             assertTrue(r.existed)
             assertEquals(2, r.added)

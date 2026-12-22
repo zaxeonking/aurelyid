@@ -68,15 +68,13 @@ import id.my.aurely.shared.home.trackLabel
 
 private const val GRID_ROWS = 3
 private val GridGap = 8.dp
-private val TrackRowHeight = 72.dp // sampul 48 + padding, cukup untuk judul, artis, dan "Sudah ada di ..."
+private val TrackRowHeight = 72.dp
 private val TileHeight = 60.dp
-private val TrackRowInset = 6.dp // padding dalam CompactTrackRow
+private val TrackRowInset = 6.dp
 
-/** Tinggi ikut membesar bersama ukuran huruf sistem supaya teks tidak terpotong. */
 @Composable
 private fun scaled(height: Dp): Dp = height * LocalDensity.current.fontScale.coerceAtLeast(1f)
 
-/** Petak lagu gaya Mochy: kolom berisi 3 baris, digeser menyamping, kolom berikutnya mengintip dari tepi. */
 @Composable
 fun HomeTrackGrid(
     tracks: List<Track>,
@@ -91,7 +89,6 @@ fun HomeTrackGrid(
     val rowHeight = scaled(TrackRowHeight)
     val state = rememberLazyGridState()
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        // Layar lebar: dua kolom sekaligus; ponsel: satu kolom + intipan kolom berikutnya.
         val columnWidth = if (maxWidth >= 672.dp) maxWidth * 0.475f else maxWidth * 0.82f
         LazyHorizontalGrid(
             rows = GridCells.Fixed(rows),
@@ -116,10 +113,6 @@ fun HomeTrackGrid(
     }
 }
 
-/**
- * Speed dial sebagai petak ringkas di puncak Beranda (susunan "Hop in" Mochy): 2 kolom x 3 baris per halaman, sisanya
- * digeser. Urutan: "Kejutan", tautan tersemat, lalu lagu. Menyematkan/melepas tetap lewat tahan lama.
- */
 @Composable
 fun HomeSpeedDialBlock(
     block: HomeBlockData.SpeedDial,
@@ -175,7 +168,6 @@ fun HomeSpeedDialBlock(
                         onClick = { onOpenLink(link) },
                         onLongClick = { onUnpinLink(link) },
                         modifier = Modifier.width(tileWidth),
-                        // Playlist sendiri yang dipinkan: halamannya tumbuh dari sampul ini.
                         transformKey = if (link.kind == id.my.aurely.shared.home.LinkKind.Mine) "playlist-${link.id}" else null,
                     ) {
                         CoverImage(link.coverUrl, "${link.kind.key}${link.id}", title = link.title, artist = link.subtitle.orEmpty())
@@ -201,7 +193,6 @@ fun HomeSpeedDialBlock(
     }
 }
 
-/** Petak mendatar: sampul persegi di kiri, judul maks. 2 baris; sudut daun khas Aurely. */
 @Composable
 private fun HomeTile(
     title: String,

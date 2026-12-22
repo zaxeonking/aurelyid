@@ -14,33 +14,27 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
-/** Pesan hasil di layar Cadangan. Teksnya dipetakan di layar (string resource). */
 sealed interface BackupMessage {
     data class Exported(val name: String) : BackupMessage
 
     data object ExportFailed : BackupMessage
 
-    /** Jumlah YANG DITAMBAHKAN (pulihkan = gabung, bukan ganti; keputusan D10-5). */
     data class Restored(
         val saved: Int,
         val mine: Int,
         val plays: Int,
         val duplicates: Int = 0,
-        /** Cadangan membawa tema/pengaturan yang kini diterapkan (tema langsung; sisanya saat aplikasi dibuka lagi). */
         val settingsRestored: Boolean = false,
     ) : BackupMessage
 
-    /** [detail] = penyebab sebenarnya (kode galat), ditampilkan kecil di belakang pesan supaya mudah dilaporkan. */
     data class NotABackup(val detail: String = "") : BackupMessage
 
     data object ReadFailed : BackupMessage
 
-    /** Cadangan cloud: berhasil diunggah ([kb] = ukuran terkirim). */
     data class CloudUploaded(val kb: Int) : BackupMessage
 
     data object CloudNeedLogin : BackupMessage
 
-    /** Belum ada cadangan di cloud untuk akun ini. */
     data object CloudNone : BackupMessage
 
     data object CloudTooLarge : BackupMessage
@@ -48,10 +42,8 @@ sealed interface BackupMessage {
     data class CloudFailed(val detail: String) : BackupMessage
 }
 
-/** Peringatan sebelum mengganti cadangan cloud: isi perangkat jauh lebih sedikit daripada isi cloud. */
 data class CloudSmallDataWarning(val local: BackupSummary, val cloud: BackupSummary)
 
-/** Hasil unggah ke R2. */
 sealed interface CloudUploadResult {
     data class Ok(val sizeBytes: Int) : CloudUploadResult
 
@@ -63,7 +55,6 @@ sealed interface CloudUploadResult {
 }
 
 sealed interface CloudDownloadResult {
-    /** [text] = teks berkas cadangan (siap untuk jalur pulihkan/gabung). */
     data class Ok(val text: String, val createdAtMs: Long?) : CloudDownloadResult
 
     data object None : CloudDownloadResult
@@ -73,69 +64,48 @@ sealed interface CloudDownloadResult {
     data class Failed(val detail: String) : CloudDownloadResult
 }
 
-/** Jembatan ke Worker R2 (diisi `FirebaseCloudBackupGateway`). `configured` false = Worker belum dipasang, tombol cloud disembunyikan. */
 interface CloudBackupGateway {
     val configured: Boolean
 
-    /** Mengganti cadangan cloud akun yang sedang masuk dengan [backupText]. */
     suspend fun upload(backupText: String): CloudUploadResult
 
-    /** [previous] = slot "cadangan sebelumnya" (Worker menyimpan dua slot sejak 6.1.1). */
     suspend fun download(previous: Boolean = false): CloudDownloadResult
 
-    /** Waktu dua slot di cloud; null = tidak diketahui (belum masuk / gagal / Worker lama). */
     suspend fun info(): CloudBackupInfo? = null
 }
 
-/** Waktu cadangan cloud per slot (epoch ms; 0 = ada tetapi waktunya tak terbaca; null = tidak ada). */
 data class CloudBackupInfo(val latestAtMs: Long?, val previousAtMs: Long?)
 
-/** Pilihan cadangan otomatis. */
 enum class AutoBackupMode { Off, Daily, Weekly }
 
-/** Status cadangan otomatis untuk layar Cadangan (diisi `AutoBackup` di aplikasi). */
 data class AutoBackupStatus(
     val mode: AutoBackupMode,
-    /** Epoch ms unggahan otomatis terakhir yang berhasil; null = belum pernah. */
     val lastOkMs: Long?,
-    /** true = putaran terakhir dilewati karena data perangkat jauh lebih sedikit daripada cloud. */
     val lastSkippedSmall: Boolean,
 )
 
-/** Jembatan layar Cadangan ke penjadwal cadangan otomatis. */
 interface AutoBackupControl {
     val status: StateFlow<AutoBackupStatus>
 
     fun setMode(mode: AutoBackupMode)
 
-    /** Dipanggil setelah unggah MANUAL berhasil supaya putaran otomatis tidak mengunggah isi yang sama lagi. */
     fun recordUploaded(backupText: String)
 }
 
-/**
- * Pengaturan > Cadangan (legacy `BackupPage`). Ekspor: teks dibuat dulu ([prepareExport]), lalu layar membuka pemilih
- * berkas dan memanggil [finishExport] dengan penulisnya. Pulihkan: [restore] menggabung tanpa duplikat; BEDA dari
- * legacy yang mengganti semua data, jadi tidak ada dialog "Ganti dan pulihkan" (tidak ada yang dihapus).
- */
 class BackupModel(
     private val scope: CoroutineScope,
     private val build: suspend () -> AppResult<String>,
     private val restoreText: suspend (String) -> AppResult<LegacyImportOutcome>,
-    /** null / tidak `configured` = fitur Cadangan cloud tidak tampil. */
     private val cloud: CloudBackupGateway? = null,
-    /** true = pengguna sudah masuk (Google). Cadangan cloud hanya bisa dipakai saat true; tombolnya nonaktif bila false. */
     val loggedIn: StateFlow<Boolean> = MutableStateFlow(false),
-    /** null = pilihan cadangan otomatis tidak tampil. */
     val auto: AutoBackupControl? = null,
 ) {
     val cloudAvailable: Boolean get() = cloud?.configured == true
 
     private val infoState = MutableStateFlow<CloudBackupInfo?>(null)
 
-    /** Waktu dua slot cloud (dimuat [refreshCloudInfo]). */
     val cloudInfo: StateFlow<CloudBackupInfo?> = infoState
 
-    /** Muat ulang waktu dua slot (saat layar dibuka dan sesudah unggah). Gagal = dibiarkan null, tidak ada pesan. */
     fun refreshCloudInfo() {
         val gateway = cloud ?: return
         if (!loggedIn.value) {
@@ -147,20 +117,17 @@ class BackupModel(
 
     private val warningState = MutableStateFlow<CloudSmallDataWarning?>(null)
 
-    /** Tidak null = layar menampilkan popup rekomendasi "pulihkan dulu" (data perangkat terlalu sedikit dibanding cloud). */
     val smallDataWarning: StateFlow<CloudSmallDataWarning?> = warningState
 
     fun dismissWarning() {
         warningState.value = null
     }
 
-    /** "Pulihkan dulu" dari popup: tutup popup lalu gabungkan cadangan cloud ke perangkat. */
     fun restoreInsteadOfReplace() {
         warningState.value = null
         cloudRestore()
     }
 
-    /** "Tetap ganti" dari popup: ganti cadangan cloud tanpa pemeriksaan lagi. */
     fun replaceAnyway() {
         warningState.value = null
         cloudUpload(skipCheck = true)
@@ -172,12 +139,10 @@ class BackupModel(
     val message: StateFlow<BackupMessage?> = messageState
     private var pending: String? = null
 
-    /** Buang pesan yang sudah ditampilkan (popup ditutup). */
     fun dismissMessage() {
         messageState.value = null
     }
 
-    /** Membuat teks cadangan; [onReady] dipanggil bila berhasil (layar lalu membuka pemilih berkas). */
     fun prepareExport(onReady: () -> Unit) {
         if (busyState.value) return
         busyState.value = true
@@ -197,7 +162,6 @@ class BackupModel(
         }
     }
 
-    /** Pemilih berkas ditutup tanpa memilih. */
     fun cancelExport() {
         pending = null
     }
@@ -216,10 +180,6 @@ class BackupModel(
         }
     }
 
-    /**
-     * Unggah cadangan ke R2: satu cadangan per akun, yang lama DIGANTI oleh yang baru. Hanya untuk pengguna yang sudah masuk.
-     * Cadangan dibuat dengan [build] yang sama seperti ekspor berkas.
-     */
     fun cloudUpload(skipCheck: Boolean = false) {
         val gateway = cloud ?: return
         if (busyState.value) return
@@ -240,7 +200,6 @@ class BackupModel(
                     }
                 }
             if (!skipCheck) {
-                // Cadangan cloud sudah ada dan isi perangkat ini jauh lebih sedikit (mis. HP baru): jangan ganti diam-diam.
                 when (val remote = gateway.download()) {
                     is CloudDownloadResult.Ok -> {
                         val local = (parseBackupFile(text) as? Outcome.Ok)?.value?.let(::summarizeBackup)
@@ -279,10 +238,8 @@ class BackupModel(
         }
     }
 
-    /** Pulihkan dari R2 = GABUNG (sama seperti dari berkas): tidak ada data lokal yang diganti atau dihapus. */
     fun cloudRestore() = cloudRestoreSlot(previous = false)
 
-    /** Pulihkan dari slot "cadangan sebelumnya" (juga GABUNG). */
     fun cloudRestorePrevious() = cloudRestoreSlot(previous = true)
 
     private fun cloudRestoreSlot(previous: Boolean) {
@@ -316,7 +273,6 @@ class BackupModel(
         }
     }
 
-    /** [text] null = berkas tidak terbaca. */
     fun restore(text: String?) {
         if (busyState.value) return
         if (text == null) {

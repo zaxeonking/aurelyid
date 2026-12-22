@@ -45,21 +45,12 @@ import id.my.aurely.app.designsystem.mvSurface
 import id.my.aurely.shared.domain.player.proxy.PlaybackBandwidthMeter
 import kotlinx.coroutines.delay
 
-/** Keadaan koneksi untuk spanduk: [Online] = tidak ada spanduk. */
 enum class ConnState { Online, Offline, Weak }
 
-/** Offline harus bertahan selama ini sebelum spanduk muncul (jaringan baru tersambung butuh ~1-2 dtk untuk tervalidasi). */
 private const val OFFLINE_DEBOUNCE_MS = 1_500L
 
-/** Memuat/buffering terus selama ini saat jaringan ada = koneksi dianggap lemah (lagu lokal/unduhan tidak terkena). */
 private const val WEAK_AFTER_MS = 7_000L
 
-/**
- * Keadaan koneksi reaktif (padanan banner Spotify "No internet connection"):
- * - [ConnState.Offline]: tidak ada jaringan, atau tersambung tetapi tidak tervalidasi internet (mis. Wi-Fi tanpa data / portal);
- * - [ConnState.Weak]: jaringan ada tetapi (a) kecepatan unduh nyata pemutaran < ~100 kbps selama 3 dtk, atau (b) pemutar memuat/buffering ([loading]) terus > 7 dtk.
- * Gagal membaca status (izin hilang, dll.) = dianggap online (fail-open, sama dengan `ProbedNetworkStatus`).
- */
 @Composable
 fun rememberConnectionState(loading: Boolean): State<ConnState> {
     val context = LocalContext.current
@@ -120,7 +111,6 @@ fun rememberConnectionState(loading: Boolean): State<ConnState> {
             weak = false
         }
     }
-    // Lebih cepat dari menunggu macet: kecepatan unduh nyata dari pemutaran (PlaybackBandwidthMeter) < ~100 kbps selama 3 cek (3 dtk).
     var slowNet by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         var streak = 0
@@ -141,11 +131,6 @@ fun rememberConnectionState(loading: Boolean): State<ConnState> {
     }
 }
 
-/**
- * Spanduk teks kecil tepat di atas bilah nav ("Tidak ada koneksi internet" / "Koneksi lemah"). Animasi masuk/keluar
- * (tinggi mengembang + memudar) dipegang pemanggil (`MvAppShell`) supaya mini player/disc di atasnya ikut bergeser
- * mulus bersama tinggi spanduk. Ikut gaya permukaan tema (solid/kaca/garis).
- */
 @Composable
 fun MvConnectionBanner(state: ConnState, modifier: Modifier = Modifier) {
     val c = MvTheme.colors
@@ -161,7 +146,6 @@ fun MvConnectionBanner(state: ConnState, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
     ) {
-        // Bloub kecil: tanda seru saat offline, awan berkedip saat koneksi lemah.
         Bloub(
             mood = if (state == ConnState.Offline) BloubMood.Alert else BloubMood.Idle,
             size = 20.dp,
@@ -176,44 +160,22 @@ fun MvConnectionBanner(state: ConnState, modifier: Modifier = Modifier) {
     }
 }
 
-/**
- * Keadaan animasi spanduk. Dibaca HANYA di fase layer/gambar (`graphicsLayer { }`) oleh mini player/disc di atas spanduk,
- * supaya animasi tidak memicu rekomposisi/layout ulang mini player tiap frame.
- *
- * - [progress] 0..1: kemajuan animasi masuk/keluar.
- * - [inLayout]: spanduk ikut menempati tinggi di kolom dok (true selama tampil + selama animasi keluar).
- * - [heightPx]: tinggi penuh spanduk (termasuk jarak bawah 8 dp), diukur sekali.
- */
 @Stable
 class BannerSlotState {
     val progress = Animatable(0f)
     var inLayout by mutableStateOf(false)
     var heightPx by mutableIntStateOf(0)
 
-    /** Tinggi spanduk yang terlihat sekarang (px): dipakai disc Pengaturan supaya ikut turun. */
     fun visualPx(): Float = if (inLayout) heightPx * progress.value.coerceIn(0f, 1f) else 0f
 
-    /**
-     * Koreksi untuk anak di atas spanduk: tata letak SUDAH memesan tinggi penuh begitu spanduk masuk, jadi anak itu digeser
-     * turun sebesar sisa animasi (menyusut ke 0). Tanpa koreksi anak itu melompat setinggi spanduk.
-     */
     fun compensationPx(): Float = if (inLayout) heightPx * (1f - progress.value.coerceIn(0f, 1f)) else 0f
 }
 
-/**
- * Slot spanduk di kolom dok. Tata letak berubah SEKALI (tinggi penuh dipesan/dilepas seketika); gerak masuk/keluar
- * hanya `graphicsLayer` (alpha + geser) pada spanduk dan geser pengoreksi pada mini player/disc ([BannerSlotState.compensationPx]).
- * Dulu `expandVertically`/`shrinkVertically` mengubah tinggi tiap frame sehingga mini player (blur kaca 28 dp + banyak
- * `onGloballyPositioned`) ikut di-layout dan direkomposisi tiap frame.
- *
- * [connState] dibaca di dalam fungsi ini, jadi perubahan koneksi hanya menyusun ulang slot ini, bukan seluruh dok.
- */
 @Composable
 fun MvConnectionBannerSlot(connState: State<ConnState>, slot: BannerSlotState) {
     val motion = MvTheme.motion
     val current = connState.value
     val bad = current != ConnState.Online
-    // Teks spanduk terakhir dipertahankan selama animasi keluar (state sudah Online saat spanduk memudar).
     var lastBad by remember { mutableStateOf(ConnState.Offline) }
     if (bad) lastBad = current
     LaunchedEffect(bad) {
@@ -228,7 +190,6 @@ fun MvConnectionBannerSlot(connState: State<ConnState>, slot: BannerSlotState) {
     if (slot.inLayout) {
         Box(
             Modifier
-                // Sebelum padding = ukuran TERMASUK jarak bawah 8 dp.
                 .onSizeChanged { slot.heightPx = it.height }
                 .padding(bottom = 8.dp)
                 .graphicsLayer {

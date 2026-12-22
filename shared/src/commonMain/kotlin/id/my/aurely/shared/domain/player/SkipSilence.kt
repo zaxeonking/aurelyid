@@ -4,18 +4,12 @@ import id.my.aurely.shared.data.storage.KeyValueStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-/** Kunci baru (fitur baru, tidak ada di legacy). Nilai teks `true` / `false`. */
 const val SKIP_SILENCE_KEY: String = "mv2:skip-silence:v1"
 
-/** Bawaan MATI; hanya teks `true` yang menyalakan. */
 fun readSkipSilence(raw: String?): Boolean = raw?.trim() == "true"
 
 fun skipSilenceText(enabled: Boolean): String = if (enabled) "true" else "false"
 
-/**
- * Lewati bagian hening: dimuat sekali, ditulis tiap berubah, diteruskan ke mesin lewat [apply]. Pola sama dengan
- * [PlaybackSpeedController].
- */
 class SkipSilenceController(
     private val store: KeyValueStore,
     private val apply: (Boolean) -> Unit,

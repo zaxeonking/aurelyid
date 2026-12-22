@@ -96,36 +96,25 @@ import id.my.aurely.shared.navigation.NavFeatures
 import id.my.aurely.shared.navigation.Overlay
 import id.my.aurely.shared.navigation.SettingsSection
 
-/** Tautan yang belum diproses: rute (boleh null) dan/atau perintah membuka pemutar penuh (ketukan notifikasi). */
 data class PendingLink(
     val route: AppRoute?,
     val openPlayer: Boolean,
-    /** Buka pemutar penuh dengan panel lirik terbuka (dari lirik melayang). */
     val openLyrics: Boolean = false,
-    /** Tahap E butir 6: kode room dari tautan gabung (`/t/<kode>`). Hanya membuka lembar Dengar bareng; tidak bergabung sendiri. */
     val togetherCode: String? = null,
 )
 
-/**
- * Akar Compose (Fase 20): tema, host sheet, kerangka navigasi. Tema dibaca dari `app.themeModel` (Fase 24.11) lewat
- * [toThemeSettings]; "Kurangi gerakan" dan aksen sampul (`coverAccent`) ikut diteruskan ke `MvTheme`.
- */
 @Composable
 fun AppRoot(
     app: AurelyApp,
     pendingLink: PendingLink?,
     onLinkConsumed: () -> Unit,
 ) {
-    // Tema hidup: layar Tema menyimpan lewat `themeModel`, di sini hasilnya dibaca dan dipasang ke seluruh UI.
     val themeUi by app.themeModel.state.collectAsState()
     val coverAccent by app.themeModel.coverAccent.collectAsState()
-    // Font kustom pilihan pengguna: dimuat sekali di awal; sebelum terbaca dipakai font bawaan (tanpa kedip kosong).
     val fontUi by app.customFontModel.state.collectAsState()
     LaunchedEffect(app) { app.customFontModel.start() }
     val settings = remember(themeUi.theme) { themeUi.theme.toThemeSettings() }
-    // "Kurangi gerakan": pilihan pengguna ATAU sistem (Hapus animasi).
     val reduceMotion = themeUi.reduceMotionPref || rememberSystemReduceMotion()
-    // Tampilan di luar layar yang ikut tema (legacy `appearance.ts`): warna splash, latar jendela, ikon peluncur.
     val systemLight = !isSystemInDarkTheme()
     val splashColors = remember(themeUi.theme, systemLight) { splashColorsFor(themeUi.theme, systemLight) }
     val appContext = LocalContext.current
@@ -142,13 +131,10 @@ fun AppRoot(
         reduceMotion = reduceMotion,
         fonts = rememberMvFonts(logger = app.logger, onSettled = app.startup::fontsSettled, custom = fontUi.choice),
     ) {
-        // Splash legacy (logo -> nama -> zoom) di atas aplikasi; aplikasi masuk bersamaan dengan splash yang zoom keluar.
-        // Isi aplikasi baru disusun sesudah splash hilang; pemasangan baru / habis pembaruan lanjut spinner (WelcomeGate).
         MvSplashGate(
             colors = splashColors,
             onFinished = app.startup::splashSettled,
         ) {
-        // MvOverlayHost membungkus WelcomeGate: halaman sambutan memakai IdentityCard, yang chip gelarnya butuh LocalMvOverlays.
         MvOverlayHost {
         id.my.aurely.app.ui.home.NotificationsHost()
         id.my.aurely.app.ui.friends.FriendsHost()
@@ -157,7 +143,6 @@ fun AppRoot(
             val (player, playerActions) = rememberShellPlayer(app.playbackHost)
             val miniMode by app.playbackHost.miniMode.mode.collectAsState()
             val fullSheet = rememberPlayerSheetState()
-            // Mode ambient: lapisan sendiri di atas shell (bukan di dalam lapisan pemutar penuh, supaya seret-tutupnya tidak ikut).
             var ambientOpen by rememberSaveable { mutableStateOf(false) }
             LaunchedEffect(player == null) { if (player == null) ambientOpen = false }
             val shellSheets = rememberPlayerSheets(app.playbackHost)
@@ -169,12 +154,9 @@ fun AppRoot(
             val shareLabel = androidx.compose.ui.res.stringResource(R.string.share_card_label)
             val shareFailed = androidx.compose.ui.res.stringResource(R.string.share_card_failed)
 
-            // Peringatan sekali jalan: HP terbaca lag -> tawarkan mematikan blur (ala Mochy).
             id.my.aurely.app.designsystem.MvBlurCheckHost()
-            // EQ yang sudah dinyalakan harus berlaku sejak lagu pertama, bukan baru saat layar Equalizer dibuka.
             LaunchedEffect(app) { app.equalizerModel.start() }
             LaunchedEffect(app) { app.updateModel.start() }
-            // Cek pembaruan berkala hanya selama aplikasi terlihat (Activity = LifecycleOwner, seperti DownloadsScreen).
             DisposableEffect(app, context) {
                 val lifecycle = (context as? LifecycleOwner)?.lifecycle
                 val observer =
@@ -191,17 +173,14 @@ fun AppRoot(
             val updateUi by app.updateModel.state.collectAsState()
             val loginSyncUi by app.loginSyncFlow.ui.collectAsState()
 
-            // Permintaan satu kali: panel lirik pemutar penuh dibuka; pemutar penuh menandainya selesai.
             var lyricsRequested by remember { mutableStateOf(false) }
             LaunchedEffect(pendingLink) {
                 val link = pendingLink ?: return@LaunchedEffect
                 link.route?.let { nav.openLink(it) }
-                // Tautan gabung (/t/<kode>): buka halaman Dengar bareng; kode terisi di kolom (lihat StartPage).
                 link.togetherCode?.let { code ->
                     app.togetherModel.offerCode(code)
                     nav.openLink(AppRoute.Together)
                 }
-                // Pemutar penuh hanya bila memang ada lagu (pemulihan sesi bisa belum selesai saat cold start **[?]**).
                 if (link.openPlayer && player != null) {
                     if (link.openLyrics) lyricsRequested = true
                     nav.openOverlay(Overlay.FullPlayer)
@@ -213,7 +192,6 @@ fun AppRoot(
             LaunchedEffect(joinRoom) {
                 val code = joinRoom ?: return@LaunchedEffect
                 id.my.aurely.app.friends.Friends.joinRequest.value = null
-                // Sedang di room lain: jangan dikeluarkan diam-diam, cukup buka halamannya.
                 if (!app.togetherModel.inSession) {
                     app.togetherModel.dismiss()
                     app.togetherModel.joinRoom(code)
@@ -221,8 +199,6 @@ fun AppRoot(
                 nav.openLink(AppRoute.Together)
             }
 
-            // Sampul lagu aktif untuk mini player, disc/gelembung, dan pemutar penuh. Sebelumnya slot ini tidak diisi
-            // (null), jadi ketiganya hanya menampilkan placeholder.
             val playerCover: (@Composable BoxScope.() -> Unit)? =
                 remember(player?.coverUrl, player?.title, player?.artist) {
                     player?.let { p ->
@@ -233,17 +209,10 @@ fun AppRoot(
                     }
                 }
 
-            // Pemutar penuh saja: sampul diam + lapisan video (satu pemutar video; mini/disc tetap gambar diam).
-            // Posisi + status putar dibaca lewat State (bukan nilai) supaya video tidak mengomposisi ulang tiap 250 ms.
             val playerForVideo = rememberUpdatedState(player)
             val videoTrack = queueSnapshot.state.currentTrack
-            // Episode podcast yang sudah masuk playlist buatan kehilangan id `ytpod:` (disalin dengan id baru). Dikenali lewat
-            // identitasnya (tautan) yang tercatat sebagai episode, atau lewat playlist bertanda podcast; id videonya diambil
-            // dari tautan. Hasilnya id `ytpod:<videoId>` setara supaya mode Video, tanpa lirik, dst. berlaku sama seperti
-            // episode dari hasil cari. null = lagu biasa.
             LaunchedEffect(Unit) { app.libraryModel.start() }
             val podcastPlaylistIds by app.libraryModel.podcastIds.collectAsState()
-            // Identitas semua lagu di playlist bertanda podcast, dihitung di thread latar (bukan memindai semua playlist di komposisi akar).
             val podcastIdentities by produceState(emptySet<String>(), podcastPlaylistIds) {
                 app.userPlaylistRepository.playlistsShared
                     .map { list -> list.filter { it.id in podcastPlaylistIds }.flatMapTo(HashSet<String>()) { pl -> pl.tracks.map { id.my.aurely.shared.domain.playlist.trackIdentity(it) } } as Set<String> }
@@ -264,7 +233,6 @@ fun AppRoot(
                     val vid = t.externalUrl?.let { Regex("""[?&]v=([\w-]{11})""").find(it)?.groupValues?.get(1) }
                     id.my.aurely.shared.search.PODCAST_TRACK_PREFIX + (vid ?: (id.my.aurely.shared.search.PODCAST_APPLE_ID_MARK + "x"))
                 }
-            // Daftar berkas video offline dibaca sekali per lagu / per selesainya unduhan video, bukan tiap komposisi.
             val offlineChanges by app.offlineVideos.changes.collectAsState()
             val offlineVideoId = remember(videoTrack?.id?.value, offlineChanges) { videoTrack?.let(app.offlineVideos::videoIdFor) }
             val videoMode =
@@ -285,8 +253,6 @@ fun AppRoot(
                 isPlaying = { videoPlaying },
                 speed = { app.playbackHost.effectiveSpeed() },
             )
-            // Satu baris lirik tepat di atas seek bar pemutar penuh (mode Audio dan Video).
-            // Episode podcast tidak punya lirik: baris ini (dan keterangan "tidak ditemukan"-nya) tidak ditampilkan.
             val videoTrackIsPodcast = episodeTrackId != null
             val videoLyric =
                 rememberMiniLyricState(
@@ -304,16 +270,11 @@ fun AppRoot(
                     spotifyUrl = videoTrack?.externalUrl,
                     repository = app.animatedCovers,
                 )
-            // Setelah pemutar penuh pernah dibuka untuk lagu ini, Canvas mini yang dibuat ulang saat sheet menutup langsung jalan
-            // (tanpa menunggu menetap 700 ms): sampul terbang yang membawa Canvas mendarat di mini, lalu mini langsung melanjutkan,
-            // bukan gambar diam dulu. Lagu baru mengembalikan penantian menetap (Canvas yang cuma lewat tidak membuang dekoder).
             val miniCanvasInstant = remember { mutableStateOf(false) }
             LaunchedEffect(videoTrack?.id?.value) { miniCanvasInstant.value = false }
             LaunchedEffect(fullSheet) {
                 snapshotFlow { fullSheet.progress > 0.001f }.collect { open -> if (open) miniCanvasInstant.value = true }
             }
-            // Mini player: sampul ikut bergerak (video mode Video atau Canvas) supaya mini <-> pemutar penuh menyambung tanpa loncatan.
-            // Ganti lagu: sampul lama geser keluar, sampul baru masuk (CoverSwap), sama dengan pemutar penuh dan thumbnail lirik.
             val miniCoverKey = player?.title.orEmpty() + "\u0000" + player?.artist.orEmpty()
             val miniPlayerCover: (@Composable BoxScope.() -> Unit)? =
                 playerCover?.let { still ->
@@ -335,7 +296,6 @@ fun AppRoot(
                 playerCover?.let { still ->
                     val slot: @Composable BoxScope.() -> Unit = {
                         still()
-                        // Sampul terbang ikut bergerak selama terbang (diatur pemutar penuh lewat LocalFlightMotion).
                         if (id.my.aurely.app.ui.player.LocalFlightMotion.current) {
                             MovingCoverLayer(
                                 video = videoForPlayer,
@@ -344,23 +304,17 @@ fun AppRoot(
                                 canvasSettleMs = 0L,
                             )
                         }
-                        // Sampul bergerak digelar selebar layar oleh pemutar penuh (canvasUrl); di sini hanya sampul diam.
-                        // Pil Audio | Video di dasar sampul (episode podcast atau lagu dengan klip resmi); bila Canvas aktif,
-                        // pil dipasang di panggung Canvas.
                         if (videoForPlayer != null && canvasUrl == null) VideoModePill(videoForPlayer)
                     }
                     slot
                 }
 
-            // Aksen ikut sampul: baca warna sampul lagu aktif bila opsinya menyala (Pengaturan > Tema).
             CoverAccentSync(
                 coverUrl = player?.coverUrl,
                 enabled = themeUi.theme.dynamicAccent,
                 onAccent = app.themeModel::setCoverAccent,
             )
 
-            // Menu titik tiga pemutar penuh (Langkah 2): berbagi kartu lagu dipakai bersama tombol Bagikan di menu.
-            // Bagikan lagu (semua menu lagu): sheet tautan yang sama dengan playlist; tombol \"Kartu\" di dalamnya = kartu gambar lama.
             val shareOverlays = id.my.aurely.app.designsystem.LocalMvOverlays.current
             val shareSheetTitle = androidx.compose.ui.res.stringResource(R.string.sharelink_song_sheet_title)
             val shareSong: (id.my.aurely.shared.domain.track.Track) -> Unit =
@@ -393,14 +347,11 @@ fun AppRoot(
                     download = { t, notice -> app.searchModel.downloadTrack(t, notice) },
                     onShare = shareCurrent,
                     onNotice = { playerNotice = it },
-                    // Sama dengan penentuan mode Video: episode di playlist podcast / impor Spotify juga episode.
                     isEpisode = { t -> episodeTrackId != null && t.id == videoTrack?.id || t.id.value.startsWith(id.my.aurely.shared.search.PODCAST_TRACK_PREFIX) },
                 )
 
-            // Sematan Speed dial dimuat sejak awal supaya entri "Sematkan/Lepas" di menu lagu benar walau Beranda belum dibuka.
             LaunchedEffect(app) { app.homeModel.speedDial?.restore() }
 
-            // Menu lagu umum untuk tahan-lama baris lagu di Beranda/Pustaka/Rekap/dll (Cari dan Riwayat punya menu sendiri).
             val openAnyTrackMenu =
                 id.my.aurely.app.ui.search.rememberSearchTrackMenu(
                     model = app.searchModel,
@@ -412,10 +363,6 @@ fun AppRoot(
                     shareSong = shareSong,
                 )
 
-            // Indeks "lagu ini ada di playlist mana": satu kali dihitung tiap playlist berubah, dipakai semua baris lagu.
-            // Koleksi (playlist hasil tempel tautan) ikut: "sudah tersimpan di Aurely" berlaku di mana pun lagunya disimpan.
-            // Dua indeks "lagu ini ada di mana" dibangun di thread latar. Unduhan hanya memicu bila kunci daftarnya berubah
-            // (kemajuan unduhan mengubah daftar berkali-kali per detik, tetapi tidak mengubah indeks).
             val likedLabel = androidx.compose.ui.res.stringResource(id.my.aurely.app.R.string.saved_liked_name)
             val downloadsLabel = androidx.compose.ui.res.stringResource(id.my.aurely.app.R.string.nav_downloads)
             val trackIndexes by produceState(
@@ -452,7 +399,6 @@ fun AppRoot(
                 id.my.aurely.app.ui.image.LocalAnimatedCovers provides app.animatedCovers,
                 id.my.aurely.app.ui.image.LocalMusicVideoFinder provides app.musicVideoFinder,
             ) {
-            // Teks baris lirik kartu mini player: selalu ada (baris aktif, atau keterangan mencari/tidak ada). Berhenti saat mini tak tampil.
             val miniLyric =
                 rememberMiniLyricState(
                     host = app.playbackHost,
@@ -461,7 +407,6 @@ fun AppRoot(
                     enabled = player != null && !miniMode.collapsed && !videoTrackIsPodcast,
                 )
 
-            // Tawaran unduh video episode podcast (muncul sebelum episode diantre; video ikut dalam satu pekerjaan dengan audio).
             val videoOffer by app.videoOffer.collectAsState()
             videoOffer?.let { offer ->
                 id.my.aurely.app.designsystem.MvConfirmDialog(
@@ -480,7 +425,6 @@ fun AppRoot(
                 )
             }
 
-            // Tamu memutar lagu sendiri / menutup mini player: itu berarti keluar dari room, jadi tanya dulu.
             val guestExit by app.playbackHost.guestExitRequest.collectAsState()
             val togetherStatus by app.togetherModel.status.collectAsState()
             guestExit?.let { request ->
@@ -518,7 +462,6 @@ fun AppRoot(
                 sheet = fullSheet,
                 fullPlayer = { close, sheet, gate ->
                     if (player != null) {
-                        // Hati di sebelah judul: lagu aktif ada di Lagu Disukai? (dibaca hanya selama pemutar penuh tersusun)
                         val likedIdentities by remember(app) { app.userPlaylistRepository.likedIdentities }.collectAsStateCached("app.liked.ids", emptySet<String>())
                         val likedTrack = queueSnapshot.state.currentTrack
                         val currentLiked =
@@ -556,8 +499,6 @@ fun AppRoot(
                                 nav.navigate(AppRoute.Together)
                             },
                             onOpenArtist = { name ->
-                                // Langsung ke profil artis: cari nama itu, ambil yang namanya sama (kalau tidak ada, yang pertama);
-                                // gagal/lambat (> 3 dtk) = jatuh ke daftar hasil artis untuk nama itu (seperti Beranda).
                                 shareScope.launch {
                                     val hits =
                                         kotlinx.coroutines.withTimeoutOrNull(3_000L) {
@@ -584,7 +525,6 @@ fun AppRoot(
                     }
                 },
                 queue = { close ->
-                    // Tamu di room: antrean = antrean host (hanya dilihat), tampilan sama dengan antrean biasa.
                     val roomStatus by app.togetherModel.status.collectAsState()
                     val roomQueue by app.togetherModel.queueView.collectAsState()
                     val roomPlaying by app.togetherModel.nowPlayingActive.collectAsState()
@@ -619,7 +559,6 @@ fun AppRoot(
                 },
             ) { route, padding ->
                 Box(Modifier.fillMaxSize()) {
-                // Semua halaman Pengaturan: popup konfirmasi/pemberitahuan tampil liquid glass bertema.
                 androidx.compose.runtime.CompositionLocalProvider(
                     id.my.aurely.app.designsystem.LocalMvGlassPopups provides (route is AppRoute.Settings),
                 ) {
@@ -630,7 +569,6 @@ fun AppRoot(
                             HomeActions(
                                 startRadio = app.playbackHost::startRadio,
                                 navigate = { route ->
-                                    // Masuk Cari dari Beranda: kolom langsung fokus (legacy `state.focus`; laci ikut, D21-16).
                                     if (route == AppRoute.Search()) app.searchModel.requestFocus()
                                     nav.navigate(route)
                                 },
@@ -674,7 +612,6 @@ fun AppRoot(
                                 startRadio = app.playbackHost::startRadio,
                                 shareSong = shareSong,
                                 openPlayer = { nav.openOverlay(Overlay.FullPlayer) },
-                                // `lineSeconds` = waktu baris di data lirik; offset lirik per lagu dan lead-in dihitung di sini.
                                 playTrackAt = { track, lineSeconds ->
                                     searchScope.launch {
                                         val settings = app.lyricsHost.settings
@@ -730,7 +667,6 @@ fun AppRoot(
                         onOpenQueue = { nav.openOverlay(Overlay.Queue) },
                         onOpenPlayer = { nav.openOverlay(Overlay.FullPlayer) },
                         sheet = fullSheet,
-                        // Halaman room menyembunyikan mini player, jadi pemutar video/Canvas dipakai di sini tanpa bentrok.
                         movingCover = {
                             MovingCoverLayer(
                                 video = videoForPlayer,
@@ -886,7 +822,6 @@ fun AppRoot(
                         onTogglePlayPause = { app.playbackHost.dispatch(UserAction.TogglePlayPause) },
                     )
                 } else if (route == AppRoute.Settings()) {
-                    // Kartu "Account" di hub: status masuk/belum dibaca ulang tiap hub dibuka (model hidup di scope aplikasi).
                     val accountModel = app.accountSyncModel
                     LaunchedEffect(Unit) { accountModel.refresh() }
                     SettingsHubScreen(
@@ -952,7 +887,6 @@ fun AppRoot(
                         onUp = nav::up,
                     )
                 } else if (route == AppRoute.Settings(SettingsSection.Profile)) {
-                    // Langsung ke halaman profil akun (bukan "Akun & sinkron"); Back kembali ke halaman sebelumnya.
                     id.my.aurely.app.ui.settings.AccountScreen(
                         model = app.accountAuthModel,
                         contentPadding = padding,
@@ -974,26 +908,17 @@ fun AppRoot(
                     )
                 }
                 }
-                // Guest yang baru masuk dengan Google memilih nama dan foto akunnya.
-                // (Banner pembaruan/sync TIDAK di sini: di dalam halaman mereka tertutup judul kecil `MvCompactTitle` dan
-                // memudar oleh `mvTopEdgeFade`; keduanya dipasang di lapisan atas di bawah, di luar shell.)
                 id.my.aurely.app.ui.image.GuestUpgradeDialog(app)
                 }
             }
 
-            // Bar progres tipis sync (kartu disembunyikan): paling atas layar, 2 dp dari tepi.
-            // (Box sendiri hanya untuk `align`; tidak menangkap sentuhan.)
             Box(Modifier.fillMaxSize()) {
                 id.my.aurely.app.ui.update.LoginSyncTopBar(ui = loginSyncUi, modifier = Modifier.align(Alignment.TopCenter))
             }
 
-            // Banner pembaruan + popup sync: lapisan atas di luar shell, jadi tidak tertutup judul kecil halaman, tidak
-            // kena gradasi tepi atas halaman, dan tampil di atas pemutar. Di luar halaman jarak bilah status dipasang
-            // sendiri. Box hanya untuk `align`; tidak menangkap sentuhan di luar kartu.
             Box(Modifier.fillMaxSize()) {
                 val bannerInset = Modifier.statusBarsPadding()
                 val onUpdateScreen = nav.top == AppRoute.Settings(SettingsSection.Update)
-                // Banner pembaruan disembunyikan di layar Pembaruan sendiri (sudah ada tombolnya).
                 if (!onUpdateScreen) {
                     UpdateBanner(
                         state = updateUi,
@@ -1001,14 +926,12 @@ fun AppRoot(
                         modifier = Modifier.align(Alignment.TopCenter).then(bannerInset),
                     )
                 }
-                // Popup sync sesudah login (progres, bisa disembunyikan, konfirmasi pulihkan). Tidak bertumpuk dengan kartu pembaruan.
                 id.my.aurely.app.ui.update.LoginSyncBanner(
                     ui = loginSyncUi,
                     flow = app.loginSyncFlow,
                     suppressed = updateUi.bannerVisible && updateUi.release != null && !onUpdateScreen,
                     modifier = Modifier.align(Alignment.TopCenter).then(bannerInset),
                 )
-                // Peringatan HP panas; tidak bertumpuk dengan kartu pembaruan / popup sync.
                 val phoneHot by app.thermalMonitor.hot.collectAsState(initial = false)
                 val otherBannerShown =
                     (updateUi.bannerVisible && updateUi.release != null && !onUpdateScreen) ||
@@ -1019,7 +942,6 @@ fun AppRoot(
                 )
             }
 
-            // Video layar penuh (miring), di atas pemutar.
             if (videoForPlayer != null && videoForPlayer.fullscreen && videoForPlayer.wantVideo && player != null) {
                 val videoLocked by app.togetherModel.guestLocked.collectAsState()
                 id.my.aurely.app.ui.player.MvVideoFullscreen(
@@ -1037,9 +959,6 @@ fun AppRoot(
                 )
             }
 
-            // Mode ambient: layar penuh gelap di atas shell (jam, baterai, jaringan, kontrol + volume). Menelan semua sentuhan.
-            // Masuk/keluar: pemutar penuh larut ke gelap ambient sambil sedikit "mendekat" (1,06 -> 1), bukan berkedip.
-            // Keluar: ambient memudar sambil menjauh tipis sehingga pemutar penuh di bawahnya tampak kembali.
             val ambientMotion = MvTheme.motion
             androidx.compose.animation.AnimatedVisibility(
                 visible = ambientOpen && player != null,
@@ -1060,7 +979,6 @@ fun AppRoot(
                     },
             ) {
                 if (player != null) {
-                    // Hanya tersusun selama ambient tampil, jadi pemuatan lirik dan pembacaan posisi berhenti saat ditutup.
                     val ambientLyric =
                         id.my.aurely.app.ui.player.rememberAmbientLyricWindow(
                             host = app.playbackHost,
@@ -1071,7 +989,7 @@ fun AppRoot(
                     val ambientBoost by app.playbackHost.volumeBoost.ui.collectAsState()
                     MvAmbientMode(
                         boost = ambientBoost,
-                        onBoostChange = null, // boost diganti volume output
+                        onBoostChange = null,
                         lyric = ambientLyric,
                         player = player,
                         actions = playerActions,

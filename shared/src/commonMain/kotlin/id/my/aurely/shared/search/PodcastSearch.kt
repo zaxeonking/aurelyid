@@ -35,7 +35,6 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/** Satu acara podcast hasil cari. [id] = browseId YouTube Music (`MPSP...`). */
 data class PodcastShow(
     val id: String,
     val title: String,
@@ -45,11 +44,6 @@ data class PodcastShow(
 
 enum class PodcastPhase { Idle, Searching, List, Loading, Episodes, Error }
 
-/**
- * Status pil Podcast di Jelajah: kata kunci -> daftar acara -> episode satu acara. [episodeHits] = episode yang
- * judulnya cocok dengan kata kunci (bagian "Episode" di bawah daftar acara); terpisah dari [phase], jadi
- * gagal/kosong tidak mengganggu daftar acara.
- */
 data class PodcastSearchState(
     val submitted: String = "",
     val phase: PodcastPhase = PodcastPhase.Idle,
@@ -57,23 +51,18 @@ data class PodcastSearchState(
     val episodeHits: List<Track> = emptyList(),
     val selected: PodcastShow? = null,
     val episodes: List<Track> = emptyList(),
-    /** Acara yang terakhir dibuka (terbaru di depan, maks. [MAX_RECENT_PODCASTS]); tampil di keadaan awal seperti "Terakhir dibuka" artis. */
     val recent: List<PodcastShow> = emptyList(),
 )
 
-/** Batas tunggu daftar acara sebelum [PodcastSearchRunner.openByName] menyerah (daftar hasil tetap tampil). */
 private const val OPEN_BY_NAME_WAIT_MS = 8_000L
 
-/** Paling banyak acara di "Terakhir dibuka". */
 const val MAX_RECENT_PODCASTS = 8
 
-/** [show] ke depan daftar [recent] (tanpa kembar menurut id), dipotong [MAX_RECENT_PODCASTS]. */
 fun recentPodcastsWith(
     show: PodcastShow,
     recent: List<PodcastShow>,
 ): List<PodcastShow> = (listOf(show) + recent.filter { it.id != show.id }).take(MAX_RECENT_PODCASTS)
 
-/** Kunci penyimpanan "Terakhir dibuka" podcast: `[{id,title,author,cover}]`, maks. [MAX_RECENT_PODCASTS]. */
 const val PODCAST_RECENT_KEY = "mv:podcastRecent:v1"
 
 class PodcastRecentStore(
@@ -99,7 +88,6 @@ class PodcastRecentStore(
     }
 
     companion object {
-        /** Bukan array = kosong; elemen tanpa `id`/`title` teks dilewati; `author`/`cover` bukan teks = kosong. */
         fun parse(raw: String?): List<PodcastShow> {
             if (raw == null) return emptyList()
             val array =
@@ -123,31 +111,18 @@ class PodcastRecentStore(
     }
 }
 
-/** Awalan id lagu untuk episode podcast; sisanya = id video YouTube. */
 const val PODCAST_TRACK_PREFIX = "ytpod:"
 
-/**
- * Penanda episode yang hanya ada di Apple Podcasts: id lagu `ytpod:apple.<id>`. Tetap berawalan [PODCAST_TRACK_PREFIX]
- * supaya semua tempat yang mengenali episode podcast tidak berubah, tetapi BUKAN id video YouTube.
- */
 const val PODCAST_APPLE_ID_MARK = "apple."
 
-/** Id video YouTube episode; null bila bukan episode podcast atau episode itu hanya ada di Apple ([PODCAST_APPLE_ID_MARK]). */
 fun Track.podcastVideoId(): String? =
     id.value
         .takeIf { it.startsWith(PODCAST_TRACK_PREFIX) }
         ?.removePrefix(PODCAST_TRACK_PREFIX)
         ?.takeUnless { it.startsWith(PODCAST_APPLE_ID_MARK) }
 
-/** Paling banyak episode hasil cari yang ditampilkan di bawah daftar acara. */
 const val PODCAST_EPISODE_HIT_LIMIT = 10
 
-/**
- * Urutan hasil acara yang mengutamakan kecocokan: (1) judul acara mengandung kata kunci, (2) nama pembuat
- * ([PodcastShow.author]) mengandung kata kunci, (3) sisanya. Stabil: urutan YouTube dipertahankan di dalam tiap
- * kelompok. Pencocokan lewat [normalizeSearchText] (huruf kecil, aksen diabaikan) + "mengandung"; kata kunci
- * kosong = urutan tidak diubah.
- */
 fun rankPodcastShows(
     query: String,
     shows: List<PodcastShow>,
@@ -167,7 +142,6 @@ fun rankPodcastShows(
     return byTitle + byAuthor + rest
 }
 
-/** Episode hasil cari menjadi lagu `ytpod:<videoId>`; nama acara (bisa kosong) dipakai sebagai artis/album. */
 internal fun YoutubePodcastEpisodeHitDto.toTrack(): Track =
     Track(
         id = TrackId("$PODCAST_TRACK_PREFIX$videoId"),
@@ -180,17 +154,14 @@ internal fun YoutubePodcastEpisodeHitDto.toTrack(): Track =
         isrc = null,
     )
 
-/** Permintaan jaringan pil Podcast. Antarmuka kecil supaya pelari bisa dites tanpa jaringan. */
 interface PodcastSearchSource {
     suspend fun searchShows(query: String): AppResult<List<PodcastShow>>
 
-    /** Episode yang judulnya cocok dengan [query] (filter "Episodes"); id lagu = `ytpod:<videoId>`. */
     suspend fun searchEpisodes(query: String): AppResult<List<Track>>
 
     suspend fun episodes(show: PodcastShow): AppResult<List<Track>>
 }
 
-/** Sumber produksi: filter "Podcasts" YouTube Music (logika yang sama dengan Metrolist). */
 class YoutubePodcastSearchSource(
     private val api: YoutubeApi,
 ) : PodcastSearchSource {
@@ -219,18 +190,12 @@ class YoutubePodcastSearchSource(
         }
 }
 
-/**
- * Pelari pil Podcast, pola sama dengan [ArtistSearchRunner]: pembatalan = `Job.cancel` + penghitung generasi,
- * cache 30 menit. Daftar acara dan episode hasil cari diminta TERPISAH: episode gagal/kosong tidak menggagalkan
- * acara. [pins] dipakai supaya episode yang diketuk memutar VIDEO-nya persis (bukan hasil tebakan judul).
- */
 class PodcastSearchRunner(
     private val scope: CoroutineScope,
     private val source: PodcastSearchSource,
     private val pins: ManualPinStore,
     clock: Clock,
     private val logger: Logger,
-    /** Penyimpanan "Terakhir dibuka"; null = tidak disimpan (tes). */
     private val recentStore: PodcastRecentStore? = null,
 ) {
     private val mutable = MutableStateFlow(PodcastSearchState())
@@ -275,7 +240,6 @@ class PodcastSearchRunner(
                 when (val r = source.searchShows(query)) {
                     is Outcome.Ok -> {
                         if (gen != searchGen) return@launchGuarded
-                        // Urut dulu (judul -> pembuat -> sisanya), baru disimpan: cache pun sudah berurutan.
                         val ranked = rankPodcastShows(query, r.value)
                         if (ranked.isNotEmpty()) showsCache.put(key, ranked)
                         mutable.update { it.copy(shows = ranked, phase = PodcastPhase.List) }
@@ -285,10 +249,6 @@ class PodcastSearchRunner(
             }
     }
 
-    /**
-     * Beranda: ketuk podcast favorit. Cari acara bernama [name], lalu langsung buka yang judulnya sama (atau pembuatnya
-     * sama, atau judulnya memuat nama itu). Tanpa kecocokan = daftar hasil cari biasa untuk nama itu.
-     */
     fun openByName(name: String) {
         search(name)
         val key = normalizeSearchText(name)
@@ -304,16 +264,10 @@ class PodcastSearchRunner(
                     ?: ready.shows.firstOrNull { normalizeSearchText(it.author) == key }
                     ?: ready.shows.firstOrNull { normalizeSearchText(it.title).contains(key) }
                     ?: return@launchGuarded
-            // Pengguna sudah pindah (cari lain / buka acara lain) selama menunggu: jangan timpa.
             if (mutable.value.submitted == name && mutable.value.selected == null) open(show)
         }
     }
 
-    /**
-     * Episode yang judulnya cocok dengan kata kunci. Permintaan terpisah dari daftar acara: galat/pengecualian
-     * hanya dicatat (daftar acara tetap tampil), dan hanya hasil sukses yang masuk cache (kosong pun, supaya tidak
-     * diminta ulang).
-     */
     private fun searchEpisodeHits(
         query: String,
         key: String,
@@ -333,7 +287,6 @@ class PodcastSearchRunner(
             }
     }
 
-    /** Muat "Terakhir dibuka" dari penyimpanan (sekali saat layar Cari dibuka). Tidak menimpa bila sudah ada yang dibuka sesi ini. */
     fun loadRecent() {
         val store = recentStore ?: return
         scope.launchGuarded(logger) {
@@ -382,7 +335,6 @@ class PodcastSearchRunner(
 
     private fun fail() = mutable.update { it.copy(phase = PodcastPhase.Error) }
 
-    /** Kembali dari episode ke daftar acara (atau kosong bila belum ada kata kunci). */
     fun back() {
         episodesGen++
         episodesJob?.cancel()
@@ -411,15 +363,9 @@ class PodcastSearchRunner(
         searchJob = null
         hitsJob = null
         episodesJob = null
-        // "Terakhir dibuka" tetap ada (bukan bagian dari pencarian yang dibersihkan).
         mutable.update { PodcastSearchState(recent = it.recent) }
     }
 
-    /**
-     * Pasang pilihan manual (judul+acara -> video episode) sebelum diputar, supaya pemutar memakai video episode itu
-     * dan tidak mencari ulang lewat judul. Gagal menyimpan = diabaikan (pemutar jatuh ke pencarian biasa).
-     */
-    /** Video yang diketuk di hasil Cari: audionya harus dari video itu persis (bukan tebakan judul). Gagal = diabaikan. */
     suspend fun pinVideo(
         track: Track,
         videoId: String,
@@ -436,8 +382,6 @@ class PodcastSearchRunner(
 
     suspend fun pinEpisodes(tracks: List<Track>) {
         for (t in tracks) {
-            // Episode YouTube: pin ke video-nya. Episode khusus Apple (`ytpod:apple.<id>`): pin ke id Apple-nya, supaya
-            // audio diambil LANGSUNG lewat id (bukan tebakan judul yang gagal bila judul/durasi beda dari YouTube Music).
             val videoId = t.podcastVideoId()
             val appleId = t.id.value.removePrefix(PODCAST_TRACK_PREFIX).takeIf { it.startsWith(PODCAST_APPLE_ID_MARK) }?.removePrefix(PODCAST_APPLE_ID_MARK)
             val pick =

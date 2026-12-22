@@ -1,7 +1,6 @@
 import {useCurrentFrame, useVideoConfig} from 'remotion';
 import {BADGES, badgeSvg} from './badge';
 
-// Plat nama + progres, padanan TitlePlate.kt
 export const PlateDemo = ({index = 6, progress = 0.06}) => {
   const t = useCurrentFrame() / useVideoConfig().fps;
   const [, label, , color] = BADGES[index];

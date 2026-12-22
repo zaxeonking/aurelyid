@@ -11,7 +11,7 @@ class AmbientModeTest {
     fun batteryPercentRoundsAndRejectsUnknown() {
         assertEquals(69, batteryPercent(69, 100))
         assertEquals(50, batteryPercent(127, 254))
-        assertEquals(100, batteryPercent(300, 100)) // dikunci
+        assertEquals(100, batteryPercent(300, 100))
         assertNull(batteryPercent(-1, 100))
         assertNull(batteryPercent(50, 0))
     }
@@ -31,7 +31,6 @@ class AmbientModeTest {
         for (i in 0..max) assertEquals(i, volumeIndexAt(volumeFraction(i, max), max))
         assertEquals(0, volumeIndexAt(-0.3f, max))
         assertEquals(max, volumeIndexAt(1.7f, max))
-        // max <= 0 dianggap 1: tidak membagi nol.
         assertEquals(1f, volumeFraction(3, 0))
         assertEquals(0, volumeIndexAt(0.2f, 0))
     }

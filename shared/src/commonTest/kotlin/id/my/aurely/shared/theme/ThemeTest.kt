@@ -25,7 +25,6 @@ private class MemStorage(val map: MutableMap<String, String> = mutableMapOf()) :
     }
 }
 
-/** Nilai emas dihitung dengan `utils/theme.ts` legacy (node) lalu disalin; belum dijalankan di perangkat. */
 class ThemeTest {
     @Test
     fun tokensMatchLegacyDark() {
@@ -91,8 +90,8 @@ class ThemeTest {
         assertEquals(ThemeMode.Dark, s.mode)
         assertEquals("amoled", s.preset)
         assertEquals("#8B5CF6", s.customAccent)
-        assertTrue(s.glow) // bukan boolean -> bawaan (menyala)
-        assertEquals("#101010", s.customBgDark) // kunci v1
+        assertTrue(s.glow)
+        assertEquals("#101010", s.customBgDark)
     }
 
     @Test
@@ -162,7 +161,7 @@ class ThemeTest {
         assertFalse(store.canSave)
         store.update { it.copy(preset = "laut") }
         assertTrue(store.canSave)
-        store.saveCurrent() // sudah ada: dipindah ke depan
+        store.saveCurrent()
         assertEquals("laut", store.saved.first().preset)
         assertEquals(MAX_SAVED_THEMES, store.saved.size)
         store.deleteSaved(0)

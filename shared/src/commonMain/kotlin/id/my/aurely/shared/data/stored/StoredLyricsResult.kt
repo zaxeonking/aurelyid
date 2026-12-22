@@ -18,12 +18,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/**
- * Kodek hasil lirik untuk cache persisten dan berkas lirik offline (`native/lyricsCache.ts`, `offlineLyrics.ts`).
- * Bentuk JSON SAMA dengan `JSON.stringify(LyricsResult)` legacy, jadi berkas hasil impor bisa dibaca dan sebaliknya.
- * Hanya `synced`, `plain`, `instrumental` yang disimpan ("tidak ditemukan" tidak, supaya bisa dicari lagi).
- * Pembaca tidak memercayai isi: baris rusak menggagalkan seluruh daftar, field opsional yang bentuknya salah dibuang.
- */
 private val ORIGIN_IDS =
     mapOf(
         LyricOrigin.Lrclib to "lrclib",
@@ -73,7 +67,6 @@ private fun attributionJson(a: LyricAttribution): JsonElement =
         a.submitterUrl?.let { put("submitterUrl", it) }
     }
 
-/** Hanya tautan https yang diterima: isi berkas simpanan tidak dipercaya. */
 private fun cleanAttribution(value: JsonElement?): LyricAttribution? {
     val v = value.asObjectOrNull() ?: return null
     return LyricAttribution(
@@ -83,7 +76,6 @@ private fun cleanAttribution(value: JsonElement?): LyricAttribution? {
     )
 }
 
-/** JSON hasil lirik, atau `null` bila tidak boleh disimpan ([LyricsResult.None]). */
 fun encodeLyricsResult(result: LyricsResult): String? =
     when (result) {
         LyricsResult.None -> null
@@ -158,7 +150,6 @@ private fun cleanLines(value: JsonElement?): List<LyricLine>? {
     return if (lines.all { it != null }) lines.filterNotNull() else null
 }
 
-/** `parseResult`: memastikan isi masih bentuk hasil lirik yang valid; `null` bila rusak atau jenis tak dikenal. */
 fun parseStoredLyricsResult(value: JsonElement?): LyricsResult? {
     val v = value as? JsonObject ?: return null
     val kind = v["kind"].stringOrNull()

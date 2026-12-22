@@ -46,30 +46,8 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
-/**
- * Suasana maskot Bloub (diturunkan dari video siklus bloub).
- *
- * - [Idle]: awan dengan dua mata miring, bernapas pelan dan berkedip.
- * - [Alert]: tanda seru yang bergoyang (galat / tanpa koneksi).
- * - [Notify]: awan + titik biru berdenyut (ada kabar).
- * - [Morph]: awan -> telur -> segi enam -> segitiga -> bola -> segitiga beredar dengan cincin orbit, lalu mengulang.
- */
 enum class BloubMood { Idle, Alert, Notify, Morph }
 
-/**
- * Maskot Bloub, digambar murni lewat `Canvas` (tanpa berkas video/Lottie).
- *
- * Murah: SATU animasi tak berujung per instans, nilainya hanya dibaca di fase gambar (tanpa rekomposisi per frame).
- * Kurangi-gerakan ([MvTheme.motion]) = pose diam. [body] = warna badan (bawaan: aksen tema), [eye] = warna mata
- * (biasanya warna latar di belakangnya supaya mata tampak berlubang). [accent] = dasar palet titik notifikasi dan cincin
- * orbit (ikut tema, bukan warna tetap). [contentDescription] null = dekoratif (disembunyikan dari TalkBack).
- *
- * [playful] = Easter egg (hanya suasana [BloubMood.Idle]/[BloubMood.Notify], mati saat Kurangi gerakan):
- * ketuk 1x = lompat, 2x = kedip sebelah, 3x = pusing, 5x = mata hati, 8x = konfeti; tahan lama = tidur (ketuk = kaget).
- * [tappable] = false untuk Bloub di dalam kartu yang bisa diketuk (hiasan musiman tetap tampil, ketukan tetap milik kartu).
- * Tanpa ketukan: topi musiman (Natal 15-26 Des, Tahun Baru 30 Des-2 Jan, Valentine 13-15 Feb, 17 Agustusan 14-17 Agu)
- * dan mata setengah mengantuk pada pukul 00.00-04.59.
- */
 @Composable
 fun Bloub(
     mood: BloubMood,
@@ -103,12 +81,11 @@ fun Bloub(
     val palette = remember(accent) { paletteOf(accent) }
     val faceMood = mood == BloubMood.Idle || mood == BloubMood.Notify
 
-    // ---- Easter egg: satu jam kecil (0..1) + jenis yang sedang main; dibaca hanya di fase gambar.
     val scope = rememberCoroutineScope()
     var egg by remember { mutableStateOf(Egg.None) }
     val eggT = remember { Animatable(0f) }
     val job = remember { arrayOfNulls<Job>(1) }
-    val taps = remember { longArrayOf(0L, 0L) } // [0] waktu ketukan terakhir, [1] jumlah beruntun
+    val taps = remember { longArrayOf(0L, 0L) }
     val sleepy = remember(playful) { playful && java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) in 0..4 }
 
     fun play(kind: Egg, ms: Int) {
@@ -133,7 +110,6 @@ fun Bloub(
                     onTap = {
                         val now = SystemClock.uptimeMillis()
                         if (egg == Egg.Sleep) {
-                            // Dibangunkan: kaget (lompat), rangkaian ketukan mulai dari awal.
                             taps[1] = 0L
                             taps[0] = now
                             play(Egg.Hop, 520)
@@ -160,7 +136,6 @@ fun Bloub(
 
     Canvas(modifier.size(size).then(semantic).then(gestures)) {
         val s = this.size.minDimension
-        // Diam (kurangi gerak): pose yang paling mudah dikenali untuk tiap suasana.
         val t = phase?.value ?: STILL_T
         val hat = if (playful && faceMood && s >= 28.dp.toPx()) currentSeason else Season.None
         when (mood) {
@@ -181,16 +156,13 @@ private fun periodMs(mood: BloubMood): Int =
 
 private const val STILL_T = 0.25f
 
-// Di tengah segmen "awan" (segmen pertama dari enam).
 private const val STILL_MORPH_T = 0.07f
 
-/** Palet turunan warna aksen tema: titik notifikasi (komplemen) dan enam warna cincin orbit/konfeti. */
 private class BloubPalette(val dot: Color, val orbit: List<Color>)
 
 private fun paletteOf(accent: Color): BloubPalette =
     BloubPalette(dot = hueShift(accent, 150f), orbit = List(6) { hueShift(accent, it * 60f) })
 
-/** Geser rona; jenuh/terang dijaga minimal supaya tetap terlihat di latar terang maupun gelap. */
 private fun hueShift(c: Color, deg: Float): Color {
     val hsv = FloatArray(3)
     android.graphics.Color.colorToHSV(c.toArgb(), hsv)
@@ -204,7 +176,6 @@ private enum class Egg { None, Hop, Wink, Dizzy, Hearts, Party, Sleep }
 
 private enum class Season { None, Santa, Party, Heart, Flag }
 
-/** Dihitung sekali per proses (tanggal tidak berubah selama aplikasi hidup, cukup untuk hiasan). */
 private val currentSeason: Season by lazy {
     val c = java.util.Calendar.getInstance()
     val m = c.get(java.util.Calendar.MONTH) + 1
@@ -222,7 +193,6 @@ private fun smooth(x: Float): Float = x * x * (3f - 2f * x)
 
 private fun twoPi() = 2f * PI.toFloat()
 
-/** 1 = mata terbuka, turun ke ~0 sebentar saat berkedip (dua kali berdekatan lalu jeda panjang). */
 private fun blink(t: Float): Float {
     fun dip(center: Float, half: Float): Float {
         val d = kotlin.math.abs(t - center)
@@ -254,7 +224,6 @@ internal fun DrawScope.bloubCloud(s: Float, color: Color) {
     for ((x, y, r) in CLOUD) drawCircle(color, r * s, Offset(x * s, y * s))
 }
 
-/** Dua mata berbentuk kapsul, miring [tilt] derajat; [open] 0..1 = tinggi relatif (kedip). */
 internal fun DrawScope.bloubEyes(
     s: Float,
     cx: Float,
@@ -326,7 +295,7 @@ private fun DrawScope.drawIdle(
         val pulse = 1f + 0.12f * sin(twoPi() * t * 2f)
         val r = 0.105f * s * pulse
         val c = Offset(0.8f * s, 0.2f * s)
-        drawCircle(eye, r + 0.03f * s, c) // cincin pemisah berwarna latar
+        drawCircle(eye, r + 0.03f * s, c)
         drawCircle(pal.dot, r, c)
     }
 }
@@ -415,7 +384,6 @@ private fun DrawScope.drawZzz(s: Float, et: Float, color: Color) {
     }
 }
 
-/** Hiasan musiman di atas kepala (dalam koordinat badan, ikut napas/lompat). */
 private fun DrawScope.drawSeason(s: Float, season: Season, body: Color, pal: BloubPalette) {
     when (season) {
         Season.Santa ->
@@ -456,7 +424,6 @@ private fun DrawScope.drawSeason(s: Float, season: Season, body: Color, pal: Blo
 }
 
 private fun DrawScope.drawAlert(s: Float, t: Float, body: Color) {
-    // Goyang cepat di paruh awal siklus, lalu diam sebentar.
     val shake = if (t < 0.5f) sin(twoPi() * t * 4f) * 7f * (1f - t * 2f) else 0f
     rotate(shake, Offset(s / 2f, s / 2f)) {
         val bw = 0.14f * s
@@ -477,7 +444,6 @@ private fun polygon(n: Int, r: Float, rotDeg: Float, cx: Float, cy: Float, s: Fl
     return p
 }
 
-/** Poligon membulat: isi + garis tepi tebal bersambungan bulat. */
 private fun DrawScope.roundedPoly(path: Path, color: Color, s: Float) {
     drawPath(path, color, style = Fill)
     drawPath(path, color, style = Stroke(width = 0.1f * s, join = StrokeJoin.Round))

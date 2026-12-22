@@ -23,11 +23,6 @@ import java.net.URL
 import java.net.URLEncoder
 import java.security.MessageDigest
 
-/**
- * Independently authored adapter for Google's consumer Translate endpoint.
- * This does not include or derive from Mochy source code. The endpoint is unofficial
- * and may change or throttle requests without notice.
- */
 class GoogleEndpointLyricsTranslationEngine(context: Context) : LyricsTranslationEngine {
     private val preferences = context.applicationContext.getSharedPreferences(
         "lyrics_google_translation_cache", Context.MODE_PRIVATE,
@@ -38,7 +33,6 @@ class GoogleEndpointLyricsTranslationEngine(context: Context) : LyricsTranslatio
         requestTranslation(text, targetLanguage)?.second
     }
 
-    /** Translates or transliterates timed lyric lines, preserving their exact order and timing. */
     suspend fun translateLines(
         lines: List<LyricLine>,
         targetLanguage: String,
@@ -48,7 +42,6 @@ class GoogleEndpointLyricsTranslationEngine(context: Context) : LyricsTranslatio
         onProgress: (completed: Int, total: Int) -> Unit = { _, _ -> },
     ): List<LyricLine> = withContext(Dispatchers.IO) {
         if (lines.isEmpty() || targetLanguage.isBlank()) return@withContext lines
-        // Mesin AI dipakai hanya bila sudah lengkap (kunci/alamat); selain itu Google, sama seperti sebelumnya.
         if (config.usesAi) {
             return@withContext aiTranslator.translateLines(lines, config, targetLanguage, sourceLanguage, mode, onProgress)
         }
@@ -78,17 +71,11 @@ class GoogleEndpointLyricsTranslationEngine(context: Context) : LyricsTranslatio
             }
             completed++
             onProgress(completed, eligible.size)
-            // Small pacing gap for the unofficial Google endpoint; local modes do not need it.
             if (mode == "meaning") delay(90)
         }
         output
     }
 
-    /**
-     * Mode "meaning": satu permintaan HTTP per ~30 baris (bukan satu per baris + jeda), beberapa permintaan berjalan
-     * paralel, dan cache ditulis sekali per kelompok. Tiap baris diberi penanda bernomor `[[n]]` sehingga hasil dipetakan
-     * lewat nomor, bukan lewat posisi: baris yang penandanya rusak diminta ulang satu per satu, sisanya tetap terpakai.
-     */
     private suspend fun translateMeaning(
         lines: List<LyricLine>,
         eligible: List<Int>,
@@ -116,7 +103,6 @@ class GoogleEndpointLyricsTranslationEngine(context: Context) : LyricsTranslatio
         var current = ArrayList<Int>()
         var weight = 0
         for (index in pending) {
-            // Dihitung dari panjang setelah di-encode URL (huruf non-Latin bisa 9x lebih panjang).
             val w = URLEncoder.encode(lines[index].text, Charsets.UTF_8.name()).length + MARKER_WEIGHT
             if (current.isNotEmpty() && (weight + w > BATCH_ENCODED_CHARS || current.size >= BATCH_LINES)) {
                 batches += current
@@ -152,7 +138,6 @@ class GoogleEndpointLyricsTranslationEngine(context: Context) : LyricsTranslatio
         }
     }
 
-    /** Menerjemahkan beberapa baris sekaligus; hasil: nomor-baris-dalam-kelompok -> terjemahan (yang gagal dibaca tidak ada). */
     private suspend fun requestBatch(texts: List<String>, targetLanguage: String, sourceLanguage: String): Map<Int, String> {
         if (texts.size < 2) return emptyMap()
         val payload = texts.withIndex().joinToString("\n") { (i, t) -> "[[$i]] ${t.replace('\n', ' ')}" }
@@ -177,12 +162,10 @@ class GoogleEndpointLyricsTranslationEngine(context: Context) : LyricsTranslatio
         editor.apply()
     }
 
-    /** Converts the original lyric to Latin script; ICU transliteration works offline on-device. */
     private fun transliterate(text: String, rule: String): String = runCatching {
         Transliterator.getInstance(rule).transliterate(text)
     }.getOrDefault(text)
 
-    /** Writes the lyric phonetically in the selected language's script, without changing its meaning. */
     private fun pronunciation(text: String, targetLanguage: String): String {
         val rule = when (targetLanguage.lowercase()) {
             "ja" -> "Any-Hiragana"
@@ -233,7 +216,6 @@ class GoogleEndpointLyricsTranslationEngine(context: Context) : LyricsTranslatio
             }
         }
 
-    /** Hapus seluruh cache lokal terjemahan. */
     fun clearCache() {
         preferences.edit().clear().apply()
         aiTranslator.clearCache()
@@ -241,7 +223,6 @@ class GoogleEndpointLyricsTranslationEngine(context: Context) : LyricsTranslatio
 
     private fun saveCachedTranslation(key: String, value: String) {
         if (preferences.all.size >= MAX_CACHE_ENTRIES && !preferences.contains(key)) {
-            // Keep app-private cache bounded; clearing it is preferable to unbounded growth.
             preferences.edit().clear().putString(key, value).apply()
         } else {
             preferences.edit().putString(key, value).apply()

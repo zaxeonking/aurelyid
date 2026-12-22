@@ -84,7 +84,7 @@ test('create: 429 bila kelebihan', async () => {
   for (let i = 0; i < CREATE_LIMIT.perHour; i++) assert.equal((await handleRequest(mk(), env, { hits })).status, 200);
   const res = await handleRequest(mk(), env, { hits });
   assert.equal(res.status, 429);
-  assert.equal(env.calls.init.length, CREATE_LIMIT.perHour); // yang ditolak tidak menyentuh DO
+  assert.equal(env.calls.init.length, CREATE_LIMIT.perHour);
 });
 
 test('public rooms: GET membaca direktori dan tidak cache; method selain GET ditolak', async () => {
@@ -191,7 +191,6 @@ test('create: cover dengan base64 tidak valid atau ukuran terlampau besar ditola
   assert.equal(env.calls.init.length, 0);
 });
 
-// ---- Undangan push ----
 test('invite: host sah -> memanggil send-push per uid dengan rahasia di header', async () => {
   const calls = [];
   const env = {
@@ -234,8 +233,6 @@ test('invite: batas 10 per jam per room', async () => {
   for (let i = 0; i < 10; i++) assert.equal((await post()).status, 200);
   assert.equal((await post()).status, 429);
 });
-
-// ---- chat publik: GET /v1/together/pchat/ws ----
 
 function pchatEnv() {
   const calls = [];

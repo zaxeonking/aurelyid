@@ -114,23 +114,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/**
- * Mode ambient: layar penuh gelap berlatar warna sampul, untuk HP yang sedang diisi daya / disandarkan.
- *
- *  - Bar sistem disembunyikan dan layar tetap menyala selama layar ini tampil (dikembalikan saat ditutup), jadi jam,
- *    baterai, dan jaringan digambar sendiri di kanan atas.
- *  - Baterai real-time (persen + kilat saat mengisi), jaringan real-time (Wi-Fi / data seluler / dst.), lihat
- *    `AmbientStatus.kt`.
- *  - Ketuk di mana saja = tampil/sembunyikan kontrol (tombol putar, volume sistem, tutup). Kontrol memudar sendiri
- *    setelah [AMBIENT_CHROME_HIDE_MS] tanpa sentuhan; jam dan status tetap.
- *  - Selagi kontrol tersembunyi, di bawah judul tampil lirik: satu baris aktif (sama dengan kartu mini) dengan bayangan
- *    buram baris sebelum dan sesudahnya, bergeser seperti pemutar penuh. Kontrol muncul = lirik hilang.
- *  - Seluruh isi bergeser 8 dp tiap menit (cegah layar OLED terbakar); dimatikan oleh kurangi-gerakan.
- *  - Ponsel landscape pendek: sampul di kiri, info + kontrol di kanan.
- *
- * Dipasang di atas semuanya oleh `AppRoot` (bukan di dalam lapisan pemutar penuh, supaya seret-tutup lapisan itu tidak
- * ikut menangkap sentuhan layar ini). Belum dikompilasi/dilihat di perangkat **[?]**.
- */
 @Composable
 fun MvAmbientMode(
     player: ShellPlayerUi,
@@ -141,11 +124,9 @@ fun MvAmbientMode(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     lyric: AmbientLyricWindow? = null,
-    /** Volume boost; [onBoostChange] null = baris boost disembunyikan. */
     boost: VolumeBoostUi = VolumeBoostUi(),
     onBoostChange: ((Int) -> Unit)? = null,
 ) {
-    // Mengikuti tema aplikasi: gelap = latar gelap berwarna sampul, terang = latar terang berwarna sampul.
     AmbientContent(player, actions, hasPrevious, hasNext, cover, onClose, modifier, lyric, boost, onBoostChange)
 }
 
@@ -168,21 +149,18 @@ private fun AmbientContent(
 
     BackHandler(onBack = onClose)
 
-    // Layar menyala + bar sistem hilang selama ambient; dikembalikan persis saat keluar.
     DisposableEffect(view) {
         val window = view.context.findWindow()
         id.my.aurely.app.appearance.MvSystemBars.hideStatusBar = true
         window?.let { id.my.aurely.app.appearance.MvSystemBars.applyAppDefault(it) }
         view.keepScreenOn = true
         onDispose {
-            // Kembali ke layar penuh aplikasi: bilah status tampil lagi, bilah navigasi TETAP tersembunyi.
             id.my.aurely.app.appearance.MvSystemBars.hideStatusBar = false
             window?.let { id.my.aurely.app.appearance.MvSystemBars.applyAppDefault(it) }
             view.keepScreenOn = false
         }
     }
 
-    // Warna sampul -> latar gradasi gelap + warna kartu hidup.
     var coverHex by remember { mutableStateOf<String?>(null) }
     CoverAccentSync(coverUrl = player.coverUrl, enabled = true, onAccent = { coverHex = it })
     val base = coverHex?.toAmbientTint() ?: c.accent
@@ -191,7 +169,6 @@ private fun AmbientContent(
     val bgBottom by animateColorAsState(lerp(bgBase, base, if (c.isDark) 0.16f else 0.12f), tween(MvTheme.motion.ms(300), easing = MvTheme.motion.standard), label = "ambientBgBottom")
     val cardTint by animateColorAsState(vividTint(base), tween(MvTheme.motion.ms(300), easing = MvTheme.motion.standard), label = "ambientCardTint")
 
-    // Kontrol: sembunyi di awal (ambient murni); ketuk = tampil, memudar sendiri.
     var chrome by remember { mutableStateOf(false) }
     var touchTick by remember { mutableIntStateOf(0) }
     LaunchedEffect(chrome, touchTick) {
@@ -207,7 +184,6 @@ private fun AmbientContent(
     val net = rememberNetReading()
     val volume = rememberSystemVolume()
     var volumeDragging by remember { mutableStateOf(false) }
-    // Volume bisa berubah dari tombol fisik; baca ulang berkala selama tidak sedang digeser.
     LaunchedEffect(volume) {
         while (true) {
             if (!volumeDragging) volume.refresh()
@@ -222,8 +198,6 @@ private fun AmbientContent(
     val dateText = remember(clock.driftTick) { SimpleDateFormat("dd/MM", Locale.getDefault()).format(Date()) }
 
     val toggleLabel = stringResource(R.string.ambient_toggle_controls)
-    // HP landscape pendek (sama dengan `compact` di bawah): tepi kiri/kanan dibuat SIMETRIS memakai inset sisi yang lebih
-    // besar (takik kamera di satu sisi tidak lagi menggeser isi dari tengah layar). Potret tidak berubah.
     val config = LocalConfiguration.current
     val landscapeCompact = config.screenWidthDp > config.screenHeightDp && config.screenHeightDp < 460
     val density = LocalDensity.current
@@ -284,8 +258,6 @@ private fun AmbientContent(
             }
             val info: @Composable ColumnScope.() -> Unit = {
                 TitleBlock(player.title, player.artist)
-                // Kontrol tersembunyi = lirik tampil (satu baris + bayangan buram baris sebelum/sesudah); ketuk = lirik
-                // memudar dan kontrol menggantikannya di tempat yang sama.
                 if (lyric != null) {
                     AnimatedVisibility(
                         visible = !chrome,
@@ -329,7 +301,6 @@ private fun AmbientContent(
             }
 
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                // HP landscape pendek (disandarkan di dock): sampul kiri, info + kontrol kanan.
                 val compact = maxHeight < 420.dp && maxWidth > maxHeight
                 if (compact) {
                     Row(
@@ -337,13 +308,6 @@ private fun AmbientContent(
                         horizontalArrangement = Arrangement.spacedBy(24.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        // Bilah atas (48 dp) memakan tinggi di atas: padding bawah yang sama membuat sampul dan info
-                        // berpusat di TENGAH LAYAR, bukan di tengah sisa ruang.
-                        // Sampul memakai ruang lebih (padding bawah 16 dp, bukan 48): kartu dan piringan jadi ~16% lebih
-                        // besar. Kolom info di kanan tetap 48 dp supaya posisinya tidak berubah.
-                        // Kotak sampul diperluas ke ATAS (masuk ke ruang bilah atas, yang di sisi kiri hanya berisi tombol X
-                        // kecil) supaya sampul + piringan berpusat dengan jarak atas = bawah; sebelumnya kartu menempel ke
-                        // bawah (jarak atas ~3x jarak bawah) karena ruangnya dimulai tepat di bawah bilah atas.
                         val coverRise = with(LocalDensity.current) { COVER_RISE.roundToPx() }
                         Box(
                             Modifier
@@ -354,8 +318,6 @@ private fun AmbientContent(
                                     val placeable = measurable.measure(grown)
                                     layout(placeable.width, constraints.maxHeight) { placeable.place(0, -coverRise) }
                                 }
-                                // Sisihkan lebar tombol X (48 dp) + jarak 8 dp di kiri, dan kecilkan sedikit (atas 12 / bawah 28 dp,
-                                // tengah tetap), supaya kartu tidak lagi menutupi tombol X di landscape.
                                 .padding(start = CLOSE_CLEARANCE, top = 12.dp, bottom = 28.dp),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -386,10 +348,8 @@ private fun AmbientContent(
     }
 }
 
-/** Tinggi tambahan di atas kotak sampul pada ambient landscape pendek (setengah bilah atas 48 dp + sedikit). */
 private val COVER_RISE = 36.dp
 
-/** Lebar yang disisakan di kiri kotak sampul landscape: tombol X (48 dp) + jarak 8 dp. */
 private val CLOSE_CLEARANCE = 56.dp
 
 @Composable
@@ -445,12 +405,10 @@ private fun NetIcon(net: NetReading) {
             NetKind.Other -> AmbientIcons.Globe to stringResource(R.string.ambient_net_other)
             NetKind.Offline -> AmbientIcons.WifiOff to stringResource(R.string.ambient_net_offline)
         }
-    // Tersambung tapi belum ada internet / tidak ada koneksi: diredupkan supaya beda dari koneksi sehat.
     val dim = net.kind == NetKind.Offline || !net.validated
     MvIcon(icon, label, tint = ink.copy(alpha = if (dim) 0.45f else 0.85f), size = 22.dp)
 }
 
-/** Warna teks / ikon di atas latar ambient: putih saat gelap, gelap saat terang (ikut tema). */
 private val ink: Color
     @Composable get() = MvTheme.colors.ink
 
@@ -495,7 +453,6 @@ private fun AmbientBattery(reading: BatteryReading) {
                 CornerRadius(1.5.dp.toPx()),
             )
             if (reading.charging) {
-                // Kilat putih berbingkai gelap, di tengah badan baterai.
                 val bolt =
                     Path().apply {
                         moveTo(bodyW * 0.58f, size.height * 0.10f)
@@ -555,7 +512,6 @@ private fun Controls(
     canNext: Boolean,
     poke: () -> Unit,
 ) {
-    // Tamu Dengar bareng: sebelumnya dan berikutnya diredupkan; putar/jeda jadi tombol bisukan (hanya host yang mengatur).
     val guestLocked = id.my.aurely.app.ui.together.rememberGuestLocked()
     Row(
         Modifier.fillMaxWidth(),
@@ -647,7 +603,6 @@ private fun VolumeRow(
     }
 }
 
-/** Baris volume boost di bawah volume sistem: ikon + penggeser 0..12 dB + nilai ("+6 dB"/"Mati"). */
 @Composable
 private fun BoostRow(
     boost: VolumeBoostUi,
@@ -680,11 +635,6 @@ private fun BoostRow(
     }
 }
 
-/**
- * Penggeser volume: ketuk = loncat ke titik itu, geser = ubah langsung (volume sistem berubah selagi digeser).
- * Aksesibilitas: `progressBarRangeInfo` + `setProgress` (TalkBack bisa menaikkan/menurunkan). Selama digeser, jempol
- * mengikuti jari 1:1 walau volume sistem hanya punya ~15 anak tangga.
- */
 @Composable
 private fun AmbientVolumeSlider(
     fraction: Float,
@@ -754,7 +704,6 @@ private fun AmbientVolumeSlider(
     }
 }
 
-/** `#RRGGBB` dari [id.my.aurely.shared.theme.CoverAccent]; null bila bentuknya tak dikenali. */
 private fun String.toAmbientTint(): Color? =
     runCatching { Color(0xFF000000.toInt() or removePrefix("#").toInt(16)) }.getOrNull()
 

@@ -16,28 +16,20 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 
-/** Kunci baru: teks `true`/`false`. Bawaan MATI (memakai server pihak ketiga, jadi harus dipilih pengguna). */
 const val SPONSORBLOCK_KEY: String = "mv2:sponsorblock:v1"
 
-/** Kategori yang dilewati: bagian non-musik pada video musik, sponsor, promosi diri, ajakan interaksi. */
 val SPONSORBLOCK_CATEGORIES: List<String> = listOf("music_offtopic", "sponsor", "selfpromo", "interaction")
 
 fun readSponsorBlock(raw: String?): Boolean = raw?.trim() == "true"
 
 fun sponsorBlockText(enabled: Boolean): String = if (enabled) "true" else "false"
 
-/** Satu bagian yang dilewati, dalam detik. */
 data class SkipSegment(
     val startSeconds: Double,
     val endSeconds: Double,
     val category: String,
 )
 
-/**
- * Padanan balasan `GET /api/skipSegments`: larik `{segment:[mulai, selesai], category, actionType}`. Hanya
- * `actionType` `skip` (atau kosong) yang dipakai; segmen tak valid (selesai <= mulai, negatif) dibuang; hasil urut
- * mulai. Data rusak = kosong.
- */
 fun parseSkipSegments(raw: String): List<SkipSegment> {
     val array =
         try {
@@ -61,12 +53,10 @@ fun parseSkipSegments(raw: String): List<SkipSegment> {
     return out.sortedBy { it.startSeconds }
 }
 
-/** Pencari segmen; null/kosong = tidak ada (jaringan mati, 404 = tidak ada data). */
 fun interface SkipSegmentSource {
     suspend fun segments(videoId: String): List<SkipSegment>
 }
 
-/** SponsorBlock publik (`sponsor.ajay.app`). Id video dikirim apa adanya ke server itu. */
 class SponsorBlockApi(
     private val http: ApiHttp,
     private val baseUrl: String = "https://sponsor.ajay.app",
@@ -82,11 +72,6 @@ class SponsorBlockApi(
     }
 }
 
-/**
- * Titik lompat bila [positionSeconds] ada di dalam salah satu [segments] yang belum di-[done]: akhir segmen itu.
- * "Di dalam" = dari 0,25 dtk sebelum awal segmen sampai akhir (akhir eksklusif). [durationSeconds] membatasi
- * lompatan agar tidak melewati akhir lagu.
- */
 fun nextSkipTarget(
     segments: List<SkipSegment>,
     positionSeconds: Double,
@@ -103,11 +88,6 @@ fun nextSkipTarget(
     return null
 }
 
-/**
- * Pelompat: tiap [pollMs] membaca lagu aktif ([videoId]) dan posisinya; mengambil segmen sekali per video;
- * melompat lewat [seek] tepat sekali per segmen (jadi pengguna yang mundur ke segmen itu tidak ditarik lagi).
- * Mati = tidak ada permintaan jaringan sama sekali.
- */
 class SponsorBlockSkipper(
     private val scope: CoroutineScope,
     private val source: SkipSegmentSource,

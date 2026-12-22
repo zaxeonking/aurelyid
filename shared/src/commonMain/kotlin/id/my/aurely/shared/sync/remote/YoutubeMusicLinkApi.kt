@@ -27,13 +27,6 @@ private val PLAIN_TOKEN: (JsonElement) -> String? = { YoutubeMusicLibraryProvide
 private const val USER_AGENT =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36"
 
-/**
- * Impor lewat tautan YouTube Music / YouTube (playlist, album, artis, lagu) lewat `youtubei` TANPA login: halaman
- * publik tidak butuh cookie. Memakai ulang parser [YoutubeMusicLibraryProvider] (bentuk respons sama), jadi lagu
- * yang dihasilkan identik dengan impor dari akun (`ytm-{videoId}`). Playlist pribadi/dihapus = [LINK_UNAVAILABLE].
- * Artis: rak "Songs" lewat tautan "lihat semua" bila ada, selain itu lagu yang tampil di halaman artis.
- * **[?] Belum diuji terhadap respons langsung**; hanya terhadap JSON sintetis (sama seperti penyedia akunnya).
- */
 class YoutubeMusicLinkApi(
     private val http: ApiHttp,
     private val clientVersion: String = "1.20260222.01.00",
@@ -103,19 +96,11 @@ class YoutubeMusicLinkApi(
         )
     }
 
-    /**
-     * `videoId` lagu pertama untuk [query] (judul + artis) dari pencarian YouTube Music berfilter "Songs"; null bila
-     * tak ada/gagal. **[?]** Parameter filter dan bentuk respons belum diuji terhadap respons langsung (hanya JSON sintetis).
-     */
     suspend fun findSongId(query: String): String? {
         val page = (call("search", buildJsonObject { put("query", query); put("params", SONGS_FILTER) }) as? Outcome.Ok)?.value ?: return null
         return parseSearchVideoId(page)
     }
 
-    /**
-     * Lagu terkait [videoId]: antrean radio YouTube Music (`next` dengan `RDAMVM<videoId>`), lagu itu sendiri dibuang.
-     * Kosong bila gagal. **[?]** Belum diuji terhadap respons langsung.
-     */
     suspend fun relatedTo(videoId: String): List<Track> {
         val page =
             (call("next", buildJsonObject { put("videoId", videoId); put("playlistId", "RDAMVM$videoId") }) as? Outcome.Ok)?.value
@@ -150,7 +135,6 @@ class YoutubeMusicLinkApi(
             when (val r = http.postJson("$BASE/$endpoint?prettyPrint=false$query", JsonObject(body + ("context" to context())).toString(), TIMEOUT_MS, headers)) {
                 is Outcome.Ok -> r.value
                 is Outcome.Err ->
-                    // Playlist pribadi/dihapus: YouTube menjawab 400/404; bukan gangguan jaringan.
                     return if (httpStatusOf(r.error) in setOf(400, 404)) Outcome.Err(MvError.BadResponse(LINK_UNAVAILABLE)) else r
             }
         return parseJsonOrNull(text)?.let { Outcome.Ok(it) } ?: Outcome.Err(MvError.BadResponse("not_json"))
@@ -173,7 +157,6 @@ class YoutubeMusicLinkApi(
             page =
                 when (val r = call("browse", JsonObject(emptyMap()), "&ctoken=$token&continuation=$token&type=next")) {
                     is Outcome.Ok -> r.value
-                    // Halaman lanjutan gagal: pakai yang sudah didapat (lebih baik sebagian daripada gagal total).
                     is Outcome.Err -> return Outcome.Ok(pages)
                 }
             pages += page
@@ -182,7 +165,6 @@ class YoutubeMusicLinkApi(
     }
 
     internal companion object {
-        /** Judul, pembuat, dan sampul dari kepala halaman (playlist/album/artis); kosong bila tak ada. */
         fun parseHeader(page: JsonElement): Triple<String?, String?, String?> {
             val header =
                 page.firstValue("musicResponsiveHeaderRenderer")
@@ -224,20 +206,16 @@ class YoutubeMusicLinkApi(
             )
         }
 
-        /** Tautan "lihat semua" rak lagu di halaman artis: `bottomEndpoint` -> `browseId` berawalan `VL`. */
         fun seeAllSongsBrowseId(page: JsonElement): String? =
             page.collect("bottomEndpoint").firstNotNullOfOrNull {
                 it.at("browseEndpoint", "browseId").str()?.takeIf { id -> id.startsWith("VL") }
             }
 
-        /** Filter pencarian "Songs" YouTube Music (nilai `params` yang dipakai klien web). */
         const val SONGS_FILTER = "EgWKAQIIAWoMEA4QChADEAQQCRAF"
 
-        /** `videoId` hasil pertama yang punya `watchEndpoint` (lagu/video), atau null. */
         fun parseSearchVideoId(page: JsonElement): String? =
             page.collect("watchEndpoint").firstNotNullOfOrNull { it.at("videoId").str()?.takeIf(String::isNotBlank) }
 
-        /** Semua lagu di panel antrean respons `next` (urutan dokumen, duplikat `videoId` dibuang). */
         fun parseNextTracks(page: JsonElement): List<Track> =
             page
                 .collect("playlistPanelVideoRenderer")
@@ -245,7 +223,6 @@ class YoutubeMusicLinkApi(
                 .distinct()
                 .mapNotNull { id -> parseNextTrack(page, id) }
 
-        /** Satu lagu dari respons `next` (panel antrean): baris `playlistPanelVideoRenderer` dengan [videoId] yang diminta. */
         fun parseNextTrack(
             page: JsonElement,
             videoId: String,

@@ -61,20 +61,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-/** Kartu sync masih terbuka selama ini; lewat itu otomatis disembunyikan jadi bar tipis di atas layar ("kalau lama"). */
 private const val AUTO_MINIMIZE_MS = 15_000L
 
 private val TOP_GAP = 8.dp
 
-/**
- * Popup "sync ke database" sesudah login, gaya sama dengan kartu pembaruan ([UpdateBanner]): pil kaca keluar dari tengah
- * atas, tepi bercahaya, tombol pil di bawah. Tahap:
- * - berjalan: judul + tahap + batang progres + persen, tombol "Sembunyikan" (juga tarik ke atas; otomatis setelah
- *   [AUTO_MINIMIZE_MS]). Tersembunyi = hanya bar tipis ([LoginSyncTopBar]);
- * - cadangan lebih banyak: konfirmasi "Pulihkan?" (Nanti / Pulihkan), sama bentuknya dengan konfirmasi pembaruan;
- * - gagal: Nanti / Coba lagi; selesai: centang singkat lalu hilang.
- * [suppressed] = true bila kartu pembaruan sedang tampil di tempat yang sama (jangan bertumpuk).
- */
 @Composable
 fun LoginSyncBanner(
     ui: LoginSyncUi,
@@ -98,7 +88,6 @@ fun LoginSyncBanner(
         }
     }
 
-    // Isi terakhir tetap tergambar selama animasi keluar.
     val holder = remember { arrayOfNulls<LoginSyncUi>(1) }
     if (show) holder[0] = ui
     val shown = holder[0] ?: ui
@@ -388,10 +377,6 @@ private fun SyncProgressBlock(
     }
 }
 
-/**
- * Bar progres tipis saat kartu disembunyikan: menempel di PALING ATAS layar, 2 dp dari tepi atas, tinggi 3 dp, tidak
- * menangkap sentuhan. Taruh di akar layar (di atas bar status), bukan di dalam area halaman.
- */
 @Composable
 fun LoginSyncTopBar(
     ui: LoginSyncUi,

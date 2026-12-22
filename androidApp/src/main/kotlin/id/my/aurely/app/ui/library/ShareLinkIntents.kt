@@ -10,7 +10,6 @@ import android.os.Build
 import android.widget.Toast
 import id.my.aurely.app.R
 
-/** Lembar bagikan Android biasa (semua aplikasi teks yang terpasang). */
 internal fun sendLinkText(
     context: Context,
     text: String,
@@ -27,7 +26,6 @@ internal fun sendLinkText(
     }
 }
 
-/** WhatsApp langsung (WhatsApp biasa, lalu Business); tidak terpasang = jatuh ke lembar bagikan biasa. */
 internal fun sendLinkWhatsApp(
     context: Context,
     text: String,
@@ -44,13 +42,11 @@ internal fun sendLinkWhatsApp(
             context.startActivity(send)
             return
         } catch (_: ActivityNotFoundException) {
-            // coba paket berikutnya
         }
     }
     sendLinkText(context, text)
 }
 
-/** Aplikasi pesan (SMS) dengan isi sudah terisi; tidak ada aplikasi SMS = lembar bagikan biasa. */
 internal fun sendLinkSms(
     context: Context,
     text: String,
@@ -67,7 +63,6 @@ internal fun sendLinkSms(
     }
 }
 
-/** Salin ke papan klip. Android 13+ menampilkan konfirmasinya sendiri; di bawahnya kita tampilkan toast. */
 internal fun copyLink(
     context: Context,
     url: String,
@@ -77,15 +72,12 @@ internal fun copyLink(
     if (Build.VERSION.SDK_INT < 33) Toast.makeText(context, R.string.sharelink_copied, Toast.LENGTH_SHORT).show()
 }
 
-/** Teks di papan klip (untuk tombol Tempel), atau null. */
 internal fun clipboardText(context: Context): String? {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return null
     val item = clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0) ?: return null
     return item.coerceToText(context)?.toString()?.takeIf { it.isNotBlank() }
 }
 
-
-/** Kirim teks ke aplikasi tertentu; jika tidak tersedia, buka Android Sharesheet. */
 internal fun sendLinkToPackage(
     context: Context,
     text: String,

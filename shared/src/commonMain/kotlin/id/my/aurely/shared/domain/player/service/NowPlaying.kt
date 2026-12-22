@@ -5,24 +5,13 @@ import id.my.aurely.shared.domain.player.PlaybackStatus
 import id.my.aurely.shared.domain.player.PlayerQueueState
 import id.my.aurely.shared.domain.player.RepeatMode
 
-/**
- * Tampilan "sedang diputar" untuk notifikasi, `MediaSession`, layar kunci, dan (nanti) widget/Android Auto
- * (Fase 12, irisan 12.5). Murni: diturunkan dari [MachineState] + [PlayerQueueState]; tidak ada tipe Android.
- *
- * Padanan `State` di `PlaybackService.java` legacy **[K]**: `playing` = niat memutar (termasuk sedang memuat),
- * `loading` = jeda antar lagu/buffering saat niat memutar, `interrupted` = berhenti karena gangguan (panggilan,
- * app lain). Teks yang dilihat pengguna ("Memuat lagu…") dirakit lapisan platform dari resource (D2), bukan di sini.
- */
 data class NowPlaying(
     val hasMedia: Boolean,
-    /** Id lagu aktif; berubah = lagu baru (sampul dan metadata dimuat ulang). */
     val trackKey: String,
     val title: String,
-    /** Artis apa adanya (tanpa awalan "Memuat lagu…"). */
     val artist: String,
     val album: String,
     val coverUrl: String?,
-    /** 0 = tidak diketahui. */
     val durationMs: Long,
     val positionMs: Long,
     val playing: Boolean,
@@ -30,11 +19,8 @@ data class NowPlaying(
     val hasPrevious: Boolean,
     val hasNext: Boolean,
     val interrupted: Boolean,
-    /** Mode ulang aktif (ikon tombol Ulang di notifikasi). */
     val repeat: RepeatMode = RepeatMode.Off,
-    /** Acak aktif (ikon tombol Acak di notifikasi / layar kunci). Dari [PlayerQueueState.shuffle]. */
     val shuffle: Boolean = false,
-    /** Lagu aktif ada di Lagu Disukai. Tidak diketahui mesin pemutar; layanan mengisinya dari penyimpanan. */
     val liked: Boolean = false,
 ) {
     companion object {
@@ -57,14 +43,6 @@ data class NowPlaying(
     }
 }
 
-/**
- * Turunkan [NowPlaying]. Tanpa lagu atau status `Idle` = [NowPlaying.None] (layanan berhenti).
- *
- * - `Playing`: memutar, tidak memuat.
- * - `Resolving`/`Loading`/`Buffering`: memutar + memuat HANYA bila pengguna memang ingin memutar
- *   ([MachineState.wantsPlaying]); selain itu dianggap jeda (mis. sesi pulih).
- * - `Paused`/`Ended`/`Error`: tidak memutar. Notifikasi tetap ada (tombol Putar = lanjut/ulang/coba lagi).
- */
 fun nowPlayingOf(
     state: MachineState,
     queue: PlayerQueueState,
@@ -98,7 +76,6 @@ fun nowPlayingOf(
     )
 }
 
-/** Detik -> milidetik; null untuk NaN, tak hingga, nol, atau negatif. */
 private fun millisOf(seconds: Double?): Long? =
     seconds?.takeIf { it.isFinite() && it > 0.0 }?.let { (it * MS_PER_SECOND).toLong() }
 

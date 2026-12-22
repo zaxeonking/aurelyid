@@ -6,7 +6,6 @@ import kotlin.test.assertIs
 
 private fun d(vararg v: Int) = v.map { it.toDouble() }
 
-/** Ekspektasi dari `services/equalizer.ts` dan `PlaybackService.gainAt` legacy **[K]**; belum dijalankan. */
 class EqualizerTest {
     @Test fun keysAndBuiltIns() {
         assertEquals("aurely:eq:v1", EQ_KEY)
@@ -59,7 +58,6 @@ class EqualizerTest {
         val over = savePreset(list, "p3", d(1, 1, 1, 1, 1, 1, 1, 1, 1, 1)) as SaveResult.Saved
         assertEquals(10, over.presets.size)
         assertEquals(1.0, over.presets[3].gains[0])
-        // peka huruf: "P3" dianggap nama baru, jadi penuh
         assertIs<SaveResult.Full>(savePreset(list, "P3", EQ_FLAT))
         assertEquals(20, (savePreset(emptyList(), "a".repeat(40), EQ_FLAT) as SaveResult.Saved).name.length)
     }
@@ -78,7 +76,6 @@ class EqualizerTest {
         assertEquals(listOf(600, 600, 600), deviceLevelsMb(List(10) { 6.0 }, listOf(60, 910, 14000), -1500, 1500))
         assertEquals(listOf(1200, 1200), deviceLevelsMb(listOf(12.0) + List(8) { 0.0 } + 12.0, listOf(20, 20000), -1000, 1500))
         assertEquals(listOf(-500), deviceLevelsMb(List(10) { -12.0 }, listOf(1000), -500, 500))
-        // di tengah antara 500 Hz (0 dB) dan 1 kHz (6 dB) pada skala log (~707 Hz): 3 dB = 300 mB
         assertEquals(listOf(300), deviceLevelsMb(d(0, 0, 0, 0, 0, 6, 6, 6, 6, 6), listOf(707), -1500, 1500))
     }
 }

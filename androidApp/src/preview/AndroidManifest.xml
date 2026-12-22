@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Hanya build "preview": izinkan macrobenchmark/Perfetto memprofil aplikasi non-debuggable (hasil sama dengan release). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <application>

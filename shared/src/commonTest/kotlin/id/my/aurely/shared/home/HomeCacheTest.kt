@@ -57,7 +57,7 @@ class HomeCacheTest {
     fun expiredCopyIsRefreshedAtExactlyTtl() =
         runTest {
             cache.cached(key, ttl, codec) { listOf("a") }
-            clock.now += ttl // legacy: `now - at < ttl` -> tepat ttl sudah basi
+            clock.now += ttl
             val out = cache.cached(key, ttl, codec) { listOf("b") }
             assertEquals(listOf("b"), out)
         }
@@ -68,7 +68,6 @@ class HomeCacheTest {
             cache.cached(key, ttl, codec) { listOf("a") }
             clock.now += 5 * ttl
             assertEquals(listOf("a"), cache.cached(key, ttl, codec) { null })
-            // Salinan lama tidak ditimpa/dihapus oleh kegagalan.
             assertEquals(listOf("a"), cache.cached(key, ttl, codec) { null })
         }
 
@@ -102,7 +101,6 @@ class HomeCacheTest {
     @Test
     fun legacyTypeScriptShapedTracksAreIgnored() =
         runTest {
-            // Cache legacy memakai `artists`/`cover`, bukan `artistText`/`coverUrl`: tidak boleh terbaca sebagian.
             store.set(
                 key,
                 """{"at":10000,"data":[{"id":"1","title":"T","artists":"A","album":"","cover":"c","durationSec":1}]}""",

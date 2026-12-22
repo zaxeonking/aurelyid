@@ -125,7 +125,7 @@ class TogetherPublicChatTest {
             runCurrent()
             assertFalse(chat.state.value.canWrite)
             assertFalse(chat.send("halo"))
-            assertEquals(1, h.transport.last.second.sent.size) // hanya hello
+            assertEquals(1, h.transport.last.second.sent.size)
         }
 
     @Test
@@ -145,7 +145,7 @@ class TogetherPublicChatTest {
             assertTrue(sent.contains("\"link\":\"https://example.com/a.png\""))
             assertTrue(sent.contains("\"reply\":\"m7\""))
             assertFalse(chat.send("   "))
-            assertTrue(chat.send("https://example.com/x")) // tautan saja tanpa teks tetap sah
+            assertTrue(chat.send("https://example.com/x"))
             assertTrue(chat.send("halo"))
         }
 
@@ -166,7 +166,7 @@ class TogetherPublicChatTest {
                     extra = ""","att":{"k":"image","url":"https://i.example.com/p.png"},"re":{"mid":"m1","name":"Budi","text":"halo","k":"link"}""",
                 )
             h.transport.last.first.onMessage(rich)
-            h.transport.last.first.onMessage(rich) // siaran ganda
+            h.transport.last.first.onMessage(rich)
             runCurrent()
             val got = chat.lines.value.single()
             assertEquals(TogetherAttachmentKind.Image, got.attachment?.kind)
@@ -248,7 +248,6 @@ class TogetherPublicChatTest {
             advanceTimeBy(2)
             runCurrent()
             assertEquals(2, h.transport.opened.size)
-            // stop: putus, kosongkan, dan tidak menyambung lagi.
             chat.stop()
             assertEquals(PublicChatState(), chat.state.value)
             assertTrue(chat.lines.value.isEmpty())
@@ -293,13 +292,13 @@ class TogetherPublicChatTest {
             assertEquals(2, h.transport.opened.size)
             h.transport.last.first.onOpen()
             runCurrent()
-            assertEquals(listOf(false, true), forced) // percobaan ulang meminta token baru
+            assertEquals(listOf(false, true), forced)
             h.transport.last.first.onMessage("""{"t":"err","code":"auth"}""")
             runCurrent()
             assertEquals(3, h.transport.opened.size)
             h.transport.last.first.onOpen()
             runCurrent()
-            assertFalse(h.transport.last.second.sent.single().contains("idToken")) // tamu: tanpa token
+            assertFalse(h.transport.last.second.sent.single().contains("idToken"))
             assertEquals(listOf(false, true), forced)
         }
 
@@ -347,8 +346,8 @@ class TogetherPublicChatTest {
     @Test
     fun decodeIgnoresBrokenMessages() {
         assertNull(decodePublicChatMessage("bukan json"))
-        assertNull(decodePublicChatMessage("""{"t":"pwelcome","acct":true}""")) // tanpa `you`
-        assertNull(decodePublicChatMessage("""{"t":"chat","n":1,"from":"a","name":"A","text":"","ts":1}""")) // kosong tanpa lampiran
+        assertNull(decodePublicChatMessage("""{"t":"pwelcome","acct":true}"""))
+        assertNull(decodePublicChatMessage("""{"t":"chat","n":1,"from":"a","name":"A","text":"","ts":1}"""))
         assertNull(decodePublicChatMessage("""{"t":"aneh"}"""))
         val online = decodePublicChatMessage("""{"t":"online","n":-3}""")
         assertEquals(PublicChatServerMessage.Online(0), online)
@@ -359,13 +358,13 @@ class TogetherPublicChatTest {
         runTest(UnconfinedTestDispatcher()) {
             val h = TestScopeHolder(backgroundScope, FakePublicTransport())
             val chat = h.chat(accountId)
-            assertFalse(chat.report("m1")) // belum tersambung
+            assertFalse(chat.report("m1"))
             chat.start()
             h.transport.last.first.onOpen()
             runCurrent()
             h.transport.last.first.onMessage(welcome(acct = true, log = "[${line(1, "u2", "halo")}]"))
             runCurrent()
-            assertFalse(chat.report("")) // mid kosong
+            assertFalse(chat.report(""))
             assertTrue(chat.report("m1"))
             val sent = h.transport.last.second.sent.last()
             assertTrue(sent.contains("\"t\":\"report\""))
@@ -383,7 +382,7 @@ class TogetherPublicChatTest {
             h.transport.last.first.onMessage(welcome(acct = false, log = "[${line(1, "u2", "halo")}]"))
             runCurrent()
             assertFalse(chat.report("m1"))
-            assertEquals(1, h.transport.last.second.sent.size) // hanya hello
+            assertEquals(1, h.transport.last.second.sent.size)
         }
 
     @Test
@@ -411,8 +410,8 @@ class TogetherPublicChatTest {
             runCurrent()
             val found = chat.profiles.value["u2"] as PublicProfileEntry.Found
             assertEquals(2433, found.profile.minutes)
-            assertEquals(1, found.profile.songs.size) // lagu tanpa judul dibuang
-            assertNull(found.profile.artists.single().img) // bukan https
+            assertEquals(1, found.profile.songs.size)
+            assertNull(found.profile.artists.single().img)
 
             chat.requestProfile("u3")
             h.transport.last.first.onMessage("""{"t":"pprofile","id":"u3","none":true}""")

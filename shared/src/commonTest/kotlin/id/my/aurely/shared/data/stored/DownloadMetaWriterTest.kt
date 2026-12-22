@@ -58,7 +58,7 @@ class DownloadMetaWriterTest {
         assertEquals("", (obj["cover"] as JsonPrimitive).content)
         val back = parseDownloadMeta(obj, "sp-a")
         assertNotNull(back)
-        assertNull(back.track.durationSeconds) // "0:00" dibaca kembali sebagai tak ada durasi
+        assertNull(back.track.durationSeconds)
         assertNull(back.track.coverUrl)
         assertNull(back.track.externalUrl)
     }

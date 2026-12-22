@@ -6,10 +6,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/**
- * Ekspektasi dari `extractSpotifyTrackLink` legacy (`utils/spotifyUrl.ts`) yang dijalankan di Node [V]. Kasus tepi
- * `new URL()` yang SENGAJA berbeda (D15) tidak diuji di sini; lihat `08` §6.
- */
 class SpotifyTrackLinkTest {
     private val base = "https://open.spotify.com/track"
 
@@ -82,7 +78,6 @@ class SpotifyTrackLinkTest {
 
     @Test
     fun differsFromExtractSpotifyTrackId() {
-        // extractSpotifyTrackId butuh skema dan tidak mengenali URI; extractSpotifyTrackLink mengenali keduanya.
         assertNull(extractSpotifyTrackId("spotify:track:abc"))
         assertTrue(link("spotify:track:abc") != null)
         assertFalse(link("https://open.spotify.com/user/x/track/abc") != null)

@@ -13,22 +13,13 @@ import id.my.aurely.shared.domain.download.restoreDownloadQueue
 import id.my.aurely.shared.domain.repository.DownloadRepository
 import kotlinx.serialization.json.JsonElement
 
-/** Penanda bahwa data unduhan legacy sudah dipindah dari teks mentah di `kv` ke tabel (D16-9). */
 const val DOWNLOAD_IMPORT_MARKER_KEY = "mv2:downloads-import:v1"
 
-/** Hasil [importLegacyDownloadData]. */
 sealed interface LegacyDownloadImport {
-    /** Penanda sudah ada: tidak membaca, tidak menulis. */
     data object AlreadyImported : LegacyDownloadImport
 
-    /** Tiga kunci legacy tidak ada di `kv` (pengguna baru, atau impor legacy belum jalan): tanpa penanda. */
     data object NothingToImport : LegacyDownloadImport
 
-    /**
-     * Selesai. [downloads] = unduhan yang ditambah ke indeks; [queued]/[failed] = lagu antrean/gagal yang disimpan
-     * (0 bila antrean tersimpan sudah ada isinya, jadi data lama tidak menimpa yang lebih baru); [settings] = setelan
-     * legacy ditulis.
-     */
     data class Imported(
         val downloads: Int,
         val queued: Int,
@@ -39,20 +30,6 @@ sealed interface LegacyDownloadImport {
 
 private fun parsedOrNull(text: String?): JsonElement? = text?.let { parseJsonText(it).getOrNull() }
 
-/**
- * Memindahkan data unduhan legacy yang dibawa MENTAH oleh impor Fase 10 (`LegacyKeyClass.Derived`/`Setting`:
- * `aurely:downloads:v1`, `aurely:download-queue:v1`, `aurely:download-settings:v1`) ke tabel
- * [DownloadRepository], sekali saja (penanda [DOWNLOAD_IMPORT_MARKER_KEY]).
- *
- * - Indeks: ditambahkan hanya yang belum ada ([DownloadRepository.addMissingDownloads]). Rekonsiliasi dengan isi folder
- *   `files/download/` (berkas hilang/ekstensi berubah) = 16.4, bukan di sini.
- * - Antrean: dipulihkan lewat [restoreDownloadQueue] (lagu yang sudah diunduh/duplikat dibuang) dan hanya ditulis bila
- *   antrean tersimpan masih kosong.
- * - Setelan: ditulis bila kuncinya ada. Teks yang tidak bisa diparse dibaca sebagai kosong (= bawaan, sama dengan
- *   legacy), bukan galat.
- * Kunci mentah TIDAK dihapus. Tulis gagal = `Err` TANPA penanda; ulang aman (indeks idempoten, antrean hanya bila
- * kosong, setelan sama).
- */
 suspend fun importLegacyDownloadData(
     store: KeyValueStore,
     repo: DownloadRepository,

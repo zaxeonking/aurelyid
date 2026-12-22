@@ -88,7 +88,6 @@ class TogetherSessionTest {
         val renamed = reduceTogetherStatus(inRoom, ServerMessage.Settings(approval = false, title = "Malam", isPublic = false), "abc234") as TogetherStatus.InRoom
         assertEquals("Malam", renamed.title)
         assertEquals(false, renamed.isPublic)
-        // pesan dari server lama (tanpa nama/publik) tidak menghapus nilai yang ada
         val kept = reduceTogetherStatus(renamed, ServerMessage.Settings(approval = true), "abc234") as TogetherStatus.InRoom
         assertEquals("Malam", kept.title)
         assertEquals(false, kept.isPublic)
@@ -103,7 +102,6 @@ class TogetherSessionTest {
         val changed = reduceTogetherStatus(inRoom, ServerMessage.Settings(approval = false, guestControl = true, guestRequests = false), "abc234") as TogetherStatus.InRoom
         assertEquals(true, changed.guestControl)
         assertEquals(false, changed.guestRequests)
-        // server lama (tanpa dua bidang itu) tidak menimpa nilai yang ada
         val kept = reduceTogetherStatus(changed, ServerMessage.Settings(approval = false), "abc234") as TogetherStatus.InRoom
         assertEquals(true, kept.guestControl)
         assertEquals(false, kept.guestRequests)

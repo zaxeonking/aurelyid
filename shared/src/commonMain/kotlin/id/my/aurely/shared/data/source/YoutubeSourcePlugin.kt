@@ -22,22 +22,12 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/**
- * Kegagalan sementara dari penyedia sumber (jaringan, respons rusak, tak ada stream). Hanya membawa KODE galat
- * ([kind]), tidak pernah URL atau isi respons. Resolver menganggapnya "penyedia gagal" (hasil `Failed`, boleh diulang).
- */
 class SourceRequestException(
     val kind: String,
 ) : Exception(kind)
 
-/** Kunci penyimpanan `visitorData` anonim; sama dengan legacy supaya satu nama dikenal di Cadangan (kelas Cache). */
 const val YOUTUBE_VISITOR_KEY = "mv:plugin:ytmusic:visitor"
 
-/**
- * Keadaan bersama pengambil stream YouTube (legacy: variabel modul `plugins/ytmusic.ts`): `visitorData` yang
- * di-cache (memori + [KeyValueStore]) dan klien yang baru ditolak server video. Dipakai bersama plugin `ytmusic`
- * dan `ytvideo` (keduanya memakai `getYoutubeStreams` yang sama di legacy). Aman dari beberapa coroutine.
- */
 class YoutubeStreamSession(
     private val api: YoutubeApi,
     private val store: KeyValueStore,
@@ -47,24 +37,16 @@ class YoutubeStreamSession(
     private var visitor: String? = null
     private val rejectedUntil = MutableStateFlow<Map<String, Long>>(emptyMap())
 
-    /**
-     * Dipanggil saat URL stream dari klien ber-[userAgent] ditolak server video (401/403/410) SETELAH berhasil
-     * di-resolve (padanan `markClientRejected`). Klien itu dilewati [YOUTUBE_REJECT_PAUSE_MS] supaya resolve
-     * berikutnya memakai klien lain. User-Agent yang tidak dikenal diabaikan.
-     */
     fun markClientRejected(userAgent: String?) {
         if (userAgent == null || YOUTUBE_PLAYER_CLIENTS.none { it.userAgent == userAgent }) return
         val until = clock.nowMs() + YOUTUBE_REJECT_PAUSE_MS
         rejectedUntil.update { it + (userAgent to until) }
     }
 
-    /** Padanan `getStreams`: coba klien berurutan sampai ada yang memberi stream audio; semuanya gagal = melempar. */
     suspend fun streams(videoId: String): List<StreamSource> {
         var visitorData = cachedVisitor() ?: refreshVisitor()
         var lastError = SourceRequestException("no_audio_stream")
         var first = true
-        // Cadangan: daftar pertama yang tidak punya Opus (mis. klien bergaya Safari hanya memberi M4A/AAC). Klien berikutnya
-        // tetap dicoba supaya Opus (kualitas lebih baik) tidak terlewat; bila tak ada yang punya Opus, AAC ini dipakai.
         var withoutOpus: List<StreamSource>? = null
         for (client in orderedYoutubeClients(rejectedUntil.value, clock.nowMs())) {
             when (val result = api.playerStreams(client, videoId, visitorData)) {
@@ -78,7 +60,6 @@ class YoutubeStreamSession(
                 is Outcome.Err -> {
                     throwIfCancelled(result.error)
                     lastError = SourceRequestException(errorKind(result.error))
-                    // Gagal pada klien pertama biasanya karena visitorData basi: ambil ulang sekali (legacy).
                     if (first) visitorData = refreshVisitor() ?: visitorData
                 }
             }
@@ -88,14 +69,8 @@ class YoutubeStreamSession(
         throw lastError
     }
 
-    /**
-     * Stream video terbaik untuk mode Video (sampul jadi video), atau null bila tidak ada klien yang memberinya.
-     * Memakai urutan klien dan `visitorData` yang sama dengan [streams]; galat jaringan/status per klien dilewati
-     * (mode Video hanya pemanis, jadi tidak melempar). Pembatalan coroutine tetap diteruskan.
-     */
     suspend fun videoStream(
         videoId: String,
-        /** User-Agent klien yang URL videonya sudah gagal diputar; dilewati. Tidak memengaruhi urutan klien audio. */
         excluded: Set<String> = emptySet(),
     ): YoutubeVideoStreamDto? {
         val visitorData = cachedVisitor() ?: refreshVisitor()
@@ -104,8 +79,6 @@ class YoutubeStreamSession(
             when (val result = api.playerVideoStreams(client, videoId, visitorData)) {
                 is Outcome.Ok ->
                     result.value.firstOrNull()?.let { candidate ->
-                        // URL video sebuah klien bisa ditolak googlevideo (403) padahal URL audionya jalan. Diuji dulu
-                        // di sini (2 byte), jadi klien yang ditolak dilewati TANPA pemutar sempat galat dan muat ulang.
                         val status = api.probeStatus(candidate.url, candidate.userAgent)
                         if (status == null || status in 200..299) return candidate.withLowerSteps(result.value)
                     }
@@ -120,7 +93,6 @@ class YoutubeStreamSession(
             visitor ?: store.get(YOUTUBE_VISITOR_KEY)?.takeIf { it.isNotEmpty() }.also { visitor = it }
         }
 
-    /** Padanan `fetchVisitor`: galat apa pun = null (tanpa visitorData masih bisa dicoba). */
     private suspend fun refreshVisitor(): String? {
         val fresh = (api.visitorData() as? Outcome.Ok)?.value?.takeIf { it.isNotEmpty() } ?: return null
         visitorLock.withLock { visitor = fresh }
@@ -129,7 +101,6 @@ class YoutubeStreamSession(
     }
 }
 
-/** Plugin YouTube Music (`ytmusic`) dan YouTube biasa (`ytvideo`); urutan = urutan legacy (`registry.ts`). */
 class YoutubeSources(
     val plugins: List<SourcePlugin>,
     val session: YoutubeStreamSession,
@@ -151,10 +122,6 @@ fun youtubeSources(
     )
 }
 
-/**
- * Satu penyedia YouTube. Pencarian = [search] (lagu YouTube Music atau video YouTube); stream = [session] bersama.
- * Gagal = melempar [SourceRequestException]; pembatalan merambat apa adanya.
- */
 class YoutubeSourcePlugin(
     override val id: String,
     override val displayName: String,
@@ -198,7 +165,6 @@ private fun throwIfCancelled(error: MvError) {
     if (error is MvError.Cancelled) throw CancellationException("dibatalkan")
 }
 
-/** Kode galat aman untuk log (tanpa URL/badan): `timeout`, `network`, `http_403`, `player_LOGIN_REQUIRED`, dst. */
 private fun errorKind(error: MvError): String =
     when (error) {
         is MvError.Network -> if (error.timedOut) "timeout" else "network"

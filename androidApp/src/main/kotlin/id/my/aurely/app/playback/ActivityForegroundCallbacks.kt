@@ -4,11 +4,6 @@ import android.app.Activity
 import android.app.Application
 import android.os.Bundle
 
-/**
- * Meneruskan `onActivityStarted`/`onActivityStopped` ke [PlaybackHost] (Fase 12, irisan 12.6) supaya mesin tahu
- * aplikasi di depan atau di latar belakang (`AppForegrounded`/`AppBackgrounded`). [host] malas: instance pertama
- * dibuat di sini saat Activity pertama dimulai (thread utama, R12-10).
- */
 class ActivityForegroundCallbacks(
     private val host: () -> PlaybackHost,
     private val onStopped: () -> Unit = {},

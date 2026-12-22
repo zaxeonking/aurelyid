@@ -7,7 +7,6 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Logika waktu murni `InterruptionResumer` (angka dari `InterruptionResumer.java` legacy). */
 class InterruptionTimelineTest {
     private fun step(
         w: WaitState,
@@ -21,7 +20,6 @@ class InterruptionTimelineTest {
     fun resolvedEndsBeforeAnythingElse() {
         val w = WaitState(since = 0)
         assertEquals(InterruptionVerdict.Resolved, evaluateInterruption(w, 1_000, quiet = true, resolved = true))
-        // Selesai menang atas batas 24 jam.
         val late = InterruptionTiming.GIVE_UP_MS + 5
         assertEquals(InterruptionVerdict.Resolved, evaluateInterruption(w, late, quiet = true, resolved = true))
     }
@@ -53,7 +51,7 @@ class InterruptionTimelineTest {
         assertEquals(InterruptionTiming.POLL_MS, v.nextCheckMs)
         w = v.next
 
-        v = step(w, 4_000, quiet = true) // mulai sepi
+        v = step(w, 4_000, quiet = true)
         assertFalse(v.resume)
         assertEquals(4_000L, v.next.quietSince)
         w = v.next
@@ -68,10 +66,10 @@ class InterruptionTimelineTest {
     fun noisyAgainResetsTheQuietWindow() {
         var w = WaitState(since = 0)
         w = step(w, 1_000, quiet = false).next
-        w = step(w, 2_000, quiet = true).next // sepi sejak 2000
-        w = step(w, 3_000, quiet = false).next // sibuk lagi: hitungan sepi dibuang
+        w = step(w, 2_000, quiet = true).next
+        w = step(w, 3_000, quiet = false).next
         assertNull(w.quietSince)
-        w = step(w, 4_000, quiet = true).next // sepi sejak 4000
+        w = step(w, 4_000, quiet = true).next
         val notYet = step(w, 5_000, quiet = true)
         assertFalse(notYet.resume)
         assertTrue(step(notYet.next, 6_000, quiet = true).resume)
@@ -84,8 +82,8 @@ class InterruptionTimelineTest {
         w = step(w, 2_000, quiet = true).next
         val first = step(w, 4_000, quiet = true)
         assertTrue(first.resume)
-        assertEquals(4_000L, first.next.quietSince) // hitungan sepi dimulai lagi
-        val second = step(first.next, 7_000, quiet = true) // POLL_MS kemudian: sudah >= 2 dtk
+        assertEquals(4_000L, first.next.quietSince)
+        val second = step(first.next, 7_000, quiet = true)
         assertTrue(second.resume)
     }
 

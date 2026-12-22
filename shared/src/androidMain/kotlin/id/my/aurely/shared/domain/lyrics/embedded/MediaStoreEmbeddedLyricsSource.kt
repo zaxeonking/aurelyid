@@ -14,11 +14,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/**
- * [EmbeddedLyricsSource] untuk lagu lokal Android: `local:<id>` = id MediaStore (sama dengan
- * `MediaStoreLocalAudioSource`). Berkas dibuka hanya-baca dan hanya tag-nya yang dibaca ([EmbeddedLyrics]).
- * Izin dicabut, berkas sudah dihapus, atau format tak dikenal = `null`.
- */
 class MediaStoreEmbeddedLyricsSource(
     private val context: Context,
     private val io: CoroutineDispatcher = Dispatchers.IO,
@@ -43,8 +38,6 @@ class MediaStoreEmbeddedLyricsSource(
     private fun readBlocking(mediaId: Long): String? {
         val uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, mediaId)
         val descriptor = context.contentResolver.openFileDescriptor(uri, "r") ?: return null
-        // Aliran memiliki descriptor dan menutupnya bersama channel; menutup descriptor mentah dan ParcelFileDescriptor
-        // terpisah = double close yang bisa membuat Android abort.
         return ParcelFileDescriptor.AutoCloseInputStream(descriptor).channel.use { channel ->
             EmbeddedLyrics.find(ChannelSource(channel))
         }

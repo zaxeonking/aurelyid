@@ -35,11 +35,6 @@ import id.my.aurely.app.designsystem.mvPressScale
 import id.my.aurely.app.ui.library.LibraryIcons
 import id.my.aurely.shared.domain.catalog.Artist
 
-/**
- * Tombol Ikuti di hero artis. Belum diikuti = pil hijau aksen dengan "+ Ikuti"; sudah = pil netral dengan
- * "✓ Mengikuti". Warna berpindah halus (`mvAnimatedColor`), tekan mengecil (`mvPressScale`). Ketuk lagi pada
- * pil "Mengikuti" = berhenti mengikuti.
- */
 @Composable
 internal fun ArtistFollowButton(
     artist: Artist,

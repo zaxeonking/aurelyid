@@ -36,7 +36,6 @@ private fun audio(
     handoff = direct?.let { DirectDownloadHandoff(it, null, null) },
 )
 
-/** Pemutar palsu: membalas SOAP menurut [state]/[rel]/[dur] dan mencatat nama aksi. */
 private class FakeUpnp(
     var state: String = "STOPPED",
     var rel: String = "0:00:00",
@@ -136,13 +135,11 @@ class RemoteRendererEngineTest {
             e.load(3, audio(), 0.0, true)
             advanceTimeBy(600)
             runCurrent()
-            // Dijeda dari remote TV.
             http.state = "PAUSED_PLAYBACK"
             advanceTimeBy(1000)
             runCurrent()
             assertTrue(events.any { it is EngineEvent.Paused })
             events.clear()
-            // Lanjut, lalu jeda dari app.
             http.state = "PLAYING"
             advanceTimeBy(1000)
             runCurrent()
@@ -164,7 +161,7 @@ class RemoteRendererEngineTest {
             advanceTimeBy(600)
             runCurrent()
             http.state = "STOPPED"
-            http.rel = "0:00:00" // banyak pemutar mengembalikan posisi ke 0 saat berhenti
+            http.rel = "0:00:00"
             advanceTimeBy(1000)
             runCurrent()
             assertEquals(EngineEvent.Ended(4), events.last())
@@ -263,7 +260,6 @@ class RemoteRendererEngineTest {
         }
 }
 
-/** Mesin lokal palsu yang mencatat panggilan. */
 private class FakeLocal : PlaybackEngine {
     override var sink: EngineEventSink? = null
     override var activeLoadId: Long? = null
@@ -353,7 +349,6 @@ class SwitchablePlaybackEngineTest {
             assertTrue(e.castState.value.trackOnDevice)
             assertNull(e.audioSessionId)
             assertEquals(1L, e.activeLoadId)
-            // Setelah mulai main, Seek ke 61 detik.
             advanceTimeBy(600)
             runCurrent()
             assertTrue("<Target>0:01:01</Target>" in http.bodies[http.actions.indexOf("Seek")])
@@ -372,7 +367,7 @@ class SwitchablePlaybackEngineTest {
             local.calls.clear()
             e.selectRenderer(null)
             runCurrent()
-            assertTrue(local.calls.single().startsWith("load:2@12"), local.calls.toString()) // 120 detik (+ sedikit)
+            assertTrue(local.calls.single().startsWith("load:2@12"), local.calls.toString())
             assertTrue(local.calls.single().endsWith("/true"))
             assertEquals("Stop", http.actions.last())
             assertNull(e.castState.value.device)
@@ -424,7 +419,6 @@ class SwitchablePlaybackEngineTest {
             assertNull(e.castState.value.device)
             assertEquals("TV", e.castState.value.fellBackFrom)
             assertEquals("load:5@0.0/true", local.calls.last())
-            // Kegagalan tidak diteruskan ke coordinator (pemutaran sudah pulih di ponsel).
             assertTrue(events.none { it is EngineEvent.Failed })
         }
 

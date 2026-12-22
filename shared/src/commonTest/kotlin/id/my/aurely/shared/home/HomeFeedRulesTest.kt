@@ -13,14 +13,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Ekspektasi `sameArtist`, `hashOf` dan replay diambil dari salinan harfiah legacy di Node (21 §5). */
 class HomeFeedRulesTest {
     private fun track(
         id: String,
         cover: String? = null,
     ) = Track(TrackId(id), "judul $id", "artis $id", "", null, cover, null, null)
-
-
 
     @Test
     fun sameArtistMatchesSubstringsAndIgnoresAccents() {
@@ -38,9 +35,9 @@ class HomeFeedRulesTest {
         assertEquals(2_934_642L, hashOf("a-2x"))
         assertEquals(3_500_888L, hashOf("t-9x"))
         assertEquals(3_381_600L, hashOf("p-5x"))
-        assertEquals(3_907_720_759L, hashOf("a-123seed")) // melewati 2^31: tak bertanda
+        assertEquals(3_907_720_759L, hashOf("a-123seed"))
         assertEquals(233L, hashOf("é"))
-        assertEquals(1_772_394L, hashOf("\uD834\uDD1E")) // dua unit UTF-16
+        assertEquals(1_772_394L, hashOf("\uD834\uDD1E"))
     }
 
     @Test
@@ -67,11 +64,11 @@ class HomeFeedRulesTest {
         val log =
             listOf(
                 at("A", 5), at("A", 4), at("A", 10),
-                at("B", 3), at("B", 1), // terlalu baru
+                at("B", 3), at("B", 1),
                 at("C", 9), at("C", 8),
-                at("D", 3), // sekali saja
+                at("D", 3),
                 at("E", 20), at("E", 30),
-                at("F", 2), at("F", 2, extraMs = 1), // terakhir tepat 2 hari: belum cukup lama
+                at("F", 2), at("F", 2, extraMs = 1),
             )
         assertEquals(listOf("A", "C", "E"), replayCandidates(log, now).map { it.id.value })
     }
@@ -81,7 +78,6 @@ class HomeFeedRulesTest {
         val many = (1..20).flatMap { n -> listOf(at("k$n", 10), at("k$n", 11)) }
         val out = replayCandidates(many, now)
         assertEquals(15, out.size)
-        // Semua sama jumlah dan waktu terakhir: urutan awal log dipertahankan (sort stabil).
         assertEquals("k1", out.first().id.value)
         assertEquals("k15", out.last().id.value)
     }
@@ -132,7 +128,6 @@ class HomeFeedRulesTest {
                 RecentPlay(track("a"), 10, "id-a", null),
                 RecentPlay(track("b"), 20, "id-b", null),
             )
-        // Dua id berbeda menunjuk satu Playlist saya (id dan sourceId): hanya yang pertama muncul.
         val mine = listOf(UserPlaylist("id-a", "P", 1, 1, emptyList(), sourceId = "id-b"))
         val out = favoritePlaylists(recent, emptyList(), mine)
         assertEquals(listOf("id-a"), out.map { it.id })

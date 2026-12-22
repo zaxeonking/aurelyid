@@ -5,13 +5,11 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 
-/** Jawaban palsu untuk satu permintaan. */
 internal class Reply(
     val body: String,
     val status: HttpStatusCode = HttpStatusCode.OK,
 )
 
-/** `ApiHttp` di atas `MockEngine` (tanpa internet). Setiap URL yang diminta dicatat di [requests]. */
 internal fun fakeApiHttp(
     requests: MutableList<String> = mutableListOf(),
     handler: (String) -> Reply,

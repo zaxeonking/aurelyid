@@ -53,7 +53,6 @@ private class TileSpec(
     val onClick: () -> Unit,
 )
 
-/** Grid 2 kolom jarak 12 dp (horizontal: spacedBy; vertikal: padding bawah tiap baris) (legacy `grid grid-cols-2 gap-3`); satu baris = satu item `LazyColumn`. */
 private fun LazyListScope.tileGrid(
     keyPrefix: String,
     specs: List<TileSpec>,
@@ -101,10 +100,6 @@ class BrowseTitles(
     val surprise: String,
 )
 
-/**
- * Isi tab Cari saat kosong (legacy `SearchBrowse.tsx`): Kejutkan aku, pintasan perangkat, suasana, genre (hanya
- * bila ada). Genre mengisi [BrowseHints] (nama) sebelum berpindah halaman.
- */
 fun LazyListScope.browseItems(
     titles: BrowseTitles,
     env: SearchEnv,

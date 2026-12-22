@@ -47,12 +47,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/**
- * Pratinjau sheet bagikan = POSTER-nya langsung. Lagu: kartu 9:16. Playlist: poster kipas sampul 1200x630 ([buildPlaylistPoster]), SAMA dengan gambar pratinjau tautan di web.
- * Tanpa tombol terpisah: ketuk poster = simpan gambarnya ke Galeri (Pictures/Aurely). Membagikan tautan lewat tombol di sheet.
- * Android 6-9 meminta izin penyimpanan dulu (Android 10+ tanpa izin).
- * Poster gagal dibuat = [fallback] (kipas sampul lama) supaya sheet tidak kosong.
- */
 @Composable
 internal fun SharePosterPreview(
     ui: ShareLinkUi,
@@ -68,13 +62,11 @@ internal fun SharePosterPreview(
     val subtitle = if (ui.song) ui.subtitle.orEmpty() else stringResource(R.string.share_card_songs, ui.trackCount)
     val cover = ui.covers.firstOrNull()
     val seed = "${ui.title}$subtitle"
-    // Pasangan (bitmap, selesai). selesai && bitmap == null = gagal.
     val covers = ui.covers
     val state by produceState<Pair<Bitmap?, Boolean>>(null to false, ui.title, subtitle, covers, label, ui.song) {
         value = null to false
         val bmp =
             runCatching {
-                // Playlist: poster kipas sampul 1200x630 (sama dengan gambar pratinjau tautan). Lagu: kartu 9:16 lama.
                 if (ui.song) buildCardBitmap(ui.title, subtitle, seed, cover, label, brand)
                 else buildPlaylistPoster(ui.title, subtitle, seed, covers)
             }.getOrNull()
@@ -83,7 +75,6 @@ internal fun SharePosterPreview(
     val (bitmap, done) = state
     var saving by remember { mutableStateOf(false) }
 
-    // Simpan poster yang SAMA dengan yang tampil (tidak dirender ulang). Satu ketukan = satu berkas; ketukan ganda diabaikan.
     fun save(bmp: Bitmap) {
         if (saving) return
         saving = true
@@ -94,7 +85,6 @@ internal fun SharePosterPreview(
         }
     }
 
-    // Android 6-9: menulis ke Pictures butuh izin penyimpanan.
     val permission =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             val bmp = bitmap

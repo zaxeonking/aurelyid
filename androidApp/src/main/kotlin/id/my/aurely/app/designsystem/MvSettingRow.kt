@@ -28,11 +28,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 
-/**
- * Baris pengaturan dengan saklar (padanan `SettingSwitch` legacy: ikon, label, petunjuk, saklar di kanan). Seluruh
- * baris yang bisa diketuk dan dibaca TalkBack sebagai satu saklar (`Role.Switch`); label + petunjuk jadi satu
- * deskripsi. Hanya memakai token tema, tanpa material3. Dicocokkan baris per baris dengan `SettingSwitch.tsx` (kartu `bg-card`, `rounded-lg`, ikon 16 dp aksen saat aktif).
- */
 @Composable
 fun MvSettingSwitchRow(
     checked: Boolean,
@@ -45,7 +40,7 @@ fun MvSettingSwitchRow(
 ) {
     val c = MvTheme.colors
     val source = remember { MutableInteractionSource() }
-    val shape = MvTheme.shapes.surface // legacy SettingSwitch: rounded-lg
+    val shape = MvTheme.shapes.surface
     Row(
         modifier =
             modifier
@@ -75,10 +70,6 @@ fun MvSettingSwitchRow(
     }
 }
 
-/**
- * Gambar saklar saja (tanpa input): lintasan 40x24, kenop 20. Warna berpindah lewat [MvMotion.ms]; kenop meluncur
- * dengan pegas (sedikit membal di ujung); pada kurangi-gerakan langsung pindah.
- */
 @Composable
 internal fun MvSwitchVisual(checked: Boolean) {
     val c = MvTheme.colors

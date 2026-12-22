@@ -5,7 +5,6 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 
-/** Pergi ke waktu virtual [ms] (absolut) dan jalankan semua yang jatuh tempo pada saat itu. */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal fun TestScope.at(ms: Long) {
     val delta = ms - testScheduler.currentTime
@@ -34,7 +33,6 @@ internal class FakeActivityProbe : AudioActivityProbe {
         listener = null
     }
 
-    /** Menyimulasikan app lain mulai/berhenti memutar. */
     fun fire() {
         listener?.invoke()
     }

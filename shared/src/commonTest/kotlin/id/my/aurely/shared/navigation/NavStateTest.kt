@@ -121,22 +121,16 @@ class NavStateTest {
 
     @Test
     fun upGoesToLastVisitedPlace() {
-        // Induk tepat di bawah: pop.
         val normal = NavState().navigate(AppRoute.Library).navigate(AppRoute.History).navigate(AppRoute.Recap)
         assertEquals(listOf(home, AppRoute.Library, AppRoute.History), normal.up().stack)
-        // Pustaka > Podcast > satu podcast > Kembali = Podcast (bukan langsung Pustaka).
         val podcast = NavState().navigate(AppRoute.Library).navigate(AppRoute.Podcasts).navigate(AppRoute.MyPlaylist("x"))
         assertEquals(listOf(home, AppRoute.Library, AppRoute.Podcasts), podcast.up().stack)
-        // Didorong dari Beranda: Kembali = Beranda (tempat terakhir), bukan induk logis (Pustaka).
         val pushed = NavState().navigate(AppRoute.MyPlaylist("x"))
         assertEquals(listOf(home), pushed.up().stack)
-        // Dari tab lain: kembali ke halaman sebelumnya, bukan induk.
         val fromHistory = NavState().navigate(AppRoute.Library).navigate(AppRoute.History).navigate(AppRoute.MyPlaylist("x"))
         assertEquals(listOf(home, AppRoute.Library, AppRoute.History), fromHistory.up().stack)
         assertEquals(listOf(home), NavState().navigate(settings).up().stack)
-        // Di Beranda: tidak berubah.
         assertEquals(NavState(), NavState().up())
-        // Lapisan ditutup lebih dulu.
         assertEquals(NavState().navigate(settings), NavState().navigate(settings).openOverlay(Overlay.Queue).up())
     }
 
@@ -166,14 +160,12 @@ class NavStateTest {
         assertNull(NavState.decode(""))
         assertNull(NavState.decode("mvnav2\nr:/"))
         assertNull(NavState.decode("mvnav1\nbogus line"))
-        // Rute tak dikenal dibuang; Beranda disisipkan bila hilang.
         assertEquals(
             listOf(home, AppRoute.Library),
             NavState.decode("mvnav1\no:\nr:/nope\nr:/library")!!.stack,
         )
         assertEquals(listOf(home), NavState.decode("mvnav1\no:")!!.stack)
         assertEquals(listOf(Overlay.Queue), NavState.decode("mvnav1\no:Queue,Nope,Queue\nr:/")!!.overlays)
-        // Rute yang tak tersedia di platform ini dialihkan, lalu duplikat berurutan digabung.
         val web = NavFeatures(downloads = false, settings = false)
         assertEquals(
             listOf(home, AppRoute.Library),

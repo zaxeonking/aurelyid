@@ -13,7 +13,6 @@ import id.my.aurely.shared.library.PodcastUpdateStatus
 import id.my.aurely.shared.library.TransferTone
 import id.my.aurely.shared.library.transferTone
 
-/** Teks Indonesia untuk [LibraryNotice] (teks baku legacy; PAR-LIB-04, PAR-MYPL-*). */
 @Composable
 fun libraryNoticeText(notice: LibraryNotice): String =
     when (notice) {
@@ -120,7 +119,6 @@ fun libraryNoticeText(notice: LibraryNotice): String =
         LibraryNotice.Generic -> stringResource(R.string.notice_generic)
     }
 
-/** Kalimat salin/pindah menurut nada hasil (`transferTone`); sisa "sudah ada / tidak muat" ditambahkan di belakang. */
 @Composable
 private fun transferText(notice: LibraryNotice.Transferred): String {
     val r = notice.result
@@ -144,7 +142,6 @@ private fun transferText(notice: LibraryNotice.Transferred): String {
     }
 }
 
-/** Padanan `bulkDownloadText` legacy (teks baku; `DownloadRules.bulkDownloadText` jadi acuan tes). */
 @Composable
 private fun bulkDownloadNoticeText(r: BulkEnqueueResult): String {
     return when {

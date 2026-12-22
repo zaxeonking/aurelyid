@@ -3,10 +3,8 @@ package id.my.aurely.shared.designsystem
 import kotlin.math.max
 import kotlin.math.min
 
-/** Mode yang benar-benar berlaku (legacy `ResolvedMode`). "Otomatis" diselesaikan UI dari pengaturan sistem. */
 enum class ResolvedMode { Dark, Light }
 
-/** Batas HSL latar per mode (legacy `BG_LIMITS`). */
 private data class BgLimit(val minL: Double, val maxL: Double, val maxS: Double)
 
 private fun limitsOf(mode: ResolvedMode): BgLimit =
@@ -15,7 +13,6 @@ private fun limitsOf(mode: ResolvedMode): BgLimit =
         ResolvedMode.Light -> BgLimit(0.86, 0.95, 0.6)
     }
 
-/** Latar dipaksa masuk rentang mode-nya (legacy `clampBg`). Keluaran `#RRGGBB` huruf besar. */
 fun clampBg(hex: String, mode: ResolvedMode = ResolvedMode.Dark): String {
     val limit = limitsOf(mode)
     val hsl = rgbToHsl(hexToRgbD(hex))
@@ -24,11 +21,6 @@ fun clampBg(hex: String, mode: ResolvedMode = ResolvedMode.Dark): String {
     return fixed.let(::hslToRgb).toRgb8().toHex()
 }
 
-/**
- * Token warna satu tema. Nama dan fungsi sama dengan variabel `--mv-*` legacy (03 §2.1).
- * [veil] adalah warna dasar lapisan transparan (putih di gelap, hitam di terang); alfa dipilih pemakai
- * (hover 8%, garis 8%, dst.).
- */
 data class ThemeTokens(
     val bg: Rgb8,
     val card: Rgb8,
@@ -50,13 +42,10 @@ data class ThemeTokens(
 private val WHITE = RgbD(255.0, 255.0, 255.0)
 private val BLACK = RgbD(0.0, 0.0, 0.0)
 
-// Bukan hitam pekat (legacy): hitam murni di atas latar terang membuat huruf "bergetar".
 private val INK_LIGHT_MODE = RgbD(30.0, 35.0, 33.0)
 
-/** Aksen kedua tetap (03 §2.1): titik hidup, penanda aktif, tombol putar. Sama di semua tema. */
 const val CORAL_HEX = "#FF7657"
 
-/** Padanan `deriveTokens` legacy, nilai demi nilai (dicocokkan lewat tes emas). */
 fun deriveTokens(accentHex: String, bgHex: String, mode: ResolvedMode = ResolvedMode.Dark): ThemeTokens {
     val bg = hexToRgbD(clampBg(bgHex, mode))
     var accent = hexToRgbD(accentHex)

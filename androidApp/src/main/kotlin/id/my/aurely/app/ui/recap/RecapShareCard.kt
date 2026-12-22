@@ -28,16 +28,11 @@ import java.io.File
 import kotlin.math.max
 import kotlin.math.min
 
-/** Satu baris lagu teratas di kartu: lagu (untuk sampul), judul, dan teks kecil di bawahnya ("Artis • 12x"). */
 class RecapCardTrack(
     val track: Track,
     val subtitle: String,
 )
 
-/**
- * Semua teks sudah diterjemahkan oleh layar (kartu hanya menggambar), supaya bahasa mengikuti `strings.xml`.
- * [weekly] = 7 angka Senin..Minggu; [peakWeekday] = indeks hari tersibuk (disorot).
- */
 class RecapCardInput(
     val persona: RecapPersona,
     val title: String,
@@ -63,12 +58,6 @@ class RecapCardInput(
     val brand: String,
 )
 
-/**
- * Kartu rekap 9:16 (1080x1920) ala "wrapped": gradasi warna sesuai tipe pendengar, sampul lagu teratas diburamkan di
- * latar, cincin + titik dekoratif, angka putaran raksasa, panel tipe pendengar, tiga lagu teratas dengan sampul, artis
- * teratas, dan diagram batang 7 hari. Digambar di perangkat dengan Canvas (tanpa Compose), lalu dibagikan sebagai PNG.
- * Belum dilihat di perangkat **[?]**: ukuran/jarak disetel dari hitungan, perlu dinilai mata.
- */
 suspend fun shareRecapCard(
     context: Context,
     input: RecapCardInput,
@@ -83,7 +72,6 @@ suspend fun shareRecapCard(
             val file = File(dir, "aurely-rekap-${System.currentTimeMillis()}.png")
             file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
             bitmap.recycle()
-            // Otomatis simpan juga ke Galeri perangkat (gagal menyimpan tidak menggagalkan bagikan).
             val saved = id.my.aurely.app.ui.saveImageToGallery(context, file, file.name)
             val uri = FileProvider.getUriForFile(context, "${context.packageName}.share", file)
             val send =
@@ -145,7 +133,6 @@ private fun ellipsize(
     return text.substring(0, end).trimEnd() + "…"
 }
 
-/** Pecah per kata ke paling banyak [maxLines] baris; baris terakhir diberi elipsis bila teks masih sisa. */
 private fun wrap(
     text: String,
     p: Paint,
@@ -192,27 +179,22 @@ private fun renderRecapCard(
     val margin = 80f
     val inner = w - margin * 2
 
-    // 1. Latar: gradasi diagonal tiga warna.
     c.drawRect(
         0f, 0f, w, h,
         Paint().apply { shader = LinearGradient(0f, 0f, w * 0.7f, h, intArrayOf(pal.from, pal.mid, pal.to), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP) },
     )
-    // 2. Sampul lagu teratas, diburamkan, menyatu dengan warna (memberi rasa "milikmu").
     covers.firstOrNull()?.let { cv ->
         val bd = backdrop(cv, pal.from, pal.to)
         c.drawBitmap(bd, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG).apply { alpha = 85 })
         bd.recycle()
     }
-    // 3. Cahaya: bulatan lembut aksen kiri bawah + putih kanan atas.
     c.drawCircle(60f, h - 260f, 620f, Paint().apply { shader = RadialGradient(60f, h - 260f, 620f, withAlpha(pal.accent, 110), Color.TRANSPARENT, Shader.TileMode.CLAMP) })
     c.drawCircle(w - 80f, 300f, 560f, Paint().apply { shader = RadialGradient(w - 80f, 300f, 560f, Color.argb(70, 255, 255, 255), Color.TRANSPARENT, Shader.TileMode.CLAMP) })
-    // 4. Cincin konsentris (gema piringan hitam) di kanan atas.
     val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 3f }
     for (i in 1..7) {
         ring.color = Color.argb(max(10, 60 - i * 7), 255, 255, 255)
         c.drawCircle(w - 60f, 330f, 120f + i * 95f, ring)
     }
-    // 5. Pita diagonal tipis + titik-titik di kanan bawah.
     c.save()
     c.rotate(-18f, w / 2f, h / 2f)
     c.drawRect(-200f, 1180f, w + 200f, 1210f, Paint().apply { color = Color.argb(22, 255, 255, 255) })
@@ -220,7 +202,6 @@ private fun renderRecapCard(
     val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(70, 255, 255, 255) }
     for (gx in 0 until 7) for (gy in 0 until 5) c.drawCircle(w - margin - gx * 34f, 1000f + gy * 34f, 5f, dot)
 
-    // 6. Kepala: tanda equalizer + merek, lencana rentang di kanan.
     val bars = floatArrayOf(22f, 44f, 32f, 52f)
     val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = pal.accent }
     bars.forEachIndexed { i, hh ->
@@ -234,7 +215,6 @@ private fun renderRecapCard(
     c.drawRoundRect(pill, 31f, 31f, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 3f; color = Color.argb(190, 255, 255, 255) })
     c.drawText(input.rangeLabel, pill.centerX(), pill.centerY() + 11f, rangePaint)
 
-    // 7. Judul kecil + angka raksasa.
     c.drawText(input.title.uppercase(), margin, 300f, paint(40f, "sans-serif-medium", withAlpha(Color.WHITE, 215), 0.3f))
     val numText = input.plays.toString()
     val numPaint = paint(290f, "sans-serif-black", Color.WHITE, -0.04f)
@@ -244,7 +224,6 @@ private fun renderRecapCard(
     c.drawText(numText, margin - 6f, numBase, numPaint)
     c.drawText(input.playsLabel, margin + 2f, numBase + 78f, paint(60f, "sans-serif-medium", Color.WHITE, 0.01f))
 
-    // Lencana waktu dengar (terisi aksen) di sisi kanan label "putaran".
     val durPaint = paint(40f, "sans-serif-black", withAlpha(Color.BLACK, 215), 0.0f, Paint.Align.CENTER)
     val durW = durPaint.measureText(input.durationText) + 64f
     val durY = numBase + 78f
@@ -252,7 +231,6 @@ private fun renderRecapCard(
     c.drawRoundRect(durRect, 34f, 34f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = pal.accent })
     c.drawText(input.durationText, durRect.centerX(), durRect.centerY() + 14f, durPaint)
 
-    // Perbandingan dengan periode sebelumnya.
     var y = numBase + 78f
     if (input.deltaText != null) {
         y += 70f
@@ -261,7 +239,6 @@ private fun renderRecapCard(
         c.drawText("$arrow  ${input.deltaText}", margin, y, dp)
     }
 
-    // 8. Panel tipe pendengar (kaca).
     val panelTop = y + 50f
     val panel = RectF(margin, panelTop, w - margin, panelTop + 220f)
     c.drawRoundRect(
@@ -271,7 +248,6 @@ private fun renderRecapCard(
         },
     )
     c.drawRoundRect(panel, 44f, 44f, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.5f; color = Color.argb(60, 255, 255, 255) })
-    // Lingkaran lencana + glyph emoji.
     val gcx = panel.left + 40f + 80f
     val gcy = panel.centerY()
     c.drawCircle(gcx, gcy, 80f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = withAlpha(Color.BLACK, 70) })
@@ -286,7 +262,6 @@ private fun renderRecapCard(
     val dpaint = paint(31f, "sans-serif", withAlpha(Color.WHITE, 210))
     wrap(input.personaDesc, dpaint, textW, 2).forEachIndexed { i, line -> c.drawText(line, tx, panel.top + 168f + i * 38f, dpaint) }
 
-    // 9. Baris angka ringkas: "128 lagu · 54 artis · 6 hari beruntun".
     var sy = panel.bottom + 64f
     val sp = paint(36f, "sans-serif-medium", Color.WHITE)
     var sx = margin
@@ -299,7 +274,6 @@ private fun renderRecapCard(
         sx += sp.measureText(s)
     }
 
-    // 10. Lagu teratas: nomor besar + sampul bersudut + judul.
     sy += 80f
     c.drawText(input.tracksLabel.uppercase(), margin, sy, paint(30f, "sans-serif-medium", pal.accent, 0.24f))
     var ry = sy + 30f
@@ -328,7 +302,6 @@ private fun renderRecapCard(
         ry += rowH + 18f
     }
 
-    // 11. Artis teratas (kiri) + diagram batang 7 hari (kanan).
     val stripTop = ry + 56f
     val colW = (inner - 60f) / 2f
     if (input.artistName != null) {
@@ -359,7 +332,6 @@ private fun renderRecapCard(
         )
     }
 
-    // 12. Kaki: garis tipis + merek kecil di tengah.
     c.drawRect(margin, h - 112f, w - margin, h - 110f, Paint().apply { color = Color.argb(60, 255, 255, 255) })
     c.drawText("${input.brand} • ${input.title}", w / 2f, h - 60f, paint(28f, "sans-serif", withAlpha(Color.WHITE, 190), 0.06f, Paint.Align.CENTER))
     return bmp

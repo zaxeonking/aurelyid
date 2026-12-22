@@ -18,11 +18,11 @@ class ShareCodeTest {
 
     @Test
     fun kodeTidakSahDitolak() {
-        assertFalse(isValidShareCode("a7k2mq9xz")) // terlalu pendek
-        assertFalse(isValidShareCode("a7k2mq9xzpp")) // terlalu panjang
-        assertFalse(isValidShareCode("b7k2mq9xzp")) // awalan tak dikenal
-        assertFalse(isValidShareCode("a7k2mq9xzl")) // huruf l tidak ada di alfabet
-        assertFalse(isValidShareCode("a7k2mq9xz0")) // angka 0 tidak ada
+        assertFalse(isValidShareCode("a7k2mq9xz"))
+        assertFalse(isValidShareCode("a7k2mq9xzpp"))
+        assertFalse(isValidShareCode("b7k2mq9xzp"))
+        assertFalse(isValidShareCode("a7k2mq9xzl"))
+        assertFalse(isValidShareCode("a7k2mq9xz0"))
         assertFalse(isValidShareCode(""))
     }
 

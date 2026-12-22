@@ -22,15 +22,13 @@ class TogetherProtocolTest {
         ext: String? = "https://open.spotify.com/track/abc",
     ) = TogetherTrack(id, title, "Artis", "Album", 200, "https://img/x.jpg", ext, null)
 
-    // ---------- kode room ----------
-
     @Test
     fun roomCodeIsNormalized() {
         assertEquals("abc234", normalizeRoomCode("ABC-234"))
         assertEquals("abc234", normalizeRoomCode(" abc 234 "))
-        assertNull(normalizeRoomCode("abc23")) // terlalu pendek
-        assertNull(normalizeRoomCode("abc2345")) // terlalu panjang
-        assertNull(normalizeRoomCode("abc10o")) // karakter tertukar (1, 0, o) tidak ada di alfabet
+        assertNull(normalizeRoomCode("abc23"))
+        assertNull(normalizeRoomCode("abc2345"))
+        assertNull(normalizeRoomCode("abc10o"))
         assertNull(normalizeRoomCode(""))
     }
 
@@ -44,8 +42,6 @@ class TogetherProtocolTest {
         assertEquals(TOGETHER_MAX_NAME, long?.length)
     }
 
-    // ---------- tulis ----------
-
     @Test
     fun helloEncodesAndReservesIdToken() {
         val o = obj(ClientMessage.Hello(name = "  Dewi ", deviceId = "dev1", hostToken = "tok").encode())
@@ -53,7 +49,7 @@ class TogetherProtocolTest {
         assertEquals(TOGETHER_PROTOCOL_VERSION, o["v"]?.jsonPrimitive?.content?.toInt())
         assertEquals("Dewi", o["name"]?.jsonPrimitive?.content)
         assertEquals("tok", o["hostToken"]?.jsonPrimitive?.content)
-        assertFalse("idToken" in o) // dicadangkan; kosong di v1
+        assertFalse("idToken" in o)
 
         val withToken = obj(ClientMessage.Hello(name = "x", deviceId = "d", idToken = "jwt").encode())
         assertEquals("jwt", withToken["idToken"]?.jsonPrimitive?.content)
@@ -81,7 +77,6 @@ class TogetherProtocolTest {
         assertEquals("true", o["playing"]?.jsonPrimitive?.content)
         assertEquals("1500", o["posMs"]?.jsonPrimitive?.content)
         assertEquals("t1", o["track"]?.jsonObject?.get("id")?.jsonPrimitive?.content)
-        // stempel jam server (`s`) milik server: host tidak mengirimnya
         assertFalse("s" in o)
     }
 
@@ -99,7 +94,7 @@ class TogetherProtocolTest {
         assertEquals(3, cut.index)
 
         val outside = TogetherState(1, q[120], true, 0, queue = q, index = 120).sanitized()
-        assertNull(outside.queue) // indeks jatuh di luar potongan: antrean tidak dikirim
+        assertNull(outside.queue)
         assertNull(outside.index)
         assertEquals("t120", outside.track?.id)
     }
@@ -110,8 +105,6 @@ class TogetherProtocolTest {
         assertEquals(0, s.seq)
         assertEquals(0, s.posMs)
     }
-
-    // ---------- Track <-> TogetherTrack ----------
 
     @Test
     fun localTrackIsMarkedAndUrlStripped() {
@@ -127,7 +120,7 @@ class TogetherProtocolTest {
         val t = tr.toTogether()
         assertNull(t.coverUrl)
         assertNull(t.externalUrl)
-        assertNull(t.durationSeconds) // 0 = tidak diketahui
+        assertNull(t.durationSeconds)
         assertNull(t.isrc)
         assertFalse(t.local)
     }
@@ -140,8 +133,6 @@ class TogetherProtocolTest {
         assertEquals("Artis", back.artistText)
         assertEquals(200, back.durationSeconds)
     }
-
-    // ---------- baca ----------
 
     @Test
     fun decodesWelcomeWithState() {
@@ -206,15 +197,12 @@ class TogetherProtocolTest {
 
     @Test
     fun rejectsStateWithBrokenParts() {
-        // posisi/seq/playing wajib
         assertNull(decodeServerMessage("""{"t":"state","track":null,"playing":true,"posMs":1}"""))
         assertNull(decodeServerMessage("""{"t":"state","seq":1,"track":null,"posMs":1}"""))
         assertNull(decodeServerMessage("""{"t":"state","seq":1,"track":null,"playing":true}"""))
         assertNull(decodeServerMessage("""{"t":"state","seq":-1,"track":null,"playing":true,"posMs":1}"""))
-        // lagu tanpa judul atau tanpa id = seluruh pesan ditolak
         assertNull(decodeServerMessage("""{"t":"state","seq":1,"track":{"id":"a","title":" "},"playing":true,"posMs":1}"""))
         assertNull(decodeServerMessage("""{"t":"state","seq":1,"track":{"title":"x"},"playing":true,"posMs":1}"""))
-        // indeks di luar antrean
         assertNull(
             decodeServerMessage(
                 """{"t":"state","seq":1,"track":null,"playing":true,"posMs":1,"queue":[{"id":"a","title":"x"}],"index":4}""",
@@ -255,13 +243,10 @@ class TogetherProtocolTest {
                 shuffle = false,
                 serverMs = 7_777,
             )
-        // pesan host ("t":"state") memakai bentuk yang sama dengan siaran server
         val wire = ClientMessage.StateUpdate(original).encode()
         val back = (decodeServerMessage(wire) as ServerMessage.StateBroadcast).state
         assertEquals(original, back)
     }
-
-    // ---------- saran playlist ----------
 
     @Test
     fun singleSuggestionEncodesWithoutTracksOrLabel() {
@@ -274,7 +259,6 @@ class TogetherProtocolTest {
     @Test
     fun playlistSuggestionRoundTripsThroughServerMessage() {
         val sent = obj(ClientMessage.Suggest("s2", track("a"), listOf(track("b"), track("c")), "  Santai  ").encode())
-        // Server meneruskan apa adanya ke host sebagai `suggestion`.
         val wire = """{"t":"suggestion","sid":"s2","from":"m2","name":"Tamu","track":${sent["track"]},"tracks":${sent["tracks"]},"label":${sent["label"]}}"""
         val message = decodeServerMessage(wire) as ServerMessage.Suggestion
         assertEquals(listOf("a", "b", "c"), message.tracks.map { it.id })
@@ -288,8 +272,6 @@ class TogetherProtocolTest {
         assertEquals(1, message.tracks.size)
         assertNull(message.label)
     }
-
-    // ---------- mulai bareng + cap jam host ----------
 
     @Test
     fun readyMessageEncodesAndDecodes() {
@@ -329,7 +311,7 @@ class TogetherProtocolTest {
         val w = decodeServerMessage(text) as ServerMessage.Welcome
         assertEquals(setOf("ready", "vol"), w.caps)
         assertEquals(setOf("ready", "hs"), w.members[0].caps)
-        assertTrue(w.members[1].caps.isEmpty()) // klien lama
+        assertTrue(w.members[1].caps.isEmpty())
         val old = decodeServerMessage("""{"t":"welcome","you":"m1","role":"host","members":[{"id":"m1","name":"A","role":"host"}]}""") as ServerMessage.Welcome
         assertTrue(old.caps.isEmpty())
     }
@@ -381,7 +363,6 @@ class TogetherProtocolTest {
         val settings = decodeServerMessage("""{"t":"settings","approval":false,"title":"Malam","isPublic":false}""") as ServerMessage.Settings
         assertEquals("Malam", settings.title)
         assertEquals(false, settings.isPublic)
-        // server lama tidak mengirim kedua bidang: null = nilai yang ada dipertahankan
         val old = decodeServerMessage("""{"t":"settings","approval":true}""") as ServerMessage.Settings
         assertNull(old.title)
         assertNull(old.isPublic)

@@ -32,28 +32,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.floor
 
-/**
- * Animasi yang dikendalikan GULIRAN (scroll-linked), 8 gaya dari referensi "Scroll Styles":
- *
- *  1. Fade up      -> [mvFadeUp]        konten naik + memudar masuk saat memasuki layar
- *  2. Parallax     -> [mvParallax]      lapisan bergerak dengan kecepatan berbeda dari isi
- *  3. Sticky       -> [mvStickyBar] (+ `pinOnScroll` yang sudah ada) bagian menempel, latar muncul saat menempel
- *  4. Horizontal   -> [mvDriftX]        gulir ke bawah, isi bergeser ke samping
- *  5. Scale in     -> [mvScaleIn]       gambar membesar sampai penuh saat masuk
- *  6. Text reveal  -> [MvWordReveal]    kata menyala satu per satu mengikuti gulir
- *  7. Stagger      -> [mvStagger]       kartu mendarat satu demi satu
- *  8. Progress bar -> [MvScrollProgressBar] garis tipis menunjukkan sejauh mana halaman terbaca
- *
- * Semuanya dihitung di fase GAMBAR (graphicsLayer / drawBehind), jadi tidak ada komposisi ulang per frame.
- * Posisi item dibaca sekali per frame lewat `onGloballyPositioned`. Item yang SUDAH terlihat saat halaman dibuka
- * langsung tampil penuh (progres = 1), jadi tidak ada efek "muncul" saat halaman dibuka; efek hanya terjadi untuk
- * isi yang baru masuk dari tepi bawah layar karena digulir. Semua mati bila "kurangi gerakan" aktif.
- */
-
-/** Posisi vertikal sebuah elemen di jendela; ditulis dari `onGloballyPositioned`, dibaca di fase gambar. */
 @Stable
 class MvScrollTrack {
-    /** Y tepi atas elemen di jendela (px). NaN = belum diukur -> dianggap sudah tampil. */
     var top by mutableFloatStateOf(Float.NaN)
         internal set
 
@@ -69,10 +49,6 @@ private fun Modifier.mvTrack(track: MvScrollTrack): Modifier =
         }
     }
 
-/**
- * Progres masuk 0..1: 0 = baru menyentuh tepi bawah layar, 1 = sudah [zone] (pecahan tinggi layar) di atas tepi itu.
- * [lag] menunda progres (dipakai stagger): makin besar makin lambat mencapai 1.
- */
 private fun entryProgress(top: Float, winH: Float, zone: Float, lag: Float): Float {
     if (top.isNaN() || winH <= 0f) return 1f
     val raw = (winH - top) / (winH * zone)
@@ -91,7 +67,6 @@ private fun windowHeightPx(): Float {
     return with(density) { cfg.screenHeightDp.dp.toPx() }
 }
 
-/** 1. FADE UP: naik [distance] sambil memudar masuk saat elemen memasuki layar dari bawah. */
 @Composable
 fun Modifier.mvFadeUp(
     distance: Dp = 28.dp,
@@ -111,7 +86,6 @@ fun Modifier.mvFadeUp(
         }
 }
 
-/** 7. STAGGER: seperti [mvFadeUp] tetapi tiap saudara tertunda [stepIndex] x [step]; pakai indeks kolom/baris dalam grup. */
 @Composable
 fun Modifier.mvStagger(
     stepIndex: Int,
@@ -120,7 +94,6 @@ fun Modifier.mvStagger(
     zone: Float = 0.2f,
 ): Modifier = mvFadeUp(distance = distance, zone = zone, lag = stepIndex.coerceAtLeast(0) * step)
 
-/** 5. SCALE IN: membesar dari [from] ke 1 (dan memudar sedikit) saat masuk layar. Cocok untuk sampul/gambar. */
 @Composable
 fun Modifier.mvScaleIn(
     from: Float = 0.86f,
@@ -140,10 +113,6 @@ fun Modifier.mvScaleIn(
         }
 }
 
-/**
- * 4. HORIZONTAL: elemen meluncur dari samping ke posisinya selagi digulir masuk. [direction] = +1 dari kanan,
- * -1 dari kiri (silih berganti antar baris terasa hidup).
- */
 @Composable
 fun Modifier.mvDriftX(
     distance: Dp = 48.dp,
@@ -164,12 +133,6 @@ fun Modifier.mvDriftX(
         }
 }
 
-/**
- * 2. PARALLAX: elemen (mis. sampul/hero) bergerak turun sebesar [factor] x gulir, jadi tampak lebih lambat dari isi.
- * [scrollPx] = jarak gulir halaman dalam px (mis. `listState.mvScrollPx()`). Pergeseran dibatasi [maxShift]; hero
- * memudar sepanjang [fadeOver] gulir (0.dp = tanpa pudar). Pasang pada elemen yang digambar DI BAWAH teks di bawahnya,
- * karena elemen ini mendekati teks itu saat digulir.
- */
 @Composable
 fun Modifier.mvParallax(
     scrollPx: () -> Float,
@@ -188,11 +151,6 @@ fun Modifier.mvParallax(
     }
 }
 
-/**
- * 3. STICKY: latar + garis tipis untuk bilah yang menempel; muncul bertahap saat isi mulai tergulir di bawahnya.
- * [progress] 0..1 (mis. `{ (scrollPx() / 80f).coerceIn(0f, 1f) }`). Tombol kembali menempel yang sudah ada
- * (`pinOnScroll`) tetap dipakai untuk halaman non-lazy.
- */
 fun Modifier.mvStickyBar(
     progress: () -> Float,
     background: Color,
@@ -206,10 +164,6 @@ fun Modifier.mvStickyBar(
         }
     }
 
-/**
- * 8. PROGRESS BAR: garis [height] di atas halaman; lebarnya = [progress] (0..1). Dibaca di fase gambar.
- * Pasang di dalam `Box` yang sama dengan daftar (alignment atas).
- */
 @Composable
 fun MvScrollProgressBar(
     progress: () -> Float,
@@ -231,10 +185,6 @@ fun MvScrollProgressBar(
     )
 }
 
-/**
- * 6. TEXT REVEAL: kata menyala satu per satu seiring teks naik melewati layar. Menyala penuh saat teks berada di
- * [zone] teratas dari tepi bawah. Hanya komposisi ulang saat jumlah kata menyala berubah (bukan tiap frame).
- */
 @Composable
 fun MvWordReveal(
     text: String,
@@ -270,13 +220,9 @@ fun MvWordReveal(
     BasicText(annotated, style = style, modifier = modifier.mvTrack(track), maxLines = maxLines)
 }
 
-// ---- Pembaca posisi gulir -------------------------------------------------------------------------------------
-
-/** Jarak gulir (px) dari atas untuk parallax hero: offset item pertama; jika item pertama sudah lewat, nilai besar. */
 fun LazyListState.mvScrollPx(): Float =
     if (firstVisibleItemIndex == 0) firstVisibleItemScrollOffset.toFloat() else 100_000f
 
-/** Progres baca 0..1 untuk daftar lazy (perkiraan dari indeks + pecahan item pertama). */
 fun LazyListState.mvProgress(): Float {
     val info = layoutInfo
     val total = info.totalItemsCount
@@ -288,5 +234,4 @@ fun LazyListState.mvProgress(): Float {
     return ((first.index + frac) / scrollable).coerceIn(0f, 1f)
 }
 
-/** Progres baca 0..1 untuk `Column(verticalScroll)`. */
 fun ScrollState.mvProgress(): Float = if (maxValue <= 0) 0f else (value.toFloat() / maxValue).coerceIn(0f, 1f)

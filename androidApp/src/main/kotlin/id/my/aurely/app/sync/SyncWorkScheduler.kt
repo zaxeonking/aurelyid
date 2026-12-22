@@ -10,13 +10,6 @@ import androidx.work.WorkManager
 import id.my.aurely.shared.sync.SyncPrefs
 import java.util.concurrent.TimeUnit
 
-/**
- * Memasang / mencabut SATU pekerjaan periodik unik. [apply] idempoten: dipanggil saat pengaturan berubah DAN setiap
- * aplikasi dimulai (memperbaiki jadwal yang hilang, mis. setelah pembaruan aplikasi atau pulihkan cadangan).
- *
- * Syarat: jaringan nirmeter (Wi-Fi) bila [SyncPrefs.wifiOnly], kalau tidak jaringan apa pun; baterai tidak lemah.
- * `UPDATE` mengganti jeda/syarat tanpa membatalkan putaran yang sedang berjalan.
- */
 class SyncWorkScheduler(
     context: Context,
 ) {

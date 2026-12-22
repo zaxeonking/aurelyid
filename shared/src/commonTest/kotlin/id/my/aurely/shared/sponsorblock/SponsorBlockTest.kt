@@ -46,9 +46,9 @@ class NextSkipTargetTest {
     @Test
     fun insideSegmentReturnsItsEnd() {
         assertEquals(0 to 20.0, nextSkipTarget(segs, 12.0, emptySet()))
-        assertEquals(0 to 20.0, nextSkipTarget(segs, 9.8, emptySet())) // dalam toleransi awal
+        assertEquals(0 to 20.0, nextSkipTarget(segs, 9.8, emptySet()))
         assertNull(nextSkipTarget(segs, 9.0, emptySet()))
-        assertNull(nextSkipTarget(segs, 20.0, emptySet())) // akhir eksklusif
+        assertNull(nextSkipTarget(segs, 20.0, emptySet()))
         assertEquals(1 to 60.0, nextSkipTarget(segs, 55.0, setOf(0)))
     }
 
@@ -81,7 +81,7 @@ class SponsorBlockSkipperTest {
             pos = 11.0
             skipper.tick()
             assertEquals(listOf(20.0), seeks)
-            pos = 12.0 // pengguna mundur ke dalam segmen yang sama: tidak ditarik lagi
+            pos = 12.0
             skipper.tick()
             assertEquals(listOf(20.0), seeks)
             assertEquals(1, fetches)

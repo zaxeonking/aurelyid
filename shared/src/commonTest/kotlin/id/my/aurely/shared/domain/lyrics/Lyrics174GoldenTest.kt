@@ -3,8 +3,6 @@ package id.my.aurely.shared.domain.lyrics
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-// DIHASILKAN oleh docs/migration/17-4-gen-kotlin-tests.py dari keluaran kode LEGACY (lyricsApi.ts, trackTitle.ts,
-// lyricPriority.ts, lyricSourcePins.ts). Jangan disunting tangan. Kotlin belum dikompilasi/dijalankan.
 @Suppress("ktlint:standard:max-line-length")
 class Lyrics174GoldenTest {
     private fun lrc(n: Int): String =

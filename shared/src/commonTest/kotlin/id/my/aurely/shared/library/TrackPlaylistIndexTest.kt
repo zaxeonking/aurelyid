@@ -108,7 +108,6 @@ class RemovalTargetTest {
                 likedName = "Lagu Disukai",
                 extras = listOf("Unduhan" to listOf(libTrack(1))),
             )
-        // Playlist saya dulu, lalu Lagu Disukai, lalu Unduhan.
         assertEquals(listOf("Kisah", "Lagu Disukai", "Unduhan"), everywhere.namesOf(libTrack(1)))
     }
 }

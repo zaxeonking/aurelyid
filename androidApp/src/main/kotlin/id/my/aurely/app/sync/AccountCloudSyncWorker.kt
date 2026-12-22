@@ -17,7 +17,6 @@ class AccountCloudSyncWorker(context: Context, params: WorkerParameters) : Corou
         return when (val r = app.accountCloudSync.syncOnce()) {
             is Outcome.Ok -> Result.success()
             is Outcome.Err -> {
-                // Dulu galat dibuang tanpa jejak, jadi sync yang macet tidak pernah ketahuan sebabnya.
                 app.logger.warn("Account sync attempt failed")
                 if (runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.failure()
             }

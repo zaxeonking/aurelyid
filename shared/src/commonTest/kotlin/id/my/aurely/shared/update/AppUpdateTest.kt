@@ -6,7 +6,6 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Ekspektasi dari `appUpdate.ts` legacy, dibaca dari kode **[K]**; belum dijalankan. */
 class AppUpdateTest {
     @Test
     fun comparesNumericPartsWithMissingAsZero() {
@@ -27,7 +26,6 @@ class AppUpdateTest {
 
     @Test
     fun rollbackBuildBlocksNewerNamedReleaseWithLowerCode() {
-        // Terpasang: nama 6.0.2 tapi kode dinaikkan ke 6010001 (rollback). Rilis 6.1.0 (kode 6010000) tidak bisa menimpanya.
         assertTrue(!canInstallOver(6_010_001L, "6.1.0"))
         assertTrue(canInstallOver(6_010_001L, "6.1.1"))
         assertTrue(canInstallOver(null, "6.1.0"))

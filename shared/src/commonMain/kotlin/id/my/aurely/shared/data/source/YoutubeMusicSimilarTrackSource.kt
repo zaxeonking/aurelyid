@@ -7,13 +7,6 @@ import id.my.aurely.shared.sync.remote.YoutubeMusicLinkApi
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/**
- * "Lagu mirip" dari radio YouTube Music (padanan data "related" Metrolist): cari `videoId` lagu benih, lalu ambil antrean
- * radionya. Tidak ada hasil/gagal = [fallback] (radio artis Deezer) supaya Beranda tetap terisi. `videoId` yang sudah
- * ditemukan diingat selama proses berjalan agar benih yang sama tidak dicari ulang.
- *
- * **[?]** Belum diuji terhadap respons langsung YouTube Music; hanya JSON sintetis.
- */
 class YoutubeMusicSimilarTrackSource(
     private val api: YoutubeMusicLinkApi,
     private val fallback: SimilarTrackSource? = null,

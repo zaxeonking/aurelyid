@@ -8,14 +8,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.longOrNull
 
-/** Umur terlama cache bagian Beranda yang masih boleh tampil sementara (stale-while-revalidate). */
 const val REC_SECTIONS_TTL_MS = 7L * 24L * 60L * 60L * 1000L
 
-/**
- * Cache bagian rekomendasi Beranda ([RecSection]) di penyimpanan kunci-nilai: saat Beranda dibuka, bagian terakhir
- * langsung tampil selagi jaringan memuat yang baru, lalu diganti setelah selesai. Bacaan rusak/kedaluwarsa = kosong;
- * tulis kosong diabaikan (hasil gagal tidak menimpa cache yang baik).
- */
 class RecSectionsCache(
     private val store: KeyValueStore,
     private val key: String,

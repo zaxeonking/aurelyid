@@ -32,7 +32,6 @@ class MochyLyricsDtoTest {
 
     private val key = intArrayOf(0x40, 0x47, 0x61, 0x77, 0x5e, 0x32, 0x74, 0x47, 0x51, 0x36, 0x31, 0x2d, 0xce, 0xd2, 0x6e, 0x69)
 
-    /** Membuat `content` Kugou: zlib (blok stored) -> XOR kunci KRC -> awalan `krc1` -> base64. */
     private fun krcContent(text: String): String {
         val data = text.encodeToByteArray()
         val len = data.size

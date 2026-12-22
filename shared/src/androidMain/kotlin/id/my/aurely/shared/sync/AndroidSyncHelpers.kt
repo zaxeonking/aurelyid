@@ -3,7 +3,6 @@ package id.my.aurely.shared.sync
 import android.webkit.CookieManager
 import java.security.MessageDigest
 
-/** SHA-1 heksadesimal untuk `SAPISIDHASH`. */
 class AndroidSha1Hex : Sha1Hex {
     override fun hex(input: String): String =
         MessageDigest
@@ -12,10 +11,6 @@ class AndroidSha1Hex : Sha1Hex {
             .joinToString("") { "%02x".format(it) }
 }
 
-/**
- * Konfigurasi layar login WebView. Layar (Compose `AndroidView { WebView }`) cukup memuat [loginUrl], dan di
- * `onPageFinished` memanggil [readCookie]; bila [isLoggedIn] benar, simpan lewat `AccountSessionStore.save` lalu tutup.
- */
 class WebLogin(
     val provider: SyncProvider,
     val loginUrl: String,
@@ -26,14 +21,6 @@ class WebLogin(
 
     fun isLoggedIn(cookie: String?): Boolean = cookie != null && cookie.contains("$marker=")
 
-    /**
-     * Hapus cookie WebView setelah sesi disalin ke penyimpanan terenkripsi (hindari dua salinan).
-     *
-     * YouTube Music dan Spotify berbagi SATU jar cookie WebView, dan sesi web Spotify hidup di sana (`sp_dc`: dipakai
-     * penyegar token tersembunyi tiap jam). Menghapus semuanya saat login/keluar layanan LAIN membuat Spotify putus
-     * begitu tokennya habis (~1 jam). Karena itu, untuk layanan selain Spotify, cookie sesi Spotify disimpan dulu lalu
-     * dipasang lagi (dengan umur panjang). Keluar dari Spotify sendiri tetap menghapus semuanya.
-     */
     fun wipeWebViewCookies() {
         val cm = CookieManager.getInstance()
         val keep = if (provider == SyncProvider.Spotify) emptyList() else spotifySessionCookies(cm)
@@ -68,8 +55,6 @@ class WebLogin(
                 "https://music.youtube.com",
                 "SAPISID",
             )
-        // Halaman utama music.apple.com (tombol Sign In ada di sana; WebLoginScreen mengetuknya otomatis). Penanda sesi =
-        // cookie `media-user-token`; ia muncul setelah masuk di iframe Apple, jadi layar login juga memeriksanya berkala.
         val AppleMusic =
             WebLogin(
                 SyncProvider.AppleMusic,
@@ -87,7 +72,6 @@ class WebLogin(
     }
 }
 
-/** [PkceCrypto] Android: `SecureRandom` + SHA-256, Base64 URL-safe tanpa padding (RFC 7636). */
 class AndroidPkceCrypto : id.my.aurely.shared.sync.remote.PkceCrypto {
     private val random = java.security.SecureRandom()
     private val alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"

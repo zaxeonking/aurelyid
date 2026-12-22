@@ -1,6 +1,5 @@
 package id.my.aurely.app.ui.player
 
-/** Label codec dari MIME stream asli. Tidak menyimpulkan lossless dari bitrate. */
 internal fun audioFormatBadge(mime: String?, bitrate: Int): String? {
     val value = mime?.lowercase()?.trim()?.takeIf { it.startsWith("audio/") } ?: return null
     val codec = when {

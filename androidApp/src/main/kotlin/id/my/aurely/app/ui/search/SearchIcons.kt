@@ -2,11 +2,6 @@ package id.my.aurely.app.ui.search
 
 import id.my.aurely.app.designsystem.mvStrokeIcon
 
-/**
- * Ikon tab Cari (padanan lucide: `ArrowLeft`, `Shuffle`, `Sparkles`, `Disc3`, `CloudOff`, `History`, `BarChart3`,
- * `Library`, `Download`), digambar ulang sebagai jalur absolut 24x24 (D19-6). Geometri dari ingatan, belum dilihat
- * di perangkat.
- */
 object SearchIcons {
     val ArrowLeft = mvStrokeIcon("ArrowLeft", "M19 12 L5 12 M12 19 L5 12 L12 5")
     val Shuffle =
@@ -27,7 +22,6 @@ object SearchIcons {
     val Library = mvStrokeIcon("Library", "M4 4 L4 20 M9 4 L9 20 M14 5 L19 20 M14 5 L12 5 L12 20")
     val Clipboard = mvStrokeIcon("Clipboard", "M9 3 H15 V6 H9 Z M7 4 H5 V21 H19 V4 H17")
     val Download = mvStrokeIcon("Download", "M12 3 L12 15 M7 10 L12 15 L17 10 M5 21 L19 21")
-    // Tombol aksi kartu hasil (padanan lucide ListEnd, ListPlus, RotateCw; digambar ulang).
     val ListEnd = mvStrokeIcon("ListEnd", "M3 6 H15 M3 12 H15 M3 18 H10 M21 6 V14 A3 3 0 0 1 18 17 H14 M17 14 L14 17 L17 20")
     val ListPlus = mvStrokeIcon("ListPlus", "M3 6 H16 M3 12 H16 M3 18 H11 M18 15 V21 M15 18 H21")
     val Refresh = mvStrokeIcon("Refresh", "M21 12 A9 9 0 1 1 15 3.6 M21 3 V9 H15")

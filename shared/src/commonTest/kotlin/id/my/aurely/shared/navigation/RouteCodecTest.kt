@@ -85,9 +85,7 @@ class RouteCodecTest {
         assertEquals(AppRoute.Search(SearchView.Mood, null), RouteCodec.parse("/search?view=mood&id="))
         assertEquals(AppRoute.Search(SearchView.Mood, "a b"), RouteCodec.parse("/search?view=mood&id=a+b"))
         assertEquals(AppRoute.Search(SearchView.Mood, "a b"), RouteCodec.parse("/search?view=mood&id=a%20b"))
-        // Kunci kembar: yang pertama menang.
         assertEquals(AppRoute.Search(SearchView.All, null), RouteCodec.parse("/search?view=all&view=mood"))
-        // Pasangan rusak dilewati, bukan menggagalkan seluruhnya.
         assertEquals(AppRoute.Search(SearchView.All, null), RouteCodec.parse("/search?view=all&id=%ZZ"))
     }
 
@@ -102,8 +100,8 @@ class RouteCodecTest {
         assertNull(decodeUriComponent("%"))
         assertNull(decodeUriComponent("%4"))
         assertNull(decodeUriComponent("%GG"))
-        assertNull(decodeUriComponent("%C3")) // UTF-8 terpotong
-        assertNull(decodeUriComponent("%FF")) // byte tak sah
+        assertNull(decodeUriComponent("%C3"))
+        assertNull(decodeUriComponent("%FF"))
         assertEquals("x", decodeUriComponent("x"))
     }
 
@@ -145,7 +143,6 @@ class RouteCodecTest {
     @Test
     fun shareLinkOpensImportScreen() {
         assertEquals(AppRoute.ImportShare("a23456789b"), RouteCodec.parse("aurely://p/a23456789b"))
-        // Huruf besar (tautan diketik/ditempel orang) diterima; kode selalu disimpan huruf kecil.
         assertEquals(AppRoute.ImportShare("a23456789b"), RouteCodec.parse("aurely://p/A23456789B/"))
         assertEquals(AppRoute.ImportShare("a23456789b"), RouteCodec.parse("/p/a23456789b?x=1#y"))
         assertEquals(AppRoute.Library, parentOf(AppRoute.ImportShare("a23456789b")))
@@ -154,7 +151,6 @@ class RouteCodecTest {
 
     @Test
     fun brokenShareLinkIsNotARoute() {
-        // Terlalu pendek, awalan tidak dikenal, huruf yang tidak ada di alfabet kode (i, l, o, 0, 1), kurang/lebih segmen.
         assertNull(RouteCodec.parse("aurely://p/a2345"))
         assertNull(RouteCodec.parse("aurely://p/x23456789b"))
         assertNull(RouteCodec.parse("aurely://p/a2345678il"))
@@ -168,7 +164,6 @@ class RouteCodecTest {
         val route = AppRoute.Settings(SettingsSection.EqualizerGraph)
         assertEquals("/settings/equalizer-graph", route.path)
         assertEquals(route, RouteCodec.parse("aurely://settings/equalizer-graph"))
-        // Kembali dari editor grafik = layar pita Equalizer, lalu Pengaturan.
         assertEquals(AppRoute.Settings(SettingsSection.Equalizer), parentOf(route))
         assertEquals(AppRoute.Settings(), parentOf(AppRoute.Settings(SettingsSection.Equalizer)))
     }

@@ -67,24 +67,6 @@ import id.my.aurely.shared.sync.remote.SpotifyCallback
 import id.my.aurely.shared.sync.remote.SpotifyPkce
 import id.my.aurely.shared.sync.remote.SpotifyWebSession
 
-/**
- * Layar login di dalam aplikasi (WebView). Dua jalur, sengaja berbeda:
- *
- * - **Spotify** (resmi): memuat alamat otorisasi PKCE [spotify]. Pengalihan ke `aurely://spotify-callback` DICEGAT
- *   di [WebViewClient.shouldOverrideUrlLoading] (tidak pernah keluar ke sistem), kodenya dikirim ke [onSpotifyCode].
- *   `state` dicek; callback dengan `state` lain diabaikan.
- * - **YouTube Music** (tidak resmi): memuat login Google lalu, setelah halaman `music.youtube.com` selesai dan cookie
- *   memuat `SAPISID`, mengirim cookie ke [onYoutubeCookie]. Cookie WebView langsung dihapus sesudahnya (satu salinan
- *   saja, yang terenkripsi). Google sering menolak login lewat WebView; itu tidak diakali di sini (lihat catatan).
- *
- * - **Spotify tanpa Client ID** (tidak resmi, [spotifyWeb] = true): memuat login web Spotify; di halaman `open.spotify.com`
- *   menyuntik JavaScript yang membaca respons `open.spotify.com/api/token` milik web player sendiri, lalu
- *   mengirimnya ke [onSpotifyWebToken]. Respons yang bukan token sah (mis. sesi anonim) diabaikan sampai login
- *   benar-benar selesai. Cookie WebView SENGAJA dibiarkan (dan dihapus saat keluar) supaya "Masuk lagi" setelah
- *   token habis (~1 jam) tidak perlu mengetik ulang.
- *
- * Cookie/token/URL TIDAK pernah dicatat ke log. Hanya `https` yang dimuat di WebView; skema lain diblokir.
- */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun WebLoginScreen(
@@ -98,11 +80,10 @@ fun WebLoginScreen(
     modifier: Modifier = Modifier,
     spotifyWeb: Boolean = false,
     onSpotifyWebToken: (String) -> Unit = {},
-    /** Apple Music: header `Cookie` music.apple.com yang memuat `media-user-token` (disaring model sebelum disimpan). */
     onAppleCookie: (String) -> Unit = {},
 ) {
     BackHandler(onBack = onCancel)
-    MvWebHostEffect() // shell berhenti merekam/menyamarkan halaman selama WebView ada (kalau tidak, WebView kosong)
+    MvWebHostEffect()
     val c = MvTheme.colors
     val login =
         when (provider) {
@@ -114,8 +95,6 @@ fun WebLoginScreen(
     val startUrl = if (web) login.loginUrl else if (provider == SyncProvider.Spotify) spotify?.url else login.loginUrl
     val start = contentPadding.calculateStartPadding(LayoutDirection.Ltr)
     val end = contentPadding.calculateEndPadding(LayoutDirection.Ltr)
-    // LAYAR PENUH: dialog tanpa batas lebar menutupi seluruh layar (termasuk kepala Aurely dan bilah navigasi
-    // mengambang milik shell), jadi halaman login tidak lagi terjepit di kotak kecil. Tombol kembali = batal.
     Dialog(
         onDismissRequest = onCancel,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnClickOutside = false),
@@ -126,16 +105,11 @@ fun WebLoginScreen(
     ) {
         LoginHeader(provider, onCancel)
         if (startUrl == null) {
-            // Spotify tanpa percobaan login (Client ID belum valid): jangan tampilkan WebView kosong.
             BasicText(stringResource(R.string.account_sync_msg_bad_client_id), style = MvTheme.type.body.copy(color = c.ink))
             return@Column
         }
-        // Halaman login gagal dimuat (jaringan, atau Spotify/Google menolak): tampilkan kodenya, bukan layar kosong.
         var loadError by remember(provider, web) { mutableStateOf<String?>(null) }
         var progress by remember(provider, web) { mutableStateOf(0) }
-        // Jalur web Spotify: begitu halaman web player (open.spotify.com) mulai dimuat, WebView DISEMBUNYIKAN dan diganti
-        // layar "Menghubungkan"; layar menutup sendiri begitu token tertangkap, jadi beranda Spotify tidak pernah terlihat.
-        // Kalau token tak kunjung datang (mis. sesi anonim), WebView ditampilkan lagi setelah [PLAYER_HIDE_MAX_MS].
         var playerPhase by remember(provider, web) { mutableStateOf(false) }
         var revealAnyway by remember(provider, web) { mutableStateOf(false) }
         LaunchedEffect(playerPhase) {
@@ -145,15 +119,12 @@ fun WebLoginScreen(
             }
         }
         val hideWeb = web && playerPhase && !revealAnyway
-        // DIAGNOSTIK sementara (hanya di layar, tidak dicatat): host+path halaman, judul, jumlah teks/elemen body, galat konsol.
         var debug by remember(provider, web) { mutableStateOf("") }
         val client =
             remember(provider, spotify, web) {
                 val onCookie = if (provider == SyncProvider.AppleMusic) onAppleCookie else onYoutubeCookie
                 LoginClient(login, spotify, onSpotifyCode, onCookie, onFailed, web, onSpotifyWebToken, onDebug = { debug = it }, onPlayerPhase = { playerPhase = it }) { loadError = it }
             }
-        // Apple Music: masuk terjadi di dalam iframe Apple (tanpa navigasi halaman utama), jadi cookie `media-user-token`
-        // diperiksa juga tiap detik selama layar terbuka (selain di onPageFinished/onLoadResource).
         if (provider == SyncProvider.AppleMusic) {
             LaunchedEffect(client) {
                 while (true) {
@@ -183,12 +154,9 @@ fun WebLoginScreen(
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
-                // Mulai dari sesi bersih: cookie sisa tidak boleh membuat login tampak berhasil tanpa pengguna masuk.
-                // Kecuali jalur web Spotify: di sana cookie sisa = sesi yang sah, dan tokennya dibuktikan oleh web player.
                 if (!web) login.wipeWebViewCookies()
                 WebView(ctx).apply {
-                    // Sudut membulat di tingkat View (outline), bukan clip Compose: clip Compose pada WebView memicu layar kosong.
-                    val radiusPx = 0f // layar penuh: tanpa sudut membulat
+                    val radiusPx = 0f
                     outlineProvider =
                         object : android.view.ViewOutlineProvider() {
                             override fun getOutline(view: android.view.View, outline: android.graphics.Outline) {
@@ -196,39 +164,29 @@ fun WebLoginScreen(
                             }
                         }
                     clipToOutline = true
-                    settings.javaScriptEnabled = true // halaman login Google/Spotify tidak jalan tanpa JS
+                    settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
                     settings.allowFileAccess = false
                     settings.allowContentAccess = false
                     settings.setSupportMultipleWindows(false)
                     settings.saveFormData = false
-                    // Spotify/Google sering menolak atau mengosongkan halaman login bila UA mengaku WebView ("; wv").
-                    // Pakai UA Chrome biasa (UA bawaan tanpa penanda WebView).
-                    // Hanya Spotify: login YouTube Music/Google sudah jalan, jangan diubah.
                     client.defaultUa = settings.userAgentString
                     if (provider == SyncProvider.Spotify) {
-                        // UA Chrome Android lengkap & tetap (bukan UA HP yang diedit): model/versi asli HP bisa membuat halaman
-                        // Spotify tampil kosong; aplikasi lain yang login Spotify di WebView memakai UA generik seperti ini.
                         settings.userAgentString = MOBILE_CHROME_UA
                     }
                     settings.loadWithOverviewMode = true
                     settings.useWideViewPort = true
-                    setBackgroundColor(android.graphics.Color.WHITE) // halaman kosong tampak putih, bukan hitam
+                    setBackgroundColor(android.graphics.Color.WHITE)
                     settings.databaseEnabled = true
-                    // Beberapa ROM (MIUI/HyperOS) memaksa mode gelap pada WebView: halaman kosong/putih jadi gelap dan tampak "hilang".
                     if (android.os.Build.VERSION.SDK_INT >= 29) {
                         @Suppress("DEPRECATION")
                         settings.forceDark = android.webkit.WebSettings.FORCE_DARK_OFF
                     }
                     setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
-                    // Mode gelap paksa tingkat sistem/ROM (MIUI/HyperOS) menggelapkan warna teks halaman bertema gelap seperti Spotify:
-                    // teks jadi gelap di atas latar gelap = tampak kosong (len>0 tapi tak terlihat). Tolak untuk View ini.
                     if (android.os.Build.VERSION.SDK_INT >= 29) isForceDarkAllowed = false
                     if (android.os.Build.VERSION.SDK_INT >= 33) settings.isAlgorithmicDarkeningAllowed = false
                     webChromeClient =
                         object : WebChromeClient() {
-                            // Web player Spotify memeriksa EME/Widevine; tanpa izin ini muncul "Spotify won't work if you block
-                            // protected content" dan /api/token tidak pernah diminta (token tak tertangkap).
                             override fun onPermissionRequest(request: android.webkit.PermissionRequest) {
                                 grantSpotifyProtectedMedia(request)
                             }
@@ -247,13 +205,13 @@ fun WebLoginScreen(
                                 progress = newProgress
                             }
                         }
-                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, true) // alur masuk Google memakainya
+                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                     webViewClient = client
                     if (web) addJavascriptInterface(SpotifyTokenBridge(client::onWebTokenPayload), SPOTIFY_BRIDGE)
                     loadUrl(startUrl)
                 }
             },
-            update = { it.visibility = if (hideWeb) View.INVISIBLE else View.VISIBLE }, // tetap berjalan, hanya tak terlihat
+            update = { it.visibility = if (hideWeb) View.INVISIBLE else View.VISIBLE },
             onRelease = {
                 it.stopLoading()
                 it.destroy()
@@ -278,7 +236,6 @@ fun WebLoginScreen(
     }
 }
 
-/** Kepala halaman login: tombol tutup (X), tanda penyedia, dan "Sign in to {penyedia}". */
 @Composable
 private fun LoginHeader(
     provider: SyncProvider,
@@ -311,7 +268,6 @@ private fun LoginHeader(
     }
 }
 
-/** Catatan di bawah halaman login: halaman ini milik penyedia, Aurely tidak melihat kata sandi. */
 @Composable
 private fun LoginFooter(provider: SyncProvider) {
     val c = MvTheme.colors
@@ -344,24 +300,18 @@ private class LoginClient(
 ) : WebViewClient() {
     private var finished = false
 
-    /** UA bawaan WebView (sebelum diubah); dipakai sebagai percobaan ulang kalau halaman Spotify tampil kosong. */
     var defaultUa: String = ""
     private var uaAttempt = 0
     private var reloadScheduled = false
     private var reloaded = false
 
-    /** Dipanggil di utas utama oleh [SpotifyTokenBridge]. Hanya isi yang lolos validasi yang menyelesaikan login. */
     fun onWebTokenPayload(body: String) {
         if (finished) return
-        if (SpotifyWebSession.parseTokenPayload(body, System.currentTimeMillis()) == null) return // anonim/rusak: tunggu
-        // Token anonim (web player memintanya sebelum pengguna masuk) bisa lolos parse bila Spotify tidak mengirim
-        // `isAnonymous`; layar lalu menutup sendiri sebelum login. Syarat tambahan: cookie sesi `sp_dc` harus sudah ada
-        // (hanya ada setelah benar-benar masuk). Belum ada = tunggu; pemuatan berikutnya (setelah login) menangkap lagi.
+        if (SpotifyWebSession.parseTokenPayload(body, System.currentTimeMillis()) == null) return
         if (!login.isLoggedIn(login.readCookie())) return
         done(wipeCookies = false) { onSpotifyWebToken(body) }
     }
 
-    /** Sertifikat bermasalah: tetap ditolak (bawaan), tapi tampilkan kodenya supaya tidak tampak kosong. */
     override fun onReceivedSslError(
         view: WebView,
         handler: SslErrorHandler,
@@ -371,7 +321,6 @@ private class LoginClient(
         if (!finished) onLoadError("ssl")
     }
 
-    /** Hanya halaman utama (bukan gambar/iklan yang gagal). Yang dilaporkan hanya KODE, tanpa URL. */
     override fun onReceivedError(
         view: WebView,
         request: WebResourceRequest,
@@ -388,10 +337,6 @@ private class LoginClient(
         if (request.isForMainFrame && !finished && errorResponse.statusCode >= 400) onLoadError("HTTP ${errorResponse.statusCode}")
     }
 
-    /**
-     * Halaman Spotify kadang selesai dimuat tapi kosong (JS-nya tidak merender di UA tertentu). Cek isi body ~3,5 dtk
-     * setelah selesai; kosong -> ganti UA dan muat ulang halaman login: (1) UA bawaan WebView, (2) UA Chrome desktop.
-     */
     private fun scheduleBlankCheck(view: WebView) {
         val attemptAtSchedule = uaAttempt
         view.postDelayed({
@@ -407,7 +352,6 @@ private class LoginClient(
         }, BLANK_CHECK_MS)
     }
 
-    /** Pulihkan tata letak halaman login Spotify yang runtuh: segera, lalu ulangi (halaman dirender ulang oleh JS-nya). */
     private fun fixLayout(view: WebView) {
         view.evaluateJavascript(NO_ANIM_JS, null)
         view.postDelayed({ view.evaluateJavascript(NO_ANIM_JS, null) }, 300)
@@ -433,11 +377,10 @@ private class LoginClient(
             when (val cb = SpotifyPkce.parseCallback(url, spotify.state)) {
                 is SpotifyCallback.Code -> done { onSpotifyCode(cb.code, spotify.verifier) }
                 is SpotifyCallback.Denied -> done(action = onFailed)
-                SpotifyCallback.StateMismatch, SpotifyCallback.NotACallback -> Unit // bukan jawaban percobaan ini: abaikan
+                SpotifyCallback.StateMismatch, SpotifyCallback.NotACallback -> Unit
             }
             return true
         }
-        // Hanya https di dalam WebView. Skema lain (intent://, aurely://, market://...) diblokir, tidak diteruskan ke sistem.
         return request.url.scheme != "https"
     }
 
@@ -446,7 +389,6 @@ private class LoginClient(
         url: String?,
     ) {
         if (web && !finished) scheduleBlankCheck(view)
-        // Diagnostik: apakah halaman benar-benar punya isi dan di mana elemen-elemennya (hanya di layar, tidak dicatat).
         if (web) fixLayout(view)
         if (SHOW_DEBUG) view.postDelayed({
             view.evaluateJavascript(DIAG_JS) { r ->
@@ -454,8 +396,6 @@ private class LoginClient(
             }
         }, 1500)
         if (isPlayer(url) && !finished) {
-            // Suntikan kedua untuk jaga-jaga; bila token belum tertangkap setelah beberapa detik, muat ulang SEKALI
-            // (suntikan di onPageStarted lalu pasti mendahului skrip halaman).
             view.evaluateJavascript(TOKEN_HOOK_JS, null)
             if (!reloadScheduled) {
                 reloadScheduled = true
@@ -464,8 +404,6 @@ private class LoginClient(
         }
         if (finished) return
         if (login.provider == SyncProvider.AppleMusic) {
-            // Halaman masuk Apple hanya terbuka lewat tombol "Sign In" di beranda (tidak ada URL langsung), jadi ketuk otomatis
-            // supaya pengguna langsung melihat layar "Continue with Email" tanpa mengetuknya sendiri (lihat APPLE_SIGNIN_JS).
             view.evaluateJavascript(APPLE_SIGNIN_JS, null)
             pollAppleCookie()
             return
@@ -480,7 +418,6 @@ private class LoginClient(
         }
     }
 
-    /** Apple Music: selesai begitu cookie `media-user-token` ada (sekali; [done] menjaga). Dipanggil juga oleh polling layar. */
     fun pollAppleCookie() {
         if (finished || login.provider != SyncProvider.AppleMusic) return
         val cookie = login.readCookie()
@@ -503,11 +440,9 @@ private class LoginClient(
             onPlayerPhase(true)
             view.evaluateJavascript(TOKEN_HOOK_JS, null)
         }
-        // Apple: pasang selubung + ketuk otomatis sedini mungkin supaya beranda tidak sempat tampil.
         if (login.provider == SyncProvider.AppleMusic && !finished) view.evaluateJavascript(APPLE_SIGNIN_JS, null)
     }
 
-    /** Utas latar. Menangkap `/api/token` langsung (lihat [interceptSpotifyToken]); hanya jalur web Spotify. */
     override fun shouldInterceptRequest(
         view: WebView,
         request: WebResourceRequest,
@@ -516,7 +451,6 @@ private class LoginClient(
         return interceptSpotifyToken(request) { body -> Handler(Looper.getMainLooper()).post { onWebTokenPayload(body) } }
     }
 
-    /** Sekali saja, lalu (kecuali jalur web) hapus cookie WebView supaya tidak ada dua salinan sesi. */
     private fun done(
         wipeCookies: Boolean = true,
         action: () -> Unit,
@@ -527,24 +461,12 @@ private class LoginClient(
     }
 }
 
-/**
- * Beri izin media terlindung (Widevine/EME) HANYA untuk `open.spotify.com`; izin lain (kamera, mikrofon, dll.) ditolak.
- * Dipanggil dari WebChromeClient layar login dan penyegar tersembunyi.
- */
 internal fun grantSpotifyProtectedMedia(request: android.webkit.PermissionRequest) {
     val fromPlayer = request.origin.scheme == "https" && request.origin.host == "open.spotify.com"
     val wanted = request.resources.filter { it == android.webkit.PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID }
     if (fromPlayer && wanted.isNotEmpty()) request.grant(wanted.toTypedArray()) else request.deny()
 }
 
-
-/**
- * Jalur penangkap token yang TIDAK bergantung waktu suntikan JS: permintaan GET `open.spotify.com/api/token` dari web
- * player dijalankan di sini (dengan header dan cookie WebView yang sama), isinya diteruskan ke [onBody], lalu jawabannya
- * dikembalikan ke halaman apa adanya. Hanya jawaban 2xx yang dipakai; selain itu (atau galat apa pun) mengembalikan
- * null = WebView memuat permintaan aslinya sendiri dan kait JS ([TOKEN_HOOK_JS]) tetap berjalan sebagai cadangan.
- * Dipanggil di utas latar oleh WebView; [onBody] harus memindahkan kerjanya ke utas utama sendiri.
- */
 internal fun interceptSpotifyToken(
     request: WebResourceRequest,
     onBody: (String) -> Unit,
@@ -581,28 +503,13 @@ internal const val SPOTIFY_BRIDGE = "MvSpotify"
 internal const val PLAYER_ORIGIN = "https://open.spotify.com"
 private const val RELOAD_AFTER_MS = 8_000L
 
-/** Batas waktu menyembunyikan web player menunggu token; lewat ini WebView ditampilkan lagi supaya pengguna tidak terjebak. */
 private const val PLAYER_HIDE_MAX_MS = 15_000L
 private const val BLANK_CHECK_MS = 3_500L
 
-/** Selang periksa cookie `media-user-token` Apple Music selama layar login terbuka. */
 private const val APPLE_POLL_MS = 1_000L
 
-/** Baris diagnostik di layar login. Mati: teks panjangnya memakan tinggi layar sampai WebView menyusut jadi ~67px. */
 private const val SHOW_DEBUG = false
 
-/** Matikan animasi/transisi CSS dan pulihkan tata letak yang runtuh (html/body tinggi 0, <main> absolute setinggi 48px). */
-/**
- * Membuka layar masuk Apple (dialog "Continue with Email") otomatis, tanpa pengguna melihat/mengetuk beranda dulu.
- * Apple tidak punya URL langsung ke dialog itu (hanya terbuka lewat tombol "Sign In" beranda), jadi:
- * 1) Selubung gelap + spinner menutup beranda sejak halaman mulai dimuat (maks. 8 dtk; hilang begitu dialog muncul).
- * 2) Tiap 250 ms cari tombol "Sign In"/"Masuk" yang TERLIHAT (menelusuri shadow root; tombol tersembunyi di menu samping diabaikan)
- *    lalu kirim urutan pointer/mouse/click penuh (bukan hanya `click()`, karena sebagian pendengar memakai pointer event).
- * 3) Dialog dianggap terbuka bila ada iframe besar (lebih dari 200 px) yang terlihat. Belum terbuka 1,8 dtk setelah ketukan = ketuk lagi
- *    (maks. 4 kali, dalam 20 dtk). Setelah dialog terlihat sekali, skrip berhenti total, jadi bila pengguna menutup dialog
- *    tidak ada ketukan ulang. Gagal menemukan tombol = selubung hilang dan pengguna mengetuk "Sign In" sendiri seperti biasa.
- * Dipasang di onPageStarted DAN onPageFinished; penjaga `__mvAppleRun` membuatnya hanya berjalan sekali per dokumen.
- */
 private const val APPLE_SIGNIN_JS =
     """
 (function () {
@@ -707,7 +614,6 @@ private const val NO_ANIM_JS =
 })()
 """
 
-/** Diagnostik sementara: teks halaman, elemen di tengah layar, dan kotak/tampilan tiap anak body. Mengembalikan satu string. */
 private const val DIAG_JS =
     """
 (function () {
@@ -735,14 +641,8 @@ internal const val MOBILE_CHROME_UA =
 private const val DESKTOP_UA =
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"
 
-/** Isi respons maksimum yang diterima dari halaman (token asli jauh lebih kecil). */
 internal const val MAX_PAYLOAD_CHARS = 16_384
 
-/**
- * Jembatan JS -> Kotlin. JavaScript berjalan di utas lain, jadi dipindah ke utas utama. Jembatan terlihat oleh SEMUA
- * halaman yang dimuat di WebView ini (termasuk halaman login pihak ketiga), karena itu isinya hanya dipakai bila lolos
- * [SpotifyWebSession.parseTokenPayload]; selebihnya diabaikan. Tidak ada yang dibaca balik dari aplikasi ke halaman.
- */
 internal class SpotifyTokenBridge(
     private val onPayload: (String) -> Unit,
 ) {
@@ -755,11 +655,6 @@ internal class SpotifyTokenBridge(
     }
 }
 
-/**
- * Menangkap respons `https://open.spotify.com/api/token` yang diminta web player sendiri (fetch maupun XHR). Hanya
- * berjalan di `open.spotify.com`; tidak mengubah permintaan atau respons, hanya menyalin isi respons ke [SPOTIFY_BRIDGE].
- * Alamat dan bentuk respons [?]: bisa berubah kapan saja di sisi Spotify.
- */
 internal const val TOKEN_HOOK_JS =
     """
 (function () {

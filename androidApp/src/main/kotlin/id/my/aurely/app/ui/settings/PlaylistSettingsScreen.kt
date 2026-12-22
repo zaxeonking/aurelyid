@@ -26,14 +26,6 @@ import id.my.aurely.app.designsystem.MvTheme
 import id.my.aurely.app.ui.library.LibraryIcons
 import id.my.aurely.app.ui.search.BackPill
 
-/**
- * Layar `/settings/playlist` (legacy `PlaylistSettingsPage`, hanya APK, jadi selalu ada di Android): dua saklar,
- * "Tambah otomatis saat playlist dibuka" dan "Tanya dulu sebelum memindahkan lagu". Tombol kembali menuju hub
- * Pengaturan ([SettingsHubScreen]).
- *
- * Catatan: `confirmMove` baru berpengaruh bila jalur salin/pindah membacanya. Sheet pindah di 22.4/22.6 belum
- * memeriksa saklar ini **[?]**, jadi nilainya hanya tersimpan sampai itu dipasang.
- */
 @Composable
 fun PlaylistSettingsScreen(
     model: PlaylistSettingsModel,

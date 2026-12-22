@@ -10,11 +10,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 
-/**
- * Equalizer 10 pita (Fase 24.9). Logika MURNI, tanpa Android. Padanan `services/equalizer.ts` legacy [K] (dibaca dari
- * `aurely-0_5_54_7`): kunci, bentuk JSON `{enabled, preset, gains}`, 9 preset bawaan, langkah 0,5 dB, aturan preset
- * pengguna (maks. 10, nama maks. 20, nama bawaan/"custom" ditolak), dan pemetaan ke pita perangkat (`PlaybackService.gainAt`).
- */
 const val EQ_KEY: String = "aurely:eq:v1"
 const val EQ_PRESETS_KEY: String = "aurely:eq:presets:v1"
 
@@ -33,7 +28,6 @@ data class EqPreset(
     val gains: List<Double>,
 )
 
-/** `EqState` legacy: [preset] = nama preset aktif atau [EQ_CUSTOM]. */
 data class EqState(
     val enabled: Boolean = false,
     val preset: String = "Flat",
@@ -45,7 +39,6 @@ private fun p(
     vararg g: Int,
 ) = EqPreset(name, g.map { it.toDouble() })
 
-/** Urutan dan nilai = `EQ_PRESETS` legacy. */
 val EQ_BUILT_IN: List<EqPreset> =
     listOf(
         p("Flat", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
@@ -59,7 +52,6 @@ val EQ_BUILT_IN: List<EqPreset> =
         p("Classical", 0, 0, 0, 0, 0, 0, -2, -2, -2, -4),
     )
 
-/** `clampGain`: bukan angka/tak hingga = 0, dibulatkan ke 0,5 (JS `Math.round(n*2)/2`: .5 naik), dijepit ±12. */
 fun clampGain(v: Double): Double {
     val n = if (v.isFinite()) v else 0.0
     return (floor(n * 2 + 0.5) / 2).coerceIn(-EQ_RANGE_DB.toDouble(), EQ_RANGE_DB.toDouble())
@@ -68,17 +60,14 @@ fun clampGain(v: Double): Double {
 private fun parse(raw: String?): kotlinx.serialization.json.JsonElement? =
     if (raw.isNullOrBlank()) null else runCatching { Json.parseToJsonElement(raw) }.getOrNull()
 
-/** Larik harus tepat 10 elemen (legacy); bukan angka = 0. */
 private fun gainsOf(el: kotlinx.serialization.json.JsonElement?): List<Double>? {
     val arr = el as? JsonArray ?: return null
     if (arr.size != EQ_BAND_COUNT) return null
     return arr.map { clampGain(((it as? JsonPrimitive)?.takeIf { x -> !x.isString })?.doubleOrNull ?: 0.0) }
 }
 
-/** Nama preset bawaan versi Indonesia -> nama Inggris, supaya pilihan yang sudah tersimpan tetap menyala. */
 private val LEGACY_PRESET_NAMES = mapOf("Vokal" to "Vocal", "Elektronik" to "Electronic", "Klasik" to "Classical")
 
-/** `load()` legacy: bukan objek = bawaan; `enabled === true`; `preset` bukan teks = "Custom"; gains salah ukuran = Flat. */
 fun readEq(raw: String?): EqState {
     val obj = parse(raw) as? JsonObject ?: return EqState()
     val enabled = ((obj["enabled"] as? JsonPrimitive)?.takeIf { !it.isString })?.booleanOrNull == true
@@ -86,13 +75,11 @@ fun readEq(raw: String?): EqState {
     return EqState(enabled, preset, gainsOf(obj["gains"]) ?: EQ_FLAT)
 }
 
-/** Angka seperti JS: 3.0 -> `3`, 2.5 -> `2.5`. */
 private fun num(d: Double): String = if (d == floor(d)) d.roundToInt().toString() else d.toString()
 
 fun eqText(state: EqState): String =
     "{\"enabled\":${state.enabled},\"preset\":${JsonPrimitive(state.preset)},\"gains\":[${state.gains.joinToString(",") { num(it) }}]}"
 
-/** `cleanPresetName`: spasi beruntun jadi satu, pangkas, maks. 20 karakter. */
 fun cleanPresetName(value: String): String = value.replace(Regex("\\s+"), " ").trim().take(EQ_MAX_NAME)
 
 fun isBuiltinName(name: String): Boolean =
@@ -116,7 +103,6 @@ fun userPresetsText(presets: List<EqPreset>): String =
         "{\"name\":${JsonPrimitive(p.name)},\"gains\":[${p.gains.joinToString(",") { num(it) }}]}"
     }
 
-/** `setEqGain` legacy: hanya preset BAWAAN yang dikenali saat menggeser; selain itu "Custom". */
 fun matchBuiltinPreset(gains: List<Double>): String = EQ_BUILT_IN.firstOrNull { it.gains == gains }?.name ?: EQ_CUSTOM
 
 sealed interface SaveResult {
@@ -129,7 +115,6 @@ sealed interface SaveResult {
     data object Full : SaveResult
 }
 
-/** `saveUserPreset` legacy: nama sama PERSIS (peka huruf) menimpa; penuh hanya berlaku untuk nama baru. */
 fun savePreset(
     existing: List<EqPreset>,
     rawName: String,
@@ -145,10 +130,6 @@ fun savePreset(
     return SaveResult.Saved(next, name)
 }
 
-/**
- * Pemetaan 10 pita ke pita perangkat (`PlaybackService.gainAt`/`applyEq`): interpolasi linear pada skala log-frekuensi,
- * `round(dB * 100)` milibel, dijepit ke rentang perangkat.
- */
 fun deviceLevelsMb(
     gains: List<Double>,
     centerHz: List<Int>,

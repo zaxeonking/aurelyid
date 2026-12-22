@@ -130,7 +130,6 @@ class YoutubeSourcePluginTest {
             assertEquals(1_700_000_000_000L, stream.expiresAtMs)
             assertEquals(YOUTUBE_VISIONOS.userAgent, stream.userAgent)
             assertEquals(listOf("VISIONOS"), s.playerRequests().map { it.clientName() })
-            // visitorData diambil sekali dan disimpan.
             assertEquals("VIS", s.store.get(YOUTUBE_VISITOR_KEY))
             assertEquals(1, s.requests.count { it.url.contains("sw.js_data") })
         }
@@ -161,7 +160,6 @@ class YoutubeSourcePluginTest {
             val streams = s.sources.plugins[0].streams("vid1")
             assertEquals(1, streams.size)
             assertEquals(listOf("VISIONOS", "ANDROID_VR"), s.playerRequests().map { it.clientName() })
-            // Klien kedua memakai visitorData yang baru diambil.
             assertEquals("OLD", s.playerRequests()[0].headers["X-Goog-Visitor-Id"])
             assertEquals("VIS", s.playerRequests()[1].headers["X-Goog-Visitor-Id"])
             assertEquals(1, s.requests.count { it.url.contains("sw.js_data") })

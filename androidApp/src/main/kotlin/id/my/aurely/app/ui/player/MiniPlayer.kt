@@ -90,25 +90,8 @@ import id.my.aurely.app.designsystem.mvSurface
 import id.my.aurely.shared.playerui.BUBBLE_SIZE
 import id.my.aurely.shared.playerui.MiniSide
 
-/**
- * `true` selagi kartu sedang menggulir jadi disc / disc terbang ke kartu: animasi per-frame yang dekoratif (sapuan karaoke)
- * berhenti menggambar ulang supaya lapisan kartu yang sedang dikomposit tidak dirender ulang tiap frame.
- */
 internal val LocalMiniMotionFrozen = staticCompositionLocalOf<() -> Boolean> { { false } }
 
-/**
- * Mini player kartu (03 §9.6, HP): kartu membulat besar yang melayang. Dari atas ke bawah: pegangan seret, baris lirik
- * (ikon nada + baris aktif di tengah, pudar saat berganti; SELALU tampil dan menempel di kartu, [lyricLine] null = tanda nada; baris berwaktu disapu per kata dan digeser mengikuti kata aktif, teks panjang menggulir, lihat [MiniLyricStrip]) dan garis pemisah,
- * lalu sampul 56, judul + batang equalizer + artis, sebelumnya, putar/jeda bulat besar, berikutnya. Tanpa seek bar
- * (dibuang supaya kartu pendek; geser posisi lagu dari pemutar penuh). Semua warna dari token tema: permukaan `raised` + semburat dan garis `accent`, teks
- * `ink`/`inkMuted`, tombol putar `ink` di atas `bg`. Bentuk = `shapes.card` (ikut pengali radius tema).
- *
- * Tanpa state dan tanpa mengikat ke domain pemutar: layar yang memasangnya memberi nilai. Ketuk sampul/judul =
- * [onOpen] (membuka pemutar penuh).
- *
- * Belum: tata letak `lg` (grid `1fr/2fr/1fr`, `max-w-6xl`), animasi buka kartu dari gelembung (`card-from-right/left`,
- * 460 ms), dan transisi sampul mini-ke-penuh. Rancangan baru ini belum dilihat di perangkat.
- */
 @Composable
 private fun MiniPlayerBody(
     title: String,
@@ -121,21 +104,15 @@ private fun MiniPlayerBody(
     modifier: Modifier = Modifier,
     lyricLine: MiniLyric? = null,
     cover: (@Composable BoxScope.() -> Unit)? = null,
-    /** Pelapor kotak sampul untuk animasi terbang ke pemutar penuh (MiniDock). */
     coverModifier: Modifier = Modifier,
     onPrevious: () -> Unit = {},
-    /** true = tamu Dengar bareng: putar/jeda, sebelumnya, dan berikutnya diredupkan. */
     controlsLocked: Boolean = false,
-    /** true = isi saja, tanpa bayangan/permukaan/garis (dipakai morph ke pemutar penuh). */
     bare: Boolean = false,
     audioFormatBadge: String? = null,
-    /** Warna latar kartu (dari sampul). null = permukaan tema lama. */
     fill: Color? = null,
-    /** Jumlah anggota bila sedang di room Listen Together: pil kecil (ikon siaran + jumlah) menggantikan ikon musik di kiri. */
     togetherListeners: Int? = null,
 ) {
     val c = MvTheme.colors
-    // Legacy: rounded-[1.9rem_0.9rem_1.9rem_0.9rem] (bentuk daun, tidak ikut pengali radius).
     val shape = MvTheme.shapes.leaf(30.4.dp, 14.4.dp)
     val shadow = Color.Black.copy(alpha = 0.4f)
     val surface =
@@ -146,7 +123,6 @@ private fun MiniPlayerBody(
                 .shadow(12.dp, shape, ambientColor = shadow, spotColor = shadow)
                 .then(
                     if (fill != null) {
-                        // Latar PEJAL warna sampul (semua tema): tidak bening, tidak kaca.
                         Modifier
                             .background(fill, shape)
                             .background(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.10f), Color.Transparent, Color.Black.copy(alpha = 0.12f))), shape)
@@ -169,7 +145,6 @@ private fun MiniPlayerBody(
                 .then(surface)
                 .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 8.dp),
     ) {
-        // Pegangan seret: petunjuk bahwa kartu bisa ditarik ke atas (buka) atau ke bawah (tutup).
         Box(
             Modifier
                 .align(Alignment.CenterHorizontally)
@@ -263,7 +238,7 @@ private fun MiniPlayerBody(
                         )
                         audioFormatBadge?.let { badge ->
                             BasicText(
-                                badge.substringBefore(" · "), // mini: nama format saja
+                                badge.substringBefore(" · "),
                                 style = MvTheme.type.caption.copy(color = c.inkMuted, fontSize = 9.sp),
                                 maxLines = 1,
                                 overflow = TextOverflow.Clip,
@@ -283,19 +258,13 @@ private fun MiniPlayerBody(
     }
 }
 
-/** `#RRGGBB` -> [Color]; null bila bentuknya tak dikenali. */
 private fun String.toMiniTint(): Color? = runCatching { Color(0xFF000000.toInt() or removePrefix("#").toInt(16)) }.getOrNull()
 
-/** Gelapkan warna sampul yang terlalu terang supaya teks putih tetap terbaca. */
 private fun Color.miniFill(): Color {
     val l = luminance()
     return if (l > 0.2f) lerp(this, Color.Black, (1f - 0.2f / l).coerceIn(0f, 0.8f)) else this
 }
 
-/**
- * Mini player kartu. Di SEMUA tema latar kartu = warna aksen dari sampul lagu aktif (pejal, bukan kaca) dengan teks
- * terang (isi dipasang di [MvDarkScope]). [bare] (morph ke pemutar penuh) memakai isi polos seperti dulu.
- */
 @Composable
 fun MvMiniPlayer(
     title: String,
@@ -313,9 +282,7 @@ fun MvMiniPlayer(
     controlsLocked: Boolean = false,
     bare: Boolean = false,
     audioFormatBadge: String? = null,
-    /** URL sampul lagu aktif untuk mengambil warna latar kartu. */
     coverUrl: String? = null,
-    /** Dilapori warna latar kartu tiap berubah (dipakai kotak morph pemutar penuh agar warnanya menyambung). */
     onFill: (Color) -> Unit = {},
     togetherListeners: Int? = null,
 ) {
@@ -323,9 +290,6 @@ fun MvMiniPlayer(
         MiniPlayerBody(title, artist, isPlaying, isLoading, onOpen, onPlayPause, onNext, modifier, lyricLine, cover, coverModifier, onPrevious, controlsLocked, true, audioFormatBadge, null, togetherListeners)
         return
     }
-    // Warna awal dibaca dari cache saat komposisi pertama (kartu dibuat ulang tiap pemutar penuh menutup); tanpa ini kartu mulai
-    // dari aksen tema lalu bergeser ke warna sampul 260 ms kemudian = kedip aksen. Lagu yang belum ada di cache mempertahankan warna
-    // lagu sebelumnya sampai warna barunya tiba, bukan melewati aksen tema.
     var coverHex by remember { mutableStateOf(cachedCoverAccent(coverUrl)) }
     CoverAccentSync(coverUrl = coverUrl, enabled = true, onAccent = { coverHex = it ?: coverHex })
     val base = (cachedCoverAccent(coverUrl) ?: coverHex)?.toMiniTint() ?: MvTheme.colors.accent
@@ -336,15 +300,6 @@ fun MvMiniPlayer(
     }
 }
 
-/**
- * Gelembung [BUBBLE_SIZE] (mini player diringkas/saat papan ketik terbuka, PAR-MINI-04): piringan hitam. `bg-raised/95`,
- * cincin progres di pinggir luar (busur berputar saat memuat, `danger` saat galat), sampul bulat berputar di dalam cincin (12 dtk
- * per putaran) selama memutar dan berhenti di posisi terakhir saat jeda, lubang tengah 16 dp yang melebar jadi 28 dp
- * berisi ikon putar saat jeda. Lebar cincin 3 dp dan kecepatan putar **[?]**. [progress] 0..1.
- *
- * Sentuhan (ketuk/tahan/seret) dipasang pemanggil ([MvMiniDock]); di sini hanya keyboard dan semantik: ← → ganti
- * sisi, ↑ buka; TalkBack: ketuk dua kali = buka, aksi kustom = putar/jeda dan pindah sisi.
- */
 @Composable
 fun MvMiniBubble(
     progress: Float,
@@ -360,7 +315,6 @@ fun MvMiniBubble(
     onKeyExpand: () -> Unit = {},
     onToggle: () -> Unit = {},
     onExpandClick: () -> Unit = {},
-    /** Sudut piringan terkini ditulis ke `[0]` supaya disc yang terbang ke kartu (MiniDock) mulai dari sudut yang sama. */
     angleSink: FloatArray? = null,
 ) {
     val c = MvTheme.colors
@@ -373,11 +327,7 @@ fun MvMiniBubble(
     val toggleLabel = stringResource(if (playing) R.string.action_pause else R.string.action_play)
     val reduce = MvTheme.motion.reduce
     val spinning = playing && !loading && !reduce
-    // Animasi putar HANYA berjalan saat dibutuhkan, dan nilainya dibaca di fase gambar (graphicsLayer/Canvas), tidak di
-    // komposisi. Dulu dua animasi tak berujung selalu hidup dan `discAngle` dibaca di komposisi saat memutar, jadi seluruh
-    // gelembung (yang melayang di atas SEMUA halaman saat digulir) disusun ulang di setiap frame selama musik main.
     val frozen = remember { FloatArray(1) }
-    // Sudut piringan saat putaran dimulai/dilanjutkan: lanjut dari sudut berhenti terakhir (tanpa lompat).
     val baseAngle = remember(spinning) { frozen[0] }
     val discSpin: State<Float>? =
         if (spinning) {
@@ -432,7 +382,6 @@ fun MvMiniBubble(
         } else {
             Modifier.clearAndSetSemantics { }
         }
-    // Cincin progres menempel di PINGGIR luar; piringan berada di dalam cincin (tidak tertutup busur).
     val bubbleSize = BUBBLE_SIZE.dp
     val ringStroke = 3.dp
     val discSize = bubbleSize - (ringStroke + 4.dp) * 2
@@ -446,7 +395,6 @@ fun MvMiniBubble(
                 .then(interact),
         contentAlignment = Alignment.Center,
     ) {
-        // Piringan: sampul bulat 44 + kilau kerucut tipis.
         Box(
             Modifier
                 .size(discSize)
@@ -454,7 +402,6 @@ fun MvMiniBubble(
                 .graphicsLayer {
                     val angle = if (discSpin != null) (baseAngle + discSpin.value) % 360f else frozen[0]
                     frozen[0] = angle
-                    // Sudut terkini untuk disc yang terbang ke kartu (MiniDock) ditulis di sini, tiap frame gambar.
                     angleSink?.set(0, angle)
                     rotationZ = angle
                 },
@@ -482,7 +429,6 @@ fun MvMiniBubble(
             val box = Size(radius * 2, radius * 2)
             drawArc(c.veil(0.22f), 0f, 360f, useCenter = false, topLeft = topLeft, size = box, style = Stroke(stroke))
             if (loading) {
-                // Jeda antar lagu / buffering: busur 28% berputar, bukan cincin posisi yang diam.
                 drawArc(c.accent, (arcSpin?.value ?: 0f) - 90f, 360f * 0.28f, false, topLeft, box, style = Stroke(stroke, cap = StrokeCap.Round))
             } else {
                 drawArc(
@@ -496,7 +442,6 @@ fun MvMiniBubble(
                 )
             }
         }
-        // Lubang tengah piringan.
         Box(
             Modifier
                 .size(holeSize)

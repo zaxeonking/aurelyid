@@ -39,8 +39,6 @@ class LyricsApiTest {
 
     private fun error(result: AppResult<*>): MvError = assertIs<Outcome.Err<MvError>>(result).error
 
-    // ---- LRCLIB ----
-
     @Test
     fun lrclibSendsThreeRequestsAndCollectsExactFirst() =
         runTest {
@@ -155,8 +153,6 @@ class LyricsApiTest {
             assertEquals(MvError.Network(timedOut = false), error(offline.lrclibRecords(query())))
         }
 
-    // ---- NetEase ----
-
     private fun song(
         id: Int,
         name: String = "Yuzutsu",
@@ -267,8 +263,6 @@ class LyricsApiTest {
 
             assertEquals(listOf("https://proxy.test/netease/api/search/get?s=A%20B&type=1&limit=8&offset=0"), requests)
         }
-
-    // ---- lyrics.ovh ----
 
     @Test
     fun ovhBuildsPathWithoutQueryAndTrimsLyrics() =

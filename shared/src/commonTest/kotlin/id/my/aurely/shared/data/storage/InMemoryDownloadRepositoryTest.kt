@@ -16,7 +16,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** Menjaga kontrak `DownloadRepository` lewat implementasi memori (aturan sama dengan SQL). */
 class InMemoryDownloadRepositoryTest {
     private fun track(n: String) = Track(TrackId("id-$n"), "T$n", "A", "Al", 100, null, "https://x.test/$n", "ISRC$n")
 

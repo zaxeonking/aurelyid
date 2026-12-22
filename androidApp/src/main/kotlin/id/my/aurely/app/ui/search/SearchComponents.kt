@@ -54,7 +54,6 @@ import id.my.aurely.shared.search.IndexedTrack
 import id.my.aurely.shared.search.shuffledWith
 import kotlin.random.Random
 
-/** Yang bagian-bagian layar Cari butuh dari luar; semuanya lambda supaya tidak mengenal `AurelyApp`/pemutar. */
 @Immutable
 class SearchEnv(
     val gutter: Dp,
@@ -64,36 +63,28 @@ class SearchEnv(
     val up: () -> Unit,
     val playTracks: (List<Track>, Int) -> Unit,
     val showToast: (String) -> Unit,
-    /** Putar satu lagu di sekitar baris lirik pada detik tertentu (data lirik; offset + lead-in dihitung pemanggil akhir); bawaan memutar dari awal. */
     val playTrackAt: (Track, Double) -> Unit = { track, _ -> playTracks(listOf(track), 0) },
-    /** Geser + menu lagu di baris hasil (PAR-SRCH); null = baris biasa. */
     val rows: SearchRowActions? = null,
-    /** Mode pilih banyak (album/playlist katalog); null = tidak sedang memilih. */
     val select: SearchSelect? = null,
 )
 
-/** Mode pilih banyak: ketuk baris = pilih/batal pilih (tanpa memutar), geser dan menu dimatikan. */
 class SearchSelect(
     val isSelected: (Track) -> Boolean,
     val toggle: (Track) -> Unit,
 )
 
-/** Aksi baris hasil Cari: geser kanan = antrean, kiri = suka (legacy `TrackRow`), `⋯`/tahan lama = menu lagu. */
 class SearchRowActions(
     val hintFor: (Track, id.my.aurely.shared.library.SwipeDirection) -> id.my.aurely.shared.library.SwipeHint,
     val onSwipe: (Track, id.my.aurely.shared.library.SwipeDirection) -> Unit,
     val onMenu: (Track) -> Unit,
 )
 
-/** Tombol kembali bergaya kaca (legacy `.back-glass`): ikon panah + teks. */
 @Composable
 fun BackPill(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    /** Legacy `back-glass`: `h-10 px-4 gap-2`, ikon 16 dp, teks `text-sm`. Bawaan = ukuran lama (44 / 12 / 4 / ikon 20). */
     legacySize: Boolean = false,
-    /** Menempel di atas saat halaman digulir: diberi latar pekat supaya isi yang lewat di belakangnya tidak tembus. */
     pinned: Boolean = false,
 ) {
     val c = MvTheme.colors
@@ -102,7 +93,6 @@ fun BackPill(
     Row(
         modifier =
             modifier
-                // Menempel di bawah header: beri jarak supaya tidak mentok.
                 .then(if (pinned) Modifier.padding(top = 8.dp) else Modifier)
                 .mvPressScale(source)
                 .heightIn(min = if (legacySize) 40.dp else MvTheme.dims.touch)
@@ -120,16 +110,11 @@ fun BackPill(
     }
 }
 
-/**
- * Baris lagu untuk daftar `LazyColumn`: tiap [IndexedTrack] memutar [queue] dari [IndexedTrack.index] (indeks asli,
- * aman walau daftar sedang disaring, legacy `trackSearch.ts`). Kunci item = `"$keyPrefix:$index"`.
- */
 fun LazyListScope.trackItems(
     keyPrefix: String,
     entries: List<IndexedTrack>,
     queue: List<Track>,
     env: SearchEnv,
-    /** Baris terkunci (pengecekan ketersediaan): diredupkan dan ketukan diabaikan. */
     locked: (Track) -> Boolean = { false },
 ) {
     items(entries, contentType = { "SearchComponents:items:127" }, key = { "$keyPrefix:${it.index}" }) { entry ->
@@ -185,13 +170,11 @@ fun LazyListScope.trackItems(
 }
 }
 
-/** "Putar semua" + "Acak" (legacy: `playList(tracks, 0)` dan `playAll(acak)`). */
 @Composable
 fun PlayAllRow(
     tracks: List<Track>,
     env: SearchEnv,
     modifier: Modifier = Modifier,
-    /** False selama cek ketersediaan berjalan (legacy `playAllDisabled={checking}`); Acak ikut dikunci karena memutar semua lagu. */
     enabled: Boolean = true,
 ) {
     Row(modifier.padding(horizontal = env.gutter), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -211,7 +194,6 @@ fun PlayAllRow(
     }
 }
 
-/** Gelembung artis bundar + nama (legacy `ArtistBubble`). */
 @Composable
 fun ArtistBubble(
     artist: Artist,
@@ -244,7 +226,6 @@ fun ArtistBubble(
     }
 }
 
-/** Kerangka pemuatan daftar lagu (legacy: 6 baris `animate-pulse`). */
 @Composable
 fun TrackSkeletonRows(
     gutter: Dp,

@@ -77,19 +77,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/**
- * Perakit playback tingkat aplikasi (Fase 12, irisan 12.5; D12-5): SATU instance per proses, dipegang
- * `AurelyApp`. Merakit mesin Media3 (12.3), pelaksana efek (12.2), fokus audio (12.4), coordinator Fase 11,
- * dan wake lock; menyalakan [PlaybackService] saat ada lagu aktif. UI, notifikasi, dan layar kunci hanya memakai
- * [dispatch] / [snapshot] / [nowPlaying]; tidak ada yang menulis state langsung.
- *
- * Threading: HARUS dibuat dan dipakai dari thread utama (`Dispatchers.Main.immediate`): itu dispatcher
- * coordinator, mesin ExoPlayer, dan pengelola fokus (D12-5). `AurelyApp.playbackHost` dibuat malas pada akses
- * pertama (dari UI atau layanan, keduanya thread utama).
- *
- * Urutan perakitan (sambungan 12.4 §12.5): `FocusGuardedEffectRunner(CoroutinePlaybackEffectRunner)` menjadi
- * `runner` coordinator; `bind` dipanggil pada runner dalam (memasang `engine.sink` ke `dispatch`).
- */
 class PlaybackHost(
     context: Context,
     resolver: AudioSourceResolver,
@@ -97,16 +84,12 @@ class PlaybackHost(
     library: LibraryRepository,
     playLog: PlayLogRepository,
     private val networkStatus: NetworkStatus,
-    /** Satu proxy untuk mesin pemutar DAN resolver (token yang sama dipakai ulang); dimiliki `AurelyApp`. */
     private val streamProxy: LocalStreamProxy,
-    /** Radio online (Deezer); null = hanya Riwayat. */
     similarSource: SimilarTrackSource?,
-    /** Server video menolak URL langsung dari audio ini (401/403/410); dipanggil di thread utama. */
     onSourceRejected: (ResolvedAudio) -> Unit,
     private val settings: KeyValueStore,
     private val clock: Clock,
     private val logger: Logger,
-    /** Identitas episode podcast yang id-nya sudah berganti (mis. setelah diunduh); dipakai memisahkan antrean musik/podcast. */
     private val episodeIdentities: suspend () -> Set<String> = { emptySet() },
     mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
 ) {
@@ -118,7 +101,6 @@ class PlaybackHost(
             scope,
             proxyUrlFor = streamProxy::proxyUrlFor,
             onSourceRejected = onSourceRejected,
-            // Mode ulang: lagu yang selesai akan diputar lagi, jadi datanya dipertahankan di cache pemutaran.
             keepCacheOnEnd = {
                 val state = coordinator.state
                 state.repeat == id.my.aurely.shared.domain.player.RepeatMode.One ||
@@ -126,7 +108,6 @@ class PlaybackHost(
             },
         )
 
-    /** Putar di perangkat lain (DLNA/UPnP): HTTP soket mentah dipakai bersama mesin jauh dan pemindai. */
     private val upnpHttp = id.my.aurely.app.cast.SocketUpnpHttp()
     private val remoteEngine =
         id.my.aurely.shared.cast.RemoteRendererEngine(
@@ -141,7 +122,6 @@ class PlaybackHost(
             },
         )
 
-    /** Satu mesin untuk coordinator: ponsel atau perangkat jauh (lihat [castSettingsModel]). */
     private val engine =
         id.my.aurely.shared.cast.SwitchablePlaybackEngine(
             local = localEngine,
@@ -158,24 +138,18 @@ class PlaybackHost(
         )
     private val wake = WakeLockHolder(PowerManagerWakeLockPort(app)) { SystemClock.elapsedRealtime() }
 
-    /** Acak cerdas (Fase 15): saklar dan jumlah putar disimpan di sini; dibaca mesin di thread utama. */
     private var smartShuffleOn = false
     private var playCounts: Map<String, Int> = emptyMap()
 
-    /** Radio otomatis (Fase 15): bawaan menyala; sumber daring (Deezer) dari [similarSource], cadangan Riwayat. */
     private var radioAuto = true
     private val radioNothingFoundFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
-    /** Radio mulai-manual tidak menemukan lagu mirip; UI yang sedang tampil menayangkan toast-nya. */
     val radioNothingFound: SharedFlow<Unit> = radioNothingFoundFlow
 
-    /** Lagu "tidak suka" (fitur baru, `mv2:dislikes:v1`): disaring dari radio otomatis dan Mulai radio. */
     val dislikes = id.my.aurely.shared.domain.player.DislikedTracks(settings)
 
-    /** Penanda waktu episode podcast (fitur baru, `mv2:pod-bookmarks:v1:*`). */
     val podcastBookmarks = id.my.aurely.shared.domain.player.PodcastBookmarks(settings)
 
-    /** Tandai posisi sekarang bila [track] memang yang sedang diputar; mengembalikan detik yang ditandai, atau null. */
     suspend fun bookmarkHere(track: Track): Int? {
         if (coordinator.state.playback.currentTrack?.id != track.id) return null
         val at = livePositionSeconds().toInt().coerceAtLeast(0)
@@ -198,14 +172,9 @@ class PlaybackHost(
             onNothingFound = { radioNothingFoundFlow.tryEmit(Unit) },
         )
 
-    /** Volume mesin = ducking fokus x pemudaran sleep timer (23.1); keduanya lewat satu pintu agar tak saling menimpa. */
     private val gain = EngineGain(engine::setVolume)
     private val fader = GainFader(scope, gain, clock)
 
-    /**
-     * Sleep timer (23.1): hidup di host, jadi tetap jalan saat layar pemutar ditutup. Habis waktu = jeda (bukan
-     * berhenti), volume kembali penuh. Mode "akhir lagu" = `SetStopAfterTrack` di mesin.
-     */
     val sleepTimer =
         SleepTimerController(
             scope = scope,
@@ -222,7 +191,6 @@ class PlaybackHost(
             },
         )
 
-    /** Riwayat sleep timer untuk pelacak jam tidur (fitur baru, kunci `mv2:sleep-log:v1`). */
     val sleepLog = id.my.aurely.shared.domain.player.sleep.SleepLog(settings)
 
     private fun recordSleepEvent(event: id.my.aurely.shared.domain.player.sleep.SleepTimerEvent) {
@@ -239,22 +207,17 @@ class PlaybackHost(
         }
     }
 
-    /** Goyang HP saat sleep timer menit berjalan = tambah waktu (fitur baru; sensor hanya aktif selama timer jalan). */
     private val sleepShake =
         SleepShakeListener(app, nowMs = { clock.nowMs() }) {
             sleepTimer.extend(id.my.aurely.shared.domain.player.sleep.SLEEP_SHAKE_EXTEND_MIN)
         }
 
-    /** Kecepatan putar global (23.1), dimuat di `init`, diteruskan ke Media3. */
     val speed = PlaybackSpeedController(settings, engine::setSpeed)
 
-    /** Lewati bagian hening (fitur baru, kunci `mv2:skip-silence:v1`), diteruskan ke Media3. */
     val skipSilence = id.my.aurely.shared.domain.player.SkipSilenceController(settings, engine::setSkipSilence)
 
-    /** Volume boost (LoudnessEnhancer) pada sesi audio mesin; satu sumber untuk pemutar penuh dan mode ambient. */
     val volumeBoost = VolumeBoostController(scope, settings, VolumeBoostEngine()) { engine.audioSessionId }
 
-    /** Mode mini player (kartu/gelembung + sisi), 23.2; kunci legacy yang sama, jadi hasil impor terbaca. */
     val miniMode = MiniModeController(settings)
 
     fun setMiniCollapsed(collapsed: Boolean) {
@@ -265,7 +228,6 @@ class PlaybackHost(
         scope.launch { miniMode.setSide(side) }
     }
 
-    /** Dirakit di `init` (coordinator butuh runner, runner butuh fokus, fokus butuh coordinator lewat lambda). */
     private lateinit var coordinator: PlaybackCoordinator
 
     private val focus =
@@ -281,10 +243,6 @@ class PlaybackHost(
             onGaveUp = ::giveUp,
         )
 
-    /**
-     * Adaptor `RecentPlayRecorder` -> `LibraryRepository.addRecent` + `PlayLogRepository.record`. Playlist asal belum
-     * diketahui di sini (butir terbuka 12.2): `null` = repository mewarisi dari entri sebelumnya **[I]**.
-     */
     private val listenTracker = ListenTracker()
     private val listenSignals = ListenSignalStore(settings)
     private val playTimeLog = id.my.aurely.shared.home.PlayTimeLog(settings)
@@ -292,14 +250,9 @@ class PlaybackHost(
     private val recorder =
         object : RecentPlayRecorder {
             override suspend fun record(track: Track) {
-                // Nilai lagu SEBELUMNYA (dilewati / selesai) untuk selera Beranda; jam diambil sebelum menulis DB.
                 listenTracker.onStartTimed(track, clock.nowMs())?.let { done ->
-                    // Dua penyimpan ini membaca lalu menulis ulang JSON besar (playtime sampai 3000 entri). `record` jalan di
-                    // thread utama (scope host = Main.immediate) tepat saat lagu mulai, jadi dulu terasa sebagai macet
-                    // sepersekian detik waktu menekan lagu / Next. Kini diurai dan ditulis di thread latar.
                     withContext(Dispatchers.Default) {
                         if (done.outcome != id.my.aurely.shared.home.ListenOutcome.Unknown) listenSignals.add(done.track, done.outcome)
-                        // Lama dengar sungguhan untuk Quick picks / Favorit terlupakan (padanan `event.playTime` Metrolist).
                         playTimeLog.add(
                             id.my.aurely.shared.home.PlayTimeEntry(done.startedAt, id.my.aurely.shared.domain.history.recentKey(done.track), done.listenedMs),
                         )
@@ -310,21 +263,16 @@ class PlaybackHost(
             }
         }
 
-    private val runner = CoroutinePlaybackEffectRunner(scope, engine, resolver, sessions, recorder, clock)
+    private val runner = CoroutinePlaybackEffectRunner(scope, engine, resolver, sessions, recorder, clock, warmNextAfterMs = 4_000L)
 
-    /** True sejak [PlaybackService] diminta hidup sampai ia berhenti ([onServiceStopped]). */
     private var serviceRequested = false
 
-    /** `restoreSession()` sudah diminta pada proses ini (sekali saja). */
     private var restoreRequested = false
 
-    /** Latar depan/belakang dari hitungan Activity (12.6); `AppBackgrounded` memicu simpan sesi di mesin. */
     private val foreground = AppForegroundTracker(scope, { coordinator.dispatch(it) })
 
-    /** Menyaring callback jaringan ganda; dipanggil di thread utama. Awal = daring (bawaan `MachineState`). */
     private val onlineEdges = DistinctOnline(initial = true) { coordinator.dispatch(SystemEvent.NetworkChanged(it)) }
 
-    /** Callback datang di thread lain: dialihkan ke dispatcher coordinator (D12-5) sebelum menyentuh state. */
     private val networkWatcher =
         AndroidNetworkWatcher(app, networkStatus) { online -> scope.launch { onlineEdges.report(online) } }
 
@@ -342,7 +290,6 @@ class PlaybackHost(
         runner.bind(coordinator)
         runner.start()
         scope.launch { coordinator.snapshot.collect { onSnapshot() } }
-        // Mode "akhir lagu": `stopAfterTrack` padam + status Ended = lagu habis (timer berbunyi); padam tanpa itu = dibatalkan.
         scope.launch {
             var wasArmed = false
             coordinator.snapshot.collect { snap ->
@@ -358,11 +305,9 @@ class PlaybackHost(
             }
         }
         networkWatcher.start()
-        onlineEdges.report(networkStatus.isOnline()) // keadaan awal (luring saat peluncuran)
+        onlineEdges.report(networkStatus.isOnline())
         scope.launch { setAutoResumeEnabled(readAutoResume(settings.get(ENGINE_SETTINGS_KEY))) }
         scope.launch { smartShuffleOn = readSmartShuffle(settings.get(SMART_SHUFFLE_KEY)) }
-        // Daftar log ikut dibaca ulang tiap lagu dicatat (sampai 1500 baris); menghitung jumlah putar di thread utama ikut
-        // menambah macet saat lagu mulai. Hitung di latar, hasilnya saja yang ditulis di thread utama.
         scope.launch {
             playLog.entries().collect { entries ->
                 val counts = withContext(Dispatchers.Default) { playCountsOf(entries) }
@@ -376,9 +321,8 @@ class PlaybackHost(
         scope.launch { dislikes.restore() }
         scope.launch { miniMode.restore() }
         scope.launch { coordinator.snapshot.collect { radio.onSnapshot(it) } }
-        // Antrean musik dan podcast dipisah (QueueKind): perbarui daftar episode yang dikenal saat mulai dan tiap lagu berganti.
         scope.launch {
-            var lastId: String? = "\u0000" // sentinel: muat sekali saat start
+            var lastId: String? = "\u0000"
             coordinator.snapshot.collect { snap ->
                 val id = snap.state.currentTrack?.id?.value
                 if (id != lastId) {
@@ -396,42 +340,27 @@ class PlaybackHost(
         }
     }
 
-    /** Yang dibaca UI. */
     val snapshot: StateFlow<PlayerSnapshot> get() = coordinator.snapshot
 
-    /** State penuh (posisi, gangguan); hanya untuk dibaca di thread utama. */
     val state: MachineState get() = coordinator.state
 
-    /**
-     * Posisi audio hidup (detik) untuk animasi per frame (sapuan lirik). `state.positionSeconds` hanya berubah tiap
-     * 250 ms (tick mesin), jadi sapuan yang membacanya patah-patah; ini membaca pemain langsung. Jatuh ke
-     * `state.positionSeconds` bila mesin belum memegang audio. Thread utama.
-     */
     fun livePositionSeconds(): Double {
         val s = coordinator.state
         return (if (s.engineLoaded) engine.livePositionSeconds() else null) ?: s.positionSeconds
     }
 
-    /**
-     * Listen Together: kecepatan mesin sementara = kecepatan pilihan pengguna x [factor], tidak disimpan. `1f` memulihkan
-     * kecepatan pilihan pengguna. Bila pengguna mengubah kecepatan sendiri, `speed.set` menimpa nilai ini dan koreksi berikutnya
-     * menghitung ulang dari kecepatan baru itu.
-     */
     fun nudgeSpeed(factor: Float) = engine.setSpeed(clampSpeed(speed.speed.value * factor))
 
     private var holdingFast = false
 
-    /** Tahan lama di video podcast: 2x sementara (tidak disimpan); `false` memulihkan kecepatan pilihan pengguna. */
     fun holdFast(on: Boolean) {
         if (on && transportLocked) return
         holdingFast = on
         if (on) engine.setSpeed(SPEED_MAX) else nudgeSpeed(1f)
     }
 
-    /** Kecepatan yang sedang berlaku, supaya video bisu mengikuti audio. */
     fun effectiveSpeed(): Float = if (holdingFast) SPEED_MAX else speed.speed.value
 
-    /** Maju/mundur dari posisi audio hidup. Tamu Dengar bareng ditolak oleh [dispatch]. */
     fun skipBy(seconds: Int) {
         var target = (livePositionSeconds() + seconds).coerceAtLeast(0.0)
         val duration = coordinator.state.durationSeconds
@@ -439,35 +368,23 @@ class PlaybackHost(
         dispatch(UserAction.Seek(target))
     }
 
-    /** True bila pemutaran sedang dikirim ke perangkat lain (DLNA). Listen Together v1 menolak berjalan bersamanya. */
     fun castActive(): Boolean = engine.castState.value.device != null
 
-    /**
-     * Listen Together, tamu: kontrol pemutar dikunci (jeda/lanjut, berikutnya/sebelumnya, geser, acak, ulang, pindah lagu
-     * di antrean). Dipasang `TogetherModel` selama kita tamu di room. Thread utama.
-     */
     private var transportLocked = false
 
     private var guestControlSink: ((PlayerEvent) -> Unit)? = null
 
-    /** Listen Together, tamu: penerima aksi terkunci (jeda/berikutnya/geser, ...) untuk diteruskan ke host. Null = dibuang. */
     fun setGuestControlSink(sink: ((PlayerEvent) -> Unit)?) {
         guestControlSink = sink
     }
 
     fun setTransportLocked(locked: Boolean) {
         transportLocked = locked
-        // Keluar dari peran tamu = bisukan dilepas, supaya tidak tertinggal senyap tanpa tombol untuk membunyikannya.
         if (!locked) setGuestMuted(false)
     }
 
-    /**
-     * Listen Together, tamu: pengganti tombol putar/jeda = tombol speaker yang membisukan audio di HP ini saja.
-     * Lagu tetap berjalan (posisi tetap sinkron dengan host); volume perangkat dan slider tidak disentuh.
-     */
     private val userPlayTickState = MutableStateFlow(0)
 
-    /** Bertambah tiap pengguna meminta memutar sesuatu ([UserAction.PlayQueue]); bukan karena lagu otomatis berganti. */
     val userPlayTick: StateFlow<Int> = userPlayTickState.asStateFlow()
 
     private val guestMutedState = MutableStateFlow(false)
@@ -482,21 +399,13 @@ class PlaybackHost(
         gain.setMuted(muted)
     }
 
-    /**
-     * Pintu masuk tunggal ke state machine untuk AKSI PENGGUNA (UI, notifikasi, sesi media, headset; thread utama).
-     * Selama [transportLocked], aksi yang dikunci ([isGuestLockedAction]) dibuang diam-diam.
-     */
     fun dispatch(event: PlayerEvent) {
-        // Pengguna memilih lagu/daftar untuk diputar: shell memakainya supaya mini player tampil sebagai kartu dulu
-        // (bukan disc-gulir) walau halaman sedang digulir.
         if (event is UserAction.PlayQueue) userPlayTickState.value += 1
-        // Tamu memutar lagu sendiri (Cari/Pustaka) = keluar dari room: minta konfirmasi dulu, jangan langsung diputar.
         if (transportLocked && event is UserAction.PlayQueue) {
             requestGuestExit { coordinator.dispatch(event) }
             return
         }
         if (transportLocked && isGuestLockedAction(event)) {
-            // Room mengizinkan tamu mengontrol musik: aksi diteruskan ke host (tidak dijalankan di sini).
             guestControlSink?.invoke(event)
             return
         }
@@ -504,15 +413,11 @@ class PlaybackHost(
             localEngine.armTransportFade()
         }
         if (event is UserAction.Next) armSkipBlend()
-        // Pilih lagu / Previous: SELALU langsung dijalankan (status memuat tampil seketika). Dulu aksi ini menunggu lagu
-        // tujuan di-resolve dulu (sampai 4 dtk, tanpa tanda apa pun, lagu lama masih berbunyi) supaya bisa crossfade;
-        // itu yang membuat ketuk lagu terasa tertunda. Kini pudar-silang hanya dipakai bila lagunya SUDAH siap.
         val target = skipTarget(event)
         if (target != null && runner.isPrepared(target)) armSkipBlend()
         coordinator.dispatch(event)
     }
 
-    /** Lagu tujuan Prev/pilih lagu yang layak disiapkan dulu; null = langsung jalankan aksinya. */
     private fun skipTarget(event: PlayerEvent): id.my.aurely.shared.domain.track.Track? {
         val state = coordinator.state
         if (state.crossfadeSeconds <= 0 || state.playback.status != id.my.aurely.shared.domain.player.PlaybackStatus.Playing) return null
@@ -530,19 +435,12 @@ class PlaybackHost(
         return target?.takeIf { it.id != p.currentTrack?.id }
     }
 
-    /**
-     * Skip blend (ala Mochy): Next dari tombol/notifikasi saat crossfade menyala = lagu lama memudar singkat (maks. 1,5 dtk,
-     * seperti `SkipOutMaxMs` Mochy) sambil lagu berikutnya yang sudah disiapkan memudar masuk, bukan potong langsung.
-     * Mesin hanya memakainya bila lagu berikutnya benar-benar sudah dipersiapkan dan lagu aktif sedang berbunyi; selain itu
-     * tidak ada efeknya (tetap pindah biasa). Peralihan otomatis di ujung lagu tidak lewat sini.
-     */
     private fun armSkipBlend() {
         val seconds = coordinator.state.crossfadeSeconds
         if (seconds <= 0) return
         localEngine.armCrossfade(minOf(seconds * 1000L, SKIP_BLEND_MAX_MS))
     }
 
-    /** Permintaan konfirmasi keluar room (tamu): [proceed] dijalankan UI SETELAH keluar room bila pengguna setuju. */
     class GuestExitRequest(
         val proceed: () -> Unit,
     )
@@ -558,23 +456,12 @@ class PlaybackHost(
         guestExitRequestState.value = null
     }
 
-    /**
-     * Tutup pemutar dari UI (mini player diseret ke bawah). Tamu di room: tanya dulu, karena menutup pemutar = keluar room.
-     * Lainnya langsung berhenti.
-     */
     fun requestStop() {
         if (transportLocked) requestGuestExit { coordinator.dispatch(UserAction.Stop) } else dispatch(UserAction.Stop)
     }
 
-    /** Jalur yang TIDAK dikunci: perintah dari room (Listen Together) dan jeda siklus hidup layanan. */
     fun dispatchSystem(event: PlayerEvent) = coordinator.dispatch(event)
 
-    /**
-     * "Mulai radio dari lagu ini" (menu lagu): radio dinyalakan LEBIH DULU, baru lagu benar-benar diputar sebagai
-     * antrean satu lagu; `RadioController` lalu mengisi antrean dengan lagu mirip. Radio berhenti sendiri bila
-     * pengguna pindah ke lagu di luar radio. Berjalan walau "Radio otomatis" mati (permintaan eksplisit).
-     */
-    /** Tandai/batalkan "tidak suka". Menandai lagu yang sedang diputar langsung melompat ke berikutnya. */
     fun setDisliked(
         track: Track,
         disliked: Boolean,
@@ -601,7 +488,6 @@ class PlaybackHost(
             coordinator.dispatch(UserAction.PlayQueue(listOf(seed), 0))
             return
         }
-        // Lagu benih sedang diputar: jangan muat ulang. Cukup kosongkan antrean berikutnya, radio yang mengisinya.
         repeat(upcomingTracks(playback.queue, playback.currentIndex, playback.shuffleOrder).size) {
             coordinator.dispatch(UserAction.RemoveUpcoming(0))
         }
@@ -609,49 +495,35 @@ class PlaybackHost(
         scope.launch { radio.refresh() }
     }
 
-    /** Tampilan "sedang diputar" saat ini untuk notifikasi/sesi. */
     fun nowPlaying(): NowPlaying = nowPlayingOf(coordinator.state, coordinator.snapshot.value.queueState)
 
-    /** True selama menunggu gangguan selesai (layanan tidak boleh berhenti sendiri; 12.6). */
     val isWaitingForInterruption: Boolean get() = focus.isWaitingForInterruption
 
-    /** Setelan "Putar otomatis setelah gangguan" (Fase 19, PAR-SET-02). */
     fun setAutoResumeEnabled(enabled: Boolean) = focus.setAutoResumeEnabled(enabled)
 
-    /** Pengaturan > Pemutaran: berlaku langsung (tanpa buka ulang aplikasi); radio membacanya pada snapshot berikutnya. */
     fun setRadioAutoEnabled(enabled: Boolean) {
         radioAuto = enabled
-        scope.launch { radio.refresh() } // legacy: `auto` ada di dependensi efek, jadi menyalakan langsung memeriksa antrean
+        scope.launch { radio.refresh() }
     }
 
-    /** Pengaturan > Pemutaran: berlaku untuk urutan acak berikutnya (padanan legacy). */
     fun setSmartShuffleEnabled(enabled: Boolean) {
         smartShuffleOn = enabled
     }
 
-    /** Titik sambung EQ (D12-7); null bila belum ada muatan. */
     val audioSessionId: Int? get() = engine.audioSessionId
 
-    /**
-     * Pulihkan sesi tersimpan (antrean + posisi + prefs) sebagai `Paused` tanpa memuat audio; sekali per proses, dari
-     * thread utama (MainActivity). Mesin mengabaikannya bila sudah tidak `Idle`. Tidak menyalakan layanan: notifikasi
-     * baru muncul saat pengguna menekan putar (D12-16).
-     */
     fun restoreSession() {
         if (restoreRequested) return
         restoreRequested = true
         scope.launch { restoreSavedSession(sessions) { coordinator.dispatch(it) } }
     }
 
-    /** Diteruskan dari `Application.ActivityLifecycleCallbacks` (lihat `ActivityForegroundCallbacks`). */
     fun activityStarted() = foreground.activityStarted()
 
     fun activityStopped() = foreground.activityStopped()
 
-    /** Dipanggil ticker layanan: memperbarui batas wake lock. */
     fun onTick() = wake.refresh()
 
-    /** Layanan berhenti (apa pun sebabnya): lepas fokus dan wake lock; izinkan layanan dinyalakan lagi. */
     fun onServiceStopped() {
         serviceRequested = false
         focus.release()
@@ -664,10 +536,6 @@ class PlaybackHost(
         if (shouldStartService(now.hasMedia, now.playing)) ensureService()
     }
 
-    /**
-     * Penantian gangguan menyerah (batas 24 jam, 12.4): padanan `shutdown()` legacy. Menghentikan pemutar; layanan
-     * berhenti sendiri karena state kembali `Idle`.
-     */
     private fun giveUp() {
         coordinator.dispatch(UserAction.Stop)
     }
@@ -683,14 +551,11 @@ class PlaybackHost(
                 app.startService(intent)
             }
         } catch (e: RuntimeException) {
-            // Android 12+ menolak memulai layanan foreground dari latar belakang (R12-7); audio tetap berjalan
-            // selama proses hidup, tetapi tanpa notifikasi.
             serviceRequested = false
             logger.warn("PlaybackService could not be started", e)
         }
     }
 }
 
-/** Lama pudar maksimum saat Next ditekan (skip blend): lagu lama tidak boleh membuat pengguna menunggu. */
 private const val SKIP_BLEND_MAX_MS = 1_500L
 

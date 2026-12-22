@@ -19,7 +19,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Pesan singkat di kartu Font. [ok] menentukan warnanya. */
 enum class FontNotice(val ok: Boolean) {
     Applied(true),
     Reset(true),
@@ -33,16 +32,11 @@ enum class FontNotice(val ok: Boolean) {
 }
 
 data class CustomFontUiState(
-    /** null = font bawaan aplikasi. */
     val choice: CustomFontChoice? = null,
     val busy: Boolean = false,
     val notice: FontNotice? = null,
 )
 
-/**
- * Pengaturan > Tema > Font. Logika (periksa, salin, catat, ganti, atur ulang) ada di [CustomFontManager] (shared,
- * diuji); kelas ini hanya membaca `Uri`, memetakan hasil ke pesan, dan menampung status untuk Compose.
- */
 class CustomFontModel internal constructor(
     private val scope: CoroutineScope,
     private val manager: CustomFontManager,
@@ -52,7 +46,6 @@ class CustomFontModel internal constructor(
     private val stateFlow = MutableStateFlow(CustomFontUiState())
     val state: StateFlow<CustomFontUiState> = stateFlow
 
-    /** Popup pemberitahuan ditutup: buang pesan. */
     fun dismissNotice() {
         stateFlow.update { it.copy(notice = null) }
     }
@@ -60,7 +53,6 @@ class CustomFontModel internal constructor(
     private var started = false
     private var noticeJob: Job? = null
 
-    /** Muat pilihan tersimpan dan ikuti perubahannya. Aman dipanggil berulang. */
     fun start() {
         if (started) return
         started = true
@@ -68,10 +60,8 @@ class CustomFontModel internal constructor(
         scope.launch { manager.choice.collect { c -> stateFlow.update { it.copy(choice = c) } } }
     }
 
-    /** [uri] dari pemilih berkas; diabaikan bila impor sebelumnya belum selesai. */
     fun pick(uri: Uri) = import { reader.read(uri) }
 
-    /** Font bawaan aplikasi (Font > Custom): dibaca dari assets lalu diimpor lewat jalur yang sama dengan berkas pilihan pengguna. */
     internal fun pickPreset(preset: FontPreset) = import { presets?.read(preset) }
 
     private fun import(read: () -> FontPick?) {

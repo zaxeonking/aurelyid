@@ -5,16 +5,9 @@ class ProxySource(
     val userAgent: String,
     val createdAtMs: Long,
 ) {
-    /** Tidak memuat [url]: URL stream bersifat rahasia (lihat `ResolvedAudio.toString`). */
     override fun toString(): String = "ProxySource(userAgent=$userAgent, createdAtMs=$createdAtMs)"
 }
 
-/**
- * Daftar sumber yang boleh diproksikan: token -> (url, userAgent). Padanan `sources` + `register` legacy **[K]**:
- * batas 200; saat penuh buang yang lebih tua dari 30 menit, bila masih penuh kosongkan semua.
- * Tambahan (bukan legacy): pasangan (url, userAgent) yang sama memakai ulang token lama, supaya `reopen` mesin
- * tidak menumpuk token. TIDAK thread-safe; pemilik (`LocalStreamProxy`) yang menyerialkan aksesnya.
- */
 class ProxySourceRegistry(
     private val nowMs: () -> Long,
     private val newToken: () -> String,

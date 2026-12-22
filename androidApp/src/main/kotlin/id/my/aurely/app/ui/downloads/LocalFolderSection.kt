@@ -71,7 +71,6 @@ import id.my.aurely.shared.downloads.localMoreOf
 import id.my.aurely.shared.downloads.localRescanEnabled
 import id.my.aurely.shared.downloads.localSummaryOf
 
-/** Keadaan tampilan folder Lokal yang hidup selama layar Unduhan: terbuka/tutup dan jumlah baris yang tampil. */
 class LocalFolderUi {
     var expanded by mutableStateOf(false)
     var shown by mutableIntStateOf(LOCAL_PAGE_SIZE)
@@ -86,15 +85,6 @@ private val LocalFolderUiSaver =
         restore = { LocalFolderUi().apply { expanded = it[0] == 1; shown = it[1] } },
     )
 
-/**
- * Folder "Lokal" sebagai item `LazyColumn` layar Unduhan (legacy `LocalFolder`): kepala yang bisa dibuka, lalu tubuh
- * menurut [localBodyOf] (izin / tidak didukung / gagal / memindai / kosong / daftar). Daftar dibuka bertahap
- * ([LOCAL_PAGE_SIZE] baris) karena bisa ribuan lagu. Tombol "Pindai ulang" ada di semua keadaan, nonaktif saat izin
- * ditolak atau tidak didukung (PAR-LOC-03).
- *
- * [playTracks] memutar daftar lokal LENGKAP mulai dari baris yang diketuk (lagu lokal tidak dicari di YouTube, PAR-LOC-04);
- * [onRowMenu] membuka menu tahan-lama baris.
- */
 fun LazyListScope.localFolderItems(
     state: LocalMediaState,
     ui: LocalFolderUi,
@@ -130,7 +120,6 @@ fun LazyListScope.localFolderItems(
     if (body.list) {
         val all = state.tracks
         val visible = all.take(ui.shown)
-        // Antrean = SELURUH daftar lokal, bukan hanya yang tampil: ketuk baris ke-5 lalu "Berikutnya" tetap jalan.
         val queue = all.map { it.toTrack() }
         val isPlayingRow = nowPlaying.matcher(queue)
         items(visible.size, contentType = { "LocalFolderSection:items:135" }, key = { "local-${visible[it].id}" }) { index -> Box(mvItem()) {
@@ -157,7 +146,6 @@ fun LazyListScope.localFolderItems(
         val more = localMoreOf(all.size, ui.shown)
         if (more != null) {
             item(key = "local-more") { Box(mvItem()) {
-                // Legacy: `btn-secondary mt-2 h-9 w-full px-4 text-sm` (36 dp, selebar penuh).
                 Column(Modifier.padding(start = gutter, end = gutter, top = 8.dp)) {
                     MvButton(
                         stringResource(R.string.local_more, more.next, more.remaining),
@@ -196,9 +184,6 @@ private fun LocalFolderHeader(
             LocalSummary.Scanning -> stringResource(R.string.local_summary_scanning)
             LocalSummary.Default -> stringResource(R.string.local_summary_default)
         }
-    // Legacy: folder Lokal selalu pertama di `space-y-5` (tanpa jarak atas); `flex items-center gap-1` berisi tombol
-    // `gap-2 rounded-md px-1 py-1` (ikon 20, judul text-lg bold 18/28 tanpa tracking, ringkasan text-xs, chevron 20) dan
-    // tombol pindai ulang 44 dp (ikon 20, ink-muted). Isi menyusul `mt-1` (4 dp) hanya saat terbuka.
     val toggleSource = remember { MutableInteractionSource() }
     Row(
         Modifier.fillMaxWidth().padding(start = gutter, end = gutter, bottom = if (expanded) 4.dp else 0.dp),
@@ -236,7 +221,6 @@ private fun LocalFolderHeader(
     }
 }
 
-/** Kartu status legacy: `rounded-lg bg-card px-4 py-3 text-sm`. */
 @Composable
 private fun StatusCard(content: @Composable ColumnScope.() -> Unit) {
     Column(
@@ -256,7 +240,6 @@ private fun PermissionBlock(
     StatusCard {
         StatusText(if (deniedAfterAsk) R.string.local_permission_denied_body else R.string.local_permission_body, MvTheme.colors.ink)
         Spacer(Modifier.height(8.dp))
-        // Legacy: `btn-secondary mt-2 h-9 px-4` (36 dp, bukan 44).
         if (deniedAfterAsk) {
             MvButton(
                 stringResource(R.string.local_open_settings),
@@ -277,7 +260,6 @@ private fun PermissionBlock(
     }
 }
 
-/** Teks status `text-sm` bobot normal (legacy tidak memakai medium di sini). */
 @Composable
 private fun StatusText(
     res: Int,
@@ -286,7 +268,6 @@ private fun StatusText(
     BasicText(stringResource(res), style = MvTheme.type.body.copy(color = color))
 }
 
-/** Legacy `px-1 py-2 text-sm text-ink-muted` tanpa kartu. */
 @Composable
 private fun PlainStatus(res: Int) {
     Column(
@@ -299,7 +280,6 @@ private fun PlainStatus(res: Int) {
     }
 }
 
-/** Legacy: `flex items-center gap-2 px-1 py-2 text-sm text-ink-muted` dengan `Loader2 h-4 w-4`. */
 @Composable
 private fun ScanningText() {
     Row(
@@ -336,7 +316,6 @@ private fun RescanButton(
         onClick,
         modifier = Modifier.rotate(angle),
         enabled = localRescanEnabled(status),
-        // Legacy: `icon-btn ... text-ink-muted` dengan `h-5 w-5`.
         iconSize = MvTheme.dims.icon,
     )
 }

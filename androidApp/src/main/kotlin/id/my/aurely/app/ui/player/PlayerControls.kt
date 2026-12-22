@@ -53,10 +53,6 @@ import id.my.aurely.app.designsystem.mvFocusRing
 import id.my.aurely.app.designsystem.mvPressScale
 import id.my.aurely.shared.domain.player.RepeatMode
 
-/**
- * Ukuran kontrol pemutar (03 §9.2: `md/lg/xl`): tombol samping 44/48/48, tombol tengah 48/64/80, ikon tengah
- * 20/28/36, ikon samping 20/28/32. Penyusutan pada `lg` (36/40 dp) TIDAK ditiru: target sentuh tetap >= D19-2.
- */
 enum class PlayerControlSize(val side: Dp, val center: Dp, val centerIcon: Dp, val sideIcon: Dp) {
     Md(44.dp, 48.dp, 20.dp, 20.dp),
     Lg(48.dp, 64.dp, 28.dp, 28.dp),
@@ -64,11 +60,6 @@ enum class PlayerControlSize(val side: Dp, val center: Dp, val centerIcon: Dp, v
     Dock(48.dp, 48.dp, 24.dp, 24.dp),
 }
 
-/**
- * Baris kontrol pemutar: acak, sebelumnya, putar/jeda, berikutnya, ulang. Tanpa state sendiri; semua dari parameter.
- * Susunan lima tombol ini adalah komposisi saya (legacy menaruh timer di baris ini dan ulang di baris bawah, #23)
- * **[?]**; `MvTransportButton`, `MvToggleControl`, dan `MvPlayPauseButton` bisa dirakit ulang oleh layar pemutar.
- */
 @Composable
 fun MvPlayerControls(
     isPlaying: Boolean,
@@ -137,7 +128,6 @@ fun MvPlayerControls(
     }
 }
 
-/** Tombol sebelumnya/berikutnya: bulat transparan, ikon `ink`, target >= D19-2. */
 @Composable
 fun MvTransportButton(
     icon: ImageVector,
@@ -169,7 +159,6 @@ fun MvTransportButton(
     }
 }
 
-/** Tombol hidup/mati (acak, ulang): aktif = warna coral + titik di bawah ikon (legacy #23). */
 @Composable
 fun MvToggleControl(
     icon: ImageVector,
@@ -183,9 +172,7 @@ fun MvToggleControl(
     idleColor: Color? = null,
     badge: String? = null,
     fx: MvIconFx = MvIconFx.None,
-    /** Ikon Acak beranimasi (jalur digambar ulang + warna + cahaya, [MvShuffleGlyph]); menggantikan [icon] dan [fx]. */
     animatedShuffle: Boolean = false,
-    /** false = diredupkan dan tidak bisa diketuk (mis. tamu Dengar bareng). */
     enabled: Boolean = true,
 ) {
     val c = MvTheme.colors
@@ -226,7 +213,6 @@ fun MvToggleControl(
             }
         }
         if (badge != null) {
-            // Lencana duduk di ujung garis atas ikon (titik 17,7 dari 24): di dalam lingkaran kontrol, tidak terpotong.
             val shift = size.sideIcon * (17f / 24f - 0.5f)
             Box(
                 Modifier
@@ -240,7 +226,6 @@ fun MvToggleControl(
                 if (badge == "\u221E") {
                     val ink = c.onAccent
                     Canvas(Modifier.size(14.dp)) {
-                        // `this.size` = DrawScope.size; `size` polos akan menunjuk ke parameter PlayerControlSize.
                         val w = this.size.width
                         val h = this.size.height
                         val path =
@@ -270,7 +255,6 @@ fun MvToggleControl(
     }
 }
 
-/** Tombol putar/jeda bulat besar (aksen); saat memuat menampilkan [MvSpinner] dan deskripsi "Memuat". */
 @Composable
 fun MvPlayPauseButton(
     isPlaying: Boolean,
@@ -281,14 +265,8 @@ fun MvPlayPauseButton(
     modifier: Modifier = Modifier,
     container: Color? = null,
     content: Color? = null,
-    /** false = diredupkan dan tidak bisa diketuk. */
     enabled: Boolean = true,
-    /**
-     * true = tamu Dengar bareng: tombol berubah jadi speaker yang membisukan/membunyikan audio di HP ini
-     * (`PlaybackHost.toggleGuestMute`); [onClick] tidak dipakai. Putar/jeda tetap milik host.
-     */
     guestMute: Boolean = false,
-    /** Lebar tombol; lebih besar dari [size] = bentuk pil (pemutar penuh). */
     width: Dp = size,
 ) {
     val c = MvTheme.colors
@@ -329,8 +307,6 @@ fun MvPlayPauseButton(
         contentAlignment = Alignment.Center,
     ) {
         val iconSwap = mvIconSwap()
-        // 2 = memuat, 1 = sedang diputar (ikon jeda), 0 = berhenti (ikon putar); ikon bertukar dengan animasi.
-        // Tamu Dengar bareng: 4 = dibisukan (speaker dicoret), 3 = berbunyi (speaker).
         androidx.compose.animation.AnimatedContent(
             targetState = if (host != null) (if (muted) 4 else 3) else if (isLoading) 2 else if (isPlaying) 1 else 0,
             modifier = Modifier.mvIconFx(MvIconFx.Pop, tick),
@@ -357,10 +333,6 @@ fun MvPlayPauseButton(
     }
 }
 
-/**
- * Baris kontrol pemutar penuh: acak, sebelumnya, putar/jeda (pil putih), berikutnya, ulang.
- * Tombol aktif memakai warna aksen + titik di bawah ikon.
- */
 @Composable
 fun MvFullControls(
     isPlaying: Boolean,
@@ -375,7 +347,6 @@ fun MvFullControls(
     modifier: Modifier = Modifier,
     canGoPrevious: Boolean = true,
     canGoNext: Boolean = true,
-    /** true = tamu Dengar bareng: sebelumnya, berikutnya, acak, dan ulang diredupkan; putar/jeda jadi tombol bisukan. */
     locked: Boolean = false,
 ) {
     val c = MvTheme.colors
@@ -407,7 +378,6 @@ fun MvFullControls(
     }
 }
 
-/** Tombol ulang pemutar penuh: lencana "1" (sekali lagi) atau "∞" (ulang terus) saat aktif. */
 @Composable
 fun MvRepeatToggle(
     repeat: RepeatMode,

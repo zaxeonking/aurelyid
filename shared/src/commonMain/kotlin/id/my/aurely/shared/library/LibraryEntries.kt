@@ -5,19 +5,12 @@ import id.my.aurely.shared.domain.playlist.isBuiltInPlaylistId
 import id.my.aurely.shared.domain.playlist.SavedPlaylist
 import id.my.aurely.shared.domain.playlist.UserPlaylistSummary
 
-/**
- * Satu entri daftar "Playlist" gabungan di Pustaka (legacy `PlaylistsSection`, `Entry`): playlist buatan sendiri
- * ([Mine]) dan playlist Spotify yang pernah dimuat ([Saved]). [key] diawali `m:`/`s:` karena ID keduanya bisa
- * kebetulan sama; dipakai sebagai kunci pilihan dan kunci item daftar.
- */
 sealed interface LibraryEntry {
     val key: String
     val title: String
 
-    /** Waktu pengurutan "Terbaru": `updatedAt` (Mine) atau `savedAt` (Saved), epoch ms. */
     val at: Long
 
-    /** "Lagu Disukai" tidak bisa dipilih, dihapus, atau diganti namanya. */
     val locked: Boolean get() = false
 
     data class Mine(
@@ -38,16 +31,6 @@ sealed interface LibraryEntry {
     }
 }
 
-/**
- * Daftar gabungan menurut legacy `PlaylistsSection`: playlist Spotify yang sudah menjadi playlist buatan lewat
- * "Unduh semua" (`sourceId` = ID Spotify-nya) hanya tampil sekali, sebagai playlist buatan. Urutan tetap:
- * "Lagu Disukai", lalu yang disematkan, lalu sisanya (termasuk semua Saved) menurut [sort] (`Recent` = [LibraryEntry.at]
- * menurun, `Name` = [nameOrder]). Pengurutan stabil: seri mengikuti urutan masuk (Mine lebih dulu, lalu Saved).
- * Sematan pada "Lagu Disukai" diabaikan.
- *
- * Catatan: "Playlist saya" kini diurutkan menurut `updatedAt` (legacy `byRecent`), bukan urutan buat/pulih repositori
- * seperti [arrangeUserPlaylists] (D22-1); hanya daftar gabungan yang memakai aturan ini.
- */
 fun arrangeLibraryEntries(
     mine: List<UserPlaylistSummary>,
     saved: List<SavedPlaylist>,
@@ -77,10 +60,8 @@ fun arrangeLibraryEntries(
     return all.sortedWith(ordering)
 }
 
-/** Entri yang boleh dipilih (semua kecuali "Lagu Disukai"). */
 fun List<LibraryEntry>.selectable(): List<LibraryEntry> = filter { !it.locked }
 
-/** Judul kecil bagian: "N playlist · M buatanmu" (M = semua buatan, termasuk Lagu Disukai) atau teks kosong. */
 data class LibraryEntryCounts(
     val total: Int,
     val mine: Int,

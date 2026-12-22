@@ -33,7 +33,6 @@ class Md5Test {
 
     @Test
     fun paddingBoundaries() {
-        // 55 dan 56 byte = batas padding satu/dua blok.
         assertEquals("ef1772b6dff9a122358552954ad0df65", md5Hex("a".repeat(55)))
         assertEquals("3b0c8ac703f828b04c6c197006d17218", md5Hex("a".repeat(56)))
     }
@@ -78,10 +77,8 @@ class ScrobbleTrackerTest {
         t.update(a, true, 0, 0)
         t.update(a, true, 60_000, 60_000)
         t.update(a, false, 60_000, 60_000)
-        // 10 menit jeda
         assertEquals(emptyList(), t.update(a, false, 660_000, 660_000))
         assertEquals(emptyList(), t.update(a, true, 660_000, 660_000))
-        // 39 dtk lagi = 99 dtk total: belum
         assertEquals(emptyList(), t.update(a, true, 699_000, 699_000))
         assertTrue(t.update(a, true, 700_000, 700_000).any { it is ScrobbleAction.Submit })
     }
@@ -106,7 +103,6 @@ class ScrobbleTrackerTest {
         val unknown = track("u", duration = null)
         t.update(unknown, true, 500_000, 500_000)
         assertTrue(t.update(unknown, true, 900_000, 900_000).none { it is ScrobbleAction.Submit })
-        // durasi dari mesin dipakai bila lagu tak punya
         val t2 = tracker()
         t2.update(unknown, true, 0, 0, durationSecondsOverride = 100)
         assertTrue(t2.update(unknown, true, 50_000, 50_000, durationSecondsOverride = 100).any { it is ScrobbleAction.Submit })
@@ -118,7 +114,6 @@ class ScrobbleTrackerTest {
         val a = track(duration = 60)
         t.update(a, true, 0, 0)
         assertEquals(1, t.update(a, true, 30_000, 30_000).count { it is ScrobbleAction.Submit })
-        // Total terdengar >= durasi = putaran baru dengan waktu mulai baru.
         val restart = t.update(a, true, 60_000, 60_000)
         assertTrue(restart.any { it is ScrobbleAction.NowPlaying })
         val second = t.update(a, true, 90_000, 90_000).filterIsInstance<ScrobbleAction.Submit>()
@@ -132,7 +127,6 @@ class ScrobbleTrackerTest {
         val a = track()
         t.update(a, true, 0, 0)
         t.update(null, false, 50_000, 50_000)
-        // lagu yang sama mulai lagi: putaran baru, waktu lama tidak terbawa
         t.update(a, true, 60_000, 60_000)
         assertTrue(t.update(a, true, 110_000, 110_000).none { it is ScrobbleAction.Submit })
     }
@@ -267,7 +261,7 @@ class ScrobbleServiceTest {
             assertTrue(pending.nextAttemptAtMs > clock.now)
 
             fake.next = null
-            svc.flush() // belum jatuh tempo
+            svc.flush()
             assertTrue(fake.scrobbled.isEmpty())
             clock.now += 31_000
             svc.flush()

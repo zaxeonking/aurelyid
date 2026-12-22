@@ -80,24 +80,16 @@ import id.my.aurely.shared.equalizer.EQ_FREQS_HZ
 import id.my.aurely.shared.equalizer.EQ_MAX_NAME
 import id.my.aurely.shared.equalizer.EQ_RANGE_DB
 
-
-/** `label()` legacy: `1 kHz`, `32 Hz`. */
 private fun hzLabel(hz: Int): String = if (hz >= 1000) "${hz / 1000} kHz" else "$hz Hz"
 
-/** 3.0 -> "3", 2.5 -> "2.5" (JS `String(number)`), tanpa bergantung pada locale. */
 private fun dbText(v: Double): String = if (v == kotlin.math.floor(v)) v.toInt().toString() else v.toString()
 
-/**
- * Layar `/settings/equalizer` (legacy `EqualizerPage`): saklar, chip preset (bawaan, pengguna, "Custom"), kartu simpan
- * (hanya saat "Custom"), hapus preset pengguna yang terpilih, dan 10 slider 0,5 dB. EQ mati = isi redup dan tak bisa disentuh.
- */
 @Composable
 fun EqualizerScreen(
     model: EqualizerModel,
     contentPadding: PaddingValues,
     onUp: () -> Unit,
     modifier: Modifier = Modifier,
-    /** Membuka editor grafik (rute sendiri). null = tombol tidak ditampilkan. */
     onOpenGraph: (() -> Unit)? = null,
 ) {
     val ui by model.ui.collectAsState()
@@ -134,12 +126,12 @@ fun EqualizerScreen(
 
         Box {
             Column(
-                Modifier.padding(top = 4.dp).alpha(mvAnimatedFloat(if (ui.enabled) 1f else 0.5f).value).semantics { if (!ui.enabled) disabled() }, // legacy mt-4 (16) = 12 + 4
+                Modifier.padding(top = 4.dp).alpha(mvAnimatedFloat(if (ui.enabled) 1f else 0.5f).value).semantics { if (!ui.enabled) disabled() },
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 val groupDesc = stringResource(R.string.settings_eq_preset_group)
                 Row(
-                    Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 4.dp).semantics { contentDescription = groupDesc }, // legacy pb-1
+                    Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 4.dp).semantics { contentDescription = groupDesc },
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     EQ_BUILT_IN.forEach { MvChip(it.name, ui.preset == it.name, { model.applyPreset(it.name) }, height = 36.dp) }
@@ -166,7 +158,7 @@ fun EqualizerScreen(
                 }
 
                 Column(
-                    Modifier.padding(top = 4.dp).fillMaxWidth().mvSurface(MvSurfaceRole.Card, MvTheme.shapes.surface).padding(horizontal = 16.dp, vertical = 12.dp), // legacy mt-4 + rounded-lg
+                    Modifier.padding(top = 4.dp).fillMaxWidth().mvSurface(MvSurfaceRole.Card, MvTheme.shapes.surface).padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     EQ_FREQS_HZ.forEachIndexed { i, hz ->
@@ -180,10 +172,6 @@ fun EqualizerScreen(
                 }
             }
             if (!ui.enabled) {
-                // Pemblokir slider/chip saat EQ mati. JANGAN consume event: consume (apa pun pass-nya) membuat
-                // verticalScroll induk menganggap gestur sudah dipakai, sehingga halaman tak bisa digulir.
-                // Cukup ada node pointerInput di atas anak-anaknya: Compose tidak meneruskan hit-test ke sibling
-                // di bawahnya (slider/chip tak tersentuh), sedangkan induk (scroll) tetap menerima gestur.
                 Box(
                     Modifier.matchParentSize().pointerInput(Unit) {
                         awaitPointerEventScope { while (true) awaitPointerEvent() }
@@ -191,7 +179,7 @@ fun EqualizerScreen(
                 )
             }
         }
-        BasicText(stringResource(R.string.settings_eq_footer), style = MvTheme.type.caption.copy(color = c.inkMuted), modifier = Modifier.padding(top = 4.dp)) // legacy mt-4
+        BasicText(stringResource(R.string.settings_eq_footer), style = MvTheme.type.caption.copy(color = c.inkMuted), modifier = Modifier.padding(top = 4.dp))
     }
 }
 
@@ -204,8 +192,8 @@ internal fun SaveCard(
 ) {
     val c = MvTheme.colors
     Column(
-        Modifier.fillMaxWidth().mvSurface(MvSurfaceRole.Card, MvTheme.shapes.surface).padding(12.dp), // legacy rounded-lg p-3
-        verticalArrangement = Arrangement.spacedBy(6.dp), // legacy mt-1.5
+        Modifier.fillMaxWidth().mvSurface(MvSurfaceRole.Card, MvTheme.shapes.surface).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         BasicText(stringResource(R.string.settings_eq_save_label), style = MvTheme.type.caption.copy(color = c.inkMuted))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -215,7 +203,7 @@ internal fun SaveCard(
                 singleLine = true,
                 textStyle = MvTheme.type.body.copy(color = c.ink),
                 cursorBrush = SolidColor(c.accent),
-                modifier = Modifier.weight(1f).height(40.dp).mvSurface(MvSurfaceRole.Raised, MvTheme.shapes.thumb).padding(horizontal = 12.dp), // legacy rounded-md
+                modifier = Modifier.weight(1f).height(40.dp).mvSurface(MvSurfaceRole.Raised, MvTheme.shapes.thumb).padding(horizontal = 12.dp),
                 decorationBox = { inner ->
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
                         if (name.isEmpty()) BasicText(stringResource(R.string.settings_eq_name_hint), style = MvTheme.type.body.copy(color = c.inkMuted))
@@ -239,7 +227,6 @@ internal fun SaveCard(
     }
 }
 
-/** Satu baris: label frekuensi, slider −12..+12 dB langkah 0,5 (hijau tetap), nilai. */
 @Composable
 private fun GainRow(
     label: String,
@@ -282,7 +269,7 @@ private fun GainRow(
                 },
             contentAlignment = Alignment.CenterStart,
         ) {
-            val thumb = 16.dp // [I] bawaan Chromium untuk input range (legacy tanpa gaya khusus); cek di HP
+            val thumb = 16.dp
             Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(c.raised))
             Box(Modifier.width(maxWidth * fraction).height(4.dp).clip(CircleShape).background(c.accent))
             Box(
@@ -294,13 +281,12 @@ private fun GainRow(
         }
         BasicText(
             valueLabel,
-            style = MvTheme.type.tabular.copy(fontSize = 12.sp, lineHeight = 16.sp, color = c.ink, textAlign = TextAlign.End), // legacy text-xs tabular-nums
-            modifier = Modifier.width(48.dp), // legacy w-12
+            style = MvTheme.type.tabular.copy(fontSize = 12.sp, lineHeight = 16.sp, color = c.ink, textAlign = TextAlign.End),
+            modifier = Modifier.width(48.dp),
         )
     }
 }
 
-/** Legacy: `rounded-md px-2 py-1.5 text-xs font-semibold text-danger` + ikon sampah 14 dp (bukan tombol pil). */
 @Composable
 internal fun DeletePresetButton(
     text: String,

@@ -4,7 +4,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** Nilai ekspektasi diambil dengan menjalankan `classifyImportInput`/`getLiveLoadTarget` legacy di Node (21 §5). */
 class ImportInputTest {
     private val trackId = "4uLU6hMCjMI75M1A2tKUQC"
     private val playlistId = "37i9dQZF1DXcBWIGoYBM5M"
@@ -18,7 +17,6 @@ class ImportInputTest {
     @Test
     fun plainTextIsTitleSearch() {
         assertEquals(ImportInput.Search("hati hati di jalan"), classifyImportInput("  hati hati di jalan "))
-        // Tanpa skema dan bukan open.spotify.com/: tetap judul walau mirip tautan.
         val bare = "spotify.com/track/$trackId"
         assertEquals(ImportInput.Search(bare), classifyImportInput(bare))
     }
@@ -41,7 +39,6 @@ class ImportInputTest {
 
     @Test
     fun wwwHostIsNotATrackLinkInLegacy() {
-        // Legacy: awalan `www.` lolos sebagai "tautan", tetapi host harus persis open.spotify.com untuk jadi lagu.
         assertEquals(ImportInput.Playlist, classifyImportInput("www.open.spotify.com/track/$trackId"))
         assertNull(liveLoadTarget("www.open.spotify.com/track/$trackId"))
     }

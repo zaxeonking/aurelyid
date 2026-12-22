@@ -18,15 +18,9 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/**
- * Pengode/pembaca data cache Beranda. Cache hanya salinan yang bisa dibuang, jadi pembaca bersifat ketat pada
- * kolom wajib dan longgar pada sisanya: data rusak/berbentuk lain (termasuk cache legacy `mv:home:*` yang memakai
- * nama kolom TypeScript) menghasilkan null = "tidak ada salinan", bukan galat.
- */
 interface CacheCodec<T : Any> {
     fun encode(value: T): JsonElement
 
-    /** null = bentuk tidak dikenal. */
     fun decode(element: JsonElement): T?
 }
 
@@ -175,17 +169,12 @@ object PlaylistHitWithTracksCodec : CacheCodec<PlaylistHitWithTracks> {
     }
 }
 
-/** Satu string. */
 object TextCodec : CacheCodec<String> {
     override fun encode(value: String): JsonElement = JsonPrimitive(value)
 
     override fun decode(element: JsonElement): String? = element.stringOrNull()
 }
 
-/**
- * Daftar: SEMUA elemen harus terbaca. Satu elemen rusak = seluruh salinan dianggap tidak ada (lebih aman daripada
- * menampilkan daftar yang diam-diam terpotong).
- */
 class ListCodec<T : Any>(
     private val item: CacheCodec<T>,
 ) : CacheCodec<List<T>> {

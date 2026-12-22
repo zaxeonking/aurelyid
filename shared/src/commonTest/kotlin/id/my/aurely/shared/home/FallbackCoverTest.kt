@@ -4,7 +4,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** Ekspektasi dari menjalankan `fallbackCover.ts` HARFIAH di Node 22 (21.4b). */
 class FallbackCoverTest {
     private fun check(
         seed: String,
@@ -34,11 +33,9 @@ class FallbackCoverTest {
 
     @Test
     fun hashAtOrAboveTwoToThe31CanLoseTheShapeLikeLegacy() {
-        // h = 2201088264, 2161645039, 3225073469: `(h >> 3) % 4` negatif -> SHAPES[...] undefined.
         check("abcdefghijklmnop", 0x762F43, 0x24121A, null)
         check("Hindia", 0xf15bb5, 0x4f0c37, null)
         check("Dewa 19", 0x9b5de5, 0x2a0f4f, null)
-        // h = 2713988160: sisa tepat 0 (bukan negatif) -> hiasan tetap ada.
         check("zzzzzzzzzz", 0x762F43, 0x24121A, MoodShape.Rings)
     }
 

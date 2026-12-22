@@ -15,10 +15,6 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/**
- * Ekspektasi dari `parseTrack` dan `toLocalPlaylistTrack` legacy (`native/localMusic.ts`) yang dijalankan di Node [V].
- * Bentuk bertipe-salah dari jembatan Capacitor tidak ada lagi karena DTO sudah bertipe (lihat `LocalAudioDto`).
- */
 class LocalAudioMapperTest {
     private fun row(
         id: String = "1",

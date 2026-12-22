@@ -31,7 +31,6 @@ import id.my.aurely.shared.home.topArtistsOf
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
-/** Kartu identitas pendengar. Foto kotak di sini saja; di profil tetap bulat. */
 @Composable
 fun IdentityCard(
     name: String,
@@ -39,21 +38,17 @@ fun IdentityCard(
     localUri: String?,
     onEdit: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    /** true selama animasi muncul kartu berjalan; induk memakainya untuk mengunci gulir. */
     onAnimatingChange: ((Boolean) -> Unit)? = null,
-    /** Ketuk badan kartu (bukan ikon pensil): buka profil lengkap. null = kartu tidak bisa diketuk. */
     onOpen: (() -> Unit)? = null,
 ) {
     val app = LocalContext.current.applicationContext as? AurelyApp
     val flow = remember(app) { app?.userPlaylistRepository?.playlistsShared ?: flowOf(emptyList()) }
     val lists by flow.collectAsState(emptyList())
-    // Antar perangkat: minta sinkron akun tiap kartu muncul; flow playlist lalu memperbarui angkanya sendiri.
     LaunchedEffect(app) {
         if (app?.accountAuthModel?.ui?.value?.session != null) app.accountCloudSyncScheduler.requestImmediate()
     }
     val tracks = remember(lists) { lists.flatMap { it.tracks }.distinctBy { it.id } }
     val likes = lists.firstOrNull { it.id == LIKED_ID }?.tracks?.size ?: 0
-    // Artis teratas = persis hitungan halaman Riwayat (log putar, semua artis dipisah koma).
     val logFlow = remember(app) { app?.playLogRepository?.entries() ?: flowOf(emptyList()) }
     val playLog by logFlow.collectAsState(emptyList())
     val artist = remember(playLog) { topArtistsOf(playLog, 1).firstOrNull()?.name }
@@ -73,11 +68,6 @@ fun IdentityCard(
     )
 }
 
-/**
- * Tampilan kartu identitas dari angka yang sudah jadi. Dipakai kartu milik sendiri di Pengaturan ([IdentityCard], angka dari perangkat) dan
- * kartu profil orang lain di chat publik (angka dari server), jadi keduanya selalu tampak sama. [plays] = seluruh putaran di Riwayat
- * (menentukan gelar bersama [songs]).
- */
 @Composable
 fun IdentityCardContent(
     name: String,
@@ -91,16 +81,13 @@ fun IdentityCardContent(
     onEdit: (() -> Unit)?,
     modifier: Modifier = Modifier,
     onAnimatingChange: ((Boolean) -> Unit)? = null,
-    /** Ketuk badan kartu (ikon pensil [onEdit] menangani ketukannya sendiri). null = kartu tidak bisa diketuk. */
     onOpen: (() -> Unit)? = null,
 ) {
-    // Warna kartu ikut tema aktif (aksen + permukaan), bukan ungu tetap.
     val th = MvTheme.colors
     val Ink = th.ink
     val Muted = th.inkMuted
     val artist = topArtist
 
-    // Gelar menentukan tampilan kartu: warna aksen bergeser ke warna gelar, makin tinggi makin kaya efeknya.
     val title = listenerTitleOf(listenerScore(songs, plays))
     val fx = title.fxLevel
     val Violet = lerp(th.accent, title.tint(), title.cardTintMix)
@@ -109,7 +96,6 @@ fun IdentityCardContent(
     val photoBg = lerp(th.raised, Violet, 0.10f)
     val editBg = lerp(th.raised, Violet, 0.35f)
 
-    // Gerak ala Mochy: pegas saat muncul, miring 3D mengikuti jari, lalu memantul kembali.
     val reduce = MvTheme.motion.reduce
     val spec = spring<Float>(dampingRatio = 0.72f, stiffness = 520f)
     val enter = remember { Animatable(if (reduce) 1f else 0f) }
@@ -165,7 +151,6 @@ fun IdentityCardContent(
             .clip(shape)
             .background(cardBg)
             .drawBehind {
-                // Piringan hitam menyembul dari kanan, ikut berputar saat kartu dimiringkan.
                 val o = Offset(size.width * 1.02f, size.height * 0.45f)
                 val r = size.height * 0.62f
                 drawCircle(discBg, r, o)
@@ -191,7 +176,6 @@ fun IdentityCardContent(
                         if (photoUrl != null || localUri != null) {
                             ProfileAvatar(photoUrl = photoUrl, name = name, size = 104.dp, localUri = localUri, shape = box)
                         } else {
-                            // Bawaan kosong: siluet, belum ada foto.
                             Canvas(Modifier.fillMaxSize()) {
                                 val w = size.width
                                 drawCircle(Muted.copy(alpha = 0.45f), w * 0.17f, Offset(w / 2, w * 0.40f))
@@ -217,7 +201,6 @@ fun IdentityCardContent(
                     Text(stringResource(R.string.idcard_top_artist), Muted, 11)
                     Text(artist ?: stringResource(R.string.idcard_none), Ink, 14, FontWeight.SemiBold)
                 }
-                // Gelombang unik yang dibentuk dari nama pemilik kartu.
                 Canvas(Modifier.size(96.dp, 26.dp)) {
                     var seed = name.hashCode()
                     val step = size.width / 20

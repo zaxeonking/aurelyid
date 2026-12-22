@@ -45,7 +45,6 @@ class PodcastPlaylistsTest {
         runTest {
             val kv = InMemoryKeyValueStore()
             val store = PodcastPlaylistStore(kv)
-            // "Liked Podcasts" bawaan selalu dianggap podcast, walau tak ada tanda tersimpan.
             assertEquals(setOf(LIKED_PODCASTS_ID), store.read())
             store.write(setOf("my-a", "my-b"))
             assertEquals(setOf("my-a", "my-b", LIKED_PODCASTS_ID), store.read())
@@ -62,12 +61,9 @@ class PodcastPlaylistsTest {
     fun likedPodcastsIsBuiltInAndAlwaysFirstInPodcasts() {
         val all = listOf(mine(LIKED_ID), mine("my-1"), mine(LIKED_PODCASTS_ID), mine("my-2"))
         val ids = setOf("my-1", "my-2")
-        // Tanda tersimpan tidak pernah memuat id bawaan.
         assertEquals(emptySet(), parsePodcastIds("[\"$LIKED_PODCASTS_ID\"]"))
         assertEquals(emptySet(), podcastIdsWith(emptySet(), LIKED_PODCASTS_ID, true))
-        // Podcasts: Liked Podcasts paling atas walau tak ada di [ids]; Liked Songs tak pernah ikut.
         assertEquals(listOf(LIKED_PODCASTS_ID, "my-1", "my-2"), all.podcastsOnly(ids).map { it.id })
-        // Daftar Playlist di Pustaka tidak pernah memuat Liked Podcasts.
         assertEquals(listOf(LIKED_ID), all.withoutPodcasts(ids).map { it.id })
     }
 }

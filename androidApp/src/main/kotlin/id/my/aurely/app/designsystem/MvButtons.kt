@@ -28,10 +28,6 @@ import androidx.compose.ui.unit.dp
 
 enum class MvButtonVariant { Primary, Secondary, Danger }
 
-/**
- * Tombol pil (legacy `btn-primary/secondary/danger`, 03 §7): tinggi minimal = target sentuh, `px-5`, teks 14 sp
- * semibold, tekan skala 0,97, nonaktif 50%. [large] = tombol utama formulir (`h-12 px-6 text-base`).
- */
 @Composable
 fun MvButton(
     text: String,
@@ -41,11 +37,8 @@ fun MvButton(
     enabled: Boolean = true,
     large: Boolean = false,
     leadingIcon: ImageVector? = null,
-    /** Ganti tinggi minimum (legacy `h-10` = 40 dp di halaman Pembaruan); null = target sentuh. */
     minHeight: Dp? = null,
-    /** Ganti jarak kiri-kanan (legacy `px-4` = 16 dp di tombol `h-9`); null = `px-5` (`px-6` bila [large]). */
     horizontalPadding: Dp? = null,
-    /** true = spinner menggantikan ikon, tombol tidak bisa diketuk, tapi tidak diredupkan (beda dengan [enabled] = false). */
     loading: Boolean = false,
 ) {
     val c = MvTheme.colors
@@ -92,11 +85,6 @@ fun MvButton(
     }
 }
 
-/**
- * Pil teks kecil (legacy `rounded-full px-3 py-1.5 text-xs`): tombol toolbar antrean Unduhan (`bg-card`, semibold) dan
- * "Cari manual" (`bg-raised`, medium). Tinggi 28 dp (teks 16 + 2 x 6), ikon 14 dp, jarak ikon-teks 6 dp. Sengaja di bawah
- * target sentuh 44 dp karena mengikuti legacy.
- */
 @Composable
 fun MvPill(
     text: String,
@@ -105,7 +93,6 @@ fun MvPill(
     container: Color = MvTheme.colors.card,
     weight: FontWeight = FontWeight.SemiBold,
     leadingIcon: ImageVector? = null,
-    /** true = titik memuat menggantikan ikon, pil tidak bisa diketuk (tidak diredupkan). */
     loading: Boolean = false,
 ) {
     val c = MvTheme.colors
@@ -132,7 +119,6 @@ fun MvPill(
     }
 }
 
-/** Tombol ikon bulat (legacy `icon-btn`): selebar target sentuh, ikon 24 dp, [contentDescription] wajib. */
 @Composable
 fun MvIconButton(
     icon: ImageVector,
@@ -143,9 +129,7 @@ fun MvIconButton(
     tint: Color = MvTheme.colors.inkMuted,
     boxSize: Dp = MvTheme.dims.touch,
     iconSize: Dp = MvTheme.dims.iconLarge,
-    /** Gerak khas ikon saat diketuk (lihat [MvIconFx]). */
     fx: MvIconFx? = null,
-    /** true = titik memuat menggantikan ikon, tombol tidak bisa diketuk tapi tidak diredupkan. */
     loading: Boolean = false,
 ) {
     val source = remember { MutableInteractionSource() }
@@ -173,10 +157,6 @@ fun MvIconButton(
     }
 }
 
-/**
- * Aksi bulat (legacy `RoundAction`): 44 dp `raised` ikon 20; [primary] = 56 dp aksen ikon 24. [danger] mewarnai ikon
- * hanya saat ditekan (legacy: saat hover; layar sentuh tidak punya hover, D19-5).
- */
 @Composable
 fun MvRoundAction(
     icon: ImageVector,
@@ -186,13 +166,9 @@ fun MvRoundAction(
     enabled: Boolean = true,
     primary: Boolean = false,
     danger: Boolean = false,
-    /** Warna ikon tetap (mis. aksen untuk playlist tersemat); null = aturan bawaan. */
     tint: Color? = null,
-    /** Ikon berputar selama true (proses berjalan, mis. segarkan playlist); selesai = putaran dituntaskan. */
     spinning: Boolean = false,
-    /** Gerak ikon saat diketuk; null = otomatis menurut ikon ([mvAutoFx]). */
     fx: MvIconFx? = null,
-    /** true = titik memuat menggantikan ikon, tombol tidak bisa diketuk tapi tidak diredupkan. */
     loading: Boolean = false,
 ) {
     val c = MvTheme.colors
@@ -238,18 +214,12 @@ fun MvRoundAction(
     }
 }
 
-/**
- * Chip/tab (legacy `Chip`): pil setinggi 40 dp, `px-4`, teks 14 sp medium; aktif = aksen, lain = raised. Area sentuh
- * diperluas ke target sentuh penuh tanpa mengubah tinggi visual. Semantik `selected` untuk TalkBack (padanan
- * `aria-pressed` legacy).
- */
 @Composable
 fun MvChip(
     text: String,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    /** Tinggi gambar chip (bawaan 40; legacy `h-9` di Equalizer = 36). Target sentuh tetap [MvDims.touch]. */
     height: Dp = MvTheme.dims.chipHeight,
 ) {
     val c = MvTheme.colors

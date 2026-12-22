@@ -9,12 +9,6 @@ import id.my.aurely.shared.data.dto.stringOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/**
- * Pembungkus cadangan untuk Worker R2 (`cloudflare/r2-backup-worker`, kontrak di docs/firebase-r2/MIGRATION-PLAN.md):
- * `{ format: "aurely-backup", schemaVersion: N, createdAt: ISO-8601, payload: { ...berkas cadangan... } }`.
- * `payload` = berkas cadangan yang SAMA dengan ekspor ke berkas ([BackupExporter]), jadi pulihkan dari cloud memakai
- * jalur gabung yang sama ([unwrapCloudBackup] mengembalikan teks berkas cadangan untuk `restoreBackup`).
- */
 const val CLOUD_BACKUP_FORMAT = "aurely-backup"
 
 object CloudBackupError {
@@ -22,7 +16,6 @@ object CloudBackupError {
     const val INVALID = "cloud_backup_invalid"
 }
 
-/** Membungkus teks berkas cadangan. [backupText] harus JSON objek (hasil [BackupExporter.build]). */
 fun wrapCloudBackup(
     backupText: String,
     createdAtMs: Long,
@@ -43,7 +36,6 @@ fun wrapCloudBackup(
     )
 }
 
-/** Isi hasil unduhan Worker -> teks berkas cadangan (untuk `restoreBackup`). Format/payload salah = galat. */
 fun unwrapCloudBackup(text: String): Outcome<String, MvError.BadResponse> {
     val obj =
         when (val parsed = parseJsonText(text, CloudBackupError.NOT_JSON)) {
@@ -55,17 +47,14 @@ fun unwrapCloudBackup(text: String): Outcome<String, MvError.BadResponse> {
     return Outcome.Ok(payload.toString())
 }
 
-/** Waktu cadangan (ms) dari `createdAt` pembungkus, untuk ditampilkan; null bila tidak terbaca. */
 fun cloudBackupCreatedAtMs(text: String): Long? {
     val obj = (parseJsonText(text, CloudBackupError.NOT_JSON) as? Outcome.Ok)?.value.asObjectOrNull() ?: return null
     return parseIsoUtc(obj["createdAt"].stringOrNull() ?: return null)
 }
 
-/** Epoch ms -> `yyyy-MM-ddTHH:mm:ss.SSSZ` (UTC), tanpa java.time supaya tetap commonMain. */
 internal fun isoUtc(ms: Long): String {
     val days = ms.floorDiv(86_400_000L)
     val msOfDay = ms.mod(86_400_000L)
-    // Algoritma civil-from-days (Howard Hinnant).
     val z = days + 719_468
     val era = z.floorDiv(146_097L)
     val doe = z - era * 146_097
@@ -100,13 +89,8 @@ fun parseIsoUtc(iso: String): Long? {
     return days * 86_400_000L + g[4].toInt() * 3_600_000L + g[5].toInt() * 60_000L + g[6].toInt() * 1_000L + frac
 }
 
-/** Jumlah isi yang berarti dalam cadangan: playlist tersimpan + playlist saya + putaran riwayat. */
 fun BackupSummary.contentCount(): Int = savedPlaylists + myPlaylists + plays
 
-/**
- * Data di perangkat ini "terlalu sedikit" dibanding cadangan cloud: cloud berisi sesuatu dan isi perangkat kurang dari
- * separuhnya (termasuk perangkat kosong). Dipakai untuk memperingatkan sebelum cadangan cloud diganti (mis. login di HP baru).
- */
 fun isMuchSmallerThanCloud(
     local: BackupSummary,
     cloud: BackupSummary,

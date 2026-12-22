@@ -30,7 +30,6 @@ class LyricJumpTest {
                 val start = lyricJumpSeconds(60.0, 3.0)
         assertEquals(55.0, start)
         val lines = listOf(LyricLine(60.0, "baris"))
-        // Saat mulai baris belum aktif (ada jeda lead-in), dua detik kemudian baris itu aktif.
         assertEquals(-1, findActiveLine(lines, start + 3.0 + LEAD_S))
         assertEquals(0, findActiveLine(lines, start + LYRIC_JUMP_LEAD_IN_S + 3.0 + LEAD_S))
     }

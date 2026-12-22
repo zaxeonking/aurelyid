@@ -14,13 +14,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/**
- * [DeviceFiles] di atas `java.io` dan MediaStore. [root] = `getExternalFilesDir(null)` (sama dengan
- * `AndroidDownloadFiles`). Padanan `Filesystem.stat` + `srcFor` (unduhan) dan `localAudioUri` (lagu lokal) legacy.
- *
- * Berkas tidak ada hanya dilaporkan [StoredFileState.Missing] bila folder data aplikasi sendiri terbaca (penyimpanan
- * siap); selain itu [StoredFileState.Unavailable], supaya SD/penyimpanan yang belum siap tidak menghapus indeks.
- */
 class AndroidStoredFiles(
     private val root: File,
     private val io: CoroutineDispatcher = Dispatchers.IO,
@@ -47,13 +40,6 @@ class AndroidStoredFiles(
     }
 }
 
-/**
- * Menghapus SEMUA berkas satu unduhan (audio, sampul, lirik, jurnal meta; padanan `filesOf` + `removeDownloads`
- * legacy). Dipakai sebagai `discardFiles` [id.my.aurely.shared.data.source.DeviceStoredAudio]: berkas rusak yang
- * hanya dibuang dari indeks akan DIPULIHKAN lagi oleh `DownloadIndexSync` saat peluncuran berikutnya (jurnal meta
- * masih ada), jadi berkasnya harus ikut dihapus. Usaha terbaik: gagal menghapus satu berkas tidak menghentikan
- * yang lain.
- */
 class AndroidDownloadDiscarder(
     private val root: File,
     private val io: CoroutineDispatcher = Dispatchers.IO,
@@ -72,7 +58,6 @@ class AndroidDownloadDiscarder(
                 try {
                     resolveSafe(root, path)?.takeIf { it.isFile }?.delete()
                 } catch (e: SecurityException) {
-                    // lanjut ke berkas berikutnya
                 }
             }
         }

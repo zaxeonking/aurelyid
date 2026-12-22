@@ -1,6 +1,5 @@
 package id.my.aurely.shared.cast
 
-/** Pemutar media UPnP/DLNA yang bisa dikendalikan. [id] = UDN (cadangan: alamat dokumen deskripsi). */
 data class RendererDevice(
     val id: String,
     val name: String,
@@ -9,15 +8,9 @@ data class RendererDevice(
     val avTransportServiceType: String,
 )
 
-/** Pembaca dokumen deskripsi perangkat UPnP (`device.xml`). */
 object UpnpDescription {
     private const val MAX_NAME = 60
 
-    /**
-     * Urai deskripsi dari [location]. Null bila bukan MediaRenderer, tanpa layanan AVTransport, atau alamatnya
-     * mencurigakan: alamat deskripsi dan alamat kendali harus berupa IPv4 jaringan lokal dengan host yang SAMA
-     * (perangkat di LAN tak boleh mengarahkan app ke host lain).
-     */
     fun parse(
         xml: String,
         location: String,

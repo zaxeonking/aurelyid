@@ -1,6 +1,5 @@
 package id.my.aurely.shared.cast
 
-/** Klien satu pemutar UPnP: tiap pemanggilan = satu aksi SOAP AVTransport. Mengembalikan false/null saat gagal. */
 class UpnpRenderer(
     val device: RendererDevice,
     private val http: UpnpHttp,

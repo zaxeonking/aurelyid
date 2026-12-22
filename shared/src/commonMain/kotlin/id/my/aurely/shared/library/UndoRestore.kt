@@ -4,7 +4,6 @@ import id.my.aurely.shared.core.error.MvError
 import id.my.aurely.shared.core.result.AppResult
 import id.my.aurely.shared.core.result.Outcome
 
-/** Hasil urungkan hapus: [restored] berhasil, [failed] gagal; [firstError] = galat gagal pertama (bila ada). */
 data class RestoreResult(
     val restored: Int,
     val failed: Int,
@@ -12,16 +11,10 @@ data class RestoreResult(
 ) {
     val complete: Boolean get() = failed == 0 && restored > 0
 
-    /** Gabungan dua pengembalian (hapus campuran Playlist saya + Koleksi dalam satu Urungkan). */
     operator fun plus(other: RestoreResult): RestoreResult =
         RestoreResult(restored + other.restored, failed + other.failed, firstError ?: other.firstError)
 }
 
-/**
- * Mengembalikan playlist yang baru dihapus (tombol "Urungkan"), baik Koleksi (`upsert`) maupun Playlist saya
- * (`restore`). Pengembalian meletakkan entri di DEPAN, jadi [items] dipulihkan dari belakang supaya urutan semula
- * terjaga. Satu kegagalan tidak menghentikan sisanya (D22-5).
- */
 suspend fun <T> restoreDeleted(
     items: List<T>,
     restore: suspend (T) -> AppResult<*>,
@@ -41,10 +34,6 @@ suspend fun <T> restoreDeleted(
     return RestoreResult(restored, failed, firstError)
 }
 
-/**
- * Pesan setelah urungkan (PAR-LIB-04, PAR-MYPL-07): semua kembali = "N playlist dikembalikan" (satu playlist menyebut
- * nama); ada yang gagal = satu playlist menampilkan teks galatnya, banyak = "Sebagian playlist tidak bisa dikembalikan".
- */
 fun restoreNotice(
     names: List<String>,
     result: RestoreResult,

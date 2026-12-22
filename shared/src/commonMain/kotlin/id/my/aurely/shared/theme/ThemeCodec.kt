@@ -3,7 +3,6 @@ package id.my.aurely.shared.theme
 private const val CODE_PREFIX = "MVT1."
 private const val B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
 
-/** Base64 URL-safe tanpa padding (sama dengan `btoa` + penggantian karakter di legacy). */
 internal fun base64UrlEncode(bytes: ByteArray): String {
     val sb = StringBuilder()
     var i = 0
@@ -20,7 +19,6 @@ internal fun base64UrlEncode(bytes: ByteArray): String {
     return sb.toString()
 }
 
-/** Null bila bukan base64 sah. Menerima alfabet URL-safe maupun standar, dengan atau tanpa padding. */
 internal fun base64UrlDecode(text: String): ByteArray? {
     val clean = text.trimEnd('=').replace('+', '-').replace('/', '_')
     if (clean.length % 4 == 1) return null
@@ -40,7 +38,6 @@ internal fun base64UrlDecode(text: String): ByteArray? {
     return out.toByteArray()
 }
 
-/** Kode tema "MVT1.…" (format sama dengan legacy, jadi kode dari aplikasi web/lama tetap bisa dipakai). */
 fun encodeTheme(s: ThemeState): String {
     val json =
         MiniJson.stringify(
@@ -61,7 +58,6 @@ fun encodeTheme(s: ThemeState): String {
     return CODE_PREFIX + base64UrlEncode(json.encodeToByteArray())
 }
 
-/** Kode tema -> state; null bila bukan kode tema yang sah. */
 fun decodeTheme(code: String): ThemeState? {
     val text = code.trim()
     if (!text.startsWith(CODE_PREFIX) || text.length > 2048) return null
@@ -84,10 +80,6 @@ fun decodeTheme(code: String): ThemeState? {
     )
 }
 
-/**
- * JSON secukupnya (objek, larik, string, boolean, angka, null) tanpa pustaka: kode tema datang dari clipboard, jadi
- * kedalaman dibatasi dan semua kegagalan menghasilkan null, bukan pengecualian.
- */
 internal object MiniJson {
     private const val MAX_DEPTH = 8
 
@@ -170,7 +162,7 @@ internal object MiniJson {
         }
 
         private fun str(): String {
-            i++ // "
+            i++
             val sb = StringBuilder()
             while (true) {
                 if (atEnd()) fail()
@@ -200,7 +192,7 @@ internal object MiniJson {
         }
 
         private fun arr(depth: Int): List<Any?> {
-            i++ // [
+            i++
             val out = ArrayList<Any?>()
             ws()
             if (!atEnd() && s[i] == ']') {
@@ -221,7 +213,7 @@ internal object MiniJson {
         }
 
         private fun obj(depth: Int): Map<String, Any?> {
-            i++ // {
+            i++
             val out = LinkedHashMap<String, Any?>()
             ws()
             if (!atEnd() && s[i] == '}') {

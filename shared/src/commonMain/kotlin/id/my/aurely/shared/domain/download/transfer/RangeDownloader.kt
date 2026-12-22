@@ -10,10 +10,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlin.coroutines.coroutineContext
 
-/** Padanan `Content-Range: bytes 10-19/100`: total di grup ketiga. */
 private val CONTENT_RANGE = Regex("bytes\\s+(\\d+)-(\\d+)/(\\d+)")
 
-/** Laporan kemajuan; [total] <= 0 = belum diketahui. Dipanggil paling sering tiap [RangeTuning.REPORT_EVERY_MS]. */
 fun interface RangeProgress {
     fun onProgress(
         bytes: Long,
@@ -21,30 +19,11 @@ fun interface RangeProgress {
     )
 }
 
-/**
- * Pengunduh berkas yang BISA MELANJUTKAN, padanan `NativeDownloader.run` (Fase 16.4). Satu instance = satu lagu.
- *
- * Aturan yang dipertahankan dari legacy **[K]**:
- * - byte ditulis ke `.part` dan hanya bertambah; putus di tengah tidak membuang apa pun;
- * - putus/timeout/429/5xx: tunggu jaringan, jeda naik ([RangeTuning.BACKOFF]), minta ulang dari byte terakhir;
- *   kegagalan dihitung hanya bila TIDAK ada tambahan byte; lebih dari [RangeTuning.MAX_FAILS] = [RangeFailure.Network];
- * - sisa `.part` tanpa catatan ukuran, atau lebih besar dari catatan, dibuang (mulai dari awal);
- * - sumber mengabaikan Range (200): tulis ulang dari awal; total berbeda dari catatan: mulai dari awal SEKALI,
- *   kedua kalinya [RangeFailure.SourceChanged]; 416 diperlakukan serupa ([RangeFailure.Http] 416 pada kali kedua);
- * - 4xx lain (bukan 429) langsung [RangeFailure.Http].
- *
- * Pembatalan = pembatalan coroutine (bukan hasil `Failed`): penelepon yang membatalkan, `.part` dan catatannya
- * dibiarkan supaya bisa disambung. Padanan flag `CANCEL` per kunci legacy.
- */
 class RangeDownloader(
     private val upstream: UpstreamPort,
     private val part: PartFile,
     private val network: NetworkStatus,
     private val clock: Clock,
-    /**
-     * Dipanggil SEBELUM tiap potongan (dan tiap sambungan setelah putus): bila syarat Wi-Fi/cas tidak terpenuhi lagi di tengah
-     * unduhan, fungsi ini menunggu (suspend) sampai terpenuhi. `.part` dibiarkan, jadi unduhan menyambung dari byte terakhir.
-     */
     private val gate: suspend () -> Unit = {},
 ) {
     suspend fun download(progress: RangeProgress? = null): RangeDownloadResult =
@@ -60,7 +39,6 @@ class RangeDownloader(
         val failure: RangeFailure,
     ) : Exception(failure.message)
 
-    /** Putus/5xx/429 sebuah potongan: dihitung, ditunggu, diulang. */
     private class Transient(
         message: String,
     ) : Exception(message)
@@ -113,13 +91,11 @@ class RangeDownloader(
                     val match = CONTENT_RANGE.find(o.contentRange.orEmpty())
                     if (match != null) serverTotal = match.groupValues[3].toLongOrNull() ?: -1L
                 } else {
-                    // Sumber mengabaikan Range dan mengirim seluruh berkas: tulis ulang dari awal.
                     serverTotal = o.contentLength
                     if (have > 0) have = part.truncate()
                 }
 
                 if (serverTotal > 0 && total > 0 && serverTotal != total) {
-                    // Berkas di sumber berbeda dari yang tadi diunduh sebagian: jangan menyambung dua berkas.
                     if (resetUsed) throw Fail(RangeFailure.SourceChanged("The file size at the source changed."))
                     resetUsed = true
                     part.truncate()
@@ -148,7 +124,7 @@ class RangeDownloader(
                         sink.write(buf, n)
                         have += n
                         chunkBytes += n
-                        fails = 0 // ada kemajuan
+                        fails = 0
                         val now = clock.nowMs()
                         val due = lastReport == Long.MIN_VALUE || now - lastReport >= RangeTuning.REPORT_EVERY_MS
                         if (progress != null && due) {
@@ -164,7 +140,7 @@ class RangeDownloader(
                     if (total > 0 && have < total) throw Transient("Download was cut off ($have of $total bytes).")
                     finished = true
                 } else if (total <= 0 && chunkBytes < requested) {
-                    finished = true // total tak diketahui: potongan lebih pendek dari yang diminta = ujung berkas
+                    finished = true
                 }
             } catch (e: Fail) {
                 throw e
@@ -190,7 +166,6 @@ class RangeDownloader(
         return RangeDownloadResult.Done(bytes = size, total = if (total > 0) total else size, resumed = resumed)
     }
 
-    /** Kemajuan sejak awal potongan menghapus hitungan (`now > startHave` legacy), lalu menghitung kegagalan ini. */
     private suspend fun countFailure(
         fails: Int,
         startHave: Long,
@@ -203,7 +178,6 @@ class RangeDownloader(
         if (fails > RangeTuning.MAX_FAILS) {
             throw Fail(RangeFailure.Network("The connection keeps dropping: ${detail.orEmpty()}"))
         }
-        // Hasil yang sudah masuk tetap di .part; tunggu jaringan lalu lanjut dari byte terakhir.
         if (!network.waitForOnline(RangeTuning.NET_WAIT_MS, RangeTuning.NET_POLL_MS)) {
             throw Fail(RangeFailure.Network("No network connection."))
         }

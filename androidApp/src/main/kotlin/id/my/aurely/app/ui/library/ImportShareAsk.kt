@@ -31,12 +31,6 @@ import id.my.aurely.app.designsystem.MvTheme
 import id.my.aurely.app.designsystem.mvSurface
 import id.my.aurely.shared.share.parseShareLink
 
-/**
- * Isi sheet "Impor dari tautan" di Pustaka: kolom tempel tautan Aurely. "Tempel" membaca papan klip HANYA saat
- * ditekan (Android 13+ menampilkan pemberitahuan baca papan klip, jadi tidak dibaca diam-diam saat sheet dibuka).
- * Tautan yang sah (`https://.../p/<kode>`, `aurely://p/<kode>`, atau `/p/<kode>`) membuka layar impor; selain
- * itu muncul galat di bawah kolom.
- */
 @Composable
 fun ImportShareAsk(
     onOpen: (code: String) -> Unit,

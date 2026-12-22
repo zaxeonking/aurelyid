@@ -6,7 +6,6 @@ import id.my.aurely.shared.data.storage.GUEST_PROFILE_BACKUP_KEY
 import id.my.aurely.shared.data.storage.parseBackupFile
 import org.json.JSONObject
 
-/** Isi cadangan untuk profil Guest; kosong bila belum ada profil Guest. */
 suspend fun guestProfileBackupItems(
     profile: GuestProfileStore,
     avatars: ProfileAvatarStore,
@@ -20,7 +19,6 @@ suspend fun guestProfileBackupItems(
     return mapOf(GUEST_PROFILE_BACKUP_KEY to json.toString())
 }
 
-/** Pasang profil Guest dari cadangan (menimpa). Cadangan lama atau isi rusak = profil di HP dibiarkan. */
 suspend fun restoreGuestProfile(
     backupText: String,
     profile: GuestProfileStore,

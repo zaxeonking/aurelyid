@@ -1,47 +1,30 @@
-// Listen Together: logika chat PUBLIK (satu ruang obrolan untuk semua pengguna), MURNI: tanpa WebSocket/Durable Object/jam sistem.
-// `public-chat.js` hanya pembungkus tipis (soket, verifikasi token, SQLite). Diuji dengan `node --test`.
-//
-// Pesan server -> klien (selain `err`):
-//   { t: 'pwelcome', you, acct, online, log: [baris...] }   dikirim ke koneksi yang baru `hello` (log = riwayat terbaru)
-//   { t: 'online', n }                                        jumlah yang sedang terhubung berubah (disiarkan)
-//   { t: 'chat', n, mid, from, name, text, att?, re?, ts }    baris obrolan (bentuk SAMA dengan chat room)
-//   { t: 'pprofile', id, none?, name, handle?, avatar?, since, streak, minutes, plays, songs, artists }   jawaban `pget`
-// Klien -> server: `hello` (boleh tanpa idToken = hanya membaca), `chat` (teks/tautan/balasan, hanya akun), `report`, `profile`
-//   (akun mengirim ringkasan dengarnya sendiri), `pget` (minta profil id tampilan tertentu), `bye`.
-//
-// Aturan: membaca terbuka untuk semua; menulis hanya untuk akun (ID token terverifikasi). Laju per AKUN (bukan per soket, jadi
-// membuka banyak koneksi tidak melipatgandakan jatah), pesan kembar beruntun dibuang, satu akun maks. [PCHAT.perUid] koneksi
-// (yang tertua digantikan). Riwayat terbatas jumlah dan umurnya; yang menyimpannya `public-chat.js` (SQLite).
-
 import { findLine, fitLog, newMessageId, quoteOf, randomHex8 } from './chat-lines.js';
 import { normalizeRoomCode } from './protocol.js';
 
-// Tautan gabung room: `https://.../t/<kode>` atau `aurely://t/<kode>` (sama dengan `parseTogetherLink` di klien).
 const ROOM_LINK = /(?:https:\/\/[^\s/]+|(?:aurely|aurely):\/)\/t\/([a-z2-9]{6})(?![a-z0-9])/i;
 
-/** Kode room dari tautan gabung di teks atau lampiran pesan, atau null. */
 export function roomCodeOf(text, att) {
   const m = ROOM_LINK.exec(`${att?.url ?? ''} ${text ?? ''}`);
   return m ? normalizeRoomCode(m[1]) : null;
 }
 
 export const PCHAT = {
-  maxConns: 200, // koneksi yang sudah `hello`; selebihnya ditolak `full`
-  perUid: 3, // koneksi per akun; yang lebih tua ditutup `replaced`
-  history: 100, // baris yang disimpan
-  welcomeLog: 50, // baris yang dikirim ke koneksi baru
-  ttlMs: 24 * 3_600_000, // umur baris
-  rate: { perSec: 1 / 3, burst: 3 }, // per akun: lonjakan 3, lalu 1 pesan tiap 3 dtk
-  dupMs: 30_000, // teks yang sama persis dari akun yang sama dalam jangka ini dibuang
-  roomShareMs: 120_000, // tautan gabung ke room yang SAMA hanya boleh sekali per jangka ini (siapa pun pengirimnya)
+  maxConns: 200,
+  perUid: 3,
+  history: 100,
+  welcomeLog: 50,
+  ttlMs: 24 * 3_600_000,
+  rate: { perSec: 1 / 3, burst: 3 },
+  dupMs: 30_000,
+  roomShareMs: 120_000,
   maxRoomMarks: 500,
   maxBuckets: 500,
-  reportsPerHour: 10, // laporan per akun per jam (di memori); selebihnya dibuang diam-diam
+  reportsPerHour: 10,
   maxReportMarks: 2000,
-  profileEveryMs: 15_000, // `profile` dari akun yang sama lebih rapat dari ini dibuang diam-diam
-  maxProfiles: 5000, // profil tersimpan; yang paling lama tidak diperbarui dibuang
-  pgetRate: { perSec: 1, burst: 8 }, // `pget` per koneksi
-  welcomeBudget: 12_000, // karakter JSON riwayat di `pwelcome` (klien membuang pesan > 16.000 karakter)
+  profileEveryMs: 15_000,
+  maxProfiles: 5000,
+  pgetRate: { perSec: 1, burst: 8 },
+  welcomeBudget: 12_000,
 };
 
 const err = (code, msg) => ({ t: 'err', code, ...(msg ? { msg } : {}) });
@@ -56,26 +39,21 @@ function take(b, cfg, now) {
 }
 
 export class PublicChatLogic {
-  /**
-   * @param {{makeId: () => string, log?: object[], config?: typeof PCHAT}} opts
-   *   log = baris tersimpan (terlama dulu), dipulihkan `public-chat.js` saat DO bangun; profiles = profil tersimpan (id -> catatan).
-   */
   constructor({ makeId, log = [], profiles = [], config = PCHAT }) {
     this.makeId = makeId;
     this.cfg = config;
     this.log = log.slice(-config.history);
     this.seq = this.log.reduce((max, l) => Math.max(max, l.n ?? 0), 0);
-    this.conns = new Map(); // connId -> { connId, id, name, uid, acct, joinedAt }
-    this.buckets = new Map(); // uid -> { n, t, lastText, lastAt } (hanya memori)
-    this.reportMarks = new Set(); // `${uid}|${mid}`: satu akun melapor satu pesan sekali (hanya memori)
-    this.reportBuckets = new Map(); // uid -> { count, since } (hanya memori)
-    this.profiles = new Map(profiles.filter((p) => p?.id).map((p) => [p.id, p])); // id tampilan -> catatan profil
-    this.profileMarks = new Map(); // uid -> waktu `profile` terakhir diterima (hanya memori)
-    this.pgetBuckets = new Map(); // connId -> { n, t } (hanya memori)
-    this.roomShares = new Map(); // kode room -> waktu tautan gabungnya terakhir diterima (hanya memori)
+    this.conns = new Map();
+    this.buckets = new Map();
+    this.reportMarks = new Set();
+    this.reportBuckets = new Map();
+    this.profiles = new Map(profiles.filter((p) => p?.id).map((p) => [p.id, p]));
+    this.profileMarks = new Map();
+    this.pgetBuckets = new Map();
+    this.roomShares = new Map();
   }
 
-  /** Pulihkan anggota dari lampiran soket setelah DO bangun dari hibernasi. */
   restoreMembers(list) {
     for (const m of list) if (m?.connId && m.joined) this.conns.set(m.connId, { connId: m.connId, id: m.id, name: m.name, uid: m.uid, acct: !!m.uid, avatar: m.avatar, joinedAt: m.joinedAt ?? 0 });
   }
@@ -84,7 +62,6 @@ export class PublicChatLogic {
     return this.conns.has(connId);
   }
 
-  /** Lampiran soket (serializeAttachment) untuk anggota ini. */
   attachmentOf(connId) {
     const m = this.conns.get(connId);
     return m ? { connId, joined: true, id: m.id, name: m.name, uid: m.uid, joinedAt: m.joinedAt, ...(m.avatar ? { avatar: m.avatar } : {}) } : null;
@@ -98,10 +75,10 @@ export class PublicChatLogic {
     const r = {
       effects: [],
       touched: [],
-      saved: [], // baris baru yang harus disimpan
-      reports: [], // laporan baru yang harus disimpan
-      profiles: [], // catatan profil yang berubah dan harus disimpan
-      removed: [], // id profil yang dibuang (melewati batas)
+      saved: [],
+      reports: [],
+      profiles: [],
+      removed: [],
       send(to, msg) {
         r.effects.push({ to, msg });
       },
@@ -115,13 +92,6 @@ export class PublicChatLogic {
     return r;
   }
 
-  /**
-   * @param {string} connId
-   * @param {object} msg pesan klien yang SUDAH divalidasi `parseClientMessage` (`hello` | `chat` | `bye`)
-   * @param {number} now
-   * @param {{auth?: {uid: string}|null, fid?: string|null}} ctx auth = hasil verifikasi ID token oleh pembungkus; fid = id tampilan
-   *   stabil milik akun (hash uid; uid asli tidak pernah dikirim ke anggota lain)
-   */
   handle(connId, msg, now, { auth = null, fid = null } = {}) {
     const r = PublicChatLogic.#result();
     const member = this.conns.get(connId);
@@ -145,7 +115,7 @@ export class PublicChatLogic {
         if (member) return this.disconnect(connId, now);
         break;
       default:
-        break; // jenis pesan lain tidak berlaku di chat publik: dibuang
+        break;
     }
     return r;
   }
@@ -161,7 +131,6 @@ export class PublicChatLogic {
       return;
     }
     const uid = auth?.uid ?? null;
-    // Satu akun, banyak koneksi: yang tertua melewati batas digantikan (sambung ulang dengan soket lama yang belum terdeteksi putus).
     if (uid) {
       const mine = [...this.conns.values()].filter((m) => m.uid === uid).sort((a, b) => a.joinedAt - b.joinedAt);
       while (mine.length >= this.cfg.perUid) {
@@ -201,10 +170,9 @@ export class PublicChatLogic {
     }
     const sig = `${text}\u0000${att?.url ?? ''}`;
     if (sig === b.lastText && now - b.lastAt < this.cfg.dupMs) {
-      r.send(member.connId, err('rate')); // kembar beruntun: dibuang, jawaban sama dengan kelebihan laju (tidak fatal di klien)
+      r.send(member.connId, err('rate'));
       return;
     }
-    // Batas per ROOM: tautan gabung ke room yang sama tidak diterima lagi sebelum jangka habis, dari akun mana pun.
     const roomCode = roomCodeOf(text, att);
     if (roomCode) {
       const last = this.roomShares.get(roomCode);
@@ -239,7 +207,6 @@ export class PublicChatLogic {
     r.broadcast(null, line);
   }
 
-  /** Laporan: hanya akun, hanya pesan yang masih ada di riwayat, pesan sendiri tidak bisa dilaporkan, sekali per pesan, dibatasi per jam. */
   #report(member, msg, now, r) {
     if (!member.uid) {
       r.send(member.connId, err('need_account'));
@@ -262,7 +229,6 @@ export class PublicChatLogic {
     r.send(member.connId, { t: 'reported', mid: line.mid });
   }
 
-  /** Akun menyimpan ringkasan dengarnya sendiri. `since` = pertama kali profil ini tercatat; terlalu rapat = dibuang diam-diam. */
   #profile(member, msg, now, r) {
     if (!member.uid) {
       r.send(member.connId, err('need_account'));
@@ -293,7 +259,6 @@ export class PublicChatLogic {
     }
   }
 
-  /** Profil anggota [msg.id]. Boleh untuk tamu (membaca terbuka). Tidak ada = `none: true` (klien memakai nama dari pesan). */
   #pget(member, msg, now, r) {
     let b = this.pgetBuckets.get(member.connId);
     if (!b) {

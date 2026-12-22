@@ -22,26 +22,11 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 
-/**
- * Penanda dialog izin audio pernah ditampilkan otomatis (legacy `aurely:localAudioAsked`; kunci baru, bukan
- * impor).
- */
 const val LOCAL_AUDIO_ASKED_KEY: String = "mv2:local-audio-asked:v1"
 
 private const val COVER_PARALLEL = 3
 private const val COVER_CACHE_MAX = 600
 
-/**
- * Folder "Lokal" di tab Unduhan (`native/localMusic.ts`): daftar audio perangkat di luar unduhan Aurely, hidup di
- * memori, dipindai ulang saat Unduhan dibuka / app kembali aktif. Hanya dibaca.
- *
- * Aturan yang dipertahankan: panggilan [refresh] yang bersamaan memakai satu pemindaian; izin diminta hanya bila
- * `ask`; tanpa izin = `Denied` + daftar kosong; `Scanning` mempertahankan daftar lama; galat sesaat = `Error`
- * dengan daftar lama tetap; urutan = judul, artis, `addedAt` ([textOrder] disuntikkan, lihat `sortLocalTracks`);
- * sampul dibatasi 3 sekaligus dan di-cache 600 (hasil "tanpa sampul" juga di-cache, galat sesaat tidak).
- *
- * [scope] memiliki pemindaian: pembatalan pemanggil [refresh] tidak membatalkannya.
- */
 class LocalMusicLibrary(
     private val permission: LocalAudioPermission,
     private val source: LocalAudioSource,
@@ -60,10 +45,6 @@ class LocalMusicLibrary(
     private val covers = LinkedHashMap<String, String?>()
     private val coverSlots = Semaphore(COVER_PARALLEL)
 
-    /**
-     * Memeriksa izin lalu memindai. [ask] = boleh menampilkan dialog izin. Panggilan bersamaan berbagi satu
-     * pemindaian.
-     */
     suspend fun refresh(ask: Boolean = false) {
         val job =
             inflightLock.withLock {
@@ -79,23 +60,13 @@ class LocalMusicLibrary(
         job.await()
     }
 
-    /**
-     * Dipanggil saat halaman Unduhan dibuka: memindai dan meminta izin otomatis SEKALI (pertama kali), selanjutnya
-     * hanya lewat tombol ([refresh] dengan `ask = true`).
-     */
     suspend fun onScreenOpened() = refresh(ask = !askedBefore())
 
-    /** Dipanggil saat app kembali aktif: pindai ulang kecuali baru dipindai kurang dari [LOCAL_RESCAN_MIN_GAP_MS]. */
     suspend fun onAppResumed() {
         if (clock.nowMs() - mutableState.value.scannedAt < LOCAL_RESCAN_MIN_GAP_MS) return
         refresh(ask = false)
     }
 
-    /**
-     * Lagu lokal dengan id [id] (`resolveLocalPlayback`): dari daftar; bila belum ada (mis. sesi lama dipulihkan
-     * sebelum
-     * Unduhan pernah dibuka) pindai dulu lalu cek lagi. Null = berkasnya sudah tidak ada atau izin dicabut.
-     */
     suspend fun findTrack(id: String): LocalTrack? {
         mutableState.value.tracks
             .firstOrNull { it.id == id }
@@ -104,7 +75,6 @@ class LocalMusicLibrary(
         return mutableState.value.tracks.firstOrNull { it.id == id }
     }
 
-    /** Lokasi sampul lagu lokal, atau null bila tak punya sampul / id tak valid / gangguan sesaat (`localCoverSrc`). */
     suspend fun coverOf(id: String): String? {
         if (!isValidLocalId(id)) return null
         coverLock.withLock { if (covers.containsKey(id)) return covers[id] }
@@ -133,7 +103,7 @@ class LocalMusicLibrary(
         try {
             var granted = permission.isGranted()
             if (!granted && ask) {
-                store.set(LOCAL_AUDIO_ASKED_KEY, "1") // usaha terbaik, seperti legacy
+                store.set(LOCAL_AUDIO_ASKED_KEY, "1")
                 granted = permission.request()
             }
             if (!granted) {
@@ -156,7 +126,6 @@ class LocalMusicLibrary(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            // Kegagalan tak terduga di adaptor: tampil sebagai Error, daftar lama tetap (catch legacy).
             setStatus(LocalScanStatus.Error, clearTracks = false)
         }
     }

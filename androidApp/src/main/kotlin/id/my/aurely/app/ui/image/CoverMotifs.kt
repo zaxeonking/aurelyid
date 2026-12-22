@@ -8,7 +8,6 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import id.my.aurely.shared.home.MoodShape
 
-/** Warna ARGB `Long` dari `shared` (D21-6) menjadi [Color] Compose. */
 fun Long.toComposeColor(): Color = Color(this)
 
 private val White28 = Color.White.copy(alpha = 0.28f)
@@ -17,10 +16,6 @@ private val White30 = Color.White.copy(alpha = 0.30f)
 private val White26 = Color.White.copy(alpha = 0.26f)
 private val White10 = Color.White.copy(alpha = 0.10f)
 
-/**
- * Hiasan sampul cadangan (legacy `CoverArt.tsx` `Shape`, kotak gambar 100x100). Digambar skala ke [DrawScope.size]
- * (anggap persegi); tidak membaca gambar dari jaringan.
- */
 fun DrawScope.drawCoverMotif(shape: MoodShape?) {
     val u = size.width / 100f
     when (shape) {
@@ -55,7 +50,6 @@ fun DrawScope.drawCoverMotif(shape: MoodShape?) {
     }
 }
 
-/** Hiasan kotak suasana Beranda (legacy `HomeMood.tsx` `Motif`, kotak 100x100, menempel di kanan-bawah). */
 fun DrawScope.drawMoodMotif(shape: MoodShape) {
     val u = size.width / 100f
     when (shape) {

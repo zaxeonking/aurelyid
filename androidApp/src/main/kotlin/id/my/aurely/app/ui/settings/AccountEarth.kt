@@ -36,30 +36,16 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
 
-/**
- * Hero "Bumi dari angkasa + aurora" untuk halaman Akun dan layar masuk. Digambar dengan Canvas (tanpa aset gambar):
- * langit berbintang, tirai aurora yang bergoyang pelan, lengkung Bumi malam dengan lampu kota dan pendar atmosfer di tepinya.
- * Semua warna diambil dari tema (aurora = aksen -> coral, pendar = aksen, lampu kota = aksen terang), jadi ikut tema.
- * Dipakai di dalam [id.my.aurely.app.designsystem.MvDarkScope] supaya selalu gelap seperti angkasa walau tema terang.
- * "Kurangi gerakan" = semua diam.
- *
- * [horizon] = posisi garis cakrawala sebagai pecahan tinggi (0 = atas, 1 = bawah).
- * [atBottom] = true bila dipasang di dasar layar (pudar di sisi atas); false = di atas halaman (pudar di sisi bawah).
- */
 @Composable
 fun AccountEarthHero(
     modifier: Modifier = Modifier,
     height: Dp = 440.dp,
     horizon: Float = 0.70f,
     atBottom: Boolean = false,
-    /** false = tanpa daratan/awan/lampu kota di permukaan Bumi (latar bersih di belakang kartu halaman profil). */
     showSurface: Boolean = true,
 ) {
     val c = MvTheme.colors
     val reduce = MvTheme.motion.reduce
-    // Jam bersama (nanodetik sejak mulai, diperbarui maks. ~33 kali/detik). Hanya dibaca di fase GAMBAR, jadi hero ini
-    // tidak pernah disusun ulang per frame. Dulu: dua animasi tak berujung dibaca di komposisi + seluruh adegan
-    // (~1.000 titik kota, ~130 shader aurora, 54 path, klip path) digambar ulang di tiap frame (60/120 Hz).
     val clocks = rememberHeroClocks(running = !reduce)
     val stars = remember { buildStars(110) }
     val cities = remember { buildCities() }
@@ -72,12 +58,7 @@ fun AccountEarthHero(
     val lightColor = lerp(c.accent, Color(0xFFFFE6A8), 0.55f)
     val terrain = lerp(c.accent, Color.Black, 0.78f)
 
-    // Lapisan ditumpuk (urutan gambar sama seperti dulu). Tiap lapisan punya RenderNode sendiri (graphicsLayer), jadi yang
-    // statis tidak direkam ulang saat langit/permukaan beranimasi. Mode campur (Plus) aurora tetap menimpa langit di bawahnya.
-    // clipToBounds: badan Bumi (lapisan 2) digambar lebih panjang dari kotaknya; tanpa klip, sisanya meluber ke bawah
-    // sebagai kotak hitam pekat di belakang kartu halaman.
     Box(modifier.fillMaxWidth().height(height).clipToBounds()) {
-        // 1) Langit + bintang + aurora (animasi).
         Box(
             Modifier
                 .matchParentSize()
@@ -92,9 +73,6 @@ fun AccountEarthHero(
                     val cy = limbY + r
                     val skyBrush = Brush.verticalGradient(0f to space, 1f to lerp(space, c.accentDeep, 0.25f), startY = 0f, endY = limbY)
 
-                    // Gorden aurora = AURORA_LAYERS lapis bentuk MULUS (kurva, bukan batang tipis) yang ditumpuk dengan mode Plus.
-                    // Lapis makin ke atas makin pendek dan beda fase, jadi pudar ke atas halus tanpa garis kontur / pita warna.
-                    // Geometri dihitung SEKALI per ukuran; tiap frame hanya tinggi tepi atas yang dihitung ulang.
                     val n = AURORA_POINTS
                     val px = FloatArray(n + 1)
                     val pu = FloatArray(n + 1)
@@ -134,7 +112,6 @@ fun AccountEarthHero(
                             for (i in 0..n) {
                                 val u = pu[i]
                                 val wave = 0.5f + 0.5f * sin(u * 9f + t + 0.12f * fj) * sin(u * 5f - t + 1.3f + 0.07f * fj)
-                                // Riak halus sepanjang tepi atas (beda per lapis) = kesan sinar tanpa batang tajam.
                                 val ripple = 1f + 0.12f * sin(u * (29f + 7f * fj) + t * 2f + fj * 1.7f)
                                 ys[i] = pBase[i] - maxH * (0.22f + 0.78f * wave) * pEnv[i] * sc * ripple
                             }
@@ -156,7 +133,6 @@ fun AccountEarthHero(
                 },
         )
 
-        // 2) Badan Bumi: gradasi dasar (statis, digambar sekali).
         Box(
             Modifier
                 .matchParentSize()
@@ -178,7 +154,6 @@ fun AccountEarthHero(
                 },
         )
 
-        // 3) Permukaan Bumi yang berputar pelan: daratan, awan, lampu kota (animasi, hanya yang terlihat digambar).
         if (showSurface) {
             Box(
                 Modifier
@@ -197,7 +172,6 @@ fun AccountEarthHero(
                         val left = cx - period / 2f
                         val landColor = terrain.copy(alpha = 0.55f)
                         val cloudColor = c.ink.copy(alpha = 0.045f)
-                        // Path blob di-cache per ukuran (lihat Blob.path); dibuat sekali di sini.
                         for (p in land) p.path(period, bandH)
                         for (p in clouds) p.path(period, bandH)
                         val margin = 6f * dpx
@@ -207,7 +181,6 @@ fun AccountEarthHero(
                             val t = if (reduce) 1.2f else (ms % AURORA_MS).toFloat() / AURORA_MS * (2f * PI.toFloat())
                             val spin = if (reduce) 0f else (ms % SPIN_MS).toFloat() / SPIN_MS
                             clipPath(disc) {
-                                // Pola daratan gelap (halus) dan awan tipis; hanya blob yang bersinggungan dengan layar yang digambar.
                                 for (k in -1..1) {
                                     val landX = left + k * period - spin * period + period
                                     val cloudX = left + k * period - ((spin * 1.4f) % 1f) * period + period
@@ -228,7 +201,6 @@ fun AccountEarthHero(
                                         }
                                     }
                                 }
-                                // Lampu kota: makin rapat mendekati cakrawala (perspektif). Yang di luar layar dilewati.
                                 for (i in cities.indices) {
                                     val city = cities[i]
                                     val px = left + (((city.u * period - spin * period) % period) + period) % period
@@ -244,7 +216,6 @@ fun AccountEarthHero(
             )
         }
 
-        // 4) Pendar atmosfer, garis tepi, dan menyatu ke latar halaman (statis, digambar sekali).
         Box(
             Modifier
                 .matchParentSize()
@@ -292,11 +263,9 @@ fun AccountEarthHero(
                         clipPath(disc) {
                             drawRect(brush = glowBrush, topLeft = Offset(0f, limbY - 2f), size = Size(w, h))
                         }
-                        // Garis tepi atmosfer: lembut lebar + sedang + garis tipis terang (paling terang di tengah)
                         drawCircle(edgeSoft, radius = r + 6f * dpx, center = Offset(cx, cy), style = Stroke(width = 30f * dpx))
                         drawCircle(edgeMid, radius = r, center = Offset(cx, cy), style = Stroke(width = 9f * dpx))
                         drawCircle(edgeLine, radius = r - 1f * dpx, center = Offset(cx, cy), style = Stroke(width = 1.8f * dpx))
-                        // Menyatu dengan latar halaman
                         drawRect(brush = fadeBrush, size = size)
                     }
                 },
@@ -310,14 +279,8 @@ private const val AURORA_LAYERS = 10
 private const val AURORA_POINTS = 96
 private const val AURORA_LAYER_ALPHA = 0.06f
 
-/** Jam lambat (~33 kali/detik) untuk permukaan Bumi (putaran sangat pelan, ~1.000 titik kota): tak perlu per-frame. */
 private const val CLOCK_STEP_NS = 30_000_000L
 
-/**
- * Dua jam hero (nanodetik sejak mulai), ditulis dari satu loop frame selama [running]: [fast] di SETIAP frame (aurora halus
- * di 60/120 Hz; bentuknya kini hanya ~10 path, murah) dan [slow] ~33 kali/detik (permukaan Bumi). Pembaca hanya di fase
- * GAMBAR, jadi hero tidak pernah disusun ulang per frame.
- */
 private class HeroClocks {
     val fast: MutableLongState = mutableLongStateOf(0L)
     val slow: MutableLongState = mutableLongStateOf(0L)
@@ -349,8 +312,6 @@ private fun rememberHeroClocks(running: Boolean): HeroClocks {
     return clocks
 }
 
-// ---------- Generator bentuk (acak tetap, tanpa aset gambar) ----------
-
 private class Star(val x: Float, val y: Float, val r: Float, val alpha: Float, val blink: Boolean)
 
 private fun buildStars(n: Int): List<Star> {
@@ -366,7 +327,6 @@ private fun buildStars(n: Int): List<Star> {
     }
 }
 
-/** Bentuk blob dalam koordinat 0..1 (x melingkar, y 0 = kutub atas, 1 = kutub bawah). */
 private class Blob(val cx: Float, val cy: Float, val rx: Float, val ry: Float, val seed: Int) {
     private var cached: Path? = null
     private var cachedW = -1f
@@ -384,7 +344,6 @@ private class Blob(val cx: Float, val cy: Float, val rx: Float, val ry: Float, v
                 Offset((cx + cos(a) * rx * jitter) * w, (cy + sin(a) * ry * jitter) * h)
             }
         val p = Path()
-        // Kurva tertutup halus lewat titik tengah antar simpul (quadratic).
         fun mid(a: Offset, b: Offset) = Offset((a.x + b.x) / 2f, (a.y + b.y) / 2f)
         val start = mid(pts[n - 1], pts[0])
         p.moveTo(start.x, start.y)
@@ -429,7 +388,6 @@ private fun buildClouds(): List<Blob> =
 
 private class City(val u: Float, val v: Float, val r: Float, val alpha: Float)
 
-/** Titik lampu kota berkelompok (gugusan kota), koordinat 0..1 pada ubin yang berulang. */
 private fun buildCities(): List<City> {
     val rnd = Random(99)
     val out = ArrayList<City>()

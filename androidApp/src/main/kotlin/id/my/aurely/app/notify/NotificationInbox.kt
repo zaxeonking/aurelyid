@@ -10,10 +10,8 @@ import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Satu notifikasi yang pernah diterima. [uid] != null = hanya untuk akun itu. */
 data class InboxItem(val key: String, val title: String, val body: String, val route: String?, val uid: String?, val atMs: Long)
 
-/** Riwayat notifikasi di perangkat (maks. [MAX]), terbaru di atas. Dipakai halaman Notifikasi. */
 object NotificationInbox {
     private const val PREFS = "mv_inbox"
     private const val KEY = "items"
@@ -22,10 +20,8 @@ object NotificationInbox {
     private val state = MutableStateFlow<List<InboxItem>>(emptyList())
     const val EXTRA_KEY = "id.my.aurely.app.extra.NOTIFICATION_KEY"
 
-    /** Halaman yang diminta: null = tertutup, "" = daftar, selain itu = detail entri dengan kunci tersebut. */
     val request = MutableStateFlow<String?>(null)
 
-    /** Intent ketukan notifikasi sistem: buka app langsung di halaman detail. */
     fun detailIntent(context: Context, key: String): Intent =
         Intent(context, MainActivity::class.java)
             .setAction("id.my.aurely.app.NOTIFICATION_DETAIL")
@@ -38,14 +34,12 @@ object NotificationInbox {
         return state
     }
 
-    /** [key] sama = entri lama diganti (mis. chat satu room, rilis yang sama). */
     @Synchronized
     fun add(context: Context, key: String, title: String, body: String, route: String?, uid: String? = null) {
         val item = InboxItem(key, title, body, route, uid, System.currentTimeMillis())
         write(context, (listOf(item) + read(context).filter { it.key != key }).take(MAX))
     }
 
-    /** Pesan dihapus pengirim: entri [key] memakai [body] yang tersisa (null = buang), juga salinan dari bilah notifikasi. */
     @Synchronized
     fun retract(context: Context, key: String, body: String?, removed: Set<String>) {
         write(
@@ -66,10 +60,6 @@ object NotificationInbox {
         write(context, emptyList())
     }
 
-    /**
-     * Tarik notifikasi Aurely yang masih ada di bilah notifikasi (mis. dari sebelum halaman ini ada). Yang menetap
-     * (pemutar, unduhan berjalan) dilewati, begitu juga yang sudah tercatat atau lebih tua dari "Hapus semua".
-     */
     @Synchronized
     fun importActive(context: Context) {
         val active = runCatching { context.getSystemService(NotificationManager::class.java).activeNotifications }.getOrNull() ?: return

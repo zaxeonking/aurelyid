@@ -1,5 +1,3 @@
--- Cache lirik persisten (`native/lyricsCache.ts`, IndexedDB `aurely-lyrics`): hasil JSON per kunci lagu.
--- Entri menyimpan tanda pengaturan (`signature`); LRU 500 entri, kedaluwarsa 30 hari diperiksa saat baca.
 CREATE TABLE lyrics_cache (
     cache_key TEXT NOT NULL PRIMARY KEY,
     saved_at INTEGER NOT NULL,

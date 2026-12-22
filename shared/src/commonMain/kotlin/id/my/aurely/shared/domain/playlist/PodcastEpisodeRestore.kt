@@ -19,14 +19,6 @@ private fun queryParam(
     return null
 }
 
-/**
- * Id `ytpod:` episode dari tautan sumbernya: `youtube.com/watch?v=<id>` -> `ytpod:<id>`, tautan Apple Podcasts
- * `...?i=<trackId>` -> `ytpod:apple.<trackId>`. Null bila tautan bukan salah satunya.
- *
- * Perlu karena tiap lagu yang masuk playlist diberi id baru `<acak>-track` ([copyForPlaylist]), jadi awalan `ytpod:`
- * HILANG dari episode di playlist. Tanpa awalan itu unduhan memakai aturan LAGU (bukan podcast) dan pertanyaan
- * "unduh videonya juga?" tidak muncul.
- */
 fun podcastEpisodeIdFromUrl(url: String?): String? {
     val u = url?.trim().orEmpty()
     if (u.isEmpty()) return null
@@ -41,17 +33,12 @@ fun podcastEpisodeIdFromUrl(url: String?): String? {
     return null
 }
 
-/** [this] dengan id `ytpod:` dipulihkan dari tautannya; tak berubah bila sudah `ytpod:` atau tautannya tak dikenali. */
 fun Track.asPodcastEpisode(): Track {
     if (isPodcastEpisodeTrack(this)) return this
     val restored = podcastEpisodeIdFromUrl(externalUrl) ?: return this
     return copy(id = TrackId(restored))
 }
 
-/**
- * [tracks] dengan setiap episode yang identitasnya ([trackIdentity]) ada di [knownIdentities] dikembalikan ke id `ytpod:`.
- * Lagu biasa (identitas tak dikenal) tidak disentuh, walau tautannya kebetulan tautan YouTube.
- */
 fun restorePodcastEpisodes(
     tracks: List<Track>,
     knownIdentities: Set<String>,

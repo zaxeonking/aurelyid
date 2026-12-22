@@ -45,21 +45,11 @@ import id.my.aurely.shared.home.chartToggleLabel
 import id.my.aurely.shared.home.shelfPresentation
 import id.my.aurely.shared.home.toItems
 
-/** Isi jendela deretan yang dipakai `HomeShelfSection` untuk kartu menyamping setelah kartu fitur (legacy `slice(3, 11)`). */
 private const val FEATURE_ROW_FROM = 3
 private const val FEATURE_ROW_TO = 11
 
-/** Jumlah kartu pertama di deretan menyamping yang masuk bertingkat (35 ms per kartu). */
 private const val SHELF_STAGGER_CARDS = 5
 
-/**
- * Satu deretan kurasi Beranda (legacy `HomeShelf.tsx`). Status datang dari `HomeShelfStore` (dimuat saat deretan
- * masuk komposisi, D21-14); `Empty` = tidak menampilkan apa pun, termasuk jaraknya. Bentuk dipilih
- * `shelfPresentation`: Fitur (1 besar + 2 kecil + deretan), Majalah (kartu lebar + dua lajur bertingkat), Chart
- * (daftar ringkas bernomor + tombol tampilkan semua), atau Deretan menyamping.
- *
- * [onAction] menerima aksi item (buka playlist/album atau putar daftar lagu).
- */
 @Composable
 fun HomeShelfSection(
     def: ShelfDef,
@@ -79,7 +69,6 @@ fun HomeShelfSection(
             emoji = def.emoji,
             modifier = Modifier.padding(horizontal = gutter),
         )
-        // Kerangka -> isi: pudar-silang (kerangka memudar cepat, isi memudar masuk), tinggi berubah mulus.
         val motion = MvTheme.motion
         val loaded = data != null
         AnimatedContent(
@@ -108,7 +97,6 @@ private fun ShelfSkeleton(
     layout: ShelfLayout,
     gutter: Dp,
 ) {
-    // Tiga titik (bukan kerangka kartu): tinggi mendekati isi supaya shelf tak melompat saat data masuk.
     MvLoadingDotsBlock(Modifier.padding(horizontal = gutter), height = if (layout == ShelfLayout.Feature || layout == ShelfLayout.Magazine) 200.dp else 140.dp)
 }
 
@@ -150,7 +138,6 @@ private fun ShelfBody(
         ShelfPresentation.Row ->
             HomeHorizontalRow(gutter) {
                 itemsIndexed(shelfItems, contentType = { _, _ -> "HomeShelfSection:itemsIndexed:154" }, key = { _, entry -> entry.key }) { index, item ->
-                    // Hanya beberapa kartu pertama yang masuk bertingkat; sisanya langsung ada (gulir tidak diperlambat).
                     Box(if (index < SHELF_STAGGER_CARDS) Modifier.mvIn(index) else Modifier) {
                         ShelfMediaCard(item, onOpen = { onAction(item.action) })
                     }
@@ -159,7 +146,6 @@ private fun ShelfBody(
     }
 }
 
-/** Satu kartu hero (3/5 lebar, 2 baris) + dua kartu kecil bertumpuk, tinggi 17rem; sisanya deretan menyamping. */
 @Composable
 private fun FeatureLayout(
     shelfItems: List<ShelfItem>,
@@ -199,7 +185,6 @@ private fun FeatureLayout(
     }
 }
 
-/** Kartu lebar 16:10 lalu dua lajur: lajur kanan turun 32 dp supaya tepi atas tidak rata (legacy `pt-8`). */
 @Composable
 private fun MagazineLayout(
     shelfItems: List<ShelfItem>,

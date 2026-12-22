@@ -48,7 +48,6 @@ class LocalMusicLibraryTest {
         var covers = 0
         var coverResult: Outcome<String?, LocalScanError> = Outcome.Ok("/cache/1.jpg")
 
-        /** Bila diisi, `scan` menunggu di sini supaya pemindaian terlihat "sedang berjalan". */
         var gate: CompletableDeferred<Unit>? = null
 
         override suspend fun scan(): Outcome<List<LocalAudioDto>, LocalScanError> {
@@ -104,7 +103,7 @@ class LocalMusicLibraryTest {
                             dto("1", "b lagu"),
                             dto("2", "A lagu", artist = "z", addedAt = 5),
                             dto("3", "a LAGU", artist = "z", addedAt = 1),
-                            dto("4", "bad id x", artist = "").copy(id = "x1"), // id tak valid: dibuang
+                            dto("4", "bad id x", artist = "").copy(id = "x1"),
                         ),
                     ),
                 )
@@ -144,12 +143,12 @@ class LocalMusicLibraryTest {
             val gate = CompletableDeferred<Unit>()
             source.gate = gate
             val callers = List(5) { async(Dispatchers.Unconfined) { lib.refresh() } }
-            assertEquals(1, source.scans) // lima pemanggil, satu pemindaian yang sedang menunggu
+            assertEquals(1, source.scans)
             gate.complete(Unit)
             callers.awaitAll()
             assertEquals(1, source.scans)
             lib.refresh()
-            assertEquals(2, source.scans) // setelah done, panggilan baru memindai lagi
+            assertEquals(2, source.scans)
         }
 
     @Test
@@ -222,7 +221,7 @@ class LocalMusicLibraryTest {
             assertNull(lib.coverOf("3"))
             assertNull(lib.coverOf("3"))
             assertEquals(4, source.covers)
-            assertNull(lib.coverOf("../etc")) // id tak valid tidak sampai ke sumber
+            assertNull(lib.coverOf("../etc"))
             assertEquals(4, source.covers)
         }
 }

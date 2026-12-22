@@ -27,16 +27,6 @@ import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.random.Random
 
-/*
- * Jalur "API partner" yang dipakai web player Spotify sendiri, ditiru dari perilaku aplikasi pihak ketiga yang berhasil
- * membaca pustaka lewat sesi web (hasil bedah APK, bukan dokumentasi Spotify):
- *   POST api-partner.spotify.com/pathfinder/v2/query  {operationName, variables, extensions.persistedQuery{version:1, sha256Hash}}
- *   header: Authorization Bearer <token web>, Client-Token <dari clienttoken.spotify.com>, app-platform WebPlayer,
- *           Origin/Referer open.spotify.com, User-Agent Chrome desktop.
- * Hash persisted-query berubah tiap web player dirilis: dibaca dari bundel JS web player saat perlu, dengan daftar
- * "hash yang pernah dikenal" sebagai cadangan. Tidak resmi: bisa rusak kapan saja dan melanggar ketentuan Spotify. [?]
- */
-
 private const val PARTNER_URL = "https://api-partner.spotify.com/pathfinder/v2/query"
 private const val CLIENT_TOKEN_URL = "https://clienttoken.spotify.com/v1/clienttoken"
 private const val PLAYER_URL = "https://open.spotify.com/"
@@ -54,12 +44,10 @@ private const val ADD_CHUNK = 50
 private const val CLIENT_TOKEN_SKEW_MS = 60_000L
 private const val CLIENT_TOKEN_RETRY_MS = 60_000L
 
-/** Id web player Spotify (publik) bila payload token tidak membawa `clientId`. [?] belum diverifikasi di perangkat. */
 internal const val WEB_PLAYER_CLIENT_ID = "d8a5ed958d274c2e8ee717e6a4b0971d"
 internal const val LIKED_ID = "liked"
 private const val LIKED_COVER = "https://misc.scdn.co/liked-songs/liked-songs-640.png"
 
-/** Operasi partner yang dipakai + hash yang pernah dikenal (urut: yang terbaru dulu). */
 internal enum class PartnerOp(
     val operation: String,
     val known: List<String>,
@@ -75,49 +63,30 @@ internal enum class PartnerOp(
     LIKED("fetchLibraryTracks", listOf("087278b20b743578a6262c2b0b4bcd20d879c503cc359a2285baf083ef944240")),
     PROFILE("profileAttributes", listOf("08ffb4730af3746e04a8301396f20875dbbce10c75243803091a9274eacc8ac0")),
 
-    /** Cari lagu (web player). TANPA hash bawaan: dibaca dari bundel web player. Bentuk variabel/respons [?] belum diuji. */
     SEARCH("searchDesktop", emptyList()),
 
-    /** Tambah lagu ke playlist (mutasi web player). TANPA hash bawaan: dibaca dari bundel. [?] belum diuji di perangkat. */
     ADD_TO_PLAYLIST("addToPlaylist", emptyList()),
 
-    /** Isi album. TANPA hash bawaan: dibaca dari bundel web player. Bentuk variabel/respons [?] belum diuji di perangkat. */
     ALBUM("getAlbum", emptyList()),
 
-    /** Ringkasan artis (memuat lagu teratas). TANPA hash bawaan. [?] belum diuji di perangkat. */
     ARTIST("queryArtistOverview", emptyList()),
 
-    /**
-     * Seluruh diskografi artis (album + single + kompilasi, berhalaman). TANPA hash bawaan: dibaca dari bundel web player.
-     * Nama operasi + bentuk respons [?] belum diuji di perangkat; gagal = dipakai diskografi ringkas dari [ARTIST], lalu lagu teratas.
-     */
     ARTIST_DISCOGRAPHY("queryArtistDiscographyAll", emptyList()),
 
-    /** Episode podcast. TANPA hash bawaan. [?] belum diuji di perangkat. */
     SHOW_EPISODES("queryPodcastEpisodes", emptyList()),
 
-    /**
-     * Canvas (klip tegak berulang) SATU lagu: variabel `{trackUri}`, jawaban `data.trackUnion.canvas{type,url}` (null = lagu tanpa
-     * Canvas). Hash bawaan = hasil bedah APK Auralys 4.3.6 [?]; bila basi, dibaca ulang dari bundel web player.
-     */
     CANVAS("canvas", listOf("575138ab27cd5c1b3e54da54d0a7cc8d85485402de26340c2145f0f6bb5e7a9f")),
 }
 
-/** Nama + foto akun Spotify (dari `profileAttributes`). */
 data class SpotifyProfileInfo(
     val name: String,
     val avatarUrl: String?,
 )
 
-/** Sumber profil akun untuk layar Connected. Null = tidak tersedia (belum masuk / gagal). */
 fun interface SpotifyProfileSource {
     suspend fun profile(): SpotifyProfileInfo?
 }
 
-/**
- * Hash persisted-query "hidup": dibaca dari skrip web player (`open.spotifycdn.com/cdn/build/web-player/` berkas .js) lewat
- * pola `'namaOperasi','query','<sha256>'`. Gagal membaca = tetap pakai daftar yang dikenal.
- */
 internal class SpotifyPartnerHashes(
     private val http: ApiHttp,
 ) {
@@ -126,7 +95,6 @@ internal class SpotifyPartnerHashes(
 
     suspend fun candidates(op: PartnerOp): List<String> = lock.withLock { (listOfNotNull(live[op.operation]) + op.known).distinct() }
 
-    /** Baca ulang hash dari bundel web player. True bila ada hash baru yang didapat. */
     suspend fun refresh(): Boolean {
         val html =
             (http.getText(PLAYER_URL, GET_TIMEOUT_MS, mapOf("User-Agent" to DESKTOP_UA, "Accept" to "text/html")) as? Outcome.Ok)?.value
@@ -159,11 +127,6 @@ internal class SpotifyPartnerHashes(
     }
 }
 
-/**
- * Pustaka Spotify lewat API partner dengan token sesi web. Daftar playlist = `libraryV3`, isi playlist =
- * `fetchPlaylist`, "Liked Songs" = `fetchLibraryTracks` (id sintetis [LIKED_ID]), profil = `profileAttributes`.
- * Hanya MEMBACA; membuat/menambah/mencari diserahkan ke [rest] (REST resmi) bila ada.
- */
 class SpotifyPartnerLibraryProvider(
     private val http: ApiHttp,
     private val tokens: SpotifyTokenSource,
@@ -189,8 +152,6 @@ class SpotifyPartnerLibraryProvider(
         return Outcome.Err(MvError.BadResponse(detail))
     }
 
-    /* ------------------------------------- client token ------------------------------------- */
-
     @OptIn(ExperimentalEncodingApi::class)
     private suspend fun clientToken(
         clientId: String,
@@ -200,7 +161,6 @@ class SpotifyPartnerLibraryProvider(
             val now = clock.nowMs()
             val cached = cachedClientToken
             if (!force && cached != null && clientTokenFor == clientId && now < clientTokenExpiresAt - CLIENT_TOKEN_SKEW_MS) return@withLock cached
-            // Jangan menghujani clienttoken bila baru saja gagal.
             if (!force && cached == null && now - clientTokenTriedAt < CLIENT_TOKEN_RETRY_MS && clientTokenTriedAt != 0L) return@withLock null
             clientTokenTriedAt = now
             val html =
@@ -249,8 +209,6 @@ class SpotifyPartnerLibraryProvider(
             token
         }
 
-    /* ------------------------------------- satu permintaan ------------------------------------- */
-
     private fun body(
         op: PartnerOp,
         hash: String,
@@ -267,7 +225,6 @@ class SpotifyPartnerLibraryProvider(
             }
         }.toString()
 
-    /** Satu operasi sampai jadi `data` (JsonObject). Mencoba hash satu per satu, lalu membaca ulang dari web player. */
     private suspend fun query(
         op: PartnerOp,
         variables: JsonObject,
@@ -279,8 +236,6 @@ class SpotifyPartnerLibraryProvider(
             }
         val first = queryWith(op, variables, access)
         if (first !is Outcome.Err || (first.error as? MvError.BadResponse)?.detail != "http_401") return first
-        // 401 padahal token dianggap hidup: tandai habis, segarkan diam-diam, coba SEKALI lagi. Hanya bila penyegaran
-        // gagal (cookie mati) pengguna diminta masuk lagi.
         tokens.rejected(access)
         val fresh =
             when (val t = tokens.accessToken()) {
@@ -353,7 +308,6 @@ class SpotifyPartnerLibraryProvider(
                     if (!hashes.refresh()) return fail(lastErrorDetail ?: "hash_unavailable")
                 }
                 sawForbidden && !forceClient && client != null && !refreshed -> {
-                    // Client-Token kedaluwarsa/ditolak: minta yang baru sekali.
                     refreshed = true
                     forceClient = true
                 }
@@ -363,12 +317,6 @@ class SpotifyPartnerLibraryProvider(
         }
     }
 
-    /* ------------------------------------- canvas ------------------------------------- */
-
-    /**
-     * Canvas Spotify satu lagu langsung dari API partner (sesi web pengguna). `Ok(null)` = lagu ini memang tanpa Canvas
-     * (atau bukan mp4 biasa dari CDN Spotify); `Err` = belum masuk / jaringan / hash basi (jangan disimpan sebagai "tidak ada").
-     */
     suspend fun trackCanvasUrl(trackId: String): AppResult<String?> {
         if (!SPOTIFY_TRACK_ID.matches(trackId)) return fail("bad_track_id")
         val vars = buildJsonObject { put("trackUri", "spotify:track:$trackId") }
@@ -378,9 +326,6 @@ class SpotifyPartnerLibraryProvider(
         }
     }
 
-    /* ------------------------------------- pustaka ------------------------------------- */
-
-    /** Gagal lewat API partner (selain sesi ditolak) = coba REST resmi bila ada; galat partner tetap yang dicatat. */
     private suspend fun <T> viaPartnerOrRest(
         partner: suspend () -> AppResult<T>,
         fallback: suspend (RemoteLibraryProvider) -> AppResult<T>,
@@ -435,12 +380,10 @@ class SpotifyPartnerLibraryProvider(
         return Outcome.Ok(out.distinctBy { it.id })
     }
 
-    /** Tab Album, Artis, dan Podcast Spotify (sama seperti YouTube Music). */
     override val supportsAlbums: Boolean = true
     override val supportsArtists: Boolean = true
     override val supportsPodcasts: Boolean = true
 
-    /** Seluruh isi `libraryV3` tanpa filter (album, artis, podcast, playlist, ...), diingat [LIBRARY_CACHE_MS] untuk tiga tab. */
     private var libraryCache: Pair<Long, List<JsonElement>>? = null
 
     private suspend fun libraryItems(): AppResult<List<JsonElement>> {
@@ -509,7 +452,7 @@ class SpotifyPartnerLibraryProvider(
         viaPartnerOrRest({ libraryRefs(SpotifyKind.Show, listOf("coverArt", "sources")) }) { it.listPodcasts() }
 
     override suspend fun playlistTracks(playlistId: String): AppResult<List<RemoteTrack>> {
-        if (playlistId == LIKED_ID) return likedTracks() // "Liked Songs" hanya ada di API partner; tidak ada padanan di REST yang dipakai.
+        if (playlistId == LIKED_ID) return likedTracks()
         val kind = spotifyKindOf(playlistId) ?: return viaPartnerOrRest({ playlistItems(playlistId) }) { it.playlistTracks(playlistId) }
         val raw = spotifyRawId(playlistId)
         return viaPartnerOrRest(
@@ -523,7 +466,6 @@ class SpotifyPartnerLibraryProvider(
         ) { it.playlistTracks(playlistId) }
     }
 
-    /** Isi album: `getAlbum` (`albumUnion.tracksV2`). Bentuk respons [?] belum diuji; galat bentuk = coba REST. */
     private suspend fun albumItems(id: String): AppResult<List<RemoteTrack>> {
         val out = ArrayList<RemoteTrack>()
         var offset = 0
@@ -559,13 +501,6 @@ class SpotifyPartnerLibraryProvider(
         return Outcome.Ok(out)
     }
 
-    /**
-     * SEMUA lagu artis (bukan hanya 10 lagu teratas): lagu teratas dari `queryArtistOverview`, lalu isi setiap rilis
-     * (album, single, kompilasi) dari diskografi penuh. Berlapis supaya tidak pernah lebih buruk dari sebelumnya:
-     * diskografi penuh gagal -> diskografi ringkas di ringkasan artis -> hanya lagu teratas. Rilis yang gagal dibuka
-     * dilewati (berhenti setelah [MAX_RELEASE_FAILURES] gagal beruntun); lagu yang sudah didapat tetap dipakai.
-     * Bentuk respons [?] belum diuji di perangkat.
-     */
     private suspend fun artistSongs(id: String): AppResult<List<RemoteTrack>> {
         val vars =
             buildJsonObject {
@@ -609,7 +544,6 @@ class SpotifyPartnerLibraryProvider(
         return Outcome.Ok(merged.ifEmpty { top })
     }
 
-    /** Id semua rilis artis lewat diskografi penuh (berhalaman). Null/kosong bila operasinya tidak tersedia. */
     private suspend fun fullDiscographyIds(id: String): List<String>? {
         val out = ArrayList<String>()
         var offset = 0
@@ -632,7 +566,6 @@ class SpotifyPartnerLibraryProvider(
         return out
     }
 
-    /** Id rilis dari diskografi ringkas di ringkasan artis (`albums`, `singles`, `compilations`; cadangan `popularReleasesAlbums`). */
     private fun discographyReleaseIds(discography: JsonElement?): List<String> {
         if (discography == null) return emptyList()
         val grouped = listOf("albums", "singles", "compilations").flatMap { key -> releaseIdsOf(discography.at(key, "items").arr().orEmpty()) }
@@ -644,7 +577,6 @@ class SpotifyPartnerLibraryProvider(
             .mapNotNull { albumIdOf(it) }
     }
 
-    /** Tiap kelompok rilis membawa `releases.items[]` (satu tanggal rilis bisa memuat beberapa versi); ambil semuanya. */
     private fun releaseIdsOf(groups: List<JsonElement>): List<String> =
         groups.flatMap { group ->
             val inner = group.at("releases", "items").arr()
@@ -657,7 +589,6 @@ class SpotifyPartnerLibraryProvider(
         return node.at("id").str()?.takeIf { it.isNotEmpty() }
     }
 
-    /** Episode podcast: `queryPodcastEpisodes` (`podcastUnionV2.episodesV2`). [?] belum diuji. */
     private suspend fun showItems(id: String): AppResult<List<RemoteTrack>> {
         val out = ArrayList<RemoteTrack>()
         var offset = 0
@@ -752,7 +683,6 @@ class SpotifyPartnerLibraryProvider(
         return Outcome.Ok(out)
     }
 
-    /** Profil akun (nama + foto). Null bila gagal; galatnya tercatat di [lastErrorDetail]. */
     override suspend fun profile(): SpotifyProfileInfo? {
         val data = (query(PartnerOp.PROFILE, JsonObject(emptyMap())) as? Outcome.Ok)?.value ?: return null
         val me = data.at("me", "profile") ?: return null
@@ -760,13 +690,6 @@ class SpotifyPartnerLibraryProvider(
         return SpotifyProfileInfo(name, pickImage(me.at("avatar", "sources").arr()))
     }
 
-    /* ------------------------------------- tulis/cari: partner dulu, REST cadangan ------------------------------------- */
-
-    /**
-     * REST `api.spotify.com/v1` menjawab 429 untuk token web-player (terlihat di perangkat), jadi membuat playlist lewat
-     * REST hanya jalan bila REST memang melayani token ini. Pembuatan playlist belum punya padanan partner di sini
-     * (butuh jalur lain, belum dibedah): galatnya tercatat apa adanya. Tautkan ke playlist yang sudah ada = jalan.
-     */
     override suspend fun createPlaylist(name: String): AppResult<RemotePlaylistRef> = rest?.createPlaylist(name) ?: Outcome.Err(MvError.Unsupported)
 
     override suspend fun addTracks(
@@ -825,14 +748,11 @@ class SpotifyPartnerLibraryProvider(
                     is Outcome.Ok -> r.value
                     is Outcome.Err -> return r
                 }
-            // Jawaban bertipe galat (mis. "...Forbidden"/"...NotFound") = TIDAK berhasil walau HTTP 200.
             val typename = data.firstValue("addItemsToPlaylist").at("__typename").str().orEmpty()
             if (typename.contains("Error") || typename.contains("Forbidden") || typename.contains("NotFound")) return fail("add_rejected")
         }
         return Outcome.Ok(Unit)
     }
-
-    /* ------------------------------------- parser ------------------------------------- */
 
     private fun parsePlaylistEntry(entry: JsonElement?): RemotePlaylistRef? {
         if (entry == null) return null
@@ -840,14 +760,13 @@ class SpotifyPartnerLibraryProvider(
         val typename = data.at("__typename").str() ?: entry.at("__typename").str().orEmpty()
         if (!typename.contains("Playlist")) return null
         val uri = entry.at("_uri").str() ?: data.at("uri").str() ?: return null
-        if (!uri.startsWith("spotify:playlist:")) return null // lewati "Liked Songs" semu, folder, dsb.
+        if (!uri.startsWith("spotify:playlist:")) return null
         val id = uri.substringAfterLast(':')
         val name = data.at("name").str()?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         val cover = pickImage(data.at("images", "items", 0, "sources").arr())
         return RemotePlaylistRef(id, name, null, tidyCoverUrl(cover))
     }
 
-    /** Satu entri album/artis/podcast dari `libraryV3` (dikenali dari URI-nya); null bila bukan jenis [kind]. */
     private fun parseKindEntry(
         entry: JsonElement,
         kind: SpotifyKind,
@@ -916,7 +835,6 @@ class SpotifyPartnerLibraryProvider(
         )
     }
 
-    /** Gambar terbesar yang tidak lebih lebar dari 640 px (lalu yang terkecil bila semuanya lebih lebar). */
     private fun pickImage(sources: JsonArray?): String? {
         val list = sources.orEmpty().mapNotNull { s -> s.at("url").str()?.takeIf { it.isNotBlank() }?.let { it to (s.at("width").int() ?: 0) } }
         if (list.isEmpty()) return null

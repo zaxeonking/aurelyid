@@ -49,29 +49,16 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-/**
- * Jendela lirik untuk mode ambient: satu baris aktif ([current], sama dengan strip kartu mini, termasuk sapuan per
- * kata) ditambah baris sebelum ([prev]) dan sesudahnya ([next]) sebagai bayangan buram. [index] = nomor baris aktif
- * (-1 = intro / keterangan), dipakai untuk menentukan arah animasi geser.
- */
 @Immutable
 data class AmbientLyricWindow(
     val index: Int,
     val prev: String?,
     val current: MiniLyric,
     val next: String?,
-    /** True = lirik tanpa waktu (baris aktif hanya perkiraan); pelapis seperti overlay tidak boleh menyajikannya sebagai tersinkron. */
     val plain: Boolean = false,
-    /** Kredit yang harus ikut tampil selama baris lirik ini tampil. */
     val credit: id.my.aurely.shared.playerui.LyricCredit? = null,
 )
 
-/**
- * Padanan [rememberMiniLyricLine] untuk mode ambient. Sumber yang sama persis (`LyricsHost.state`, `lyricSyncFlow`,
- * penyelarasan manual per lagu), jadi baris aktif di sini selalu sama dengan mini player dan pemutar penuh. Hanya
- * mengeluarkan nilai saat baris berganti. Selalu bernilai: saat belum ada lirik isinya keterangan redup (mencari / tidak
- * ada / instrumental / galat) tanpa baris tetangga.
- */
 @Composable
 fun rememberAmbientLyricWindow(
     host: PlaybackHost,
@@ -96,7 +83,6 @@ fun rememberAmbientLyricWindow(
 
 private fun placeholderWindow(text: String) = AmbientLyricWindow(-1, null, MiniLyric.Text(text, dim = true), null)
 
-/** Teks baris terdekat yang tidak kosong dari [from] ke arah [step] (-1 = sebelum, +1 = sesudah); null bila tak ada. */
 private fun neighbor(
     texts: List<String>,
     from: Int,
@@ -111,7 +97,6 @@ private fun neighbor(
     return null
 }
 
-/** Sumber jendela lirik, juga dipakai tanpa UI (pratinjau lirik di notifikasi layar kunci): satu mesin untuk semua. */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal fun ambientLyricFlow(
     host: PlaybackHost,
@@ -164,7 +149,6 @@ internal fun ambientLyricFlow(
         }
     }.distinctUntilChanged()
 
-/** Tinggi satu baris, dan gaya baris tetangga (buram, redup, sedikit lebih kecil). */
 private val ROW_HEIGHT = 36.dp
 private const val SIDE_ALPHA = 0.4f
 private const val SIDE_BLUR_DP = 3f
@@ -176,7 +160,6 @@ private class SlotStyle(
     val scale: Float,
 )
 
-/** Gaya sebuah slot menurut posisinya: 0 = baris aktif, +-1 = tetangga, selebihnya = di luar (hilang). */
 private fun slotStyle(pos: Int): SlotStyle =
     when (kotlin.math.abs(pos)) {
         0 -> SlotStyle(1f, 0f, 1f)
@@ -184,14 +167,6 @@ private fun slotStyle(pos: Int): SlotStyle =
         else -> SlotStyle(0f, SIDE_BLUR_DP, SIDE_SCALE)
     }
 
-/**
- * Lirik mode ambient: tepat satu baris aktif di tengah (strip yang sama dengan kartu mini, WAJIB satu baris), satu
- * baris sebelumnya samar-buram di atasnya, dan satu baris berikutnya samar-buram di bawahnya.
- *
- * Saat baris berganti, ketiga baris bergeser satu langkah (pegas, seperti gulir di pemutar penuh) sambil gayanya
- * berpindah mulus: baris yang naik jadi aktif menajam, baris yang tadinya aktif memburam ke atas, baris baru muncul
- * dari bawah. Seek mundur menggeser ke arah sebaliknya. Gerak dikurangi: langsung berganti tanpa geser.
- */
 @Composable
 internal fun AmbientLyrics(
     window: AmbientLyricWindow,
@@ -203,7 +178,6 @@ internal fun AmbientLyrics(
     val density = LocalDensity.current
     val rowPx = with(density) { ROW_HEIGHT.toPx() }
 
-    // [cur] = jendela yang sedang ditata, [old] = jendela sebelumnya (sumber baris yang keluar), [dir] = arah geser.
     var cur by remember { mutableStateOf(window) }
     var old by remember { mutableStateOf<AmbientLyricWindow?>(null) }
     var dir by remember { mutableIntStateOf(1) }
@@ -236,12 +210,10 @@ internal fun AmbientLyrics(
                 .fillMaxWidth()
                 .height(ROW_HEIGHT)
                 .graphicsLayer {
-                    // Dibaca di fase layer (bukan komposisi): animasi tidak menyusun ulang baris.
                     val t = progress.value
                     val d = dir
                     val from = slotStyle(pos + d)
                     val to = slotStyle(pos)
-                    // Kontainer setinggi 3 baris; baris aktif (pos 0) ada di baris tengah, jadi digeser satu baris dari atas.
                     translationY = (pos + 1) * rowPx + d * rowPx * (1f - t)
                     alpha = lerp(from.alpha, to.alpha, t)
                     val s = lerp(from.scale, to.scale, t)
@@ -267,12 +239,10 @@ internal fun AmbientLyrics(
     }
 
     Box(modifier.fillMaxWidth().height(ROW_HEIGHT * 3)) {
-        // Baris yang baru saja keluar (menjauh dari tengah sambil memudar); di diam sudah transparan.
         val leaving = old?.let { if (dir > 0) it.prev else it.next }
         if (leaving != null) Slot(pos = -2 * dir) { SideText(leaving) }
         cur.prev?.let { Slot(pos = -1) { SideText(it) } }
         Slot(pos = 0) {
-            // Dipasang ulang tiap baris: strip mulai dari posisi awal tanpa animasi mundur (sama dengan kartu mini).
             key(cur.index, cur.current) {
                 MiniLyricStrip(cur.current, playing = playing, fontSize = 18.sp)
             }

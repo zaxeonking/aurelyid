@@ -22,45 +22,31 @@ import id.my.aurely.shared.domain.playlist.SavedPlaylist
 import id.my.aurely.shared.domain.playlist.UserPlaylist
 import kotlinx.serialization.json.JsonElement
 
-/** Hasil impor satu kunci. */
 enum class KeyImportStatus {
-    /** Dibaca penuh. */
     Imported,
 
-    /** Dibaca, tetapi ada entri rusak yang dibuang atau pembungkusnya tidak valid. */
     Recovered,
 
-    /** Kunci tidak ada di berkas (pengguna belum pernah memakai fitur itu). */
     Missing,
 
-    /** Nilai ada tetapi bukan JSON atau tidak konsisten (mis. sesi pemutar). Data kunci itu tidak dibawa. */
     Corrupt,
 }
 
 data class KeyImportReport(
     val key: String,
     val status: KeyImportStatus,
-    /** Jumlah entri yang berhasil dibawa (0 untuk kunci tunggal yang gagal). */
     val count: Int,
 )
 
-/**
- * Hasil membaca berkas cermin legacy. Murni data: tidak menulis apa pun (penulisan = mesin penyimpanan,
- * `10-storage.md`).
- * [settings], [flags], dan [derived] adalah teks mentah dengan kunci LEGACY (belum ada tipe domain untuknya).
- */
 data class LegacyImportResult(
     val savedPlaylists: List<SavedPlaylist>,
     val recentPlays: List<RecentPlay>,
-    /** Belum memuat "Lagu Disukai" bila tidak ada: `ensureLiked` dipanggil pemakai (kontrak `05`). */
     val userPlaylists: List<UserPlaylist>,
     val playLog: List<PlayLogEntry>,
-    /** Hanya untuk rekonsiliasi dengan isi folder unduhan di Fase 16; bukan sumber kebenaran. */
     val downloadsIndex: List<Download>,
     val playerPrefs: PlayerPrefs,
     val session: SavedSession?,
 
-    /** Epoch ms posisi tersimpan terakhir ditulis (`position.at`); 0 = tidak diketahui. */
     val sessionPositionSavedAtMs: Long,
     val settings: Map<String, String>,
     val flags: Map<String, String>,
@@ -70,7 +56,6 @@ data class LegacyImportResult(
     val droppedDiagnostic: Int,
     val droppedForeign: Int,
 ) {
-    /** `true` bila tidak ada satu pun data pengguna yang terbawa (berkas kosong atau semuanya rusak). */
     val isEmpty: Boolean
         get() =
             savedPlaylists.isEmpty() && recentPlays.isEmpty() && userPlaylists.isEmpty() && playLog.isEmpty() &&
@@ -79,16 +64,6 @@ data class LegacyImportResult(
 
 private const val NOT_JSON = "legacy_value_not_json"
 
-/**
- * Mengubah isi berkas cermin menjadi data domain + laporan per kunci. Aturan:
- *
- * - Data dianggap tidak tepercaya: tiap kunci dibaca terpisah, satu kunci rusak tidak memblokir yang lain
- *   (R3 di `01-current-state.md`, perilaku `StorageHealth: recovered` legacy).
- * - Pembaca `data/stored` yang menentukan entri mana yang dibuang; di sini hanya JSON-nya diparse.
- * - Kunci tak dikenal berawalan Aurely dibawa sebagai pengaturan mentah; kunci asing, cache, dan log diagnosis
- *   dibuang (dihitung di hasil).
- * - Fungsi ini murni dan idempoten: mengimpor berkas yang sama dua kali menghasilkan hasil yang sama.
- */
 fun importLegacyData(export: LegacyExport): LegacyImportResult {
     val reports = ArrayList<KeyImportReport>()
 
@@ -121,7 +96,6 @@ fun importLegacyData(export: LegacyExport): LegacyImportResult {
     val mine = structured(LegacyKeys.MY_PLAYLISTS) { readUserPlaylists(it) }
     val downloads = structured(LegacyKeys.DOWNLOADS) { readDownloads(it) }
 
-    // Log pemutaran: pembacanya tidak melaporkan health (legacy tidak memeriksa versi).
     val playLog = structured(LegacyKeys.PLAY_LOG) { StoredRead(readPlayLog(it), StorageHealth.Ok) }
 
     val prefsElement = parsed(LegacyKeys.PLAYER_PREFS)
@@ -138,7 +112,6 @@ fun importLegacyData(export: LegacyExport): LegacyImportResult {
         ),
     )
 
-    // Sesi: satu lagu rusak menolak SELURUH sesi (indeks bergeser = memutar lagu yang salah), jadi Corrupt.
     val session = readPlayerSession(parsed(LegacyKeys.PLAYER_QUEUE), parsed(LegacyKeys.PLAYER_POSITION))
     reports.add(
         KeyImportReport(
@@ -189,11 +162,6 @@ fun importLegacyData(export: LegacyExport): LegacyImportResult {
     )
 }
 
-/**
- * Menulis teks mentah ([LegacyImportResult.settings], [LegacyImportResult.flags], [LegacyImportResult.derived]) ke
- * [store] dengan kunci legacy yang sama. Berhenti pada galat tulis pertama; mengembalikan jumlah kunci tertulis.
- * Idempoten (menimpa nilai yang sama).
- */
 suspend fun LegacyImportResult.writeRawTo(store: KeyValueStore): AppResult<Int> {
     var written = 0
     for (group in listOf(settings, flags, derived)) {

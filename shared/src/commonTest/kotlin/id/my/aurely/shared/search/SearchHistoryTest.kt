@@ -64,7 +64,7 @@ class SearchHistoryTest {
             assertEquals(emptyList(), store.read())
             store.record("noah")
             store.record("  peterpan ")
-            store.record("x") // ditolak
+            store.record("x")
             assertEquals(listOf("peterpan", "noah"), store.read())
             store.clear()
             assertEquals(emptyList(), store.read())

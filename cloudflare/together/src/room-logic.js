@@ -1,66 +1,41 @@
-// Listen Together v1: logika satu room, MURNI (tanpa WebSocket/Durable Object/jam sistem). Dites dengan `node --test`.
-// `room.js` hanya pembungkus tipis: mengubah pesan WebSocket menjadi panggilan ke sini lalu menjalankan "efek" yang dikembalikan.
-// Ditulis sendiri; bukan turunan Metrolist (GPL-3.0). Catatan: docs/catatan/CATATAN-listen-together.md bagian 3, 5, 7.3, 10, 17.
-//
-// Efek (urutan dijaga):
-//   { to: connId, msg }          kirim ke satu koneksi
-//   { except: connId|null, msg } siarkan ke semua koneksi yang sudah `hello`, kecuali satu
-//   { close: connId, code, reason }  tutup koneksi
-// Hasil setiap panggilan: { effects, touched, saveRoom, wipe, nextDeadline }
-//   touched  = connId yang lampirannya (serializeAttachment) harus ditulis ulang
-//   saveRoom = snapshot() perlu disimpan ke SQL
-//   wipe     = room selesai; hapus semua penyimpanan dan putuskan alarm
-//   nextDeadline = waktu (ms) paling awal `tick()` perlu dipanggil lagi, atau null
-
 import { MAX_MEMBERS, MAX_PENDING, MAX_QUOTE, SERVER_CAPS, publicMember } from './protocol.js';
 import { findLine, fitLog, newMessageId, pushPreview, quoteOf, randomHex8 } from './chat-lines.js';
 
-// Satu tabel batas per kelas identitas (bagian 17.1 butir 4). Batas tingkat room (anggota, umur, masa tunggu, daftar kick) hanya
-// dibaca dari `guest`; `account` (tahap F) hanya mengisi batas laju PER ANGGOTA yang berbeda untuk anggota berakun.
 export const LIMITS = {
   guest: {
     maxMembers: MAX_MEMBERS,
-    // Token bucket. Rata-rata sesuai bagian 3 (host 5 state/dtk, lainnya 2 pesan/dtk), tetapi `other` punya lonjakan 6
-    // supaya 5 sampel `sync` berturut-turut saat masuk tidak terbuang.
     state: { perSec: 5, burst: 5 },
     other: { perSec: 2, burst: 6 },
-    hostGraceMs: 60_000, // host putus: menunggu sambung ulang sebelum room ditutup
-    firstHostMs: 600_000, // host belum pernah tersambung: room dihapus setelah 10 menit
-    maxAgeMs: 12 * 3_600_000, // umur maksimum room
-    seekJumpMs: 2_000, // selisih posisi host dari perkiraan yang dianggap "geser" (state disimpan ke SQL)
-    // ---- tahap E ----
-    suggest: { perSec: 0.2, burst: 3 }, // saran lagu per tamu: lonjakan 3, lalu 1 tiap 5 dtk (host tidak dibanjiri)
-    ctl: { perSec: 2, burst: 6 }, // perintah kontrol musik dari tamu (bila room mengizinkan)
-    maxPending: MAX_PENDING, // yang menunggu persetujuan host
-    pendingMs: 120_000, // menunggu persetujuan lebih lama dari ini = ditolak (`denied`)
-    maxAdmitted: 32, // deviceId yang sudah pernah diterima (sambung ulang tidak perlu disetujui lagi)
-    maxBanned: 32, // deviceId yang dikeluarkan host (tidak bisa masuk lagi ke room ini)
-    chat: { perSec: 0.5, burst: 4 }, // obrolan per anggota: lonjakan 4, lalu 1 pesan tiap 2 dtk
-    chatLog: 20, // pesan terakhir yang dikirim ke anggota baru (hanya di memori; hilang bila room tidur/ditutup)
+    hostGraceMs: 60_000,
+    firstHostMs: 600_000,
+    maxAgeMs: 12 * 3_600_000,
+    seekJumpMs: 2_000,
+    suggest: { perSec: 0.2, burst: 3 },
+    ctl: { perSec: 2, burst: 6 },
+    maxPending: MAX_PENDING,
+    pendingMs: 120_000,
+    maxAdmitted: 32,
+    maxBanned: 32,
+    chat: { perSec: 0.5, burst: 4 },
+    chatLog: 20,
   },
-  // Tahap F: anggota yang ID token Firebase-nya terverifikasi. Pengirim state (host) dan sync sama dengan tamu: itu penjaga
-  // biaya Durable Object, bukan soal kepercayaan. Yang lebih longgar hanya saran lagu (akun sulit dibuat massal).
   account: {
     state: { perSec: 5, burst: 5 },
     other: { perSec: 2, burst: 6 },
     suggest: { perSec: 0.5, burst: 5 },
     ctl: { perSec: 2, burst: 6 },
     chat: { perSec: 0.5, burst: 4 },
-    // Batas TINGKAT ROOM bila host berakun (hostUid terisi): lebih longgar dari tamu. Dibaca lewat `roomLimits()`.
     room: { maxMembers: 12, maxAgeMs: 24 * 3_600_000 },
   },
 };
 
-/** Push pesan chat (lihat chatpush.js). Cooldown per penerima, anggaran per room per jam, dan batas penerima per pesan: penjaga biaya/spam. */
 export const CHAT_PUSH = { cooldownMs: 60_000, perHour: 120, windowMs: 3_600_000, maxUids: 8 };
 
-const NEW_CODE_COOLDOWN_MS = 5_000; // host tidak bisa memutar kode room lebih sering dari ini
-const MAX_MUTED = 32; // identitas yang dibisukan host (bertahan lintas sambung ulang; ikut snapshot)
-// Anggaran ukuran riwayat chat di `welcome` (karakter JSON). `welcome` juga memuat anggota + state/antrean, dan klien membuang pesan > 16.000 karakter.
+const NEW_CODE_COOLDOWN_MS = 5_000;
+const MAX_MUTED = 32;
 export const CHAT_WELCOME_BUDGET = 6_000;
-export const CHAT_INDEX = 200; // pesan obrolan terakhir yang disimpan di memori: masih bisa dibalas (kutipan disalin dari sini)
+export const CHAT_INDEX = 200;
 
-/** Kunci identitas untuk daftar `admitted`/`banned`: perangkat selalu, akun bila terverifikasi ('u:' + uid; deviceId tak boleh memuat ':'). */
 const idKeys = (deviceId, uid) => (uid ? [deviceId, `u:${uid}`] : [deviceId]);
 
 const err = (code, msg) => ({ t: 'err', code, ...(msg ? { msg } : {}) });
@@ -69,7 +44,6 @@ function bucket(cfg, now) {
   return { n: cfg.burst, t: now };
 }
 
-/** Ambil satu token. false = kelebihan, pesan dibuang. */
 function take(b, cfg, now) {
   const elapsed = Math.max(0, now - b.t) / 1000;
   b.n = Math.min(cfg.burst, b.n + elapsed * cfg.perSec);
@@ -79,7 +53,6 @@ function take(b, cfg, now) {
   return true;
 }
 
-/** Satu-satunya tempat aturan izin (bagian 17.1 butir 3). Tahap F cukup menambah aturan di sini. */
 export function can(member, action) {
   switch (action) {
     case 'state':
@@ -110,7 +83,7 @@ function newResult() {
     touched: [],
     saveRoom: false,
     wipe: false,
-    pushes: [], // push yang harus dikirim Room (lihat chatpush.js); logika tidak menyentuh jaringan
+    pushes: [],
     nextDeadline: null,
     send(to, msg) {
       r.effects.push({ to, msg });
@@ -130,9 +103,6 @@ function cleanRoomText(value, max) {
 }
 
 export class RoomLogic {
-  /**
-   * @param {{hostTokenHash: string, createdAt: number, makeId: () => string, limits?: object}} opts
-   */
   constructor({ hostTokenHash, createdAt, makeId, isPublic = true, roomTitle = "", roomDescription = "", roomCoverUrl = "", guestControl = false, guestRequests = true, limits = LIMITS.guest, accountLimits = LIMITS.account }) {
     this.hostTokenHash = hostTokenHash;
     this.createdAt = createdAt;
@@ -143,30 +113,29 @@ export class RoomLogic {
     this.roomTitle = cleanRoomText(roomTitle, 80);
     this.roomDescription = cleanRoomText(roomDescription, 240);
     this.roomCoverUrl = typeof roomCoverUrl === 'string' && roomCoverUrl.startsWith('https://') ? roomCoverUrl.slice(0, 2048) : '';
-    this.guestControl = guestControl === true; // setelan saat dibuat: tamu boleh jeda/lanjut/berikutnya/sebelumnya/geser
-    this.guestRequests = guestRequests !== false; // setelan saat dibuat: tamu boleh menyarankan (request) lagu
-    this.hostUid = null; // tahap F: uid akun host (bila host berakun); pemulihan host tanpa hostToken. Diganti saat serah host
-    this.conns = new Map(); // connId -> anggota
-    this.state = null; // state gabungan terakhir (untuk `welcome`), sudah bercap `s`
+    this.guestControl = guestControl === true;
+    this.guestRequests = guestRequests !== false;
+    this.hostUid = null;
+    this.conns = new Map();
+    this.state = null;
     this.lastSeq = -1;
     this.hostEverJoined = false;
     this.hostLeftAt = null;
     this.closed = false;
-    this.approval = false; // tahap E: host harus menyetujui tamu baru
-    this.chat = true; // obrolan room: hidup bawaan, host bisa mematikan (settings.chat). Hanya anggota berakun yang boleh menulis.
-    this.chatLog = []; // pesan terakhir, maks. CHAT_INDEX (hanya memori; hilang bila DO tidur atau room ditutup). Anggota baru menerima `limits.chatLog` terakhir.
-    this.chatUid = new Map(); // mid -> uid pengirim (tidak pernah dikirim ke klien): menentukan siapa yang diberi tahu saat pesannya dibalas
-    this.chatSeq = 0; // nomor urut tampilan (reset bersama chatLog)
-    this.chatPushAt = new Map(); // uid -> waktu push chat terakhir (hanya memori)
-    this.chatPushWin = { start: 0, count: 0 }; // anggaran push chat per jam (hanya memori)
-    this.muted = []; // identitas (deviceId / 'u:'+uid) yang dibisukan host: tidak bisa mengobrol/bereaksi
-    this.accountsOnly = false; // tahap F: hanya anggota berakun (ID token terverifikasi) yang boleh masuk; host berakun yang menyalakan
-    this.admitted = []; // deviceId yang sudah diterima
-    this.banned = []; // deviceId yang dikeluarkan
-    this.lastCodeAt = 0; // kapan kode room terakhir diganti (hanya memori; untuk jeda antarpergantian)
+    this.approval = false;
+    this.chat = true;
+    this.chatLog = [];
+    this.chatUid = new Map();
+    this.chatSeq = 0;
+    this.chatPushAt = new Map();
+    this.chatPushWin = { start: 0, count: 0 };
+    this.muted = [];
+    this.accountsOnly = false;
+    this.admitted = [];
+    this.banned = [];
+    this.lastCodeAt = 0;
   }
 
-  /** Pulih setelah DO bangun dari hibernasi. `members` = lampiran soket yang sudah `joined`. */
   static restore(snap, members, { makeId, limits = LIMITS.guest, accountLimits = LIMITS.account, now = Date.now() }) {
     const r = new RoomLogic({ hostTokenHash: snap.hostTokenHash, createdAt: snap.createdAt, makeId, limits, accountLimits });
     r.isPublic = snap.isPublic !== false;
@@ -182,7 +151,7 @@ export class RoomLogic {
     r.hostLeftAt = snap.hostLeftAt ?? null;
     r.approval = snap.approval === true;
     r.accountsOnly = snap.accountsOnly === true;
-    r.chat = snap.chat !== false; // room lama yang tersimpan chat=false tetap mati sampai host menyalakannya
+    r.chat = snap.chat !== false;
     r.admitted = Array.isArray(snap.admitted) ? snap.admitted.filter((d) => typeof d === 'string') : [];
     r.banned = Array.isArray(snap.banned) ? snap.banned.filter((d) => typeof d === 'string') : [];
     r.muted = Array.isArray(snap.muted) ? snap.muted.filter((d) => typeof d === 'string') : [];
@@ -190,7 +159,6 @@ export class RoomLogic {
     return r;
   }
 
-  /** Metadata aman untuk direktori room publik; tidak pernah memuat token atau identitas privat. */
   publicSummary(code) {
     if (!this.isPublic) return null;
     const members = [...this.conns.values()].filter((m) => !m.pending);
@@ -200,10 +168,8 @@ export class RoomLogic {
     const title = this.roomTitle || (typeof track?.title === 'string' && track.title.trim()
       ? track.title.trim().slice(0, 80)
       : 'Dengar bersama');
-    // Cover room mengikuti cover lagu yang sedang diputar host (tanpa cover khusus).
     const trackCover = typeof track?.cover === 'string' && track.cover.startsWith('https://') ? track.cover.slice(0, 2048) : '';
     const cover = this.roomCoverUrl || trackCover;
-    // "Judul · Artis" lagu yang sedang diputar, untuk subjudul kartu room. Kosong = belum ada lagu.
     const trackTitle = typeof track?.title === 'string' ? track.title.trim() : '';
     const trackArtist = typeof track?.artist === 'string' ? track.artist.trim() : '';
     const nowPlaying = trackTitle ? (trackArtist ? `${trackTitle} · ${trackArtist}` : trackTitle).slice(0, 120) : '';
@@ -219,7 +185,6 @@ export class RoomLogic {
     };
   }
 
-  /** Yang perlu bertahan lintas hibernasi. Anggota TIDAK ikut: mereka hidup di lampiran soket. */
   snapshot() {
     return {
       hostTokenHash: this.hostTokenHash,
@@ -244,13 +209,11 @@ export class RoomLogic {
     };
   }
 
-  /** Anggota penuh (sudah `welcome`). Yang masih menunggu persetujuan host BUKAN anggota: tidak menerima siaran. */
   isJoined(connId) {
     const m = this.conns.get(connId);
     return !!m && !m.pending;
   }
 
-  /** Lampiran soket untuk anggota (tanpa `acceptedAt`; itu milik pembungkus). */
   attachmentOf(connId) {
     const m = this.conns.get(connId);
     if (!m) return null;
@@ -292,12 +255,10 @@ export class RoomLogic {
     };
   }
 
-  /** Batas tingkat room: bila host berakun, anggota maksimum dan umur room memakai `accountLimits.room`. Sisanya tetap `limits`. */
   roomLimits() {
     return this.hostUid && this.accountLimits.room ? { ...this.limits, ...this.accountLimits.room } : this.limits;
   }
 
-  /** Batas laju anggota ini: kelas akun bila terverifikasi, selain itu tamu. */
   #limitsOf(member) {
     return member.uid ? this.accountLimits : this.limits;
   }
@@ -306,7 +267,6 @@ export class RoomLogic {
     return [...this.conns.values()].filter((m) => !m.pending).map((m) => publicMember(m, this.#isMuted(m)));
   }
 
-  /** Dibisukan host? Dicocokkan lewat deviceId ATAU akun, jadi sambung ulang / ganti ponsel tidak melepas bisu. Host tidak pernah dibisukan. */
   #isMuted(m) {
     if (m.role === 'host' || this.muted.length === 0) return false;
     return idKeys(m.deviceId, m.uid).some((k) => this.muted.includes(k));
@@ -321,7 +281,6 @@ export class RoomLogic {
     return null;
   }
 
-  /** Daftar yang menunggu, untuk host (pengganti penuh; tanpa diff supaya klien tak perlu menebak). */
   #requestsMsg() {
     return { t: 'requests', list: this.#pendingMembers().map((m) => ({ id: m.id, name: m.name })) };
   }
@@ -343,7 +302,6 @@ export class RoomLogic {
     return false;
   }
 
-  /** Setelah keanggotaan berubah: catat kapan host hilang / kembali. */
   #syncHostPresence(now, r) {
     if (!this.hostEverJoined) return;
     if (this.#hostPresent()) {
@@ -362,7 +320,6 @@ export class RoomLogic {
     return r;
   }
 
-  /** Waktu paling awal sesuatu perlu terjadi tanpa pesan masuk. */
   nextDeadline() {
     if (this.closed) return null;
     const l = this.roomLimits();
@@ -373,7 +330,6 @@ export class RoomLogic {
     return d;
   }
 
-  /** Dipanggil dari alarm. Menutup room bila waktunya. */
   tick(now) {
     const r = newResult();
     if (this.closed) return r;
@@ -386,7 +342,6 @@ export class RoomLogic {
       this.#closeRoom(reason, r);
       return this.#done(r);
     }
-    // Permintaan gabung yang tidak dijawab host terlalu lama ditolak.
     let expired = false;
     for (const m of [...this.conns.values()]) {
       if (m.pending && now - m.joinedAt >= l.pendingMs) {
@@ -410,14 +365,13 @@ export class RoomLogic {
     r.wipe = true;
   }
 
-  /** Koneksi terputus (tanpa `bye`). */
   disconnect(connId, now) {
     const r = newResult();
     const gone = this.conns.get(connId);
     if (this.closed || !gone) return this.#done(r);
     this.conns.delete(connId);
     if (gone.pending) {
-      this.#sendRequests(r); // tamu yang menunggu pergi: host cukup melihat daftar baru
+      this.#sendRequests(r);
       return this.#done(r);
     }
     this.#syncHostPresence(now, r);
@@ -425,13 +379,6 @@ export class RoomLogic {
     return this.#done(r);
   }
 
-  /**
-   * Satu pesan klien yang sudah lolos `parseClientMessage`.
-   * @param {{hostOk?: boolean, auth?: {uid: string, picture?: string}|null, newHostToken?: {token: string, hash: string}}} ctx
-   *   hostOk = pembungkus sudah memeriksa `hello.hostToken` terhadap hash room. auth = hasil verifikasi `hello.idToken` oleh
-   *   pembungkus (async; null = tamu atau tanpa token; token yang tidak sah sudah ditolak di pembungkus). newHostToken = token baru
-   *   (dan hash-nya) yang disiapkan pembungkus untuk pesan `transfer` (hash itu async, logika ini sinkron).
-   */
   handle(connId, msg, now, { hostOk = false, auth = null, newHostToken = null } = {}) {
     const r = newResult();
     if (this.closed) {
@@ -446,7 +393,6 @@ export class RoomLogic {
       r.close(connId, 1008, 'forbidden');
       return this.#done(r);
     }
-    // Yang masih menunggu persetujuan hanya boleh menyinkronkan jam dan membatalkan.
     if (member.pending && msg.t !== 'sync' && msg.t !== 'bye') return this.#done(r);
     switch (msg.t) {
       case 'sync':
@@ -492,8 +438,6 @@ export class RoomLogic {
         this.#ctl(member, msg, now, r);
         break;
       case 'newcode': {
-        // Pergantian kode butuh panggilan antar-objek (async), jadi dikerjakan pembungkus (`room.js`) lewat
-        // `checkNewCode` + `applyNewCode`. Sampai di sini = salah jalur: hanya jawab galat bila pengirimnya bukan host.
         const gate = this.checkNewCode(connId, now);
         if (!gate.ok) return gate.res;
         break;
@@ -512,18 +456,13 @@ export class RoomLogic {
     const uid = auth?.uid;
     const avatar = auth?.picture;
     const keys = idKeys(msg.deviceId, uid);
-    // Pemulihan host lewat akun (bagian 17.3): akun yang sama dengan host room, tanpa hostToken (token hanya di memori ponsel,
-    // hilang bila app ditutup / ganti ponsel). Hanya bila SAAT INI tidak ada host tersambung, supaya membuka room dari ponsel lain
-    // sebagai tamu tidak menendang host yang masih hidup. `hostUid` diganti saat serah host, jadi bekas host tidak bisa merebut balik.
     const recovered = !hostOk && !!uid && this.hostUid === uid && this.#hostConn() === null;
     const asHost = hostOk || recovered;
-    // Dikeluarkan host: tidak boleh masuk lagi ke room ini (kecuali sebagai host). Akun dikenali lintas perangkat.
     if (!asHost && this.banned.some((k) => keys.includes(k))) {
       r.send(connId, { t: 'closed', reason: 'kicked' });
       r.close(connId, 1008, 'kicked');
       return this.#done(r);
     }
-    // Room "hanya akun" (tahap F): tamu tanpa ID token terverifikasi ditolak. Host (token/pemulihan) tidak terkena.
     if (!asHost && this.accountsOnly && !uid) {
       r.send(connId, { t: 'closed', reason: 'accounts_only' });
       r.close(connId, 1008, 'accounts_only');
@@ -538,8 +477,6 @@ export class RoomLogic {
     }
     const fullMembers = [...this.conns.values()].filter((m) => !m.pending).length;
     const role = asHost ? 'host' : 'guest';
-    // Tamu baru saat persetujuan aktif menunggu host. Yang sudah pernah diterima (atau sedang jadi anggota lalu menyambung
-    // ulang) langsung masuk.
     const knownMember = this.admitted.some((k) => keys.includes(k)) || (previous !== null && !previous.pending);
     const needsApproval = role === 'guest' && this.approval && !knownMember && this.#hostConn() !== null;
     if (needsApproval) {
@@ -568,12 +505,10 @@ export class RoomLogic {
       r.close(connId, 1008, 'full');
       return this.#done(r);
     }
-    // Perangkat yang sama masuk lagi (sambung ulang): koneksi lama diganti, id anggota tetap.
     if (previous) {
       this.conns.delete(previous.connId);
       r.close(previous.connId, 1000, 'replaced');
     }
-    // Dua host mengaku: yang membawa token cocok menang; host lama dicopot.
     if (role === 'host') {
       for (const m of [...this.conns.values()]) {
         if (m.role === 'host') {
@@ -585,8 +520,6 @@ export class RoomLogic {
         this.hostEverJoined = true;
         r.saveRoom = true;
       }
-      // Host berakun: catat uid-nya. Tidak pernah dikosongkan di sini (sambung ulang tanpa token karena jaringan jangan menghapus
-      // pemulihan); hanya `transfer` yang mengganti pewarisnya.
       if (uid && uid !== this.hostUid) {
         this.hostUid = uid;
         r.saveRoom = true;
@@ -605,7 +538,6 @@ export class RoomLogic {
     return this.#done(r);
   }
 
-  /** `welcome` untuk anggota penuh. Host juga mendapat daftar yang sedang menunggu. */
   #welcomeMsg(member) {
     return {
       t: 'welcome',
@@ -626,7 +558,6 @@ export class RoomLogic {
     };
   }
 
-  /** Pending -> anggota penuh. Dipanggil saat host menyetujui atau persetujuan dimatikan. */
   #admit(waiting, now, r) {
     waiting.pending = false;
     for (const k of idKeys(waiting.deviceId, waiting.uid)) this.#remember(this.admitted, k, this.limits.maxAdmitted);
@@ -652,7 +583,6 @@ export class RoomLogic {
       this.approval = msg.approval;
       changed = true;
       if (!this.approval) {
-        // Persetujuan dimatikan: yang menunggu langsung diterima selama masih muat; sisanya ditolak (`full`).
         for (const waiting of this.#pendingMembers()) {
           const fullMembers = [...this.conns.values()].filter((m) => !m.pending).length;
           if (fullMembers >= this.roomLimits().maxMembers) this.#deny(waiting, r, 'full');
@@ -662,14 +592,12 @@ export class RoomLogic {
       }
     }
     if (typeof msg.accountsOnly === 'boolean' && this.accountsOnly !== msg.accountsOnly) {
-      // Hanya host berakun yang boleh menyalakan (tamu tidak bisa mengunci diri sendiri dari room-nya). Mematikan selalu boleh.
       if (msg.accountsOnly && !member.uid) {
         r.send(member.connId, err('need_account'));
       } else {
         this.accountsOnly = msg.accountsOnly;
         changed = true;
         if (this.accountsOnly) {
-          // Yang sudah di dalam tanpa akun dikeluarkan (bukan masuk daftar larangan: boleh kembali setelah login / saat dimatikan).
           let left = false;
           for (const m of [...this.conns.values()]) {
             if (m.role === 'host' || m.uid) continue;
@@ -683,8 +611,6 @@ export class RoomLogic {
         }
       }
     }
-    // Nama room + tampil di Active rooms (host, setelah room dibuat). Satu jatah laju untuk keduanya: direktori ikut diperbarui
-    // tiap perubahan, jadi pesan berlebih dibuang.
     if ((msg.title !== undefined || typeof msg.isPublic === 'boolean') && take(member.bo, this.#limitsOf(member).other, now)) {
       if (msg.title !== undefined) {
         const title = cleanRoomText(msg.title, 80);
@@ -698,7 +624,6 @@ export class RoomLogic {
         changed = true;
       }
     }
-    // Izin tamu: kontrol musik dan request lagu. Dibaca langsung oleh #ctl / #suggest, jadi berlaku seketika.
     if ((typeof msg.guestControl === 'boolean' || typeof msg.guestRequests === 'boolean') && take(member.bo, this.#limitsOf(member).other, now)) {
       if (typeof msg.guestControl === 'boolean' && this.guestControl !== msg.guestControl) {
         this.guestControl = msg.guestControl;
@@ -709,7 +634,6 @@ export class RoomLogic {
         changed = true;
       }
     }
-    // Obrolan room: host menyalakan/mematikan. Mati = riwayat dibuang.
     if (typeof msg.chat === 'boolean' && this.chat !== msg.chat) {
       this.chat = msg.chat;
       if (!this.chat) {
@@ -724,11 +648,6 @@ export class RoomLogic {
     r.broadcast(null, { t: 'settings', approval: this.approval, accountsOnly: this.accountsOnly, chat: this.chat, title: this.roomTitle, isPublic: this.isPublic, guestControl: this.guestControl, guestRequests: this.guestRequests });
   }
 
-  /**
-   * Host meminta kode baru. Langkah 1 (sinkron): boleh atau tidak. Langkah 2 (async, di `room.js`): mencari kode bebas dan
-   * mendaftarkannya. Langkah 3: `applyNewCode`. Jeda 5 dtk antarpergantian; terlalu cepat = dibuang diam-diam (bukan galat fatal).
-   * @returns {{ok: true} | {ok: false, res: object}}
-   */
   checkNewCode(connId, now) {
     const r = newResult();
     const member = this.conns.get(connId);
@@ -741,7 +660,6 @@ export class RoomLogic {
     return { ok: true };
   }
 
-  /** Kode baru sudah terdaftar: kabari semua anggota yang sudah masuk (mereka memperbarui kode untuk sambung ulang & undangan). */
   applyNewCode(code, now) {
     const r = newResult();
     this.lastCodeAt = now;
@@ -757,7 +675,7 @@ export class RoomLogic {
     }
     const waiting = this.#pendingMembers().find((m) => m.id === msg.id);
     if (!waiting) {
-      this.#sendRequests(r); // sudah pergi / sudah diputuskan: sinkronkan daftar host
+      this.#sendRequests(r);
       return;
     }
     if (!msg.allow) {
@@ -785,10 +703,6 @@ export class RoomLogic {
     r.broadcast(null, { t: 'members', members: this.#members() });
   }
 
-  /**
-   * Host menyerahkan peran ke tamu lain. Token host LAMA dicabut: `hostTokenHash` diganti dengan hash token baru yang
-   * hanya dikirim ke host baru. Host lama menjadi tamu biasa dan tidak bisa merebut kembali tanpa diserahi.
-   */
   #transfer(member, msg, now, r, fresh) {
     if (!can(member, 'transfer')) {
       r.send(member.connId, err('forbidden'));
@@ -796,27 +710,21 @@ export class RoomLogic {
     }
     const target = [...this.conns.values()].find((m) => m.id === msg.id && !m.pending && m.role === 'guest');
     if (!target || !fresh?.token || !fresh?.hash) return;
-    // Host baru tidak boleh tetap bisu (host tidak pernah dibisukan): lepas bisunya.
     const targetKeys = idKeys(target.deviceId, target.uid);
     this.muted = this.muted.filter((k) => !targetKeys.includes(k));
     target.role = 'host';
     member.role = 'guest';
     this.hostTokenHash = fresh.hash;
-    this.hostUid = target.uid ?? null; // pewaris pemulihan host ikut pindah ke host baru
+    this.hostUid = target.uid ?? null;
     r.saveRoom = true;
     r.touched.push(target.connId, member.connId);
     r.send(target.connId, { t: 'role', role: 'host', hostToken: fresh.token, seq: this.lastSeq });
     r.send(member.connId, { t: 'role', role: 'guest', seq: this.lastSeq });
     r.broadcast(null, { t: 'members', members: this.#members() });
-    // Daftar yang menunggu pindah bersama peran host.
     r.send(member.connId, { t: 'requests', list: [] });
     r.send(target.connId, this.#requestsMsg());
   }
 
-  /**
-   * Host membisukan/melepas bisu satu anggota. Dibisukan = tidak bisa mengirim obrolan atau reaksi (dijawab `err muted`, tidak fatal);
-   * tetap bisa membaca dan tetap mendengarkan musik. Disimpan di snapshot dan dikunci ke identitas (perangkat + akun), bukan koneksi.
-   */
   #mute(member, msg, now, r) {
     if (!can(member, 'mute')) {
       r.send(member.connId, err('forbidden'));
@@ -836,14 +744,6 @@ export class RoomLogic {
     r.broadcast(null, { t: 'members', members: this.#members() });
   }
 
-  /**
-   * Obrolan room: teks, satu tautan https (jenis gambar/tautan ditentukan server, lihat `cleanChatLink`), dan balasan ke pesan lain.
-   * Hanya anggota BERAKUN yang boleh menulis; tamu membaca. Tamu yang mencoba dijawab `need_account` (kode yang sudah dianggap
-   * tidak fatal oleh klien). Yang dibisukan host dijawab `muted`; kelebihan laju `rate`.
-   * Balasan: `msg.reply` = `mid` pesan yang dibalas. Kutipan (`re`) disalin dari pesan asli di server; bila pesannya sudah
-   * terpotong dari riwayat, pesan tetap terkirim tanpa kutipan. Pesan disiarkan ke SEMUA anggota penuh (termasuk pengirim);
-   * [CHAT_INDEX] terakhir disimpan di memori (20 terakhir dikirim ke anggota baru).
-   */
   #chat(member, msg, now, r) {
     if (!this.chat) {
       r.send(member.connId, err('chat_off'));
@@ -863,7 +763,7 @@ export class RoomLogic {
     }
     const text = typeof msg.text === 'string' ? msg.text : '';
     const att = msg.att ?? null;
-    if (!text && !att) return; // teks atau tautan wajib ada
+    if (!text && !att) return;
     const ref = msg.reply ? findLine(this.chatLog, msg.reply) : null;
     this.chatSeq += 1;
     const mid = newMessageId(this.chatSeq, randomHex8());
@@ -885,12 +785,6 @@ export class RoomLogic {
     this.#queueChatPush(member, pushPreview(text, att), now, r, ref ? this.chatUid.get(ref.mid) : null);
   }
 
-  /**
-   * Push pesan chat untuk anggota BERAKUN lain di room (tamu tanpa akun tidak punya token). Tidak tahu siapa yang sedang melihat
-   * layar: klien membuang push saat app tampil. Cooldown per penerima, anggaran per jam, dan maksimum penerima per pesan.
-   * [replyUid] = akun pemilik pesan yang dibalas: ia tidak terkena cooldown (balasan langsung ke dirinya layak sampai) dan
-   * didahulukan, tetapi tetap memakai anggaran per jam.
-   */
   #queueChatPush(sender, text, now, r, replyUid = null) {
     if (now - this.chatPushWin.start >= CHAT_PUSH.windowMs) this.chatPushWin = { start: now, count: 0 };
     const budget = CHAT_PUSH.perHour - this.chatPushWin.count;
@@ -912,12 +806,10 @@ export class RoomLogic {
     r.pushes.push({ uids: chosen, fromName: sender.name, text, roomTitle: this.roomTitle });
   }
 
-  /** Reaksi belum ada di versi sederhana. */
   #react(member, msg, now, r) {
     r.send(member.connId, err('chat_off'));
   }
 
-  /** Tamu meminta host mengatur pemutar. Hanya bila room dibuat dengan "semua bisa mengontrol musik"; host yang menjalankan. */
   #ctl(member, msg, now, r) {
     if (!can(member, 'ctl') || !this.guestControl) {
       r.send(member.connId, err('forbidden', 'guest_control_off'));
@@ -967,16 +859,14 @@ export class RoomLogic {
       r.send(member.connId, err('forbidden'));
       return;
     }
-    if (!take(member.bs, this.#limitsOf(member).state, now)) return; // kelebihan: dibuang
-    if (st.seq <= this.lastSeq) return; // basi/ganda
+    if (!take(member.bs, this.#limitsOf(member).state, now)) return;
+    if (st.seq <= this.lastSeq) return;
     this.lastSeq = st.seq;
 
     const prev = this.state;
     const merged = { seq: st.seq, track: st.track, playing: st.playing, posMs: st.posMs, s: now };
     if (st.hs !== undefined) merged.hs = st.hs;
-    // Volume host: bila host tak mengirim (mati/klien lama), nilai lama dihapus supaya tamu baru tidak memakai volume basi.
     if (st.vol !== undefined) merged.vol = st.vol;
-    // Antrean/urutan/mode hanya dikirim host saat berubah; yang tidak dikirim dianggap tetap.
     const queue = st.queue ?? prev?.queue;
     if (queue) merged.queue = queue;
     const index = st.index ?? prev?.index;
@@ -986,7 +876,6 @@ export class RoomLogic {
     const shuffle = st.shuffle ?? prev?.shuffle;
     if (shuffle !== undefined) merged.shuffle = shuffle;
 
-    // Tulis ke SQL hanya untuk perubahan yang berarti; koreksi rutin (heartbeat 20-30 dtk) cukup di memori.
     const expected = prev ? (prev.playing ? prev.posMs + (now - prev.s) : prev.posMs) : 0;
     r.saveRoom =
       r.saveRoom ||
@@ -998,11 +887,9 @@ export class RoomLogic {
       Math.abs(merged.posMs - expected) > this.limits.seekJumpMs;
     this.state = merged;
 
-    // Siaran memakai pesan host apa adanya (+ cap server), bukan state gabungan.
     r.broadcast(member.connId, { t: 'state', ...st, s: now });
   }
 
-  /** Mulai bareng: tamu siap memutar `tid`. Hanya host yang perlu tahu; bukan siaran. Dibatasi seperti pesan biasa. */
   #ready(member, msg, now, r) {
     if (!can(member, 'ready')) return;
     if (!take(member.bo, this.#limitsOf(member).other, now)) return;

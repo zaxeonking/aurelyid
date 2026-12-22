@@ -35,7 +35,7 @@ class WaitForOnlineTest {
                 network.online = true
             }
             assertTrue(network.waitForOnline(timeoutMs = 10_000, pollIntervalMs = 1_000))
-            assertEquals(3_000L, currentTime) // pemeriksaan di 0, 1000, 2000, 3000
+            assertEquals(3_000L, currentTime)
         }
 
     @Test

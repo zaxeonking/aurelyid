@@ -1,6 +1,5 @@
 package id.my.aurely.shared.cast
 
-/** Bagian URL http(s) yang dibutuhkan UPnP. [path] sudah termasuk query dan selalu diawali `/`. */
 data class UpnpUrl(
     val scheme: String,
     val host: String,
@@ -8,9 +7,7 @@ data class UpnpUrl(
     val path: String,
 )
 
-/** Pengurai URL kecil (tanpa java.net, jadi bisa di commonMain) dan penjaga alamat jaringan lokal. */
 object UpnpUrls {
-    /** Urai `http://host[:port]/path` atau `https://…`. IPv6 berkurung ditolak (jaringan rumah memakai IPv4). */
     fun parse(url: String): UpnpUrl? {
         val scheme =
             when {
@@ -38,15 +35,11 @@ object UpnpUrls {
             when {
                 tail.isEmpty() -> "/"
                 tail.startsWith("/") -> tail
-                else -> "/$tail" // "?x=1" tanpa jalur
+                else -> "/$tail"
             }
         return UpnpUrl(scheme, host, port, path)
     }
 
-    /**
-     * Gabungkan [ref] (bisa relatif) dengan [base]. Hanya http(s) dan jalur relatif; bentuk `//host/…` ditolak
-     * supaya perangkat tak bisa mengalihkan kendali ke host lain lewat skema-relatif.
-     */
     fun resolve(
         base: String,
         ref: String,
@@ -62,7 +55,6 @@ object UpnpUrls {
         return "$origin$dir/$cleaned"
     }
 
-    /** True untuk alamat IPv4 literal rumah/kantor: 10/8, 172.16/12, 192.168/16, 169.254/16. Loopback TIDAK termasuk. */
     fun isPrivateIpv4(host: String): Boolean {
         val parts = host.split('.')
         if (parts.size != 4) return false
@@ -77,6 +69,5 @@ object UpnpUrls {
         }
     }
 
-    /** True bila [host] jelas menunjuk perangkat ini sendiri; URL seperti itu tak bisa dijangkau pemutar lain. */
     fun isLoopback(host: String): Boolean = host == "localhost" || host == "0.0.0.0" || host.startsWith("127.") || host == "::1"
 }

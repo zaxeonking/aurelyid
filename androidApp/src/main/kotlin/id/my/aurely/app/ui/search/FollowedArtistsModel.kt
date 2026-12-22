@@ -18,11 +18,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/**
- * Daftar artis yang diikuti untuk UI: satu per proses (dibuat malas di `AurelyApp`, jalan di scope aplikasi
- * pada thread utama). [list] terbaru di depan. Ketukan Ikuti menunggu pemuatan awal selesai supaya tidak menimpa
- * data tersimpan dengan daftar kosong; penulisan ke `kv` berurutan dan selalu menulis keadaan terbaru.
- */
 class FollowedArtistsModel(
     private val scope: CoroutineScope,
     private val store: FollowedArtistStore,
@@ -38,13 +33,11 @@ class FollowedArtistsModel(
     private val writeLock = Mutex()
     private var started = false
 
-    /** Menunggu pemuatan awal selesai (daftar [list] sudah berisi data tersimpan); dipakai sebelum menyamakan langganan push. */
     suspend fun awaitLoaded() {
         start()
         ready.await()
     }
 
-    /** Muat daftar tersimpan sekali per proses. */
     fun start() {
         if (started) return
         started = true
@@ -57,10 +50,6 @@ class FollowedArtistsModel(
         }
     }
 
-    /**
-     * Muat ulang dari penyimpanan (mis. sesudah Pulihkan cadangan, yang menggabung langsung ke `kv`): tanpa ini daftar di
-     * memori yang lama akan menimpa hasil pemulihan pada ketukan Ikuti berikutnya.
-     */
     fun reload() {
         scope.launchGuarded(logger) {
             ready.await()
@@ -68,16 +57,11 @@ class FollowedArtistsModel(
         }
     }
 
-    /**
-     * Gabungkan artis yang diikuti di akun Spotify/YouTube Music ([id.my.aurely.shared.search.mergeRemoteFollows]):
-     * hanya menambah, tidak dobel dengan yang sudah diikuti (id atau nama sama), dan tidak menghidupkan lagi artis yang
-     * pernah diimpor lalu dibuang. Mengembalikan hasilnya; dipanggil dari thread utama.
-     */
     suspend fun mergeRemote(remote: List<Artist>): FollowMerge {
         start()
         ready.await()
         return writeLock.withLock {
-            val current = store.read() // baca ulang: cadangan/pemulihan bisa mengubah kv di luar model
+            val current = store.read()
             val result = mergeRemoteFollows(current, remote, seenStore.read(), clock.nowMs())
             store.write(result.list)
             seenStore.write(result.seen)
@@ -87,10 +71,6 @@ class FollowedArtistsModel(
         }
     }
 
-    /**
-     * Ikuti/berhenti ikuti [artist]. [onResult] dipanggil (thread utama) dengan `true` bila kini diikuti; dipakai
-     * UI untuk pesan singkat.
-     */
     fun toggle(
         artist: Artist,
         onResult: (following: Boolean) -> Unit = {},

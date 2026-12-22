@@ -3,7 +3,6 @@ package id.my.aurely.app.ui.library
 import androidx.compose.ui.unit.dp
 import id.my.aurely.app.designsystem.mvStrokeIcon
 
-/** Ikon halaman playlist (padanan lucide `ArrowUp`, `ArrowDown`, `Pencil`, `Pin`, `ListChecks`, `ArrowRightLeft`), jalur 24x24 dari ingatan, belum dilihat di perangkat. */
 object LibraryIcons {
     val ArrowUp = mvStrokeIcon("ArrowUp", "M12 19 L12 5 M5 12 L12 5 L19 12")
     val ArrowDown = mvStrokeIcon("ArrowDown", "M12 5 L12 19 M19 12 L12 19 L5 12")
@@ -38,11 +37,9 @@ object LibraryIcons {
         mvStrokeIcon("AlertCircle", "M12 2 A10 10 0 1 0 12 22 A10 10 0 1 0 12 2 Z M12 8 V12 M12 16 L12.01 16")
     val Smartphone =
         mvStrokeIcon("Smartphone", "M7 2 H17 A2 2 0 0 1 19 4 V20 A2 2 0 0 1 17 22 H7 A2 2 0 0 1 5 20 V4 A2 2 0 0 1 7 2 Z M12 18 L12.01 18")
-    /** Segitiga/batang terisi (legacy `RoundAction fill="currentColor"`): ikon `Play`/`Pause` bawaan hanya garis. */
     val PlayFilled = mvFilledIcon("PlayFilled", "M7 4 L20 12 L7 20 Z")
     val PauseFilled = mvFilledIcon("PauseFilled", "M6 4 H10 V20 H6 Z M14 4 H18 V20 H14 Z")
 
-    /** Padanan lucide `PinOff` (jalur dari ingatan, belum dilihat di perangkat). */
     val PinOff =
         mvStrokeIcon(
             "PinOff",
@@ -51,7 +48,6 @@ object LibraryIcons {
         )
 }
 
-/** Ikon terisi 24x24 (isi + garis 1,5 berujung bulat supaya sudut lunak seperti lucide `fill=currentColor`). */
 private fun mvFilledIcon(name: String, pathData: String): androidx.compose.ui.graphics.vector.ImageVector =
     androidx.compose.ui.graphics.vector.ImageVector.Builder(
         name = name,

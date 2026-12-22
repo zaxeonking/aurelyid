@@ -92,7 +92,6 @@ class ItunesAliasProviderTest {
             assertEquals(6, requests.size)
             assertEquals(ok, provider.peek(wanted))
 
-            // Dari cache: tanpa permintaan baru.
             assertEquals(ok, provider.fetch(wanted))
             assertEquals(6, requests.size)
         }

@@ -29,11 +29,6 @@ import id.my.aurely.shared.history.DiscoverySaveResult
 import id.my.aurely.shared.history.TopTrack
 import kotlinx.coroutines.launch
 
-/**
- * "Baru kutemukan bulan ini": lagu yang pertama kali diputar sejak awal bulan (tidak tergantung rentang yang dipilih
- * di Rekap). Putar semua, atau simpan jadi playlist bernama bulan itu; menyimpan lagi di bulan yang sama hanya
- * menambah lagu yang belum ada.
- */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun NewDiscoveriesCard(
@@ -101,10 +96,6 @@ internal fun NewDiscoveriesCard(
     }
 }
 
-/**
- * Pelacak jam tidur: jam tidur biasa (median saat sleep timer habis pada malam hari), rentangnya, rata-rata timer,
- * dan lagu yang paling sering menemani. Hanya muncul setelah beberapa malam tercatat.
- */
 @Composable
 internal fun SleepTrackerCard(
     stats: SleepStats,

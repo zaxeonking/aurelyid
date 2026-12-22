@@ -6,14 +6,9 @@ import id.my.aurely.shared.domain.lyrics.finalizeLines
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
-/** Kunci XOR format KRC Kugou (16 byte, berulang). */
 private val KRC_KEY =
     intArrayOf(0x40, 0x47, 0x61, 0x77, 0x5e, 0x32, 0x74, 0x47, 0x51, 0x36, 0x31, 0x2d, 0xce, 0xd2, 0x6e, 0x69)
 
-/**
- * Membuka isi `content` unduhan Kugou (`fmt=krc`): base64, empat byte awal (`krc1`) dibuang, XOR dengan [KRC_KEY],
- * lalu zlib. `null` bila salah satu langkah gagal.
- */
 @OptIn(ExperimentalEncodingApi::class)
 internal fun decodeKrcContent(base64: String): String? {
     val raw = runCatching { Base64.decode(base64.trim()) }.getOrNull() ?: return null
@@ -27,11 +22,6 @@ private val KRC_LINE = Regex("^\\[(\\d+),(\\d+)](.*)$")
 private val KRC_WORD = Regex("<(\\d+),(\\d+),-?\\d+>")
 private val CREDIT_PREFIX = Regex("^\\s*(作词|作曲|编曲|制作人|词|曲|演唱|歌手|混音|录音|母带|OP|SP)\\s*[:：]")
 
-/**
- * Parser teks KRC: `[mulai_ms,durasi_ms]<offset_ms,durasi_ms,0>kata<...>kata`. Waktu kata = mulai baris + offset.
- * Baris tanpa tag kata tetap dipakai sebagai baris biasa. Baris kredit di awal (`作词 : ...`) dibuang.
- * Hasil sudah diurutkan dan lewat [finalizeLines]; `null` bila tidak ada baris sama sekali.
- */
 internal fun parseKrc(text: String): List<LyricLine>? {
     val lines = ArrayList<LyricLine>()
     for (raw in text.lineSequence()) {

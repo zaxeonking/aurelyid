@@ -1,6 +1,5 @@
 package id.my.aurely.shared.home
 
-/** Padanan `Intl.NumberFormat('id-ID').format(n)` untuk bilangan bulat tak negatif: pemisah ribuan titik. */
 fun formatIdNumber(n: Long): String {
     val digits = n.toString()
     val out = StringBuilder()

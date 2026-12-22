@@ -1,9 +1,5 @@
 package id.my.aurely.app.playback
 
-/**
- * Pilihan mesin terjemahan lirik. [ENGINE_GOOGLE] tidak butuh akun; mesin AI ([ENGINE_OPENROUTER], [ENGINE_CUSTOM])
- * memakai endpoint chat-completions yang kompatibel dengan OpenAI dan kunci milik pengguna sendiri.
- */
 const val ENGINE_GOOGLE = "google"
 const val ENGINE_OPENROUTER = "openrouter"
 const val ENGINE_CUSTOM = "custom"
@@ -17,13 +13,8 @@ data class LyricsTranslationConfig(
     val apiKey: String = "",
     val model: String = "",
     val baseUrl: String = "",
-    /** Permintaan bebas pengguna untuk AI, mis. "bahasa santai, tetap bisa dinyanyikan". */
     val wishes: String = "",
 ) {
-    /**
-     * AI hanya dipakai bila sudah bisa dipanggil. Tanpa kunci (OpenRouter) atau tanpa alamat server (Custom),
-     * terjemahan jatuh ke Google Translate supaya tombol Translate selalu berfungsi.
-     */
     val usesAi: Boolean
         get() = when (engine) {
             ENGINE_OPENROUTER -> apiKey.isNotBlank()
@@ -34,7 +25,6 @@ data class LyricsTranslationConfig(
     val effectiveModel: String
         get() = model.ifBlank { if (engine == ENGINE_OPENROUTER) OPENROUTER_DEFAULT_MODEL else "" }
 
-    /** Alamat lengkap `.../chat/completions`; alamat dasar (`.../v1`) dilengkapi otomatis. */
     val chatUrl: String
         get() {
             val raw = when (engine) {
@@ -44,6 +34,5 @@ data class LyricsTranslationConfig(
             return if (raw.endsWith("/chat/completions")) raw else "$raw/chat/completions"
         }
 
-    /** Bagian dari kunci cache: hasil AI berbeda menurut model dan permintaan pengguna. */
     val cacheSalt: String get() = "$engine|${effectiveModel}|${wishes.trim()}"
 }

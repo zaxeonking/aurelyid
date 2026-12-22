@@ -1,4 +1,3 @@
-// Badge vektor per lapisan. badgeSvg(index, detik) -> string SVG.
 export const BADGES = [
   ['new','New Listener','#f4f4ff','#8d8fb5'],['lover','Tune Lover','#7cc4ff','#1f4fe0'],['beat','Beat Seeker','#8dff9a','#12a83c'],
   ['hunter','Song Hunter','#ffe08a','#e08600'],['groove','Groove Finder','#9cf6ff','#0a8fd8'],['collector','Melody Collector','#c7a0ff','#5a1fe0'],
@@ -42,7 +41,6 @@ export function badgeSvg(i, t) {
   const [id, , a, b] = BADGES[i];
   const g = `url(#g-${id})`;
   const p = (Math.sin(t*3 + i) + 1) / 2;
-  // garis orbit: separuh belakang di balik piringan, separuh depan di atasnya, dengan kilatan berjalan
   const orbit = (rx, ry, rot, half, w, speed) => {
     const d = `M${-rx} 0A${rx} ${ry} 0 0 ${half} ${rx} 0`;
     return `<g transform="translate(100 100) rotate(${n(rot + Math.sin(t*1.3)*3)})" fill="none" stroke-linecap="round"><path d="${d}" stroke="${g}" stroke-width="${w}"/><path d="${d}" stroke="#fff" stroke-width="${w*.7}" stroke-dasharray="26 400" stroke-dashoffset="${n(-((t*speed + i*37) % 426))}"/></g>`;

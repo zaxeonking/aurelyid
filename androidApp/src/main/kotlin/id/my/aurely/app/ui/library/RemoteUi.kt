@@ -71,23 +71,11 @@ import id.my.aurely.shared.library.RemoteSort
 import id.my.aurely.shared.sync.RemotePlaylistRef
 import kotlin.math.roundToInt
 
-/*
- * Sistem desain halaman Pustaka remote (Spotify + YouTube Music): satu set komponen untuk daftar DAN detail playlist.
- * Skala: gutter 16 dp, jarak antarbaris 8 dp, sampul baris 56 dp (lagu 48 dp), sampul hero 200 dp, ikon 20-24 dp.
- * Permukaan: latar `bg`, kartu `card`/`raised` hanya untuk pesan dan panel; pemisah = garis 1 dp `line`. Sudut: sampul
- * `rowLarge`, kolom cari + panel `surface`; bundar penuh hanya untuk artis dan bilah progres.
- */
-
 internal val RemoteRowArtwork = 56.dp
 internal val RemoteHeroArtwork = 200.dp
 
-/** Lima keadaan sinkron yang dibedakan di detail: lihat [remoteSyncState]. */
 internal enum class RemoteSyncState { NotSynced, Syncing, Synced, InLibrary, NeedsAttention }
 
-/**
- * Prioritas: sedang jalan > perlu diperiksa (gagal / ada lagu tak ditemukan) > berhasil di sesi ini > sudah ada di
- * Aurely (dari sesi lalu) > belum disinkronkan.
- */
 internal fun remoteSyncState(
     open: RemoteOpen,
     attention: Boolean,
@@ -100,9 +88,6 @@ internal fun remoteSyncState(
         else -> RemoteSyncState.NotSynced
     }
 
-/* ------------------------------------------------ navigasi ------------------------------------------------ */
-
-/** Baris atas: tombol kembali (ikon saja, target sentuh penuh) + judul kecil opsional. Ikon sejajar dengan gutter. */
 @Composable
 internal fun RemoteTopBar(
     title: String?,
@@ -115,7 +100,6 @@ internal fun RemoteTopBar(
     Row(
         modifier
             .fillMaxWidth()
-            // Latar pekat + jarak atas/bawah: bilah ini dipakai sebagai stickyHeader, jadi isi yang lewat di belakangnya tidak tembus.
             .background(c.bg.copy(alpha = 0.92f))
             .padding(start = (gutter - 12.dp).coerceAtLeast(0.dp), end = (gutter - 12.dp).coerceAtLeast(0.dp))
             .padding(vertical = 4.dp),
@@ -142,10 +126,6 @@ internal fun RemoteTopBar(
     }
 }
 
-/**
- * Tab kategori bergaya garis bawah (bukan chip): teks, satu garis aksen 2 dp yang MELUNCUR + melebar ke tab terpilih,
- * dan garis pemisah tipis di dasar. Boleh digeser mendatar di layar sempit.
- */
 @Composable
 internal fun RemoteTabs(
     tabs: List<Pair<RemoteTab, Int>>,
@@ -180,7 +160,6 @@ internal fun RemoteTabs(
             if (target != null) {
                 val x by animateFloatAsState(target.first, tween(motion.ms(260), easing = motion.standard), label = "tabX")
                 val w by animateFloatAsState(target.second, tween(motion.ms(260), easing = motion.standard), label = "tabW")
-                // Garis hanya selebar teks: buang bantalan kanan 14 dp (dan kiri 14 dp untuk tab non-pertama).
                 val inset = with(density) { 14.dp.toPx() }
                 val isFirst = selected == tabs.firstOrNull()?.first
                 val left = x + if (isFirst) 0f else inset
@@ -200,9 +179,6 @@ internal fun RemoteTabs(
     }
 }
 
-/* ------------------------------------------------ cari + urut ------------------------------------------------ */
-
-/** Cari (kolom persegi membulat) + baris kecil "jumlah" di kiri dan tombol Urutkan yang berputar di kanan. */
 @Composable
 internal fun RemoteSearchSort(
     query: String,
@@ -244,12 +220,6 @@ internal fun RemoteSearchSort(
     }
 }
 
-/* ------------------------------------------------ sampul + baris ------------------------------------------------ */
-
-/**
- * Sampul dengan garis tepi tipis. [savedDescription] != null = tanda "sudah ada di Aurely": lencana centang aksen
- * kecil di pojok kanan bawah (ringkas, menggantikan baris teks yang berulang).
- */
 @Composable
 internal fun RemoteArtwork(
     url: String?,
@@ -289,7 +259,6 @@ internal fun RemoteArtwork(
     }
 }
 
-/** Satu baris daftar akun: sampul, nama, jumlah lagu. Seluruh baris = satu target sentuh dengan tekan halus. */
 @Composable
 internal fun RemoteRow(
     ref: RemotePlaylistRef,
@@ -328,9 +297,6 @@ internal fun RemoteRow(
     }
 }
 
-/* ------------------------------------------------ keadaan: memuat / kosong / galat ------------------------------------------------ */
-
-/** Kerangka baris saat memuat (denyut alpha pelan; diam bila "kurangi gerakan"). */
 @Composable
 internal fun RemoteSkeletonRows(
     gutter: Dp,
@@ -363,7 +329,6 @@ internal fun RemoteSkeletonRows(
     }
 }
 
-/** Keadaan kosong / galat seragam: ikon, teks, kode galat kecil, dan satu tindakan opsional. */
 @Composable
 internal fun RemoteMessageBlock(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
@@ -380,7 +345,6 @@ internal fun RemoteMessageBlock(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Bloub menggantikan ikon: galat (tint = danger) = tanda seru, selainnya awan berkedip. [icon] tidak dipakai lagi.
         val isError = tint == c.danger
         id.my.aurely.app.designsystem.Bloub(
             mood = if (isError) id.my.aurely.app.designsystem.BloubMood.Alert else id.my.aurely.app.designsystem.BloubMood.Idle,
@@ -395,7 +359,6 @@ internal fun RemoteMessageBlock(
     }
 }
 
-/** Pesan satu kali (hasil sinkron / galat): garis aksen di kiri, ketuk untuk menutup. */
 @Composable
 internal fun RemoteNotice(
     text: String,
@@ -416,15 +379,11 @@ internal fun RemoteNotice(
             .height(IntrinsicSize.Min),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Pesan bisa bertingkat (rincian lagu yang dilewati): bilah aksen ikut setinggi isi, minimal 44 dp.
         Box(Modifier.width(3.dp).fillMaxHeight().heightIn(min = 44.dp).background(if (isError) c.danger else c.accent))
         BasicText(text, style = MvTheme.type.body.copy(color = c.ink), modifier = Modifier.weight(1f).padding(horizontal = 14.dp, vertical = 12.dp))
     }
 }
 
-/* ------------------------------------------------ status sinkron ------------------------------------------------ */
-
-/** Penanda status: ikon + label yang berganti dengan memudar + naik tipis; warna meluncur antar keadaan. */
 @Composable
 internal fun RemoteSyncStatus(
     state: RemoteSyncState,

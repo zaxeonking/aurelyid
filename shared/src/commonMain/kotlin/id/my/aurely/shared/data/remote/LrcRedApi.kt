@@ -20,17 +20,8 @@ import kotlin.math.abs
 
 internal const val LRC_RED_BASE_URL = "https://lrc.red"
 
-/** lrc.red meminta User-Agent yang mengenali aplikasi beserta kontak. */
 private val LRC_RED_HEADERS = mapOf("User-Agent" to "Aurely-Android (https://aurely.my.id; zaxeon5@gmail.com)")
 
-/**
- * lrc.red: `GET /s/{ISRC}.ttml`; tanpa ISRC, `GET /search.json?q=` lalu TTML dari ISRC hasil yang cocok.
- * Syaratnya: tampilkan kredit bertaut ke halaman lagu.
- *
- * BELUM diverifikasi terhadap server langsung. Alamatnya diambil dari proyek lain yang memakainya; bentuk JSON
- * `search.json` tidak terdokumentasi di sumber yang terbaca, jadi pembacanya sengaja longgar. Sesuaikan
- * [parseHits] setelah melihat satu respons asli.
- */
 class LrcRedApi(
     private val http: ApiHttp,
     baseUrl: String = LRC_RED_BASE_URL,

@@ -70,7 +70,6 @@ import id.my.aurely.shared.equalizer.EQ_RANGE_DB
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** Warna tetap tiap node (urutan = 10 pita dari 32 Hz ke 16 kHz). */
 private val NodeColors =
     listOf(
         Color(0xFFF472B6), Color(0xFFFB923C), Color(0xFFFACC15), Color(0xFF86EFAC), Color(0xFF5EEAD4),
@@ -78,9 +77,8 @@ private val NodeColors =
     )
 
 private const val BANDS = 10
-private const val DEFAULT_SELECTED = 5 // 1 kHz
+private const val DEFAULT_SELECTED = 5
 
-/** Lebar lonceng tiap node, dalam oktaf. 10 pita berjarak sekitar satu oktaf, jadi 1 satuan pita = 1 oktaf. */
 private const val BELL_OCTAVES = 0.6
 
 private val NODE_INSET = 18.dp
@@ -91,7 +89,6 @@ private fun bell(octaves: Double): Double {
     return 1.0 / (1.0 + r * r)
 }
 
-/** Tampilan saja: jumlah lonceng semua node di posisi [pos] (satuan pita, 0..9). Bukan respons audio perangkat. */
 private fun response(
     pos: Double,
     gains: List<Double>,
@@ -101,11 +98,6 @@ private fun bandLabel(hz: Int): String = if (hz >= 1000) "${hz / 1000} kHz" else
 
 private fun signedDb(v: Double): String = (if (v > 0) "+" else "") + (if (v == kotlin.math.floor(v)) v.toInt().toString() else v.toString())
 
-/**
- * Layar `/settings/equalizer-graph`: editor grafik untuk 10 pita yang sama dengan [EqualizerScreen]. Satu model, jadi
- * perubahan di sini langsung terlihat di layar pita (dan sebaliknya). Tiap node digeser naik-turun; nilainya dijepit
- * dan dibulatkan 0,5 dB oleh [EqualizerModel.setGain]. Kurva putih = jumlah lonceng tiap node (gambaran saja).
- */
 @Composable
 fun EqualizerGraphScreen(
     model: EqualizerModel,
@@ -202,7 +194,6 @@ fun EqualizerGraphScreen(
                 }
             }
             if (!ui.enabled) {
-                // Sama seperti layar pita: blokir sentuhan tanpa mengonsumsi event, supaya halaman tetap bisa digulir.
                 Box(
                     Modifier.matchParentSize().pointerInput(Unit) {
                         awaitPointerEventScope { while (true) awaitPointerEvent() }
@@ -253,13 +244,11 @@ private fun EqGraph(
                         val h = size.height.toFloat().coerceAtLeast(1f)
                         val step = ((size.width.toFloat() - 2 * inset) / (BANDS - 1)).coerceAtLeast(1f)
                         val idx = ((down.position.x - inset) / step).roundToInt().coerceIn(0, BANDS - 1)
-                        // Sentuhan jauh dari node dilepas ke halaman supaya tetap bisa digulir.
                         if (abs(down.position.x - (inset + idx * step)) > NODE_HIT.toPx()) return@awaitEachGesture
                         down.consume()
                         latestSelect(idx)
                         val startGain = latestGains.getOrElse(idx) { 0.0 }
                         val startY = down.position.y
-                        // Relatif terhadap titik sentuh awal: node tidak melompat ke jari.
                         drag(down.id) { change ->
                             latestGain(idx, startGain - (change.position.y - startY) / h * span)
                             change.consume()

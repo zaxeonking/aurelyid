@@ -1,16 +1,12 @@
-// Bagikan playlist TANPA AKUN untuk VPS (pengganti RPC Supabase). Satu tautan = satu berkas JSON di <dataDir>/shares/<kode>.json.
-// Jalur: /v1/together/share/{save,get,update,revoke} (di bawah /v1/together/ supaya nginx tidak perlu diubah).
-// Jawaban selalu HTTP 200 {"ok":true,...} atau {"ok":false,"error":"<kode>"} (kode sama dengan versi Supabase lama).
-// Masa berlaku: 30 hari sejak dibuat atau terakhir DIPERBARUI pemilik; dibaca penerima tidak memperpanjang.
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-export const CODE_RE = /^a[2-9a-hjkmnp-z]{9}$/; // sama dengan ShareCode.kt (awalan a = tanpa akun)
-const ALPHABET = '23456789abcdefghjkmnpqrstuvwxyz'; // 31 karakter, tanpa i l o 0 1
+export const CODE_RE = /^a[2-9a-hjkmnp-z]{9}$/;
+const ALPHABET = '23456789abcdefghjkmnpqrstuvwxyz';
 export const TTL_MS = 30 * 24 * 3_600_000;
-export const MAX_TRACKS_BYTES = 380_000; // badan total dibatasi 400k oleh nginx
-const LIMITS = { save: 20, update: 60, revoke: 60 }; // per IP per jam
+export const MAX_TRACKS_BYTES = 380_000;
+const LIMITS = { save: 20, update: 60, revoke: 60 };
 
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 const ok = (extra = {}) => ({ ok: true, ...extra });
@@ -34,7 +30,7 @@ export function createShareStore(dataDir, { now = () => Date.now(), onUpdate } =
   function write(code, row) {
     const tmp = `${file(code)}.tmp`;
     writeFileSync(tmp, JSON.stringify(row));
-    renameSync(tmp, file(code)); // tulis atomik: pembaca tidak pernah melihat berkas setengah jadi
+    renameSync(tmp, file(code));
   }
   function allow(kind, ip) {
     const t = now();
@@ -72,11 +68,10 @@ export function createShareStore(dataDir, { now = () => Date.now(), onUpdate } =
         if (!name.endsWith('.json') || !CODE_RE.test(code)) continue;
         try {
           if (JSON.parse(readFileSync(join(dir, name), 'utf8')).expiresAt <= now() - 86_400_000) { rmSync(join(dir, name)); n++; }
-        } catch { /* berkas rusak: biarkan */ }
+        } catch {  }
       }
       return n;
     },
-    /** fn: save | get | update | revoke. */
     handle(fn, body, ip) {
       if (fn === 'get') {
         const row = typeof body?.code === 'string' && CODE_RE.test(body.code) ? read(body.code) : null;
@@ -102,7 +97,6 @@ export function createShareStore(dataDir, { now = () => Date.now(), onUpdate } =
       if (fn === 'revoke') { rmSync(file(body.code), { force: true }); return ok(); }
       const v = check(body);
       if (v.ok === false) return v;
-      // Push "playlist diperbarui": hanya bila judul/isi berubah, maksimal sekali per jam per tautan.
       const changed = v.title !== o.row.title || JSON.stringify(v.tracks) !== JSON.stringify(o.row.tracks);
       const notify = changed && now() - (o.row.pushedAt ?? 0) >= 3_600_000;
       write(body.code, { ...o.row, title: v.title, tracks: v.tracks, expiresAt: now() + TTL_MS, ...(notify ? { pushedAt: now() } : {}) });

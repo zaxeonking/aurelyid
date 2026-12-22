@@ -55,7 +55,7 @@ test('chat akun: disiarkan ke semua termasuk pengirim, dicatat untuk disimpan, f
   assert.equal(line.msg.n, 1);
   assert.ok(line.msg.mid);
   assert.deepEqual(r.saved, [line.msg]);
-  assert.equal(line.msg.uid, undefined); // uid asli tidak pernah ikut
+  assert.equal(line.msg.uid, undefined);
 });
 
 test('online: bergabung dan keluar disiarkan; pergi dua kali tidak menyiarkan lagi', () => {
@@ -209,14 +209,14 @@ test('welcome dipangkas ke anggaran ukuran: pesan terlama dibuang dulu, total JS
   const w = sentTo(chat.handle('c2', hello('d2'), T0 + 1000), 'c2', 'pwelcome')[0];
   assert.ok(w.log.length < 50 && w.log.length > 5);
   assert.ok(JSON.stringify(w).length < 16_000);
-  assert.equal(w.log.at(-1).text.startsWith('49 '), true); // yang terbaru selalu ada
+  assert.equal(w.log.at(-1).text.startsWith('49 '), true);
 });
 
 test('report: akun melapor pesan orang lain sekali; tamu, pesan sendiri, dan mid asing diabaikan', () => {
   const chat = newChat();
   login(chat, 'c1', 'u1', 'Dewi');
   login(chat, 'c2', 'u2', 'Budi');
-  chat.handle('g', hello('dg', 'Tamu'), T0); // tamu
+  chat.handle('g', hello('dg', 'Tamu'), T0);
   const sent = wire(chat, 'c1', { t: 'chat', text: 'kasar' }, T0 + 10);
   const mid = sent.saved[0].mid;
 
@@ -248,14 +248,12 @@ test('report: dibatasi per akun per jam', () => {
   assert.equal(wire(chat, 'c2', { t: 'report', mid: mids[2] }, T0 + 3_700_000).reports.length, 1, 'jatah pulih sesudah satu jam');
 });
 
-// ---------- batas per room (tautan gabung) ----------
-
 test('roomCodeOf: mengenali tautan web dan aurely://, mengabaikan yang lain', async () => {
   const { roomCodeOf } = await import('../src/public-chat-logic.js');
   assert.equal(roomCodeOf('', { url: 'https://aurely.my.id/t/abc234' }), 'abc234');
   assert.equal(roomCodeOf('ayo aurely://t/ABC234 sini'), 'abc234');
   assert.equal(roomCodeOf('https://contoh.id/lagu/abc234'), null);
-  assert.equal(roomCodeOf('https://aurely.my.id/t/abc2345x'), null); // lebih panjang dari 6 = bukan kode
+  assert.equal(roomCodeOf('https://aurely.my.id/t/abc2345x'), null);
   assert.equal(roomCodeOf('halo semua'), null);
 });
 
@@ -290,8 +288,6 @@ test('pesan biasa tidak kena batas per room', () => {
   assert.equal(bcast(chat.handle('c1', { t: 'chat', text: 'halo' }, T0), 'chat').length, 1);
   assert.equal(bcast(chat.handle('c1', { t: 'chat', text: 'halo lagi' }, T0 + 4000), 'chat').length, 1);
 });
-
-// ---------------------------------------------------------------- profil publik
 
 const profileMsg = (extra = {}) => ({
   t: 'profile',
@@ -352,7 +348,7 @@ test('pget: id tidak dikenal = none; tamu tidak boleh mengirim profile; profile 
   assert.equal(sentTo(wire(chat, 'g', profileMsg(), T0 + 2), 'g', 'err')[0].code, 'need_account');
   login(chat, 'c1', 'u1', 'Dewi');
   assert.equal(wire(chat, 'c1', profileMsg(), T0 + 10).profiles.length, 1);
-  assert.equal(wire(chat, 'c1', profileMsg({ plays: 99 }), T0 + 5_000).profiles.length, 0); // < profileEveryMs
+  assert.equal(wire(chat, 'c1', profileMsg({ plays: 99 }), T0 + 5_000).profiles.length, 0);
   const later = wire(chat, 'c1', profileMsg({ plays: 20 }), T0 + PCHAT.profileEveryMs + 20);
   assert.equal(later.profiles[0].plays, 20);
   assert.equal(later.profiles[0].since, T0 + 10);
@@ -370,7 +366,7 @@ test('profile: bilangan dan daftar dibersihkan (negatif, berlebih, url bukan htt
     }),
   );
   assert.ok(p.ok);
-  assert.equal(p.msg.handle, 'bxb'); // simbol dibuang, huruf tetap: aman karena handle hanya a-z0-9._
+  assert.equal(p.msg.handle, 'bxb');
   assert.equal(p.msg.minutes, 0);
   assert.equal(p.msg.plays, 10_000_000);
   assert.equal(p.msg.songs.length, 5);
@@ -379,7 +375,7 @@ test('profile: bilangan dan daftar dibersihkan (negatif, berlebih, url bukan htt
   assert.equal(parseClientMessage(JSON.stringify({ t: 'pget' })).ok, false);
   const q = parseClientMessage(JSON.stringify({ t: 'profile', persona: 'Hacker', hourly: [1, 2], weekly: [1, 2, 3, 4, 5, 6, 7], activeDays: 9999 }));
   assert.equal('persona' in q.msg, false);
-  assert.deepEqual(q.msg.hourly, []); // panjang salah dibuang
+  assert.deepEqual(q.msg.hourly, []);
   assert.equal(q.msg.weekly.length, 7);
   assert.equal(q.msg.activeDays, 366);
 });

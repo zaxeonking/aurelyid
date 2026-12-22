@@ -1,5 +1,8 @@
 package id.my.aurely.app.ui.together
 
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.navigationBars
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color as AndroidColor
@@ -168,33 +171,20 @@ import id.my.aurely.shared.together.TogetherStatus
 import id.my.aurely.shared.together.togetherJoinUrl
 import id.my.aurely.shared.together.normalizeRoomCode
 
-/**
- * Halaman penuh "Dengar bareng" (`AppRoute.Together`), dibuka dari tombol filter (garis tiga) di Beranda.
- * Sebelum masuk room (Idle/Ended/Failed): halaman bergaya kartu (ikon, judul, kolom Username + Room code, tombol Create/Join).
- * Menyambung / menunggu persetujuan / menyambung ulang: halaman kartu dengan spinner ([PendingPage]). Di room: [RoomPage].
- * Belum dikompilasi.
- */
 @Composable
 fun TogetherScreen(
     model: TogetherModel,
     contentPadding: PaddingValues,
     up: () -> Unit,
     modifier: Modifier = Modifier,
-    /** Up next: membuka sheet antrean aplikasi yang sama (tamu: antrean host, hanya dilihat). */
     onOpenQueue: () -> Unit = {},
-    /** Ketuk sampul lagu di pemutar ringkas room: buka pemutar penuh (animasi sheet yang sama dengan mini player). */
     onOpenPlayer: () -> Unit = {},
-    /** Lapisan gerak (Canvas / video) lagu yang sedang diputar, digelar di atas sampul diam pemutar ringkas room. */
     movingCover: (@Composable BoxScope.() -> Unit)? = null,
-    /** Status sheet pemutar penuh: kartu pemutar room melaporkan kotaknya ke sini supaya pemutar penuh membuka/menutup dengan morph dari/ke kartu. */
     sheet: PlayerSheetState? = null,
 ) {
-    // Layar penuh seperti halaman Akun: header aplikasi (logo + pintasan) disembunyikan; bilah atas halaman ini (panah kembali + judul) menggantikannya.
     MvHideShellHeader()
     val status by model.status.collectAsState()
     val motion = MvTheme.motion
-    // Halaman mulai / menyambung / di room berganti dengan fade + naik tipis. `contentKey` = jenis halaman: perubahan
-    // status di halaman yang sama (anggota masuk, sinkron) TIDAK memicu transisi. Kurangi gerak = pergantian langsung.
     AnimatedContent(
         targetState = status,
         contentKey = { pageKindOf(it) },
@@ -233,7 +223,6 @@ private fun pageKindOf(s: TogetherStatus): Int =
         else -> PAGE_PENDING
     }
 
-/** Menyambung (buat/gabung), menunggu persetujuan host, atau menyambung ulang: gaya kartu yang sama dengan halaman mulai. */
 @Composable
 private fun PendingPage(
     model: TogetherModel,
@@ -242,7 +231,6 @@ private fun PendingPage(
     up: () -> Unit,
     modifier: Modifier,
 ) {
-    // Sama dengan halaman awal supaya bilah nav/mini player tidak berganti bentuk selagi menyambung.
     MvSettingsLikeChrome()
     val c = MvTheme.colors
     val cardShape = RoundedCornerShape(MvTheme.shapes.sheetRadius)
@@ -315,7 +303,6 @@ private fun PendingPage(
             }
         }
         Spacer(Modifier.height(20.dp))
-        // Keluar membatalkan permintaan / sambungan; host yang menyambung ulang menutup room.
         MvButton(
             text = stringResource(if (host) R.string.together_close else R.string.together_leave),
             onClick = model::leave,
@@ -325,7 +312,6 @@ private fun PendingPage(
             leadingIcon = MvIcons.Close,
         )
                     }
-        // Hanya tombol kembali yang menempel di atas; judul ikut tergulir bersama isi.
         TogetherBackButton(
             up,
             Modifier.align(Alignment.TopStart).padding(top = contentPadding.calculateTopPadding() + 8.dp + 6.dp, start = 16.dp),
@@ -341,16 +327,12 @@ private fun StartPage(
     up: () -> Unit,
     modifier: Modifier,
 ) {
-    // Halaman awal (Buat/Gabung): nav menciut jadi satu tombol tab dan mini player jadi disc, sama seperti di Pengaturan.
     MvSettingsLikeChrome()
     val c = MvTheme.colors
     val context = LocalContext.current
-    // Kode dari tautan gabung (/t/<kode>) terisi di kolom; pengguna tetap harus mengetuk Gabung.
     val offered = remember { model.consumeOfferedCode() }
-    // Halaman pertama menampilkan dua pilihan. Tautan undangan langsung memilih mode Gabung.
     var selectedMode by remember { mutableStateOf<TogetherStartMode?>(if (offered != null) TogetherStartMode.Join else null) }
     val joinMode = selectedMode == TogetherStartMode.Join
-    // Kembali dari halaman Buat/Gabung = ke pilihan awal (lobi), bukan langsung keluar ke Beranda.
     androidx.activity.compose.BackHandler(enabled = selectedMode != null) { selectedMode = null }
     var code by remember { mutableStateOf(offered ?: "") }
     var codeError by remember { mutableStateOf(false) }
@@ -362,7 +344,6 @@ private fun StartPage(
     var roomDescription by remember { mutableStateOf("") }
     var roomGuestControl by remember { mutableStateOf(false) }
     var roomGuestRequests by remember { mutableStateOf(true) }
-    // Tahap F: bila sedang login dan tidak memilih "tamu", nama + foto akun dipakai (kolom nama/emoji diganti kartu akun).
     val publicRooms by model.publicRooms.collectAsState()
     val publicRoomsLoaded by model.publicRoomsLoaded.collectAsState()
     LaunchedEffect(Unit) {
@@ -383,16 +364,13 @@ private fun StartPage(
         }
     }
 
-    // Pemindai QR (tampilan sendiri): kode terbaca -> ditempel ke kolom, layar baru memuat tiga titik, baru masuk room.
     var scanOpen by remember { mutableStateOf(false) }
     var scanJoinCode by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(scanJoinCode) {
         val scanned = scanJoinCode ?: return@LaunchedEffect
-        delay(1500) // beri waktu kode "ditempel" dan titik memuat terlihat
+        delay(1500)
         model.dismiss()
         model.joinRoom(scanned, name, face)
-        // Menyambung = halaman Mulai lepas dari komposisi (dialog ikut hilang). Gagal langsung (mis. kode salah) = kembali ke form
-        // dengan pesan galatnya; batas waktu menjaga dialog tidak macet bila status tak kunjung berubah.
         kotlinx.coroutines.withTimeoutOrNull(12_000) { model.status.first { it !is TogetherStatus.Idle } }
         scanOpen = false
         scanJoinCode = null
@@ -415,18 +393,18 @@ private fun StartPage(
     if (selectedMode == null) {
         var lobbyTab by remember { mutableStateOf(LobbyTab.Rooms) }
         val chatTab = lobbyTab == LobbyTab.PublicChat
-        // Papan ketik terbuka di tab chat: kolom ketik harus menempel TEPAT di atas papan ketik. Disc/mini player aplikasi
-        // (naik bersama papan ketik) disembunyikan selama itu supaya tidak menutupi kolom/tombol kirim, dan jarak bawah
-        // dok (nav + mini player) dibuang karena dok memang sedang tidak ada di bawah.
-        val chatImeUp = chatTab && WindowInsets.ime.getBottom(LocalDensity.current) > 0
+        val imeInsets = WindowInsets.ime
+        val density = LocalDensity.current
+        val chatImeUp by remember(chatTab, density) { androidx.compose.runtime.derivedStateOf { chatTab && imeInsets.getBottom(density) > 0 } }
+        val navBottom = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
+        val chatBottom = WindowInsets.ime.union(WindowInsets(bottom = maxOf(12.dp, navBottom) + 72.dp))
         if (chatImeUp) MvHideMiniPlayer()
         Box(modifier.fillMaxSize().statusBarsPadding()) {
             Column(
-                // Tab Obrolan publik: halaman tidak digulir (daftar pesan menggulir sendiri) dan menyusut saat papan ketik terbuka.
-                Modifier.fillMaxSize().then(if (chatTab) Modifier.imePadding() else Modifier.verticalScroll(rememberScrollState()))
+                Modifier.fillMaxSize().then(if (chatTab) Modifier.windowInsetsPadding(chatBottom) else Modifier.verticalScroll(rememberScrollState()))
                     .padding(
                         top = contentPadding.calculateTopPadding() + 8.dp,
-                        bottom = if (chatImeUp) 0.dp else contentPadding.calculateBottomPadding() + 24.dp,
+                        bottom = if (chatTab) 0.dp else contentPadding.calculateBottomPadding() + 24.dp,
                     )
                     .padding(horizontal = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -454,7 +432,6 @@ private fun StartPage(
         return
     }
 
-    // Umpan balik loading: tombol Buat/Gabung berputar sejak diketuk sampai halaman menyambung (atau gagal / 12 detik).
     var submitting by remember { mutableStateOf(false) }
     val liveStatus by model.status.collectAsState()
     LaunchedEffect(liveStatus) {
@@ -547,7 +524,6 @@ private fun StartPage(
                     value = name,
                     placeholder = stringResource(R.string.together_name_placeholder),
                     icon = HomeIcons.UserRound,
-                    // Nama depan saja: spasi tidak bisa diketik.
                     onValueChange = { name = it.filterNot { ch -> ch.isWhitespace() }.take(TOGETHER_MAX_NAME) },
                     capitalization = KeyboardCapitalization.Words,
                     onDone = {},
@@ -623,7 +599,6 @@ private fun StartPage(
                         value = code,
                         placeholder = stringResource(R.string.together_code_placeholder),
                         icon = PlayerIcons.Users,
-                        // Huruf/angka saja, maks. 6 karakter berarti (spasi dan tanda hubung diabaikan).
                         onValueChange = {
                             code = it.filter { ch -> ch.isLetterOrDigit() }.take(TOGETHER_ROOM_CODE_LENGTH)
                             codeError = false
@@ -663,7 +638,6 @@ private fun StartPage(
             )
         }
                     }
-        // Hanya tombol kembali yang menempel di atas; judul ikut tergulir bersama isi.
         TogetherBackButton(
             { selectedMode = null },
             Modifier.align(Alignment.TopStart).padding(top = contentPadding.calculateTopPadding() + 8.dp + 6.dp, start = 16.dp),
@@ -671,7 +645,6 @@ private fun StartPage(
     }
 }
 
-/** Tahap F: baris identitas akun (foto + nama depan + keterangan) menggantikan kolom nama + emoji bagi pengguna yang login. */
 @Composable
 private fun AccountIdentityRow(info: TogetherAccountInfo) {
     val c = MvTheme.colors
@@ -694,7 +667,6 @@ private fun AccountIdentityRow(info: TogetherAccountInfo) {
     }
 }
 
-/** Tautan kecil pengganti identitas (akun <-> tamu) di bawah kolom profil. */
 @Composable
 private fun AccountSwitchLink(
     text: String,
@@ -707,7 +679,6 @@ private fun AccountSwitchLink(
     )
 }
 
-/** Kolom bergaris tepi (gaya kolom "Username"/"Room code"): ikon di kiri, teks, aksi kecil di kanan. */
 @Composable
 private fun OutlinedField(
     value: String,
@@ -759,17 +730,6 @@ private fun TrailingIcon(
     }
 }
 
-// ---------------------------------------------------------------- di room (halaman)
-
-/**
- * Halaman di dalam room (gaya kartu): kartu kode room (Copy link / Copy code / Bagikan), kontrol host, kartu anggota
- * dengan avatar, tombol merah Keluar/Tutup room. Logika sama dengan lembar lama; hanya tampilannya.
- */
-/**
- * Halaman room: satu kolom tanpa kartu bertumpuk. Bilah atas (kembali, kode room, menu) -> pemutar ringkas ->
- * deretan aksi -> baris avatar -> panel chat (room / publik) yang mengisi sisa layar.
- * Kode room/undang, antrean, kelola host, volume, laporan diagnostik, dan keluar dipindah ke popup.
- */
 @Composable
 private fun RoomPage(
     model: TogetherModel,
@@ -782,9 +742,7 @@ private fun RoomPage(
     movingCover: (@Composable BoxScope.() -> Unit)? = null,
     sheet: PlayerSheetState? = null,
 ) {
-    // Room punya pemutar sendiri (NowPlayingStrip): mini player/disc aplikasi disembunyikan selama halaman ini tampil.
     MvHideMiniPlayer()
-    // Room tanpa bilah nav bawah: turun keluar layar (animasi seperti saat pemutar penuh dibuka), isi room melebar ke bawah.
     MvHideBottomNav()
     val c = MvTheme.colors
     val appContext = LocalContext.current
@@ -805,13 +763,10 @@ private fun RoomPage(
     var showRename by remember { mutableStateOf(false) }
     var showNewCode by remember { mutableStateOf(false) }
     var songPage by remember { mutableStateOf(false) }
-    // Tab panel chat: false = Chat room, true = Chat publik.
     var publicChat by remember { mutableStateOf(false) }
     val requestsAllowed by model.guestRequestsAllowed.collectAsState()
-    // Nama room: dari host; kosong = "<nama host>'s room".
     val hostName = s.members.firstOrNull { it.role == TogetherRole.Host }?.name.orEmpty()
     val roomTitle = s.title.ifBlank { stringResource(R.string.together_room_default_title, hostName.ifBlank { stringResource(R.string.together_role_host) }) }
-    // Host memutar kode: kabari sekali saat kode berganti (bukan saat pertama tampil).
     val newCodeDone = stringResource(R.string.together_new_code_done)
     var shownCode by remember { mutableStateOf(s.code) }
     LaunchedEffect(s.code) {
@@ -820,7 +775,6 @@ private fun RoomPage(
             if (isHost) Toast.makeText(appContext, newCodeDone, Toast.LENGTH_SHORT).show()
         }
     }
-    // Kode "berdenyut" sekali tiap disalin (skala di fase gambar saja, tanpa rekomposisi).
     val roomMotion = MvTheme.motion
     val codeScale = remember { Animatable(1f) }
     var copyPulse by remember { mutableStateOf(0) }
@@ -834,7 +788,6 @@ private fun RoomPage(
     val codeCopied = stringResource(R.string.together_copied)
     val linkCopied = stringResource(R.string.together_link_copied)
     val shareText = stringResource(R.string.together_share_text, togetherJoinUrl(s.code), displayRoomCode(s.code))
-    // Host: kirim tautan gabung ke chat publik, dari dialog Undang. Hanya untuk room yang tampil di Room aktif.
     val roomScope = rememberCoroutineScope()
     val publicShareText = stringResource(R.string.together_share_public_text, togetherJoinUrl(s.code))
     val shareSent = stringResource(R.string.together_share_public_sent)
@@ -867,7 +820,6 @@ private fun RoomPage(
         }
     val pendingForHost = if (isHost) s.requests.size + suggestions.size else 0
 
-    // Halaman request/tambah lagu: halaman sendiri (cari lagu, kirim). Di dalam layar yang sama, jadi mini player tetap tersembunyi dan Back kembali ke room.
     BackHandler(enabled = songPage) { songPage = false }
     AnimatedContent(
         targetState = songPage,
@@ -889,9 +841,6 @@ private fun RoomPage(
                 onBack = { songPage = false },
             )
         } else {
-        // Tata letak ringkas supaya seluruh room muat satu layar tanpa gulir (pemutar, Up next, aksi, anggota, chat).
-        // Papan ketik terbuka: halaman menyusut ke atas papan ketik (imePadding), bagian atas (pemutar, aksi, anggota) dilipat
-        // supaya daftar chat dan kolom ketik tetap punya tempat dan menempel tepat di atas papan ketik.
         val imeUp = WindowInsets.ime.getBottom(LocalDensity.current) > 0
         Column(
             modifier
@@ -905,8 +854,6 @@ private fun RoomPage(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // Menu titik tiga: dropdown yang menempel di bawah tombolnya (bukan dialog tengah layar).
-            // Host: pengaturan room (centang = aktif), kelola anggota, tutup room. Tamu: volume, keluar.
             Box(Modifier.fillMaxWidth()) {
                 RoomHeader(title = roomTitle, code = s.code, up = up, onMenu = { showMenu = true })
                 if (showMenu) {
@@ -931,8 +878,6 @@ private fun RoomPage(
                             }
                             RoomMenuRow(stringResource(R.string.together_auto_suggest_label), checked = autoSuggest, onClick = { model.setAutoApproveSuggestions(!autoSuggest) })
                             RoomMenuRow(stringResource(R.string.together_menu_guest_requests), checked = s.guestRequests, onClick = { model.setGuestRequests(!s.guestRequests) })
-                            // Saklar chat room: sebelumnya hanya ada di HostSettingsDialog (TogetherSheet.kt) yang tidak pernah dipanggil, jadi host
-                            // yang room-nya terlanjur chat-mati (status dari server) tidak punya cara menyalakannya lagi.
                             RoomMenuRow(stringResource(R.string.together_chat_toggle_label), checked = s.chatEnabled, onClick = { model.setChatEnabled(!s.chatEnabled) })
                             RoomMenuSection(stringResource(R.string.together_menu_section_music))
                             RoomMenuRow(stringResource(R.string.together_menu_guest_control), checked = s.guestControl, onClick = { model.setGuestControl(!s.guestControl) })
@@ -984,7 +929,6 @@ private fun RoomPage(
                 modifier = Modifier.popIn(key = "room-player", fromScale = 0.97f, rise = 12.dp),
             )
 
-            // Catatan keadaan (koneksi lemah, lagu tidak ada, tidak sinkron, aturan room)
             val notes =
                 buildList {
                     if (s.weakConnection) add(stringResource(R.string.together_weak) to true)
@@ -993,7 +937,6 @@ private fun RoomPage(
                     if (!isHost && s.approval) add(stringResource(R.string.together_approval_guest_hint) to false)
                 }
             notes.forEach { (text, error) ->
-                // key(text): catatan baru muncul dengan animasi tipis, yang lama tidak mengulang.
                 key(text) {
                     BasicText(
                         text,
@@ -1005,7 +948,6 @@ private fun RoomPage(
                 }
             }
 
-            // Aksi (tanpa gulir). Host: Up next / [Tambah lagu | Permintaan] / Undang. Tamu: Up next / [Minta lagu | Undang].
             RoomPill(
                 label = stringResource(R.string.together_up_next),
                 icon = PlayerIcons.ListMusic,
@@ -1028,7 +970,6 @@ private fun RoomPage(
                 }
             }
 
-            // Anggota: satu baris yang selalu muat lebarnya. Yang tidak muat diringkas jadi lingkaran "+N" (membuka daftar penuh).
             val ordered = s.members.sortedBy { if (it.role == TogetherRole.Host) 0 else 1 }
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val slot = 64.dp
@@ -1038,7 +979,6 @@ private fun RoomPage(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(0.dp)) {
                     shown.forEachIndexed { i, m ->
                         val manageable = isHost && m.role != TogetherRole.Host && m.id != s.you
-                        // key(id): anggota baru muncul dengan animasi, yang sudah ada tidak mengulang saat urutan berubah.
                         key(m.id) {
                             MemberAvatar(
                                 member = m,
@@ -1057,7 +997,6 @@ private fun RoomPage(
 
             }
 
-            // Chat mengisi sisa layar. Dua pil di atas: Chat room / Chat publik.
             Column(
                 Modifier
                     .weight(1f)
@@ -1082,7 +1021,6 @@ private fun RoomPage(
         }
     }
 
-    // Ganti nama room (host). Kosong = kembali ke nama bawaan.
     if (showRename && isHost) {
         var draft by remember { mutableStateOf(s.title) }
         val save = {
@@ -1129,7 +1067,6 @@ private fun RoomPage(
         }
     }
 
-    // Kode baru (host): konfirmasi dulu, karena kode/tautan/QR lama langsung tidak berlaku.
     if (showNewCode && isHost) {
         RoomDialog(onDismiss = { showNewCode = false }, onBack = { showNewCode = false; showMenu = true }) {
             BasicText(
@@ -1161,7 +1098,6 @@ private fun RoomPage(
         }
     }
 
-    // Keluarkan anggota: pilih dari daftar (selain host dan diri sendiri).
     if (showRemove && isHost) {
         RoomDialog(onDismiss = { showRemove = false }, onBack = { showRemove = false; showMenu = true }) {
             BasicText(
@@ -1184,7 +1120,6 @@ private fun RoomPage(
         }
     }
 
-    // Undang: kode room + salin tautan / salin kode / bagikan / QR.
     if (showInvite) {
         RoomDialog(onDismiss = { showInvite = false }) {
             Column(
@@ -1217,7 +1152,6 @@ private fun RoomPage(
                     },
                     style = MvTheme.type.caption.copy(color = c.inkMuted, textAlign = TextAlign.Center),
                 )
-                // QR langsung tampil di sini (tanpa tombol "Show QR code"); latar putih supaya mudah dipindai di tema gelap.
                 val inviteUrl = togetherJoinUrl(s.code)
                 val qrBitmap = remember(inviteUrl) { createInviteQrBitmap(inviteUrl) }
                 if (qrBitmap != null) {
@@ -1259,7 +1193,6 @@ private fun RoomPage(
                 variant = MvButtonVariant.Secondary,
                 leadingIcon = PlayerIcons.Share,
             )
-            // Host: kirim tautan ke chat publik (kartu room muncul di sana). Aktif hanya bila room tampil di Room aktif; kalau tidak, toast petunjuk.
             if (isHost) {
                 MvButton(
                     stringResource(R.string.together_menu_share_public),
@@ -1277,7 +1210,6 @@ private fun RoomPage(
         }
     }
 
-    // Kelola (host): permintaan gabung, saran lagu, pengaturan room.
     if (showManage && isHost) {
         Dialog(onDismissRequest = { showManage = false }) {
             Column(
@@ -1297,7 +1229,6 @@ private fun RoomPage(
         }
     }
 
-    // Daftar anggota penuh (dari lingkaran "+N"): kisi 3 kolom, bergulir di dalam popup.
     if (showMembers) {
         RoomDialog(onDismiss = { showMembers = false }) {
             BasicText(
@@ -1323,7 +1254,6 @@ private fun RoomPage(
         }
     }
 
-    // Kelola anggota (host mengetuk avatar): popup, bukan daftar di dalam kartu.
     val target = s.members.firstOrNull { it.id == expanded }
     if (isHost && target != null) {
         RoomDialog(onDismiss = { expanded = null }) {
@@ -1366,11 +1296,6 @@ private fun RoomPage(
     }
 }
 
-/**
- * Halaman request lagu (tamu) / tambah lagu (host): cari lagu lalu kirim. Tamu: tiap baris "Kirim" = saran ke host
- * (host memutuskan). Host: "Tambah" = langsung ke akhir antrean room. Pencarian lewat Deezer (jeda ketik 350 ms).
- * Baris yang sudah dikirim/ditambahkan berubah jadi centang supaya tidak terkirim dua kali.
- */
 @Composable
 private fun SongRequestPage(
     model: TogetherModel,
@@ -1390,7 +1315,6 @@ private fun SongRequestPage(
     val failedText = stringResource(R.string.together_suggest_failed)
     val dupText = stringResource(R.string.together_host_add_none)
 
-    // Jeda ketik: kueri berubah lagi sebelum 350 ms = pencarian sebelumnya dibatalkan oleh LaunchedEffect.
     LaunchedEffect(query) {
         val q = query.trim()
         if (q.length < 2) {
@@ -1431,7 +1355,6 @@ private fun SongRequestPage(
         if (!asHost) {
             BasicText(stringResource(R.string.together_suggest_hint), style = MvTheme.type.caption.copy(color = c.inkMuted))
         }
-        // Kolom cari
         Row(
             Modifier.fillMaxWidth().height(48.dp).clip(CircleShape).background(c.veil(0.08f)).padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1458,7 +1381,6 @@ private fun SongRequestPage(
                 }
             }
         }
-        // Isi: kosong / memuat / gagal / tidak ada / hasil
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
                 query.trim().length < 2 ->
@@ -1544,7 +1466,6 @@ private fun SongRequestPage(
     }
 }
 
-/** Bilah atas halaman room: kembali, judul + kode room, menu. Tetap di tempat (isi di bawahnya tidak menggulir). */
 @Composable
 private fun RoomHeader(title: String, code: String, up: () -> Unit, onMenu: () -> Unit) {
     val c = MvTheme.colors
@@ -1572,19 +1493,11 @@ private fun RoomHeader(title: String, code: String, up: () -> Unit, onMenu: () -
     }
 }
 
-/** Kotak terakhir kartu dan sampul room di jendela, untuk didaftarkan ulang ke [PlayerSheetState] bila ada yang menghapusnya. */
 private class StripBounds {
     var card: Rect? = null
     var cover: Rect? = null
 }
 
-/**
- * Pemutar ringkas room (menggantikan mini player aplikasi selama di room): sampul, status + waktu, judul, artis,
- * tombol putar/jeda + berikutnya, dan garis progres. Satu-satunya tempat warna aksen di halaman.
- * Animasi (semua langsung bila Kurangi gerakan aktif, tidak ada yang berulang): sampul meluncur mengikuti arah
- * lagu berganti; judul + artis naik ganti (artis menyusul 40 ms); label status memudar; ikon putar/jeda saling
- * memudar; garis progres meluncur halus di antara sampel posisi.
- */
 @Composable
 private fun NowPlayingStrip(
     model: TogetherModel,
@@ -1597,14 +1510,11 @@ private fun NowPlayingStrip(
     modifier: Modifier = Modifier,
     movingCover: (@Composable BoxScope.() -> Unit)? = null,
     sheet: PlayerSheetState? = null,
-    /** Salinan tanpa permukaan yang dibawa kotak morph pemutar penuh (MiniGhostLayer); tidak interaktif, sampul disembunyikan (terbang sendiri). */
     ghost: Boolean = false,
 ) {
     val c = MvTheme.colors
     val motion = MvTheme.motion
     val locked by model.guestLocked.collectAsState()
-    // Serah-terima ke pemutar penuh (pola sama dengan MvMiniDock): lapor kotak kartu + radius sudut, sediakan salinan isi untuk
-    // kotak morph. Tanpa ini pemutar penuh hanya meluncur dari bawah layar (tidak terhubung ke kartu ini).
     val lastBounds = remember { StripBounds() }
     if (!ghost && sheet != null) {
         val trackNow by rememberUpdatedState(track)
@@ -1612,10 +1522,6 @@ private fun NowPlayingStrip(
         val loadingNow by rememberUpdatedState(loading)
         val labelNow by rememberUpdatedState(stateLabel)
         val cornerDp = MvTheme.shapes.sheetRadius.value
-        // MvMiniDock (disembunyikan selama di room) membersihkan miniGhost/miniCover/miniCard/miniCornerDp lewat onDispose-nya
-        // SESUDAH kartu ini mendaftar. Akibatnya isi kartu (waktu, progres, judul) dan sampul tidak ikut saat pemutar penuh menutup.
-        // Kunci efek pada miniPlayerHidden supaya pendaftaran diulang setelah dok dilepas (semua onDispose jalan sebelum efek baru),
-        // dan pulihkan kotak terakhir yang sudah terukur karena onGloballyPositioned tidak menembak lagi bila posisi tidak berubah.
         val dockHidden = MvChromeVisibility.miniPlayerHidden
         DisposableEffect(sheet, dockHidden) {
             sheet.miniCornerDp = cornerDp
@@ -1642,9 +1548,7 @@ private fun NowPlayingStrip(
             }
         }
     }
-    // Arah luncur sampul/teks: 1 = lagu berikutnya (masuk dari kanan). Lagu yang berganti dari host juga dianggap "berikutnya".
     var dir by remember { mutableIntStateOf(1) }
-    // Posisi disampel tiap 0,5 dtk HANYA di komposabel ini (bukan seluruh halaman) dan berhenti saat jeda.
     var pos by remember { mutableStateOf(0.0) }
     LaunchedEffect(track?.id, playing) {
         pos = model.positionSeconds()
@@ -1655,7 +1559,6 @@ private fun NowPlayingStrip(
     }
     val duration = track?.durationSeconds ?: 0
     val target = if (duration > 0) (pos / duration).toFloat().coerceIn(0f, 1f) else 0f
-    // Lagu baru: garis kembali ke 0 langsung (bukan meluncur mundur); selebihnya meluncur linear di antara sampel.
     val fraction by animateFloatAsState(
         targetValue = target,
         animationSpec = if (motion.reduce || target < 0.02f) snap() else tween(500, easing = LinearEasing),
@@ -1668,11 +1571,9 @@ private fun NowPlayingStrip(
             modifier
                 .fillMaxWidth()
                 .onGloballyPositioned { val b = it.boundsInWindow(); lastBounds.card = b; sheet?.miniCard = b }
-                // Kartu asli disembunyikan begitu kotak morph mengambil alih (sentuhan tetap hidup); muncul lagi di progres 0.
                 .graphicsLayer { if (sheet != null && sheet.progress > SHEET_HANDOFF_AT) alpha = 0f }
                 .clip(cardShape)
                 .mvSurface(MvSurfaceRole.Raised, cardShape)
-                // Seluruh kartu bisa diketuk (dulu hanya sampul 48 dp); tombol putar/jeda dan berikutnya tetap menelan ketukannya sendiri.
                 .then(if (track != null && sheet != null) Modifier.mvTap(0.98f, onClick = onOpenPlayer) else Modifier)
         }
     Column(stripModifier) {
@@ -1681,8 +1582,6 @@ private fun NowPlayingStrip(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Sampul: lagu berganti = sampul lama meluncur keluar, yang baru masuk searah (dipotong di tepi kotak).
-            // Ketuk sampul = buka pemutar penuh (hanya bila ada lagu), dengan animasi sheet yang sama seperti dari mini player.
             val openLabel = stringResource(R.string.player_mini_open)
             Box(
                 Modifier
@@ -1722,11 +1621,9 @@ private fun NowPlayingStrip(
                         if (cover != null) {
                             AsyncImage(model = cover, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                         }
-                        // Canvas / video lagu yang SEDANG diputar ikut bergerak di sampul (sampul yang meluncur keluar tetap diam).
                         if (t != null && t.id == track?.id) movingCover?.invoke(this)
                     }
                 }
-                // Lagu sedang dimuat: sampul digelapkan + spinner supaya jelas ada yang berjalan.
                 if (loading && track != null) {
                     Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.45f)), contentAlignment = Alignment.Center) {
                         MvSpinner(color = Color.White, size = 22.dp)
@@ -1735,7 +1632,6 @@ private fun NowPlayingStrip(
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    // Label status memudar saat berganti (Diputar <-> Dijeda <-> Menyinkronkan).
                     AnimatedContent(
                         targetState = stateLabel,
                         modifier = Modifier.weight(1f),
@@ -1754,7 +1650,6 @@ private fun NowPlayingStrip(
                         )
                     }
                 }
-                // Judul + artis naik bergantian saat lagu berganti. Judul panjang bergeser pelan selagi diputar.
                 AnimatedContent(
                     targetState = track,
                     contentKey = { it?.id },
@@ -1777,7 +1672,6 @@ private fun NowPlayingStrip(
                     }
                 }
             }
-            // Kontrol: putar/jeda (ikon saling memudar) + berikutnya. Tamu yang terkunci: redup dan tidak bisa diketuk.
             if (track != null) {
                 val controlAlpha = if (locked) 0.4f else 1f
                 Row(Modifier.graphicsLayer { alpha = controlAlpha }, verticalAlignment = Alignment.CenterVertically) {
@@ -1824,7 +1718,6 @@ private fun NowPlayingStrip(
     }
 }
 
-/** Pil aksi ringkas (36 dp): ikon + teks di tengah; [badge] > 0 menambah angka di belakang label. Tidak aktif = redup, tak bisa diketuk. */
 @Composable
 private fun RoomPill(
     label: String,
@@ -1856,7 +1749,6 @@ private fun RoomPill(
     }
 }
 
-/** Lingkaran "+N" di ujung baris anggota: sisa anggota yang tidak muat; diketuk membuka daftar penuh. */
 @Composable
 private fun MoreMembersBubble(count: Int, onClick: () -> Unit) {
     val c = MvTheme.colors
@@ -1870,7 +1762,6 @@ private fun MoreMembersBubble(count: Int, onClick: () -> Unit) {
     }
 }
 
-/** Dua pil pemilih panel chat: Chat room (obrolan di room ini) dan Chat publik (obrolan semua pengguna). Pil terpilih berlatar aksen. */
 @Composable
 private fun ChatTabPills(
     publicSelected: Boolean,
@@ -1905,11 +1796,6 @@ private fun ChatTabPills(
     }
 }
 
-/**
- * Dropdown menu titik tiga: kartu yang menempel di bawah-kanan tombolnya (dipanggil di dalam Box yang sama dengan
- * tombol). Ketuk di luar / Kembali = tutup. Permukaan + sudut mengikuti tema (sama seperti kartu halaman: solid / kaca /
- * garis sesuai gaya yang dipilih). Isi bergulir bila lebih tinggi dari 70% layar.
- */
 @Composable
 private fun RoomMenuDropdown(
     onDismiss: () -> Unit,
@@ -1920,7 +1806,6 @@ private fun RoomMenuDropdown(
     val shape = RoundedCornerShape(MvTheme.shapes.sheetRadius)
     val width = minOf(300f, config.screenWidthDp * 0.82f).dp
     val maxHeight = (config.screenHeightDp * 0.8f).dp
-    // Tombol titik tiga setinggi 36 dp di baris 44 dp: kartu turun 52 dp dari atas baris.
     val offset = IntOffset(0, with(density) { 52.dp.roundToPx() })
     Popup(
         alignment = Alignment.TopEnd,
@@ -1944,10 +1829,6 @@ private fun RoomMenuDropdown(
     }
 }
 
-/**
- * Satu baris dropdown. Teks rata kiri; [checked] != null = saklar kecil di ujung kanan (aksen bila aktif);
- * [trailingIcon] = ikon redup di ujung kanan. [danger] = baris merah dengan latar merah tipis.
- */
 @Composable
 private fun RoomMenuRow(
     label: String,
@@ -1980,7 +1861,6 @@ private fun RoomMenuRow(
     }
 }
 
-/** Saklar mini 38 x 22 dp (hanya tampilan; ketukan ditangani barisnya). Tanpa animasi supaya ringan. */
 @Composable
 private fun RoomMenuSwitch(on: Boolean) {
     val c = MvTheme.colors
@@ -2001,7 +1881,6 @@ private fun RoomMenuSwitch(on: Boolean) {
     }
 }
 
-/** Judul bagian dropdown (huruf kecil redup, rata kiri). [first] = tanpa jarak atas tambahan. */
 @Composable
 private fun RoomMenuSection(
     title: String,
@@ -2019,7 +1898,6 @@ private fun RoomMenuDivider() {
     Box(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp).height(1.dp).background(MvTheme.colors.veil(0.10f)))
 }
 
-/** Popup kecil dengan permukaan popup yang sama seperti popup kelola anggota. */
 @Composable
 private fun RoomDialog(
     onDismiss: () -> Unit,
@@ -2044,7 +1922,6 @@ private fun RoomDialog(
     }
 }
 
-/** Baris atas SETIAP popup Listen Together: tombol kembali di kiri (menutup popup ini; bila dibuka dari popup lain, kembali ke sana). */
 @Composable
 internal fun PopupBackBar(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val c = MvTheme.colors
@@ -2066,14 +1943,12 @@ internal fun createInviteQrBitmap(value: String): Bitmap? = runCatching {
     }
 }.getOrNull()
 
-/** Avatar bulat (emoji pilihan atau inisial) + nama + peran; host bisa mengetuk tamu untuk kelola. */
 @Composable
 private fun MemberAvatar(
     member: TogetherMember,
     isYou: Boolean,
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    /** Baris anggota di room: avatar 44 dp, lebar 64 dp (muat satu baris tanpa gulir). */
     compact: Boolean = false,
 ) {
     val c = MvTheme.colors
@@ -2083,12 +1958,10 @@ private fun MemberAvatar(
         modifier
             .width(if (compact) 64.dp else 76.dp)
             .then(if (onClick != null) Modifier.mvTap(0.93f, onClick = onClick) else Modifier)
-            // Padding di DALAM klip: tanpa ini sudut membulat memotong nama di baris paling bawah.
             .padding(horizontal = 4.dp, vertical = if (compact) 4.dp else 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp),
     ) {
-        // Tahap F: anggota berakun punya foto profil (dari token, via server) dan penanda akun di pojok kanan bawah.
         val photo = member.avatar
         val framed = photo != null || avatarArtFor(member.face) != null
         Box(Modifier.size(box)) {
@@ -2101,7 +1974,6 @@ private fun MemberAvatar(
                 contentAlignment = Alignment.Center,
             ) {
                 if (photo != null) {
-                    // 52 dp di dalam bingkai 56 dp: cincin 2 dp (aksen untuk host) tetap terlihat.
                     ProfileAvatar(photoUrl = photo, name = member.name, size = box - 4.dp, description = member.name)
                 } else {
                     AvatarFace(
@@ -2134,7 +2006,6 @@ private fun MemberAvatar(
     }
 }
 
-/** Lencana speaker dicoret di pojok kiri bawah avatar: anggota ini dibisukan host (tidak bisa mengobrol/bereaksi). */
 @Composable
 private fun MutedBadge(modifier: Modifier) {
     val c = MvTheme.colors
@@ -2146,7 +2017,6 @@ private fun MutedBadge(modifier: Modifier) {
     }
 }
 
-/** Tahap F: centang kecil = akun Aurely yang terverifikasi server (bukan klaim klien). */
 @Composable
 private fun AccountBadge(modifier: Modifier) {
     val c = MvTheme.colors
@@ -2158,10 +2028,6 @@ private fun AccountBadge(modifier: Modifier) {
     }
 }
 
-/**
- * Getar kiri-kanan singkat setiap [trigger] bertambah (mis. kode room salah). Hanya menggeser di fase gambar
- * (tanpa rekomposisi / tata letak ulang). Kurangi gerak = tidak bergetar.
- */
 @Composable
 private fun Modifier.shakeOnTrigger(trigger: Int): Modifier {
     val motion = MvTheme.motion
@@ -2174,10 +2040,6 @@ private fun Modifier.shakeOnTrigger(trigger: Int): Modifier {
     return graphicsLayer { translationX = offset.value }
 }
 
-/**
- * Muncul sekali saat [key] pertama kali tampil: alfa 0 -> 1, skala [fromScale] -> 1, naik [rise] -> 0, mulai setelah
- * [delayMs] (untuk susunan bertahap). Berhenti sendiri (tidak ada animasi yang berjalan terus). Kurangi gerak = langsung tampil.
- */
 @Composable
 private fun Modifier.popIn(
     key: Any?,
@@ -2200,7 +2062,6 @@ private fun Modifier.popIn(
     }
 }
 
-/** Judul halaman Together. Ikut tergulir; ruang 44 dp + 12 dp di kiri disediakan untuk [TogetherBackButton] yang melayang di atasnya. */
 @Composable
 private fun TogetherTitleRow() {
     val c = MvTheme.colors
@@ -2214,7 +2075,6 @@ private fun TogetherTitleRow() {
     }
 }
 
-/** Tombol kembali yang menempel di pojok kiri atas selama halaman digulir (latar bulat supaya terbaca di atas isi). */
 @Composable
 private fun TogetherBackButton(
     up: () -> Unit,

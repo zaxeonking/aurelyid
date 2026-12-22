@@ -94,10 +94,6 @@ private fun LyricOrigin.label(): String =
         LyricOrigin.Embedded -> "Song file tag"
     }
 
-/**
- * Bagian "Lirik" di layar Pemutaran (legacy `LyricProviderSettings`): prioritas sumber, saklar lirik per kata, urutan
- * dan matikan per provider, reset. Belum ada: saklar "Tampilkan terjemahan" dan "romanisasi" (penyimpanannya belum ada).
- */
 @Composable
 fun LyricProviderSection(model: LyricProviderModel) {
     val prefs by model.prefs.collectAsState()
@@ -207,7 +203,6 @@ private fun PriorityChips(
         LyricPriority.entries.forEach { item ->
             val active = item == selected
             val source = remember { MutableInteractionSource() }
-            // Tiga segmen berlebar sama (weight) dengan teks di tengah, satu baris, dipotong "…" bila font sistem besar.
             Box(
                 contentAlignment = Alignment.Center,
                 modifier =
@@ -271,7 +266,6 @@ private fun ProviderRow(
     }
 }
 
-/** Satu baris daftar prioritas SEMUA sumber (mode "cari di semua sumber dulu"): nomor prioritas, nyala/mati, naik/turun. */
 @Composable
 private fun SourceRow(
     label: String,

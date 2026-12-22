@@ -53,13 +53,6 @@ import id.my.aurely.shared.search.SearchMode
 import id.my.aurely.shared.search.SubmitLabel
 import id.my.aurely.shared.search.submitLabel
 
-/**
- * Kolom cari + tombol kirim + chip Lagu/Artis + chip riwayat (legacy `PlaylistImportForm.tsx`). Tidak menyimpan
- * status sendiri: nilai, galat validasi, dan riwayat milik [SearchScreen]. Mengosongkan teks memanggil
- * [onValueChange] dengan teks kosong (pemanggil mereset hasil, legacy `handleReset`).
- *
- */
-/** Dipecah dua supaya kolom cari bisa jadi `stickyHeader` sendiri: [Field] = kolom cari, [Rest] = tombol kirim, chip, riwayat, galat. */
 enum class SearchInputPart { All, Field, Rest }
 
 @Composable
@@ -79,16 +72,12 @@ fun SearchInput(
     modifier: Modifier = Modifier,
     gutter: androidx.compose.ui.unit.Dp = 16.dp,
     part: SearchInputPart = SearchInputPart.All,
-    /** Hanya [SearchInputPart.Field]: kolom sudah menempel di tepi atas (melebar ke kiri dan kanan, latar hampir pekat). */
     stuck: Boolean = false,
-    /** Hanya [SearchInputPart.Field]: dipanggil saat kolom disentuh (tanpa menelan sentuhan), mis. untuk menggulir ke atas. */
     onFieldTap: () -> Unit = {},
-    /** Baris filter hasil; null = belum ada pencarian, jadi tidak ditampilkan. */
     filters: (@Composable () -> Unit)? = null,
 ) {
     val c = MvTheme.colors
     val stuckTop by animateDpAsState(if (stuck) 12.dp else 0.dp, tween(MvTheme.motion.ms(220), easing = MvTheme.motion.standard), label = "searchFieldTop")
-    // Menempel: melebar sama rata ke kiri dan kanan, tetap menyisakan jarak dari tepi layar.
     val stuckSide by animateDpAsState(if (stuck) 10.dp else gutter, tween(MvTheme.motion.ms(220), easing = MvTheme.motion.standard), label = "searchFieldSide")
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val label =
@@ -157,7 +146,6 @@ fun SearchInput(
                     modifier = Modifier.fillMaxWidth().focusRequester(focusRequester).onFocusChanged { onFocusChange(it.isFocused) },
                 )
             }
-            // Satu anak tetap (tempel <-> hapus) supaya jarak Row tidak berubah; ikon bertukar dengan memudar.
             val swap = mvSwap()
             androidx.compose.animation.AnimatedContent(
                 targetState = value.isEmpty(),

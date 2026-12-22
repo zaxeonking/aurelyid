@@ -9,21 +9,10 @@ import id.my.aurely.shared.core.text.trimEndJs
 import id.my.aurely.shared.core.text.trimJs
 import kotlin.math.abs
 
-/**
- * Pencocokan lagu dan pemeringkatan kandidat lirik (`services/lyricsApi.ts`, irisan 17.4). Murni teks dan angka.
- * Regex memakai potongan `JS_*` supaya artinya sama dengan JavaScript (lihat `core/text/JsRegex.kt`).
- */
-
-/** Selisih durasi terbesar antara lagu dan data lirik yang masih dianggap lagu yang sama (`MAX_DURATION_DIFF_S`). */
 const val MAX_DURATION_DIFF_S = 8.0
 
-/** Versi lain hanya disertakan bila durasinya mirip versi utama (selisih <= 6 dtk); live/extended menyesatkan. */
 const val MAX_ALTERNATIVE_DIFF_S = 6.0
 
-/**
- * Satu kandidat lirik mentah (`LrclibRecord` legacy), bentuk bersama LRCLIB, NetEase, lyrics.ovh, dan YouTube Music.
- * Teks kosong dianggap TIDAK ada (legacy: string kosong itu falsy).
- */
 data class LyricCandidate(
     val trackName: String,
     val artistName: String,
@@ -45,7 +34,6 @@ private val VERSION_SUFFIX =
         RegexOption.IGNORE_CASE,
     )
 
-/** Judul tanpa "(feat. ...)", "[Remastered]" atau " - Remastered 2011" agar pencarian lebih longgar (`cleanTitle`). */
 fun cleanTitle(title: String): String = title.replace(BRACKETED, "").replaceFirst(VERSION_SUFFIX, "").trimJs()
 
 private val ARTIST_SEPARATOR =
@@ -55,10 +43,6 @@ private val ARTIST_SEPARATOR =
         RegexOption.IGNORE_CASE,
     )
 
-/**
- * Artis utama: "A, B" / "A & B" / "A feat. B" -> "A" (`primaryArtist`). Bagian sebelum pemisah pertama; pemisah tidak
- * pernah cocok kosong, jadi ini sama dengan `split(...)[0]` JS.
- */
 fun primaryArtist(artists: String): String {
     val first = ARTIST_SEPARATOR.find(artists)
     return (if (first == null) artists else artists.substring(0, first.range.first)).trimJs()
@@ -66,10 +50,6 @@ fun primaryArtist(artists: String): String {
 
 private val NON_ALPHANUMERIC_RUN = Regex("[^\\p{L}\\p{N}]+")
 
-/**
- * Padanan `normalizeName` (`lyricsApi.ts`): NFD, buang tanda gabung, huruf kecil, setiap deret karakter bukan
- * huruf/angka Unicode jadi satu spasi, dipangkas. BEDA dari `normalizeSearchText` (yang hanya merapikan spasi).
- */
 internal fun normalizeLyricName(value: String): String {
     val withoutMarks =
         buildString {
@@ -80,7 +60,6 @@ internal fun normalizeLyricName(value: String): String {
     return withoutMarks.lowercase().replace(NON_ALPHANUMERIC_RUN, " ").trimJs()
 }
 
-/** Dua nama dianggap sama jika identik, atau yang satu memuat yang lain dan panjangnya tidak terlalu beda. */
 private fun similarName(
     a: String,
     b: String,
@@ -92,10 +71,6 @@ private fun similarName(
     return long.contains(short) && short.length.toDouble() / long.length.toDouble() >= 0.6
 }
 
-/**
- * Data lirik harus benar-benar lagu yang diminta: judul DAN artis cocok (`matchesTrack`). Judul rekaman dibersihkan
- * dulu ([cleanTitle]; bila hasilnya kosong dipakai aslinya). Artis kosong di salah satu sisi = lolos.
- */
 fun matchesTrack(
     trackName: String,
     artistName: String,
@@ -114,7 +89,6 @@ private val LINE_BREAK = Regex("\\r?\\n")
 
 private fun String?.present(): Boolean = !isNullOrEmpty()
 
-/** Jumlah baris berisi (bertanda waktu atau polos) untuk menilai kelengkapan antar-sumber (`lyricLineCount`). */
 private fun lyricLineCount(record: LyricCandidate): Int {
     if (record.syncedLyrics.present()) {
         val n = parseLrc(record.syncedLyrics!!).size
@@ -124,7 +98,6 @@ private fun lyricLineCount(record: LyricCandidate): Int {
     return if (plain.present()) plain!!.split(LINE_BREAK).count { it.trimJs() != "" } else 0
 }
 
-/** Penalti skor untuk lirik yang jauh lebih pendek dari versi terpanjang sumber lain (kemungkinan tidak lengkap). */
 fun incompletenessPenalty(
     lines: Int,
     maxLines: Int,
@@ -134,14 +107,6 @@ fun incompletenessPenalty(
     return if (ratio < 0.6) 25 else if (ratio < 0.8) 10 else 0
 }
 
-/**
- * Kandidat yang cocok judul + artis, diurutkan: durasi paling dekat dulu, yang bertanda waktu diutamakan
- * (`rankCandidates`). Urutan sama skor mengikuti urutan masukan (pengurutan stabil, seperti `Array.sort`).
- *
- * Saringan (berurutan): ada isi atau instrumental; judul+artis cocok; selisih durasi <= [MAX_DURATION_DIFF_S] bila
- * keduanya diketahui; NetEase tanpa durasi dibuang. Skor: selisih durasi (5 bila tak diketahui) + 20 bila tanpa waktu
- * + 4 untuk NetEase + penalti ketidaklengkapan (kecuali instrumental).
- */
 fun rankCandidates(
     records: List<LyricCandidate>,
     durationSeconds: Double?,
@@ -175,11 +140,6 @@ fun rankCandidates(
     return candidates.indices.sortedBy { scores[it] }.map { candidates[it] }
 }
 
-/**
- * Padanan `toResult`: [record] terbaik jadi hasil; versi bertanda waktu lain ([others]) yang durasinya mirip
- * (<= [MAX_ALTERNATIVE_DIFF_S]) jadi `alternatives`. Urutan keputusan: LRC yang terbaca > teks biasa > instrumental >
- * tidak ada. Teks biasa dipecah per baris dan dipangkas ujung kanannya.
- */
 fun toLyricsResult(
     record: LyricCandidate,
     others: List<LyricCandidate> = emptyList(),

@@ -7,12 +7,6 @@ import id.my.aurely.shared.domain.download.transfer.DownloadLayout
 import id.my.aurely.shared.domain.track.Track
 import id.my.aurely.shared.domain.track.isSafeHttpUrl
 
-/**
- * Masukan tahap akhir satu lagu. [expectedSeconds]/[remoteSeconds] = durasi yang diharapkan dan durasi menurut sumber;
- * [declaredBytes] = ukuran dari server (<= 0 tak diketahui); [free] = pilihan manual (hanya integritas). [coverUrl] =
- * `track.coverUrl` atau sampul dari sumber. [buildMetaJson] membentuk jurnal metadata setelah nama dan ukuran akhir
- * diketahui (null = tanpa jurnal; format tulis `DownloadedTrack` menunggu M2).
- */
 class FinishRequest(
     val track: Track,
     val key: String,
@@ -36,24 +30,17 @@ sealed interface FinishOutcome {
         val exportError: String?,
     ) : FinishOutcome
 
-    /** Isi bukan audio; `.part` sudah dibuang. Pemanggil: lewati sumber itu / putaran baru (`NOT_AUDIO`). */
     data object NotAudio : FinishOutcome
 
-    /** Berkas ditolak ([problem]); `.part` sudah dibuang. [DownloadProblem.retrySame] = ulangi sumber yang sama. */
     data class Rejected(
         val problem: DownloadProblem,
     ) : FinishOutcome
 
-    /** Tidak bisa diselesaikan (folder/rename gagal); `.part` DIBIARKAN. */
     data class Failed(
         val message: String,
     ) : FinishOutcome
 }
 
-/**
- * Bagian akhir `downloadOne`: periksa isi (wadah) -> verifikasi (`checkDownloadedFile`) -> sampul -> finalisasi.
- * Padanan urutan DownloadQueue.java langkah 2-7 dan `downloadOne` JS. Sumber/unduh/resolve BUKAN tugasnya.
- */
 class DownloadFinisher(
     private val files: AudioFilePort,
     private val covers: CoverPort,
@@ -63,14 +50,12 @@ class DownloadFinisher(
         val key = request.key
         val part = DownloadLayout.partPath(key) ?: return FinishOutcome.Failed("Invalid download key.")
 
-        // 1. Isi harus audio sungguhan; jenis wadah menentukan ekstensi.
         val container =
             files.sniff(part) ?: run {
                 files.deletePartFiles(part)
                 return FinishOutcome.NotAudio
             }
 
-        // 2. Verifikasi ukuran/durasi. Berkas yang ditolak dibuang.
         val bytes = files.sizeOf(part)
         val problem =
             checkDownloadedFile(
@@ -86,7 +71,6 @@ class DownloadFinisher(
             return FinishOutcome.Rejected(problem)
         }
 
-        // 3. Sampul: usaha terbaik; gagal = tanpa sampul tersemat.
         val coverFileName = "$key.jpg"
         val coverPath = DownloadLayout.coverPath(coverFileName)
         val coverUrl = request.coverUrl
@@ -96,7 +80,6 @@ class DownloadFinisher(
                 isSafeHttpUrl(coverUrl) &&
                 covers.save(coverUrl, coverPath)
 
-        // 4. Tag + ganti nama atomik + jurnal + salinan publik.
         val fileName = "$key.${container.ext}"
         val finalPath = DownloadLayout.audioPath(fileName) ?: return FinishOutcome.Failed("Invalid file name.")
         val cover = if (haveCover) coverFileName else null

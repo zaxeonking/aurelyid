@@ -1,6 +1,3 @@
-// Push pertemanan/chat pribadi + pembersihan saat akun dihapus. Server tidak menyimpan apa pun: semuanya dibaca dari Firestore
-// memakai service account yang sama dengan push. Klien hanya menyebut SIAPA yang dituju; isi notifikasi diambil dari dokumen
-// `friends/{pair}`, yang penulisannya sudah dijaga firestore.rules, jadi tidak bisa dipakai mengirim teks sembarangan.
 import { createHash } from 'node:crypto';
 
 const FID_RE = /^[0-9a-f]{12}$/;
@@ -8,11 +5,12 @@ const PER_MINUTE = 40;
 
 export const fidOf = (uid) => createHash('sha256').update(`pchat:${uid}`).digest('hex').slice(0, 12);
 
-/** [send] = hasil createPusher (punya `send.api(url, init)` berotorisasi). */
 export function createFriends(project, send, { now = () => Date.now() } = {}) {
   const root = `https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents`;
-  const hits = new Map(); // uid -> { start, count }
-  const sent = new Map(); // `${pair}:${fid}` -> penanda terakhir yang sudah diberitahukan
+  const hits = new Map();
+  const sent = new Map();
+
+  const requests = new Map();
 
   async function get(path) {
     const res = await send.api(`${root}/${path}`);
@@ -31,7 +29,6 @@ export function createFriends(project, send, { now = () => Date.now() } = {}) {
     return ++h.count > PER_MINUTE;
   }
 
-  /** Cabut notifikasi pesan [mid] di HP [to]: hanya bila pesan itu memang sudah tidak ada di chat kalian. */
   async function retract(uid, to, mid, invite = false) {
     const me = fidOf(uid);
     if (!FID_RE.test(String(to)) || to === me || !/^[A-Za-z0-9]{1,40}$/.test(String(mid))) return { status: 400, body: { error: 'invalid_target' } };
@@ -55,7 +52,15 @@ export function createFriends(project, send, { now = () => Date.now() } = {}) {
     const pair = me < to ? `${me}_${to}` : `${to}_${me}`;
     const skip = { status: 200, body: { sent: 0 } };
     const f = (await get(`friends/${pair}`))?.fields;
-    if (!f) return skip;
+    if (!f) {
+      const asked = requests.get(`${pair}:${to}`);
+      if (!asked) return skip;
+      requests.delete(`${pair}:${to}`);
+      if (await get(`blocks/${to}/list/${me}`)) return skip;
+      const uidOfAsker = str((await get(`pushTargets/${to}`))?.fields?.uid);
+      if (!uidOfAsker) return skip;
+      return send({ type: 'friend_reject', title: asked, body: 'Menolak permintaan pertemananmu', to: { uids: [uidOfAsker] } });
+    }
     const status = str(f.status);
     const lastAt = f.lastAt?.timestampValue ?? '';
     const name = str(f.names?.mapValue?.fields?.[me]) || me;
@@ -68,9 +73,13 @@ export function createFriends(project, send, { now = () => Date.now() } = {}) {
         [type, body, room] = ['together_invite', 'Ngajak kamu Dengar Bareng', str(f.lastRef)];
       }
     } else if (status === 'accepted' && !lastAt && str(f.from) !== me) {
-      [type, body, mark] = ['friend_accept', 'Menerima permintaan pertemananmu', 'acc'];
+      [type, body, mark] = ['friend_accept', 'Menerima permintaan pertemananmu', `acc:${f.createdAt?.timestampValue}`];
     } else {
       return skip;
+    }
+    if (type === 'friend_request') {
+      if (requests.size > 5000) requests.clear();
+      requests.set(`${pair}:${me}`, str(f.names?.mapValue?.fields?.[to]) || to);
     }
     const key = `${pair}:${me}`;
     if (sent.get(key) === mark) return skip;
@@ -85,7 +94,6 @@ export function createFriends(project, send, { now = () => Date.now() } = {}) {
   const drop = (name) => send.api(`https://firestore.googleapis.com/v1/${name}`, { method: 'DELETE' });
 
   async function dropAll(path) {
-    // Dokumen dihapus per halaman sampai koleksinya kosong (dibatasi supaya galat tidak berputar tanpa henti).
     for (let i = 0; i < 200; i++) {
       const docs = (await get(`${path}?pageSize=100`))?.documents ?? [];
       if (!docs.length) return;
@@ -93,7 +101,6 @@ export function createFriends(project, send, { now = () => Date.now() } = {}) {
     }
   }
 
-  /** Hapus semua jejak pertemanan akun [uid]. Aman diulang. */
   async function cleanup(uid) {
     const me = fidOf(uid);
     const res = await send.api(`${root}:runQuery`, {

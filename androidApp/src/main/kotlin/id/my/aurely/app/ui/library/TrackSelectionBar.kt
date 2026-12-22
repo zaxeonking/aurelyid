@@ -22,12 +22,6 @@ import id.my.aurely.app.designsystem.MvIconButton
 import id.my.aurely.app.designsystem.MvIcons
 import id.my.aurely.app.designsystem.MvTheme
 
-/**
- * Bilah mode pilih banyak untuk lagu di satu playlist: SATU baris polos tanpa kartu/kotak —
- * `✕` (keluar), `N dipilih`, `Pilih semua/Batal pilih` (ikon), Salin, Pindahkan, Hapus (nonaktif bila tak ada
- * yang dipilih). Hapus meminta konfirmasi di baris yang sama: `Hapus N lagu?` + `Batal` / `Hapus`.
- * Dirender hanya selama mode aktif; tombol Kembali keluar dari mode (pemanggil).
- */
 @Composable
 fun TrackSelectionBar(
     count: Int,
@@ -39,7 +33,6 @@ fun TrackSelectionBar(
     onMove: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
-    /** Di dalam podcast: kata "episode"/"podcast" menggantikan "lagu"/"playlist". */
     podcast: Boolean = false,
 ) {
     val c = MvTheme.colors

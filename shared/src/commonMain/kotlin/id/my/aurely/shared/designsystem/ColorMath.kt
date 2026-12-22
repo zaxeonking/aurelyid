@@ -5,23 +5,16 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 
-/**
- * Matematika warna murni, padanan fungsi warna di legacy `src/utils/theme.ts` (Fase 19.1).
- * Memakai `Double` seperti JS supaya hasil pembulatan sama. Tanpa Compose, tanpa tipe Android.
- */
 internal data class RgbD(val r: Double, val g: Double, val b: Double)
 
-/** Warna 8-bit akhir. [toArgb] = 0xAARRGGBB buram, siap dibungkus `Color(Int)` di lapisan Compose. */
 data class Rgb8(val r: Int, val g: Int, val b: Int) {
     fun toArgb(): Int = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
 
-    /** Format "r g b" yang dipakai variabel CSS legacy; dipakai tes pencocokan. */
     fun triplet(): String = "$r $g $b"
 
     fun toHex(): String = "#" + listOf(r, g, b).joinToString("") { it.toString(16).padStart(2, '0') }.uppercase()
 }
 
-/** `Math.round` JS: setengah dibulatkan ke atas (bukan ke genap). */
 internal fun jsRound(v: Double): Double = floor(v + 0.5)
 
 private fun clampByte(v: Double): Int = jsRound(max(0.0, min(255.0, v))).toInt()
@@ -34,7 +27,6 @@ private val HEX6 = Regex("^#[0-9a-fA-F]{6}$")
 
 fun isHex6(value: String): Boolean = HEX6.matches(value)
 
-/** Hanya `#RRGGBB`. Masukan lain = galat pemrogram; pembaca data tersimpan harus menyaring dengan [isHex6] dulu. */
 fun hexToRgb8(hex: String): Rgb8 {
     require(isHex6(hex)) { "bukan #RRGGBB" }
     val n = hex.substring(1).toInt(16)
@@ -54,14 +46,12 @@ private fun channelLinear(c: Double): Double {
 internal fun luminance(c: RgbD): Double =
     0.2126 * channelLinear(c.r) + 0.7152 * channelLinear(c.g) + 0.0722 * channelLinear(c.b)
 
-/** Rasio kontras WCAG antara dua warna. */
 internal fun contrast(a: RgbD, b: RgbD): Double {
     val la = luminance(a)
     val lb = luminance(b)
     return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
 }
 
-/** Rasio kontras WCAG untuk dua warna 8-bit (alat tes aksesibilitas galeri). */
 fun contrastRatio(a: Rgb8, b: Rgb8): Double = contrast(a.toRgbD(), b.toRgbD())
 
 internal data class Hsl(val h: Double, val s: Double, val l: Double)

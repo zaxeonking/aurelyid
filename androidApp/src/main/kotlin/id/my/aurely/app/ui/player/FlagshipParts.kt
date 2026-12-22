@@ -47,7 +47,6 @@ private fun clock(ms: Long): String {
     return "${s / 60}:${(s % 60).toString().padStart(2, '0')}"
 }
 
-/** Bar progres tebal tanpa titik; menebal saat diseret. Seek dikirim saat jari diangkat. */
 @Composable
 internal fun FlagshipSeekBar(
     positionMs: Long,
@@ -107,7 +106,6 @@ internal fun FlagshipSeekBar(
         Box(Modifier.fillMaxWidth().heightIn(min = 24.dp)) {
             val style = MvTheme.type.label.copy(color = Color.White.copy(alpha = 0.82f), fontSize = 12.sp, fontFeatureSettings = "tnum")
             BasicText(clock(drag?.let { (it * durationMs).toLong() } ?: positionMs), modifier = Modifier.align(Alignment.CenterStart), style = style)
-            // Badge format dikunci di tengah bar: tidak ikut bergeser saat lebar teks waktu berubah.
             if (badge != null) {
                 val shape = RoundedCornerShape(8.dp)
                 Box(
@@ -126,7 +124,6 @@ internal fun FlagshipSeekBar(
     }
 }
 
-/** Segitiga bersudut tumpul; [dir] 1 = ke kanan, -1 = ke kiri; [double] = dua segitiga bertumpuk (lompat). */
 @Composable
 private fun SkipButton(dir: Int, label: String, enabled: Boolean, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
@@ -170,7 +167,6 @@ private fun SkipButton(dir: Int, label: String, enabled: Boolean, onClick: () ->
     }
 }
 
-/** Sebelumnya, putar/jeda, berikutnya: ikon putih besar tanpa lingkaran. */
 @Composable
 internal fun FlagshipTransport(
     isPlaying: Boolean,

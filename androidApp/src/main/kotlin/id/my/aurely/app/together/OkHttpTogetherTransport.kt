@@ -21,22 +21,12 @@ import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-/**
- * Transport Listen Together lewat OkHttp (tahap C, catatan bagian 4/8). Tanpa dependensi baru: OkHttp sudah ada di
- * androidApp (`coil-network-okhttp`). [baseUrl] = alamat Worker `aurely-together` (`BuildConfig.TOGETHER_API_URL`,
- * `https://...`, tanpa garis miring penutup); kosong = fitur tidak aktif.
- *
- * Sambung ulang + backoff dikerjakan `TogetherController` (commonMain, bisa dites); transport ini hanya membuka satu
- * koneksi per [open]. Heartbeat = ping PROTOKOL WebSocket (OkHttp `pingInterval`): tidak dihitung kuota Cloudflare dan
- * tidak membangunkan Durable Object (catatan bagian 3).
- */
 data class PublicTogetherRoom(
     val code: String,
     val title: String,
     val host: String,
     val listeners: Int,
     val coverUrl: String?,
-    /** "Judul · Artis" saat host terakhir memperbarui direktori; tidak ikut berubah sampai pembaruan berikutnya. Null = belum ada. */
     val nowPlaying: String? = null,
 )
 
@@ -51,7 +41,7 @@ class OkHttpTogetherTransport(
         OkHttpClient
             .Builder()
             .connectTimeout(CONNECT_TIMEOUT_S, TimeUnit.SECONDS)
-            .readTimeout(0, TimeUnit.SECONDS) // WebSocket: koneksi panjang, tenggang dari ping
+            .readTimeout(0, TimeUnit.SECONDS)
             .writeTimeout(WRITE_TIMEOUT_S, TimeUnit.SECONDS)
             .pingInterval(PING_INTERVAL_S, TimeUnit.SECONDS)
             .retryOnConnectionFailure(true)
@@ -83,7 +73,6 @@ class OkHttpTogetherTransport(
     }
 
     private fun parseCreate(response: Response): CreateRoomResult {
-        // `body` nullable di OkHttp 4, non-null di OkHttp 5: `?.` sah di keduanya (sama dengan OfflineCoverInterceptor).
         val body = response.body?.string().orEmpty().take(MAX_CREATE_BODY)
         if (response.code == 429) return CreateRoomResult.Failed("rate")
         if (response.code == 503) return CreateRoomResult.Failed("busy")
@@ -135,7 +124,6 @@ class OkHttpTogetherTransport(
         listener: TogetherSocketListener,
     ): TogetherSocket = connect("$base/v1/together/ws?code=$code", listener)
 
-    /** Chat PUBLIK: `wss://.../v1/together/pchat/ws`. Null = alamat Worker belum diisi (fitur tidak aktif di build ini). */
     override fun openPublicChat(listener: TogetherSocketListener): TogetherSocket? {
         if (!isConfigured) return null
         return connect("$base/v1/together/pchat/ws", listener)
@@ -150,7 +138,6 @@ class OkHttpTogetherTransport(
         return socket
     }
 
-    /** Satu koneksi. Setelah [close] dari sisi kita, callback berikutnya dibuang (controller juga memakai generasi). */
     private class OkHttpSocket(
         private val listener: TogetherSocketListener,
     ) : TogetherSocket {

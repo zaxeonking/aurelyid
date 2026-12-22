@@ -48,26 +48,12 @@ import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.sign
 
-/** Jarak geser (dp) yang membuat geser "siap" dan dipilih saat jari dilepas (legacy `SWIPE_MIN_PX`). */
 private const val SWIPE_MIN_DP = 64f
 
-/** Baris paling jauh ikut jari (dp); lebih dari itu tertahan (legacy `MAX_OFFSET_PX`). */
 private const val MAX_OFFSET_DP = 96f
 
-/** Baris ikut jari 0,6 kali jarak geser (legacy `paint`). */
 private const val FOLLOW = 0.6f
 
-/**
- * Geser kanan/kiri pada satu baris (legacy `useSwipeSelect` + `useTrackSwipe`): baris ikut jari dengan efek karet,
- * mengecil tipis, diberi bingkai aksen yang makin jelas sampai "siap" (getar sekali), lalu kembali dengan pegas.
- * Aksi dipanggil saat jari DILEPAS setelah melewati ambang. Gerakan tegak tetap menggulir daftar
- * (`detectHorizontalDragGestures` hanya mengambil gestur mendatar).
- *
- * Geser yang dimulai dalam 24 dp dari tepi layar kiri/kanan diabaikan (gestur Kembali sistem). Gerak dikurangi
- * (`MvTheme.motion.reduce`: pengaturan aplikasi ATAU sistem): baris tetap ikut jari dan getar tetap ada, tetapi tanpa
- * pegas balik dan tanpa efek mengecil/membesar; baris langsung kembali saat jari dilepas **[?]** (legacy hanya
- * tercatat \"melewati animasi\"; bentuk persisnya belum terbaca).
- */
 @Composable
 fun SwipeableRow(
     hintFor: (SwipeDirection) -> SwipeHint,
@@ -82,7 +68,6 @@ fun SwipeableRow(
     val reduce = MvTheme.motion.reduce
     val edgePx = with(density) { SWIPE_EDGE_DP.dp.toPx() }
     val screenPx = with(density) { LocalConfiguration.current.screenWidthDp.dp.toPx() }
-    // Hanya simpan referensi koordinat; positionInWindow dihitung saat geser dimulai, bukan tiap frame gulir.
     val coords = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
     var ignoring by remember { mutableStateOf(false) }
     val c = MvTheme.colors
@@ -95,7 +80,6 @@ fun SwipeableRow(
         animationSpec = if (dragging || reduce) snap() else spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow),
         label = "swipe",
     )
-    // Arah mengikuti geseran terakhir (bukan tanda `shown`, yang bisa berbalik sesaat saat pegas kembali).
     val direction = if (dx >= 0f) SwipeDirection.Right else SwipeDirection.Left
     val progress = (abs(shown) / minPx).coerceIn(0f, 1f)
     val offsetPx = sign(shown) * min(maxOffsetPx, abs(shown) * FOLLOW)
@@ -104,8 +88,6 @@ fun SwipeableRow(
 
     Box(
         modifier
-            // Kartu yang sedang digeser harus di DEPAN saudaranya (kartu di sebelah digambar belakangan di Row/Grid,
-            // jadi tanpa ini kartu tetangga menimpa kartu yang bergeser).
             .zIndex(if (active) 1f else 0f)
             .onPlaced { coords[0] = it }
             .pointerInput(edgePx, screenPx) {
@@ -146,7 +128,6 @@ fun SwipeableRow(
     ) {
         if (active) {
             val hint = hintFor(direction)
-            // Celah yang terbuka ada di sisi awal baris: ikon diam di tepi asal baris, makin jelas selama menggeser.
             Column(
                 Modifier
                     .align(if (direction == SwipeDirection.Right) Alignment.CenterStart else Alignment.CenterEnd)
@@ -172,7 +153,6 @@ fun SwipeableRow(
                 .then(
                     if (active) {
                         Modifier
-                            // Alas SOLID di bawah rona aksen: tanpa ini kartu tembus pandang dan tetangga/ikon di belakangnya terlihat.
                             .background(c.card, shape)
                             .background(c.accent.copy(alpha = if (armed) 0.16f else 0.1f * progress), shape)
                             .border(BorderStroke(2.dp, c.accent.copy(alpha = 0.15f + 0.85f * progress * progress)), shape)

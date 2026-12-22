@@ -19,32 +19,21 @@ import id.my.aurely.shared.domain.player.service.NotificationExtra
 import id.my.aurely.shared.domain.player.service.NowPlaying
 import id.my.aurely.shared.domain.player.service.notificationLayoutOf
 
-/** Aksi yang dikirim tombol notifikasi ke [PlaybackService] (padanan `ACTION_*` legacy). */
 internal object PlaybackActions {
     const val PLAY = "id.my.aurely.app.action.PLAY"
     const val PAUSE = "id.my.aurely.app.action.PAUSE"
     const val NEXT = "id.my.aurely.app.action.NEXT"
     const val PREVIOUS = "id.my.aurely.app.action.PREVIOUS"
 
-    /** Tombol "Tutup": hentikan pemutar sepenuhnya. */
     const val DISMISS = "id.my.aurely.app.action.DISMISS"
 
-    /** Tombol tambahan: ganti mode ulang (mati -> 1x -> selamanya) dan suka / batal suka. */
     const val REPEAT = "id.my.aurely.app.action.REPEAT"
     const val LIKE = "id.my.aurely.app.action.LIKE"
     const val SHUFFLE = "id.my.aurely.app.action.SHUFFLE"
 
-    /**
-     * Notifikasi disingkirkan sistem / digeser (`deleteIntent`). Beda dengan [DISMISS]: saat terhenti karena
-     * gangguan, notifikasi dipasang lagi alih-alih menutup pemutar (lihat `shouldKeepAfterSwipe`).
-     */
     const val SWIPED = "id.my.aurely.app.action.SWIPED"
 }
 
-/**
- * Pembangun notifikasi media (Fase 12, irisan 12.5; D12-3: `Notification.MediaStyle` platform, seperti legacy).
- * Susunan tombol dari `notificationLayoutOf` (murni, dites); di sini hanya pemetaan ke API Android.
- */
 internal class PlaybackNotifications(
     private val context: Context,
 ) {
@@ -67,7 +56,6 @@ internal class PlaybackNotifications(
         nm.createNotificationChannel(channel)
     }
 
-    /** Sampul bawaan (vektor dirender ke bitmap sekali). */
     fun defaultCover(): Bitmap {
         defaultCoverBitmap?.let { return it }
         val bitmap = Bitmap.createBitmap(COVER_PX, COVER_PX, Bitmap.Config.ARGB_8888)
@@ -127,10 +115,8 @@ internal class PlaybackNotifications(
             .setShowWhen(false)
             .setOngoing(true)
             .setStyle(style)
-        // Aksen tema (ikut tema seperti ikon peluncur); tanpa nilai tersimpan, warna bawaan sistem.
         builder.setColor(AppearancePrefs.notificationColor(context))
         if (now.loading) {
-            // Jeda antar lagu: bilah berjalan terus menggantikan bilah posisi.
             builder.setProgress(0, 0, true)
         } else if (now.durationMs > 0L) {
             builder.setProgress(now.durationMs.clampToInt(), now.positionMs.clampToInt(), false)
@@ -182,7 +168,6 @@ internal class PlaybackNotifications(
         val requestCode: Int,
     )
 
-    /** Tombol memakai `getService`: layanan sedang foreground, jadi aman dari batasan latar belakang **[K]**. */
     private fun servicePendingIntent(
         name: String,
         requestCode: Int,
@@ -194,7 +179,6 @@ internal class PlaybackNotifications(
     private fun contentIntent(): PendingIntent? {
         val open = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return null
         open.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        // Fase 20: ketukan notifikasi membuka pemutar penuh (diproses `AppRoot` lewat `MainActivity.onNewIntent`).
         open.putExtra(MainActivity.EXTRA_OPEN_PLAYER, true)
         return PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_UPDATE_CURRENT or IMMUTABLE)
     }

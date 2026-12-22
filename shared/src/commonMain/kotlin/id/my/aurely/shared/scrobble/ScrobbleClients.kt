@@ -13,26 +13,20 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 
-/** Apa yang dilakukan pemanggil setelah satu pengiriman gagal. */
 enum class FailureKind {
-    /** Jaringan/server sementara: coba lagi dengan jeda. */
     Retry,
 
-    /** Kredensial ditolak: berhenti, minta pengguna masuk ulang; entri dibuang. */
     Auth,
 
-    /** Data ditolak server: percuma dicoba ulang; entri dibuang. */
     Permanent,
 }
 
-/** Satu pengiriman. [error] null = sukses. */
 data class SubmitResult(
     val failure: FailureKind? = null,
 ) {
     val ok: Boolean get() = failure == null
 }
 
-/** Port klien per layanan; tes memakai pemalsu. */
 interface ScrobbleClient {
     val provider: ScrobbleProvider
 
@@ -50,7 +44,7 @@ internal fun classifyHttpDetail(detail: String): FailureKind =
     when (detail) {
         "http_401", "http_403" -> FailureKind.Auth
         "http_400", "http_404", "http_422" -> FailureKind.Permanent
-        else -> FailureKind.Retry // 429, 5xx, tak dikenal
+        else -> FailureKind.Retry
     }
 
 internal fun classifyError(error: MvError): FailureKind =
@@ -58,10 +52,6 @@ internal fun classifyError(error: MvError): FailureKind =
 
 private const val TIMEOUT_MS = 15_000L
 
-/**
- * Last.fm (`ws.audioscrobbler.com/2.0`). Kunci API + rahasia milik pengguna (daftar gratis di last.fm/api), jadi
- * tidak ada rahasia yang tertanam di aplikasi. Tanda tangan: MD5(urut-abjad(nama+nilai) + rahasia), tanpa `format`.
- */
 class LastFmClient(
     private val http: ApiHttp,
     private val apiKey: String,
@@ -73,7 +63,6 @@ class LastFmClient(
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    /** Tukar nama pengguna + kata sandi dengan sesi (`auth.getMobileSession`). Kata sandi tidak disimpan. */
     suspend fun login(
         username: String,
         password: String,
@@ -162,7 +151,6 @@ data class LastFmSession(
     val sessionKey: String,
 )
 
-/** `api_sig`: parameter diurut abjad, `format` dan `callback` tidak ikut, rahasia ditempel di akhir. */
 fun lastFmSignature(
     params: Map<String, String>,
     secret: String,
@@ -175,11 +163,6 @@ fun lastFmSignature(
     return md5Hex(joined + secret)
 }
 
-/**
- * Kode galat Last.fm -> detail yang dikenali [classifyHttpDetail]: 4/9/10/14/15/26 = kredensial/sesi (Auth),
- * 6/7/13 = data/tanda tangan salah (Permanent), sisanya (11 offline, 16 sementara, 29 batas laju) = coba lagi.
- * Kode 9 = sesi kedaluwarsa, ditandai tersendiri.
- */
 internal fun lastFmErrorDetail(code: Int): String =
     when (code) {
         4, 9, 10, 14, 15, 26 -> "http_401"
@@ -187,7 +170,6 @@ internal fun lastFmErrorDetail(code: Int): String =
         else -> "lastfm_$code"
     }
 
-/** ListenBrainz (`api.listenbrainz.org`, atau server sendiri lewat [baseUrl]). Autentikasi `Authorization: Token`. */
 class ListenBrainzClient(
     private val http: ApiHttp,
     private val token: String,
@@ -197,7 +179,6 @@ class ListenBrainzClient(
 
     private val headers get() = mapOf("Authorization" to "Token $token")
 
-    /** Nama pengguna dari token, atau galat bila token ditolak. */
     suspend fun validateToken(): AppResult<String> {
         val text =
             when (val r = http.getText("${baseUrl.trimEnd('/')}/1/validate-token", TIMEOUT_MS, headers)) {
@@ -245,7 +226,6 @@ class ListenBrainzClient(
     }
 }
 
-/** Badan `submit-listens`. `playing_now` tidak boleh membawa `listened_at`. */
 fun listenBody(
     type: String,
     artist: String,

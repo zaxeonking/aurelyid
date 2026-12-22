@@ -11,17 +11,6 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 
-/**
- * Pemuat sampul untuk notifikasi/layar kunci. Padanan `fetchCover` legacy **[K]**: batas 4 MB, waktu tunggu
- * 10 dtk, diperkecil sampai sisi terpendek >= 512 px; memo 16 sampul terakhir. Sampul hanya pemanis: segala
- * kegagalan = null. Panggil [load] dari thread IO; [peek] aman dari mana saja.
- *
- * Sumber boleh http(s) (sampul jaringan) ATAU lokal: `file://`, `content://`, atau jalur berkas mutlak
- * (sampul unduhan / folder Lokal). Sumber lokal tidak butuh jaringan, jadi sampul tetap tampil saat offline.
- *
- * Sinyal lag: sampul jaringan disimpan juga ke DISK (`cacheDir/notif-covers`, maks [DISK_MAX_FILES] berkas) dan diulang
- * sekali bila gagal, jadi lagu yang pernah dimuat / sudah dipramuat ([prefetch]) tampil seketika tanpa menunggu jaringan.
- */
 internal class CoverLoader(private val context: Context) {
     private val memo =
         object : LinkedHashMap<String, Bitmap>(MEMO_SIZE, 0.75f, true) {
@@ -32,7 +21,6 @@ internal class CoverLoader(private val context: Context) {
     @Synchronized
     fun peek(url: String): Bitmap? = memo[url]
 
-    /** Memo, lalu disk. Cepat (tanpa jaringan) tapi menyentuh disk: panggil dari thread IO. */
     fun peekCached(source: String): Bitmap? {
         peek(source)?.let { return it }
         val bitmap = readDisk(source)?.let { decode(it) } ?: return null
@@ -47,12 +35,9 @@ internal class CoverLoader(private val context: Context) {
         return bitmap
     }
 
-    /** Pramuat diam-diam (sampul lagu berikutnya); hasil masuk memo + disk. Panggil dari thread IO. */
     fun prefetch(source: String) {
         load(source)
     }
-
-    // ------------------------------------------------------------ cache disk (hanya sampul jaringan)
 
     private val diskDir: File by lazy { File(context.cacheDir, "notif-covers").also { it.mkdirs() } }
 
@@ -69,7 +54,7 @@ internal class CoverLoader(private val context: Context) {
         return try {
             val file = diskFile(source)
             if (file.isFile && file.length() > 0L) {
-                file.setLastModified(System.currentTimeMillis()) // LRU
+                file.setLastModified(System.currentTimeMillis())
                 file.readBytes()
             } else {
                 null
@@ -91,7 +76,6 @@ internal class CoverLoader(private val context: Context) {
             if (!tmp.renameTo(target)) tmp.delete()
             pruneDisk()
         } catch (e: java.io.IOException) {
-            // Cache hanya pemanis.
         }
     }
 
@@ -116,7 +100,6 @@ internal class CoverLoader(private val context: Context) {
             null
         }
 
-    /** Jaringan: coba [HTTP_ATTEMPTS] kali (sinyal lag sering gagal sekali lalu lancar); berhasil = simpan ke disk. */
     private fun downloadHttpCached(url: String): ByteArray? {
         repeat(HTTP_ATTEMPTS) {
             val data =
@@ -135,7 +118,6 @@ internal class CoverLoader(private val context: Context) {
 
     private fun readFile(file: File): ByteArray? = if (file.isFile) file.inputStream().use { readCapped(it) } else null
 
-    /** Baca sampai habis; null bila melewati [MAX_BYTES]. */
     private fun readCapped(input: InputStream): ByteArray? {
         val buffer = ByteArrayOutputStream()
         val chunk = ByteArray(CHUNK_BYTES)

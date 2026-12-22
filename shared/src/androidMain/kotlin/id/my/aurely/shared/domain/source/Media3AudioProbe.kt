@@ -13,14 +13,6 @@ import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 
-/**
- * [AudioProbe] dengan `MetadataRetriever` Media3 (padanan `probeAudioDuration` legacy): hanya membaca metadata (tanpa
- * memutar) lewat pengekstrak yang sama dengan mesin pemutar. Null bila durasi tak terbaca, gagal dimuat, tidak
- * terhingga (siaran langsung), atau lewat batas waktu. Pembatalan membatalkan pembacaan dan menutup retriever.
- *
- * **[W] API `MetadataRetriever.Builder(...).retrieveDurationUs()` ditulis dari ingatan dan BELUM dikompilasi** dengan
- * media3 1.11.1; bila namanya beda, hanya berkas ini yang perlu disesuaikan. Tanpa tes otomatis (butuh perangkat).
- */
 @OptIn(UnstableApi::class)
 class Media3AudioProbe(
     context: Context,

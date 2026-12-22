@@ -18,7 +18,6 @@ internal fun trackBy(
     title: String = "T$i",
 ) = Track(TrackId("t$i"), title, artist, "", 200, null, "https://x/$i", null)
 
-/** Angka dicocokkan dengan cermin Python (`smart.py`): pembobotan dan properti artis berdampingan. */
 class SmartShuffleTest {
     private val distinct = List(5) { trackBy(it, "Artis${'A' + it}") }
 
@@ -69,7 +68,7 @@ class SmartShuffleTest {
         val log = List(1_600) { PlayLogEntry(a, 1_000L - it, false) } + PlayLogEntry(b, 1L, false)
         val counts = playCountsOf(log)
         assertEquals(1_500, counts[recentKey(a)])
-        assertEquals(null, counts[recentKey(b)]) // di luar 1.500 terbaru
+        assertEquals(null, counts[recentKey(b)])
         assertEquals(2, playCountsOf(listOf(PlayLogEntry(b, 2, false), PlayLogEntry(b, 1, true)))[recentKey(b)])
     }
 
@@ -84,7 +83,6 @@ class SmartShuffleTest {
 
     @Test
     fun legacySettingsReaders() {
-        // Bawaan MENYALA: hanya JSON `false` sungguhan yang mematikan.
         assertTrue(readSmartShuffle(null))
         assertTrue(readSmartShuffle("""{"on":true}"""))
         assertTrue(readSmartShuffle("""{"on":"false"}"""))

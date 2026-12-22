@@ -342,7 +342,6 @@ class SourceMatcherTest {
         runTest {
             val plugin = okPlugin()
             val m = matcher(listOf(plugin), FakeProbe(mapOf("https://cdn/a" to 202.0)))
-            // Mode normal menerima selisih 2 dtk (fit 0,5 < 0,7 ditolak?) -> 2 dtk masih <= 1,5? tidak: 0,5 = ditolak.
             val normal = m.resolve(wanted)
             assertEquals(ResolveOutcome.Rejected, normal.outcome)
             val strict = m.resolve(wanted, ResolveOptions(strict = true))
@@ -357,7 +356,6 @@ class SourceMatcherTest {
             val w = WantedTrack("Hello", "Adele", 200, "https://open.spotify.com/track/AAA")
             val plugin = FakePlugin("ytmusic", listOf(hit("v1", title = "Hello (Live)")), mapOf("v1" to listOf(stream("https://cdn/a"))))
             val strict = matcher(listOf(plugin), FakeProbe(mapOf("https://cdn/a" to 200.0))).resolve(w, ResolveOptions(strict = true))
-            // Versi live tidak diblokir pada pemutaran (hanya turun peringkat), tetapi pemeriksaan ketat unduhan menolaknya.
             assertEquals(ResolveOutcome.Rejected, strict.outcome)
             val normal = matcher(listOf(plugin), FakeProbe(mapOf("https://cdn/a" to 200.0))).resolve(w)
             assertEquals("Hello (Live)", normal.match?.title)
@@ -445,13 +443,10 @@ class SourceMatcherTest {
     @Test
     fun budgetExpiryMeansTimeoutNotNoMatch() =
         runTest {
-            // Memakai waktu nyata di sandbox (anggaran Good = 9 dtk); dengan kotlinx-coroutines-test asli = waktu virtual.
             val hanging = FakePlugin("ytmusic", hang = true)
             val r = matcher(listOf(hanging), FakeProbe(emptyMap())).resolve(wanted)
             assertEquals(ResolveOutcome.Timeout, r.outcome)
         }
-
-    // ---- pilihan manual ----
 
     private val pick = ManualPick("ytmusic", "YouTube Music", hit("p1", title = "Whatever", artist = "Anyone", duration = 99.0))
 
@@ -494,8 +489,6 @@ class SourceMatcherTest {
             assertEquals(MatchResult(null, ResolveOutcome.Ok), r)
             assertEquals(0, plugin.streamCalls)
         }
-
-    // ---- adaptor mesin pemutar ----
 
     private val track = Track(TrackId("t1"), "Hello", "Adele", "", 200, null, "https://open.spotify.com/track/AAA", null)
 

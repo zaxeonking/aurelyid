@@ -32,10 +32,6 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import id.my.aurely.shared.library.defaultManualQuery
 
-/**
- * Pintu masuk sheet alat playlist (Fase 22.5): `RefreshChoiceSheet` dan `ManualSearchSheet`. Pesan hasil diteruskan
- * ke [post] (bar pesan halaman pemanggil). Isi kedua sheet belum terbaca dari legacy **[?]** (D22-15, D22-20).
- */
 class PlaylistToolSheets internal constructor(
     private val overlays: MvOverlayController,
     private val model: PlaylistToolsModel,
@@ -98,7 +94,6 @@ private fun RefreshChoiceContent(
     onRefresh: () -> Unit,
     onSync: () -> Unit,
 ) {
-    // Legacy `RefreshChoiceSheet`: judul "Perbarui playlist", dua aksi (segarkan data; segarkan + unduh yang baru).
     Column(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         SheetHeading(stringResource(R.string.refresh_title))
         MvSheetAction(
@@ -141,7 +136,6 @@ internal fun ManualSearchContent(
         state = ManualUi.Searching
         state = ManualUi.Done(model.searchManual(defaultManualQuery(track)))
     }
-    // Legacy `ManualSearchSheet`: judul "Pilih sumber yang benar", subjudul = judul lagu, tanpa kolom kata kunci.
     Column(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SheetHeading(stringResource(R.string.manual_title), track.title)
         when (val s = state) {
@@ -155,9 +149,7 @@ internal fun ManualSearchContent(
                 } else if (result.picks.isEmpty()) {
                     BasicText(stringResource(R.string.manual_none), style = MvTheme.type.body.copy(color = c.inkMuted), modifier = Modifier.padding(horizontal = 16.dp))
                 } else {
-                    // Rekaman lagu resmi di atas; klip dan unggahan di bawah (urutan lain tetap, sortir stabil).
                     result.picks.sortedByDescending { it.hit.isSongRecording }.forEach { pick ->
-                        // Selisih durasi vs lagu di playlist: versi yang lebih panjang/pendek (klip video, intro tambahan) membuat lirik meleset.
                         val wantSec = track.durationSeconds?.takeIf { it > 0 }
                         val gapSec = pick.hit.durationSeconds?.let { got -> wantSec?.let { got - it } }
                         val gapHint =

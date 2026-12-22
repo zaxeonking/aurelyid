@@ -24,8 +24,6 @@ class NotificationModelTest {
 
     private fun layout(vararg buttons: NotificationButton) = buttons.toList()
 
-    // ---------------------------------------------------------------- tombol notifikasi
-
     @Test
     fun playingWithBothNeighbours() {
         val l = notificationLayoutOf(now(playing = true, previous = true, next = true))
@@ -48,7 +46,7 @@ class NotificationModelTest {
             ),
             l.buttons,
         )
-        assertEquals(listOf(0, 1, 2), l.compact) // Tutup tidak masuk tampilan ringkas
+        assertEquals(listOf(0, 1, 2), l.compact)
     }
 
     @Test
@@ -77,8 +75,6 @@ class NotificationModelTest {
         assertEquals(layout(NotificationButton.Pause), l.buttons)
     }
 
-    // ---------------------------------------------------------------- aksi sesi
-
     @Test
     fun baseActionsAlwaysPresentWithMedia() {
         assertEquals(
@@ -106,8 +102,6 @@ class NotificationModelTest {
         assertEquals(emptySet(), sessionActionsOf(NowPlaying.None))
     }
 
-    // ---------------------------------------------------------------- jenis keadaan sesi
-
     @Test
     fun sessionKindAndSpeed() {
         assertEquals(SessionPlaybackKind.None, sessionKindOf(NowPlaying.None))
@@ -119,8 +113,6 @@ class NotificationModelTest {
         assertEquals(0f, sessionSpeedOf(now(playing = false)))
         assertEquals(0f, sessionSpeedOf(NowPlaying.None))
     }
-
-    // ---------------------------------------------------------------- geser notifikasi
 
     private fun keep(
         interrupted: Boolean = false,

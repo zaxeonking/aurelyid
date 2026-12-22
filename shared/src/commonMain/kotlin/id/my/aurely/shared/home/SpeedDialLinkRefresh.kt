@@ -6,25 +6,19 @@ import id.my.aurely.shared.search.ArtistSearchSource
 import id.my.aurely.shared.search.artistNameKey
 import kotlinx.coroutines.CancellationException
 
-/** Selang minimum antar penyegaran jaringan satu tautan (sama dengan Metrolist `refreshSpeedDialArtwork`: 24 jam). */
 const val SPEED_DIAL_LINK_REFRESH_TTL_MS = 86_400_000L
 
-/** Judul/subjudul/sampul terbaru satu tautan. Bagian kosong tidak pernah menimpa data yang sudah ada ([mergeLinkMeta]). */
 data class LinkMeta(
     val title: String? = null,
     val subtitle: String? = null,
     val coverUrl: String? = null,
 )
 
-/** Data lokal terkini untuk tautan yang sumbernya ada di perangkat: kunci = [PinnedLink.id]. */
 data class LocalLinkData(
-    /** Playlist saya: id -> nama + sampul (lagu pertama yang punya sampul). */
     val mine: Map<String, LinkMeta> = emptyMap(),
-    /** Koleksi: id playlist tersimpan -> judul + pembuat + sampul. */
     val saved: Map<String, LinkMeta> = emptyMap(),
 )
 
-/** Sumber jaringan untuk artis/album/playlist Deezer. Null = tidak ketemu atau gagal (data lama dipertahankan). */
 interface LinkMetaSource {
     suspend fun playlist(id: String): LinkMeta?
 
@@ -33,11 +27,6 @@ interface LinkMetaSource {
     suspend fun artist(name: String): LinkMeta?
 }
 
-/**
- * Padanan `enrichSpeedDialPins` Metrolist untuk tautan: nilai baru dipakai bila tidak kosong, selebihnya data
- * tersimpan dipertahankan (judul tidak pernah menjadi kosong, sampul tidak pernah hilang). Subjudul hanya diganti bila
- * sumber memberi nilai. Id dan jenis tidak pernah berubah.
- */
 fun mergeLinkMeta(
     old: PinnedLink,
     fresh: LinkMeta?,
@@ -52,15 +41,6 @@ fun mergeLinkMeta(
 
 private fun isHttpUrl(url: String) = url.startsWith("https://") || url.startsWith("http://")
 
-/**
- * Menyegarkan judul dan sampul tautan yang sudah tersemat (sebelumnya disimpan sekali saat disematkan, tidak pernah
- * diperbarui). Dua jalur, seperti Metrolist:
- *  - [refreshLocal]: Playlist saya dan Koleksi dibaca dari data perangkat, tanpa jaringan dan tanpa batas waktu, jadi
- *    mengganti nama playlist langsung terbawa (padanan `updatePlaylistTitle`).
- *  - [refreshRemote]: artis, album, dan playlist Deezer lewat [LinkMetaSource], paling sering sekali per
- *    [SPEED_DIAL_LINK_REFRESH_TTL_MS] per tautan selama sampulnya sudah ada (padanan `refreshedAt`). Gagal = diam-diam
- *    dilewati dan dicoba lagi di kunjungan berikutnya.
- */
 class SpeedDialLinkRefresher(
     private val links: SpeedDialLinks,
     private val source: LinkMetaSource?,
@@ -116,11 +96,6 @@ class SpeedDialLinkRefresher(
     }
 }
 
-/**
- * [LinkMetaSource] di atas Deezer: playlist lewat [id.my.aurely.shared.home.HomeFeedService.playlistDetail], album
- * dari lagu album (judul/sampul/artis lagu pertama; Deezer tidak punya pencarian album per id di sini), artis lewat
- * pencarian nama yang dicocokkan dengan [artistNameKey].
- */
 class DeezerLinkMetaSource(
     private val service: HomeFeedService,
     private val artists: ArtistSearchSource,

@@ -16,11 +16,6 @@ import id.my.aurely.shared.push.PushPayload
 import id.my.aurely.shared.push.PushPayloadParser
 import id.my.aurely.shared.push.PushType
 
-/**
- * Menampilkan push FCM sebagai notifikasi sistem. Satu kanal per jenis supaya pengguna bisa mematikan jenis tertentu
- * lewat pengaturan Android (Pengaturan > Notifikasi > Aurely) tanpa layar pengaturan baru.
- * Izin POST_NOTIFICATIONS (Android 13+) sudah diminta saat peluncuran; ditolak = diam.
- */
 object PushNotifier {
     const val CH_ANNOUNCE = "mv_push_announcements"
     const val CH_TOGETHER = "mv_push_together"
@@ -59,7 +54,6 @@ object PushNotifier {
         }
 
     fun show(context: Context, payload: PushPayload, messageId: String?) {
-        // Dicatat dulu: tetap muncul di halaman Notifikasi walau izin notifikasi sistem ditolak.
         val friendFid = payload.route?.takeIf { it.startsWith(PushPayloadParser.FRIEND_ROUTE) }?.removePrefix(PushPayloadParser.FRIEND_ROUTE)
         val inboxKey = if (payload.type == PushType.TogetherChat || friendFid != null) payload.route ?: payload.type.wire else messageId ?: System.nanoTime().toString()
         id.my.aurely.app.notify.NotificationInbox.add(context, inboxKey, payload.title, payload.body, payload.route, payload.uid)
@@ -73,9 +67,7 @@ object PushNotifier {
             ChatNotification.incoming(context, friendFid, payload.title, payload.body)
             return
         }
-        // Chat: satu notifikasi per room (kunci = rute), pesan baru menggantikan yang lama supaya bilah notifikasi tidak penuh.
         val notificationId = inboxKey.hashCode()
-        // Notifikasi teman langsung membuka halaman Teman/chat-nya.
         val tap =
             if (friendFid != null) {
                 Intent(context, id.my.aurely.app.MainActivity::class.java)

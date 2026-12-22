@@ -7,17 +7,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-/**
- * Isi ulang antrean oleh radio (`AutoRadioSync.tsx` legacy **[K]**). Pemanggil menyuapkan tiap [PlayerSnapshot] ke
- * [onSnapshot] (thread coordinator). Bereaksi HANYA saat lagu aktif, antrean, indeks, urutan acak, ulang, atau
- * berhenti-setelah-lagu berubah (bukan status/posisi); mengabaikan perubahan lain seperti `useEffect` legacy.
- * Pencarian yang berjalan dibatalkan saat salah satunya berubah; lagu yang ditemukan ditambahkan ke AKHIR antrean satu
- * per satu lewat [dispatch] (`AddToQueue(End, fromSearch = true)`). Hasil kosong tidak diulang sampai salah satu
- * masukan di atas berubah lagi (padanan `triedFor` legacy).
- *
- * Radio mulai-manual ("Mulai radio dari lagu ini", [beginRadio]) menyala sampai pengguna pindah ke lagu di luar radio.
- * Toast "tidak menemukan" legacy = urusan UI; lihat [onNothingFound].
- */
 class RadioController(
     private val scope: CoroutineScope,
     private val finder: RadioFinder,
@@ -53,10 +42,6 @@ class RadioController(
         radioIds.clear()
     }
 
-    /**
-     * Periksa ulang dengan snapshot terakhir. Legacy menaruh `auto` di daftar dependensi efeknya, jadi menyalakan
-     * "Radio otomatis" saat antrean sudah hampir habis langsung mengisi; tanpa ini baru terisi saat lagu berganti.
-     */
     fun refresh() {
         val last = lastSnapshot ?: return
         lastDeps = null
@@ -78,8 +63,7 @@ class RadioController(
         if (deps == lastDeps) return
         lastDeps = deps
         val current = p.currentTrack
-        if (current != null && active && current.id !in radioIds) endRadio() // pengguna keluar dari radio
-        // Pembersihan efek legacy: pencarian lama dibatalkan (lagu/antrean sudah berubah).
+        if (current != null && active && current.id !in radioIds) endRadio()
         job?.cancel()
         job = null
         if (current == null) return

@@ -9,27 +9,20 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** Penanda "tawaran upgrade Guest sudah dijawab" per akun. Awalan `mv2:` = tidak ikut cadangan. */
 private fun answeredKey(userId: String) = "mv2:guest-upgrade:$userId"
 
 private const val PHOTO_CHECK_TIMEOUT_MS = 8_000L
 
-/**
- * Guest yang lalu masuk dengan Google: memindahkan nama dan foto ke akun HANYA atas pilihan pengguna.
- * Data Guest sendiri (nama dan foto lokal) tidak diubah atau dihapus, jadi kembali utuh sesudah logout.
- */
 class GuestUpgrade(
     private val app: AurelyApp,
     private val scope: CoroutineScope,
 ) {
-    /** true setelah tombol "Sambungkan ke Google": tanya lagi walau akun ini pernah menjawab. */
     private var askRequested = false
 
     fun askAgain() {
         askRequested = true
     }
 
-    /** Nama Guest bila akun [userId] perlu ditawari, selain itu null. */
     suspend fun pendingName(userId: String): String? {
         if (!askRequested && app.keyValueStore.get(answeredKey(userId)) != null) return null
         app.guestProfileStore.load()
@@ -43,7 +36,6 @@ class GuestUpgrade(
 
     suspend fun hasGuestPhoto(): Boolean = app.profileAvatarStore.localCopy(GUEST_AVATAR_ID) != null
 
-    /** Apakah akun sudah punya foto kustom? null = tidak bisa dipastikan (mis. offline). */
     suspend fun accountHasPhoto(userId: String): Boolean? {
         if (app.profileAvatarStore.localCopy(userId) != null) return true
         val cloud = app.profileAvatarCloud
@@ -62,10 +54,6 @@ class GuestUpgrade(
         }
     }
 
-    /**
-     * Salin foto Guest ke akun lalu unggah. Gagal unggah = penanda tertunda tetap ada dan dicoba lagi oleh
-     * rekonsiliasi foto yang sudah ada. Berjalan di scope aplikasi supaya tidak terpotong saat dialog ditutup.
-     */
     fun adoptPhoto(userId: String) {
         scope.launch {
             try {

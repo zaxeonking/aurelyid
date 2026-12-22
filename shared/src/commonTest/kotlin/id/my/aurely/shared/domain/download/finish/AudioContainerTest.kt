@@ -34,7 +34,6 @@ class AudioContainerTest {
 
     @Test
     fun mpegSyncSeparatesAdtsFromMp3() {
-        // 0xFF 0xF1 = ADTS (lapisan 0); 0xFF 0xFB = MPEG-1 lapisan III.
         assertEquals("aac", sniffAudioContainer(head(0xFF, 0xF1))?.ext)
         assertEquals("mp3", sniffAudioContainer(head(0xFF, 0xFB))?.ext)
         assertEquals("mp3", sniffAudioContainer(head(0xFF, 0xE3))?.ext)

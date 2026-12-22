@@ -8,11 +8,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
 import id.my.aurely.app.AurelyApp
 
-/**
- * Pengganti `rememberSaveable { mutableStateOf(teks) }` yang juga dicatat ke [SessionSnapshotStore], jadi bertahan
- * setelah app ditutup/di-swipe dari recent (rememberSaveable biasa hanya bertahan rotasi & proses dimatikan sistem).
- * Nilai awal: pulihan sistem > catatan di HP > [default].
- */
 @Composable
 fun rememberPersistedText(
     key: String,

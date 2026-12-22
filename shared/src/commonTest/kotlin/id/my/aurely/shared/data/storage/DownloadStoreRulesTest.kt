@@ -28,7 +28,6 @@ class DownloadStoreRulesTest {
 
     @Test
     fun fileNameNeedNotStartWithTheKey() {
-        // Legacy: ekstensi/nama berkas bisa berubah setelah penyelesaian; hanya bentuk nama yang diperiksa.
         assertTrue(isStorableDownload(download("a", fileName = "lain.m4a")))
     }
 

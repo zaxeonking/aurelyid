@@ -10,9 +10,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-// DIHASILKAN oleh docs/migration/17-3-gen-kotlin-tests.py dari keluaran kode LEGACY (17-3-golden.mjs). Jangan diedit
-// tangan: ubah masukan di 17-3-golden.mjs lalu hasilkan ulang. Kotlin TIDAK dikompilasi di sesi penulisan.
-
 private fun fmt(x: Double): String {
     val n = floor(x * 1000 + 0.5).toLong()
     val sign = if (n < 0) "-" else ""
@@ -113,7 +110,6 @@ private val CLOCK_CASES =
         ClockCase("1:\uFF10\uFF12", null),
     )
 
-// Dua kasus bertanda DEVIASI: harapan dari cermin Python (D17-11), legacy melempar RangeError.
 private val TTML_CASES =
     listOf(
         TtmlCase(

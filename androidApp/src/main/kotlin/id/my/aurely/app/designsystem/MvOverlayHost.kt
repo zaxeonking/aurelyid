@@ -75,33 +75,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Velocity
 import kotlinx.coroutines.launch
 
-/**
- * Host overlay (Fase 19.5): padanan `OverlayPortal` legacy (03 §9.6), akar overlay di atas SELURUH UI (mini player,
- * navigasi, pemutar penuh, antrean, toast). Pasang SEKALI di bawah [MvTheme], membungkus seluruh aplikasi.
- *
- * Perilaku bottom sheet (legacy `TrackMenuSheet`, `bg-black/60 animate-fade-in`, `animate-sheet-up`):
- * - scrim hitam 60% (fade 200 ms); ketuk scrim menutup (bila [MvOverlayController.showSheet] `dismissOnScrim`);
- * - kartu `max-w-md` (448 dp) di tengah bawah, sudut atas `2xl` + garis; masuk 480 ms, easing `--sheet-ease`;
- *   di layar lebar dan tablet (>= 600 dp): melayang `bottom-6` dengan semua sudut membulat;
- * - padding bawah `max(12 dp, inset navigasi)`;
- * - tombol Kembali menutup overlay paling atas; beberapa overlay bertumpuk (yang terakhir di atas);
- * - kurangi-gerakan: semua durasi 0 lewat [MvMotion.ms].
- *
- * Seret-untuk-tutup: tarik ke bawah dari mana saja (pegangan, judul, daftar di paling atas).
- *
- * Yang SENGAJA belum: panel kanan Antrean >= `lg` (butuh layout shell, Fase 20), animasi
- * pemutar penuh (digerakkan jari/pegas, Fase 23), predictive-back, penguncian fokus papan ketik.
- */
 @Stable
 class MvOverlayController {
     internal val entries = mutableStateListOf<MvOverlayEntry>()
 
     internal val hasOpen: Boolean get() = entries.any { it.open }
 
-    /**
-     * Menampilkan bottom sheet. [title] = judul panel untuk TalkBack. [content] menerima `dismiss`.
-     * [onDismissed] dipanggil SETELAH animasi keluar selesai dan overlay dilepas.
-     */
     fun showSheet(
         title: String,
         dismissOnScrim: Boolean = true,
@@ -114,7 +93,6 @@ class MvOverlayController {
         return MvOverlayHandle(entry)
     }
 
-    /** Menutup overlay terbuka paling atas (dipanggil tombol Kembali). */
     fun dismissTop(afterDismissed: (() -> Unit)? = null) {
         val entry = entries.lastOrNull { it.open }
         if (entry == null) {
@@ -132,7 +110,6 @@ class MvOverlayController {
     }
 }
 
-/** Pegangan untuk menutup satu overlay dari luar. Aman dipanggil berulang. */
 @Stable
 class MvOverlayHandle internal constructor(private val entry: MvOverlayEntry) {
     fun dismiss() = entry.dismiss()
@@ -145,24 +122,16 @@ internal class MvOverlayEntry(
     var onDismissed: (() -> Unit)?,
     val content: @Composable (dismiss: () -> Unit) -> Unit,
 ) {
-    /** `false` = sedang keluar; dilepas dari daftar setelah animasi keluarnya selesai. */
     var open by mutableStateOf(true)
         private set
 
-    /** 0 = di bawah layar, 1 = terbuka penuh. */
     val slide = Animatable(0f, visibilityThreshold = 0.001f)
 
-    /** Kepekatan scrim. */
     val fade = Animatable(0f)
 
-    /** Jarak seret ke bawah (px, >= 0) dan tinggi kartu. Dibaca halaman di belakang (card stack) dan sheet di bawahnya (tumpukan). */
     val dragState = mutableFloatStateOf(0f)
     var height by mutableFloatStateOf(0f)
 
-    /**
-     * 0..1: seberapa "hadir" sheet ini. Naik saat masuk, turun saat keluar ATAU ditarik ke bawah. Dipakai halaman
-     * (mengecil mengikuti jari) dan sheet di bawahnya (naik kembali ke ukuran penuh mengikuti jari).
-     */
     val presence: Float
         get() {
             val dragged = if (height > 0f) (dragState.floatValue / height).coerceIn(0f, 1f) else 0f
@@ -177,13 +146,10 @@ internal class MvOverlayEntry(
 val LocalMvOverlays =
     staticCompositionLocalOf<MvOverlayController> { error("MvOverlayHost is not installed at the root") }
 
-// Tablet (>= 600 dp) memakai sheet melayang seperti layar lebar, bukan sheet HP yang direntangkan.
 private val WideBreakpoint = 600.dp
 
-/** Sisa kecepatan lemparan daftar (px/dtk) yang cukup untuk langsung menutup sheet. */
 private const val FLING_HANDOFF = 2500f
 
-/** Tumpukan sheet: tiap tingkat menyusut sekian dan mengintip sekian di atas sheet yang menimpanya. */
 private const val STACK_SCALE_STEP = 0.05f
 private val STACK_PEEK = 12.dp
 private val SheetMaxWidth = 448.dp
@@ -192,12 +158,9 @@ private val SheetMaxWidth = 448.dp
 fun MvOverlayHost(
     modifier: Modifier = Modifier,
     controller: MvOverlayController = remember { MvOverlayController() },
-    /** false untuk host di dalam Dialog: tidak ikut menggerakkan halaman di belakang (counter global). */
     recedeBackground: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    // Card stack (nomor 3): halaman di belakang mengecil + sudutnya membulat MENGIKUTI sheet teratas dan jari
-    // (bukan sekadar nyala/mati). Dibaca `mvRecede()` di fase gambar, jadi tanpa recomposition per frame.
     LaunchedEffect(controller) {
         if (!recedeBackground) return@LaunchedEffect
         snapshotFlow { controller.entries.maxOfOrNull { it.presence } ?: 0f }
@@ -225,11 +188,8 @@ private fun BoxScope.OverlayLayer(
     val motion = MvTheme.motion
     val c = MvTheme.colors
 
-    // Didaftarkan saat sheet DIBUKA, jadi mengalahkan BackHandler halaman/pemutar di belakangnya.
     BackHandler(enabled = entry.open) { entry.dismiss() }
     
-    // Isi sheet sudah tersusun di bawah layar (slide = 0); baru bergerak setelah frame pertamanya selesai. Saat
-    // ditutup, lepas dari daftar hanya setelah animasi keluar selesai. Berganti arah di tengah jalan tetap mulus.
     LaunchedEffect(entry, entry.open) {
         val open = entry.open
         if (open) awaitFirstDraw()
@@ -256,8 +216,6 @@ private fun BoxScope.OverlayLayer(
     }
 
     val closeLabel = stringResource(R.string.action_close)
-    // Seret-untuk-tutup: tarik pegangan/judul/area kosong ATAU daftar yang sudah di paling atas. Lepas melewati 30%
-    // tinggi atau lemparan cepat = tutup, selain itu pegas kembali.
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     var dragY by entry.dragState
@@ -265,8 +223,6 @@ private fun BoxScope.OverlayLayer(
     val travel = if (sheetHeight > 0f) sheetHeight else with(density) { maxSheetHeight.toPx() }
     val settle: suspend (Float) -> Unit = { velocityY ->
         if (dragY > travel * 0.3f || velocityY > 1500f) {
-            // Pegas tanpa pantulan yang membawa kecepatan jari (pola `SwipeBackLayout` Metrolist), bukan tween yang
-            // mengabaikan lemparan. Kurangi-gerakan = langsung.
             val dismissSpec: AnimationSpec<Float> =
                 if (motion.reduce) {
                     snap()
@@ -308,8 +264,6 @@ private fun BoxScope.OverlayLayer(
                     return Velocity.Zero
                 }
 
-                // Nested scroll (nomor 5): daftar yang dilempar ke bawah sampai mentok di paling atas menyerahkan SISA
-                // kecepatannya ke sheet, jadi lemparan kencang langsung membawa sheet turun (bukan berhenti kaku).
                 override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
                     if (available.y > FLING_HANDOFF) {
                         settle(available.y)
@@ -319,7 +273,6 @@ private fun BoxScope.OverlayLayer(
                 }
             }
         }
-    // Tumpukan (nomor 6): sheet di bawah yang masih terbuka + kedalamannya (jumlah kehadiran sheet di atasnya).
     val hasBelow by remember(entry) { derivedStateOf { controller.entries.indexOf(entry) > 0 } }
     val stackDepth by remember(entry) {
         derivedStateOf {
@@ -346,7 +299,6 @@ private fun BoxScope.OverlayLayer(
                 .fillMaxSize()
                 .drawBehind {
                     val dragged = (dragY / travel).coerceIn(0f, 1f)
-                    // Sheet kedua+ memakai scrim tipis: halaman sudah digelapkan scrim sheet pertama, yang ini cukup meredupkan sheet di bawahnya.
                     val base = if (hasBelow) 0.24f else 0.6f
                     drawRect(Color.Black.copy(alpha = base * (1f - dragged) * entry.fade.value.coerceIn(0f, 1f)))
                 }
@@ -358,8 +310,6 @@ private fun BoxScope.OverlayLayer(
     val shape = if (wide) RoundedCornerShape(MvTheme.shapes.sheetRadius) else MvTheme.shapes.sheet
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val bottomPadding = if (wide) 16.dp else maxOf(12.dp, navInset)
-    // Papan ketik terbuka (mis. kolom "Nama playlist"): sheet naik di atasnya dan tingginya dibatasi ke ruang yang
-    // tersisa; isinya sudah bisa digulir ([MvOverlayEntry.scrollable]) dan kolom yang fokus otomatis digulir ke terlihat.
     val imeInset = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
     val sheetMaxHeight =
         if (imeInset > 0.dp) minOf(maxSheetHeight, maxSheetHeight / 0.9f - imeInset - 24.dp) else maxSheetHeight
@@ -380,10 +330,8 @@ private fun BoxScope.OverlayLayer(
                     isTraversalGroup = true
                     traversalIndex = -1f
                 }
-                // Menelan ketukan di kartu supaya tidak sampai ke scrim di bawahnya.
                 .pointerInput(Unit) { detectTapGestures { } }
                 .nestedScroll(dragConnection)
-                // Harus SEBELUM graphicsLayer supaya koordinat sentuh tidak ikut bergeser bersama sheet.
                 .draggable(
                     orientation = Orientation.Vertical,
                     state = rememberDraggableState { delta -> dragY = (dragY + delta).coerceAtLeast(0f) },
@@ -394,7 +342,6 @@ private fun BoxScope.OverlayLayer(
                     var lift = 0f
                     val d = if (motion.reduce) 0f else stackDepth
                     if (d > 0f) {
-                        // Sheet di bawah menyusut sedikit dan naik hingga tepi atasnya mengintip di atas sheet yang menimpanya.
                         val i = controller.entries.indexOf(entry)
                         val aboveMax = if (i < 0) 0f else controller.entries.drop(i + 1).maxOfOrNull { it.height } ?: 0f
                         lift = maxOf(aboveMax - size.height, 0f) * minOf(d, 1f) + STACK_PEEK.toPx() * d

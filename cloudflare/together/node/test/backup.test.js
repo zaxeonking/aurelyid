@@ -1,4 +1,3 @@
-// Cadangan cloud / foto profil di VPS: token Firebase dan B2 dipalsukan lewat fetch global; tanpa jaringan.
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, createSign } from 'node:crypto';
 import { mkdtempSync } from 'node:fs';
@@ -19,7 +18,6 @@ function token(uid, over = {}) {
   return `${head}.${body}.${sig}`;
 }
 
-// B2 (S3) tiruan: satu versi per key.
 const store = new Map();
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (input, init = {}) => {
@@ -75,7 +73,6 @@ test('cadangan: simpan, baca, info, hapus', async () => {
   assert.equal((await got.json()).payload.n, 'satu');
   const info = await (await fetch(`${base}/v1/backup/info`, { headers: auth('u1') })).json();
   assert.ok(info.latest.size > 0);
-  // akun lain tidak melihat milik u1
   assert.equal((await (await fetch(`${base}/v1/backup`, { headers: auth('u2') })).json()).exists, false);
   const del = await fetch(`${base}/v1/backup`, { method: 'DELETE', headers: auth('u1') });
   assert.equal((await del.json()).deleted, true);

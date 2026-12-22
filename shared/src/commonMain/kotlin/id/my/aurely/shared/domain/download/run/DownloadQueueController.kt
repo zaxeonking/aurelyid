@@ -34,26 +34,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-/**
- * Antrean masih punya kerja: ada lagu berjalan, atau ada lagu yang boleh jalan (termasuk MENUNGGU syarat Wi-Fi/cas,
- * seperti `DownloadService` legacy yang tetap foreground saat menunggu). Dijeda atau habis = tidak aktif. Dipakai
- * pemilik latar belakang (Worker) untuk tahu kapan harus ada dan kapan boleh selesai.
- */
 val QueueState.isActive: Boolean
     get() = running || queue.any { it.forced } || (!paused && queue.any { !it.held })
 
-/**
- * Pemilik antrean unduhan (Fase 16.7): memutar [DownloadQueueMachine] di atas satu kotak masuk berurutan dan
- * menjalankan efeknya. Padanan sisi-efek `downloads.ts` (`pump`, `persistQueue`, `updateWatch`, `notify`,
- * `initDownloads`) + `setExportMusicEnabled`.
- *
- * Semua [QueueEvent] (aksi pengguna, perubahan sistem, laporan pengunduh) masuk lewat SATU saluran dan diproses satu
- * per satu, jadi mesin tidak pernah dipanggil bersamaan walau laporan datang dari thread unduhan. Satu lagu berjalan
- * sekaligus (mesin yang menjamin). Penyimpanan antrean/setelan memakai saluran "nilai terbaru" supaya tulis yang
- * basi tidak menimpa yang baru.
- *
- * Tidak mengenal Android: notifikasi, izin, syarat, dan pengunduh datang lewat port ([DownloadRunPorts]).
- */
 class DownloadQueueController(
     private val repository: DownloadRepository,
     private val executor: DownloadJobExecutor,
@@ -65,7 +48,6 @@ class DownloadQueueController(
     private val scope: CoroutineScope,
     private val publicCopy: PublicCopyPort? = null,
     private val logger: Logger? = null,
-    /** Menghapus `.part` lagu yang dibatalkan saat sedang berjalan (`FileTransferPort.deletePart`). */
     private val discardPartial: suspend (String) -> Unit = {},
     private val machine: DownloadQueueMachine = DownloadQueueMachine(),
 ) {
@@ -82,17 +64,10 @@ class DownloadQueueController(
     private var watchJob: Job? = null
     private var permissionAsked = false
 
-    /** State terbaru untuk UI. Hanya berubah lewat mesin. */
     val state: StateFlow<QueueState> = stateFlow.asStateFlow()
 
-    /** true selama [isActive]; tiap perubahan sekali. */
     val activity: Flow<Boolean> = stateFlow.map { it.isActive }.distinctUntilChanged()
 
-    /**
-     * Memulai pengendali dan memulihkan antrean (`initDownloads`): setelan, kunci unduhan selesai, lalu antrean
-     * tersimpan (dijeda sampai pengguna menekan lanjutkan). Aman dipanggil berulang. Panggil SETELAH rekonsiliasi
-     * indeks supaya kunci unduhan benar (urutan peluncuran D16-13, `DownloadLaunch`).
-     */
     suspend fun start() {
         if (started) return
         started = true
@@ -107,11 +82,6 @@ class DownloadQueueController(
         post(QueueSystemEvent.Restore(restored))
     }
 
-    /**
-     * Aksi pengguna; jawabannya = nilai kembali fungsi legacy (`downloadTrack`, `holdDownload`, ...). Bila syarat
-     * Wi-Fi/cas menyala, syarat dibaca DULU supaya lagu pertama tidak mulai di data seluler (legacy `pump` membaca
-     * ulang sebelum tiap lagu, `conditionsBlocked`).
-     */
     suspend fun dispatch(action: QueueAction): QueueReply? {
         refreshConditionsIfNeeded()
         val reply = CompletableDeferred<QueueReply?>()
@@ -119,15 +89,10 @@ class DownloadQueueController(
         return reply.await()
     }
 
-    /** Peristiwa tanpa jawaban (laporan pengunduh, perubahan sistem). Tidak memblokir. */
     fun post(event: QueueEvent) {
         inbox.trySend(Envelope(event, null))
     }
 
-    /**
-     * Setelan baru dari layar Pengaturan. Menyalakan "salin ke Musik" juga menyalin unduhan yang SUDAH ada
-     * (`setExportMusicEnabled(true)`), berhenti segera bila saklar dimatikan lagi.
-     */
     fun updateSettings(settings: DownloadSettings) {
         val before = stateFlow.value.settings
         post(QueueSystemEvent.SettingsChanged(settings))
@@ -137,12 +102,9 @@ class DownloadQueueController(
         }
     }
 
-    /** Daftar unduhan selesai berubah di luar antrean (mis. pengguna menghapus lagu). */
     suspend fun refreshDownloadedKeys() {
         post(QueueSystemEvent.DownloadedKeysChanged(repository.downloadedKeys()))
     }
-
-    // ------------------------------------------------------------------------------------------ kotak masuk
 
     private suspend fun consume() {
         for (envelope in inbox) {
@@ -152,7 +114,6 @@ class DownloadQueueController(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: IllegalStateException) {
-                    // Mesin murni tidak melempar; bila ada cacat, jangan matikan seluruh antrean.
                     logger?.error("The download queue engine rejected an event (${e::class.simpleName}).")
                     envelope.reply?.complete(null)
                     continue
@@ -171,7 +132,6 @@ class DownloadQueueController(
             is QueueEffect.WatchConditions -> watch(effect.enabled)
             is QueueEffect.Notify -> notifier.show(effect)
             is QueueEffect.DiscardPartial ->
-                // Sebelum StartJob berikutnya (urutan efek): lagu yang sama diantrekan lagi tidak boleh kehilangan `.part` barunya.
                 try {
                     discardPartial(effect.key)
                 } catch (e: CancellationException) {
@@ -193,8 +153,6 @@ class DownloadQueueController(
         }
     }
 
-    // ------------------------------------------------------------------------------------------ lagu berjalan
-
     private suspend fun runJob(job: DownloadJob) {
         val key = job.key
         val result =
@@ -207,13 +165,11 @@ class DownloadQueueController(
                     report = { post(it) },
                 )
             } catch (e: CancellationException) {
-                // Cakupan dihentikan: `.part` dibiarkan supaya bisa disambung; antrean tersimpan sudah memuat lagu ini.
                 throw e
             } catch (e: Exception) {
                 logger?.error("Download failed unexpectedly (${e::class.simpleName}).")
                 JobResult.Failed(DEFAULT_FAILURE_TEXT)
             }
-        // Lagu berikutnya diputuskan mesin segera setelah laporan ini: syarat harus segar (`conditionsBlocked`).
         refreshConditionsIfNeeded()
         post(
             when (result) {
@@ -223,8 +179,6 @@ class DownloadQueueController(
             },
         )
     }
-
-    // ------------------------------------------------------------------------------------------ sampingan
 
     private suspend fun writeQueues() {
         for (saved in queueWrites) {
@@ -250,7 +204,6 @@ class DownloadQueueController(
         }
     }
 
-    /** `updateWatch`: baca syarat segera, lalu tiap [DOWNLOAD_CONDITION_POLL_MS] selama diminta. */
     private fun watch(enabled: Boolean) {
         watchJob?.cancel()
         watchJob = null
@@ -264,7 +217,6 @@ class DownloadQueueController(
             }
     }
 
-    /** Membaca syarat dan memasukkannya ke antrean bila saklar Wi-Fi/cas menyala; tak terbaca = tidak memblokir. */
     private suspend fun refreshConditionsIfNeeded() {
         val settings = stateFlow.value.settings
         if (!settings.wifiOnly && !settings.chargingOnly) return

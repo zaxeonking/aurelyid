@@ -177,10 +177,10 @@ class MonthlyDiscoveryTest {
             listOf(
                 play("okt1", 2026, 10, 5),
                 play("okt2", 2026, 10, 31),
-                play("sep", 2026, 9, 30), // bulan sebelumnya lagi
-                play("nov", 2026, 11, 2), // bulan berjalan
+                play("sep", 2026, 9, 30),
+                play("nov", 2026, 11, 2),
                 play("lama", 2026, 8, 1),
-                play("lama", 2026, 10, 10), // pertama kali di Agustus: bukan penemuan Oktober
+                play("lama", 2026, 10, 10),
             )
         val plan = planMonthlyDiscovery(log, now, zero, null)!!
         assertEquals("2026-10", plan.monthKey)
@@ -205,7 +205,6 @@ class MonthlyDiscoveryTest {
 
     @Test
     fun timezoneOffsetMovesMonthBoundary() {
-        // 31 Okt 20.00 UTC = 1 Nov 03.00 di UTC+7: sudah bulan November, bukan penemuan Oktober.
         val late = PlayLogEntry(track("tepi"), daysFromCivil(2026, 10, 31) * day + 20 * 3_600_000L, false)
         assertEquals(1, planMonthlyDiscovery(listOf(late), now, zero, null)!!.tracks.size)
         assertEquals(0, planMonthlyDiscovery(listOf(late), now, { 7 * 3_600_000L }, null)!!.tracks.size)

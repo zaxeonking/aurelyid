@@ -4,7 +4,6 @@ import kotlinx.serialization.json.JsonElement
 
 enum class YtmItemKind { Song, Playlist, Album, Artist }
 
-/** [id] = videoId untuk lagu, selain itu browseId (`VL…`, `MPRE…`, `UC…`). */
 data class YtmItem(
     val kind: YtmItemKind,
     val id: String,
@@ -18,7 +17,6 @@ data class YtmSection(
     val items: List<YtmItem>,
 )
 
-/** Satu kotak Mood/Genre. [params] dipakai membuka `FEmusic_moods_and_genres_category`. [color] ARGB. */
 data class YtmCategory(
     val group: String,
     val title: String,
@@ -26,9 +24,7 @@ data class YtmCategory(
     val color: Long?,
 )
 
-/** Pembaca halaman publik YouTube Music (Beranda, chart, mood & genre). Tidak melempar; yang tak dikenal dilewati. */
 object YtmFeedParser {
-    /** Rak `musicCarouselShelfRenderer` dan `gridRenderer` berisi item; rak kosong dibuang. */
     fun sections(page: JsonElement): List<YtmSection> {
         val carousels =
             page.collect("musicCarouselShelfRenderer").map {

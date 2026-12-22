@@ -8,15 +8,6 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 
-/**
- * [AudioFocusPort] Android (Fase 12, 12.4; D12-2). `AudioFocusRequest` di API 26+, API `requestAudioFocus` lama
- * di API 23-25 (`minSdk` = 23). Atribut = musik (`USAGE_MEDIA`, `CONTENT_TYPE_MUSIC`), sama dengan mesin.
- * Fokus "tertunda" tidak diminta. `AudioManager` tidak tersedia atau melempar `RuntimeException` =
- * [FocusResult.Granted] (fail-open, seperti `NetWatch` legacy: lebih baik memutar daripada macet).
- *
- * Callback dikirim lewat [handler] (bawaan: thread utama) = dispatcher pemilik coordinator (D12-5).
- * Tidak ada tes otomatis untuk kelas ini (butuh `AudioManager` nyata); [focusChangeFromAndroid] dites di host.
- */
 class AndroidAudioFocusPort(
     context: Context,
     private val handler: Handler = Handler(Looper.getMainLooper()),
@@ -68,7 +59,6 @@ class AndroidAudioFocusPort(
                 abandonLegacy(am)
             }
         } catch (e: RuntimeException) {
-            // sudah terlepas
         }
     }
 
@@ -89,10 +79,6 @@ class AndroidAudioFocusPort(
             .build()
 }
 
-/**
- * Terjemahan konstanta `AudioManager.AUDIOFOCUS_*` ke [FocusChange]; kode lain (mis. `AUDIOFOCUS_NONE`) = null.
- * Dikunci ke konstanta Android di `AudioFocusConstantsTest`.
- */
 internal fun focusChangeFromAndroid(code: Int): FocusChange? =
     when (code) {
         AudioManager.AUDIOFOCUS_GAIN -> FocusChange.Gain

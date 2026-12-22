@@ -10,7 +10,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Padanan `playbackError()` legacy: alasan resolve -> kode galat pemutar. Null untuk [ResolveOutcome.Ok]. */
 fun ResolveOutcome.toPlayerError(): PlayerErrorCode? =
     when (this) {
         ResolveOutcome.Ok -> null
@@ -20,14 +19,9 @@ fun ResolveOutcome.toPlayerError(): PlayerErrorCode? =
         ResolveOutcome.NoMatch -> PlayerErrorCode.NoAudio
     }
 
-/**
- * Resolver audio yang dipakai mesin pemutar (menggantikan `UnavailableAudioSourceResolver`). Urutan sama dengan
- * `resolvePlaybackInfo` legacy: lagu lokal -> berkas unduhan -> pencarian penyedia. Pembatalan merambat apa adanya.
- */
 class TrackAudioResolver(
     private val matcher: SourceMatcher,
     private val stored: StoredAudioLookup,
-    /** Parsing respons penyedia dan penilaian kandidat berat: jangan di thread utama (animasi loading macet). */
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : AudioSourceResolver {
     override suspend fun resolve(
@@ -39,7 +33,6 @@ class TrackAudioResolver(
         track: Track,
         avoid: Set<AudioSourceId>,
     ): AudioResolution {
-        // Lagu lokal tidak pernah dicari di internet; berkasnya hilang = tidak ada audio.
         if (isLocalTrackUrl(track.externalUrl)) {
             val local = stored.local(track) ?: return AudioResolution.Failed(PlayerErrorCode.NoAudio)
             return AudioResolution.Resolved(local)

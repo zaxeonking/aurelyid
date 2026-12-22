@@ -1,13 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-  Spinner "Orbit EQ" sesudah splash (pemasangan baru / habis pembaruan), lihat welcome/BootLoader.kt.
-  - Cincin luar: busur komet yang berputar dengan ujung depan & belakang saling kejar (panjang berubah-ubah).
-  - Cincin dalam: dua busur pendek berputar BERLAWANAN arah.
-  - Satelit: titik kecil mengorbit di luar cincin sambil berkedip pelan.
-  - Tengah: empat batang logo Aurely berdenyut seperti equalizer (bertahap), di atas halo yang "bernapas".
-  Satu warna (#FFF) supaya bisa di-tint dengan aksen tema. Semua animasi = properti yang didukung RenderThread
-  (rotation, scale, trimPath*, pathData, fillAlpha), jadi tetap mulus walau thread utama sibuk menyusun aplikasi.
--->
 <animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt">
     <aapt:attr name="android:drawable">
@@ -146,7 +137,6 @@
         </aapt:attr>
     </target>
 
-    <!-- Ujung belakang (0..0,34) dan depan (0,42..0,9) beda periode: busur memanjang-memendek tanpa pernah terbalik. -->
     <target android:name="outerArc">
         <aapt:attr name="android:animation">
             <set>
@@ -199,7 +189,6 @@
         </aapt:attr>
     </target>
 
-    <!-- Equalizer: tiap batang pendek <-> tinggi di sekitar garis tengah y=62, periode & jeda mulai beda-beda. -->
     <target android:name="bar1">
         <aapt:attr name="android:animation">
             <objectAnimator

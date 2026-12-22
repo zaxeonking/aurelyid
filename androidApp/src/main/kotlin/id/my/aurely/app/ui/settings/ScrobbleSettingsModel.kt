@@ -11,7 +11,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
-/** Hasil aksi terakhir untuk ditampilkan sebagai teks di bagian Scrobbling. */
 enum class ScrobbleMessage {
     LastFmConnected,
     LastFmFailed,
@@ -26,11 +25,6 @@ data class ScrobbleUi(
     val message: ScrobbleMessage? = null,
 )
 
-/**
- * Pengaturan > Pemutaran > Scrobbling (Last.fm + ListenBrainz). Setiap perubahan disimpan lalu dikirim ke
- * [onChanged] (layanan scrobble membaca konfigurasi terbaru dari sana). Kata sandi Last.fm hanya dipakai sekali
- * untuk menukar sesi dan TIDAK disimpan.
- */
 class ScrobbleSettingsModel(
     private val scope: CoroutineScope,
     private val store: ScrobbleConfigStore,
@@ -40,7 +34,6 @@ class ScrobbleSettingsModel(
     private val state = MutableStateFlow(ScrobbleUi())
     val ui: StateFlow<ScrobbleUi> = state
 
-    /** Buang pesan yang sudah ditampilkan (popup ditutup). */
     fun dismissMessage() {
         state.value = state.value.copy(message = null)
     }

@@ -18,11 +18,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import id.my.aurely.shared.home.splitArtists
 
-/**
- * Baris artis di pemutar penuh yang bisa ditekan: menekan nama membuka halaman artis itu ([onOpenArtist] menerima nama
- * ASLI, bukan yang sudah huruf besar). Lagu dengan beberapa artis ("A, B") ditampilkan satu baris; yang ditekan adalah
- * nama di bawah jari (menekan koma/spasi memilih nama terdekat di kirinya). Teks tetap satu baris + elipsis.
- */
 @Composable
 internal fun PlayerArtistLine(
     artist: String,
@@ -32,7 +27,6 @@ internal fun PlayerArtistLine(
     uppercase: Boolean = false,
 ) {
     val names = remember(artist) { splitArtists(artist).ifEmpty { listOf(artist) } }
-    // Rentang tiap nama dihitung dari teks yang DITAMPILKAN (huruf besar bisa mengubah panjang, mis. "ß").
     val shown = remember(names, uppercase) { names.map { if (uppercase) it.uppercase() else it } }
     val text = remember(shown) { shown.joinToString(", ") }
     val ends =

@@ -10,7 +10,6 @@ import kotlin.test.assertTrue
 class PodcastDurationTest {
     @Test
     fun smallDriftOnLongEpisodeIsNotAClip() {
-        // Dulu: selisih > 1,5 dtk = "klip" sehingga episode utuh tidak bisa diputar.
         assertTrue(isLikelyClip(2_700.0, 2_760.0))
         assertFalse(isLikelyPodcastClip(2_700.0, 2_760.0))
         assertNull(podcastDurationProblem(2_700.0, 2_760.0))

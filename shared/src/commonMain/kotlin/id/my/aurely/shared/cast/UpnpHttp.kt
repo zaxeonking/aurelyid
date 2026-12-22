@@ -1,15 +1,10 @@
 package id.my.aurely.shared.cast
 
-/** Jawaban HTTP; [body] sudah didekode UTF-8. */
 class UpnpHttpResponse(
     val status: Int,
     val body: String,
 )
 
-/**
- * Port HTTP untuk UPnP. Implementasi nyata memakai soket mentah (bukan HttpURLConnection/OkHttp) supaya kebijakan
- * cleartext aplikasi tetap ketat: pemutar DLNA hanya bicara `http://` di jaringan rumah. Null = gagal sambung/baca.
- */
 interface UpnpHttp {
     suspend fun get(url: String): UpnpHttpResponse?
 
@@ -20,7 +15,6 @@ interface UpnpHttp {
     ): UpnpHttpResponse?
 }
 
-/** Penyusun permintaan dan pembaca jawaban HTTP/1.1 untuk [UpnpHttp] berbasis soket. Murni (tanpa soket). */
 object RawHttp {
     const val MAX_RESPONSE_BYTES = 512 * 1024
 
@@ -69,10 +63,6 @@ object RawHttp {
         return status to headers
     }
 
-    /**
-     * True bila [bytes] sudah memuat satu jawaban utuh (kepala + badan menurut Content-Length atau chunked), sehingga
-     * pembaca soket boleh berhenti tanpa menunggu server menutup sambungan. Tanpa keduanya: false (baca sampai tutup).
-     */
     fun isComplete(bytes: ByteArray): Boolean {
         val end = headerEnd(bytes)
         if (end < 0) return false
@@ -86,7 +76,6 @@ object RawHttp {
         return bytes.size - bodyStart >= length
     }
 
-    /** Urai jawaban lengkap atau terputus-tutup. Null bila kepala rusak atau badan terpotong. */
     fun parseResponse(bytes: ByteArray): UpnpHttpResponse? {
         val end = headerEnd(bytes)
         if (end < 0) return null
@@ -108,7 +97,6 @@ object RawHttp {
         return UpnpHttpResponse(status, body.decodeToString())
     }
 
-    /** Gabungkan potongan chunked mulai [from]; null bila belum ada potongan penutup `0` atau formatnya rusak. */
     private fun dechunk(
         bytes: ByteArray,
         from: Int,

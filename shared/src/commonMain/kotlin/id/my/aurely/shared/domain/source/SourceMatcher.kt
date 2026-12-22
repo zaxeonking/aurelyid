@@ -21,56 +21,39 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 import kotlin.math.min
 
-/** Alasan hasil resolve (legacy `PluginOutcome`; `aborted` tidak ada: pembatalan = [CancellationException]). */
 enum class ResolveOutcome {
     Ok,
 
-    /** Anggaran waktu habis; gagal sementara, pemanggil boleh mengulang. */
     Timeout,
 
-    /** Gangguan nyata (jaringan / stream tak terbaca); pemanggil boleh mengulang. */
     Failed,
 
-    /** Ada kandidat tetapi semuanya ditolak (klip / durasi / pemeriksaan ketat). */
     Rejected,
 
     NoMatch,
 }
 
-/** Audio hasil resolve + identitas hit-nya (untuk menilai ulang cache dan pemeriksaan unduhan ketat). */
 data class ResolvedMatch(
     val audio: ResolvedAudio,
     val title: String,
     val artist: String,
     val album: String,
     val coverUrl: String,
-    /** Tautan Spotify lagu yang diminta (kosong bila tidak ada); legacy menyimpannya pada info hasil. */
     val spotifyUrl: String,
 )
 
-/**
- * [match] null dengan [outcome] `Ok` hanya terjadi pada cek ketersediaan ([ResolveOptions.searchOnly]) untuk lagu yang
- * sudah dipin pengguna (dianggap ada, tanpa jaringan).
- */
 data class MatchResult(
     val match: ResolvedMatch?,
     val outcome: ResolveOutcome,
 )
 
 data class ResolveOptions(
-    /** Mode unduhan: pemeriksaan ketat artis/versi/durasi dan batas waktu terpanjang. */
     val strict: Boolean = false,
     val quality: DownloadQuality = DownloadQuality.High,
-    /** Sumber yang dilewati (mis. baru memberi berkas salah), kunci `plugin:<id>`. */
     val avoid: Set<AudioSourceId> = emptySet(),
-    /** Cek ketersediaan: jalur sama dengan pemutaran, batas waktu per lagu, probe lebih pendek. */
     val searchOnly: Boolean = false,
 )
 
-/**
- * Cache hasil resolve yang sadar kedaluwarsa (legacy `registry.ts`): paling lama 30 menit, dan berhenti 60 detik
- * sebelum URL stream kedaluwarsa bila sumber memberi tahu. Aman dipakai dari beberapa coroutine.
- */
 class ResolveCache(
     private val clock: Clock,
 ) {
@@ -105,7 +88,6 @@ class ResolveCache(
         if (until > now) entries[key] = Entry(match, until)
     }
 
-    /** Membuang hasil untuk lagu ini, termasuk varian kualitas unduhan (kunci `<kunci>|q:<kualitas>`). */
     suspend fun forget(wanted: WantedTrack) =
         mutex.withLock {
             val key = cacheKeyOf(wanted)
@@ -121,12 +103,6 @@ class ResolveCache(
     }
 }
 
-
-/**
- * Mencari lagu lewat penyedia (berurutan) dan memilih audio yang cocok (legacy `resolveViaPluginsDetailed`).
- * Tidak melempar kecuali pembatalan (yang HARUS merambat). Setiap stream dibaca metadatanya dulu (bukan klip, durasi
- * cocok) sebelum dipakai. Pilihan manual pengguna bersifat mutlak dan tidak jatuh ke pencarian otomatis.
- */
 class SourceMatcher(
     private val plugins: List<SourcePlugin>,
     private val probe: AudioProbe,
@@ -155,14 +131,11 @@ class SourceMatcher(
         options: ResolveOptions,
     ): MatchResult {
         val expected = wanted.durationSeconds?.toDouble()
-        // Episode podcast: bila tak ada pin tersimpan, sumbernya diambil dari id `ytpod:` (bukan tebakan judul).
         val pin = pins.pinFor(wanted) ?: wanted.podcastPickFromId()
         if (pin != null) {
             if (options.searchOnly) return MatchResult(null, ResolveOutcome.Ok)
             val pinned = resolvePick(pin, options.quality)
             if (!pinnedVideoIsOtherVersion(wanted, pin, pinned, expected)) return pinned
-            // Pin mengarah ke video YouTube yang panjangnya beda dari lagunya (klip: intro/outro lain), sehingga lirik
-            // berwaktu bergeser. Rekaman lagu sendiri dicoba dulu; bila tidak ada yang lolos, pin tetap dipakai.
             val own = resolveOwnRecording(wanted, options)
             if (own != null) return own
             val automatic = resolveAutomatic(wanted, options, expected)
@@ -175,10 +148,6 @@ class SourceMatcher(
         return resolveAutomatic(wanted, options, expected)
     }
 
-    /**
-     * Lagu dari katalog YouTube Music (`ytm-<videoId>`) diputar dari `videoId`-nya sendiri. Null bila id tidak memuat
-     * rekaman, atau rekaman itu tidak bisa diambil (wilayah, dihapus): pemanggil lanjut ke pencarian otomatis.
-     */
     private suspend fun resolveOwnRecording(
         wanted: WantedTrack,
         options: ResolveOptions,
@@ -189,10 +158,6 @@ class SourceMatcher(
         return result.takeIf { it.match != null }
     }
 
-    /**
-     * Rekaman yang sebelumnya lolos pemeriksaan ketat untuk lagu ini (lagu impor tanpa id YouTube). Dipakai lagi hanya
-     * bila durasi file masih cocok dengan lagunya; bila tidak, ingatan dibuang dan pencarian otomatis berjalan lagi.
-     */
     private suspend fun resolveLearned(
         wanted: WantedTrack,
         options: ResolveOptions,
@@ -213,11 +178,6 @@ class SourceMatcher(
         return result
     }
 
-    /**
-     * True bila [pin] adalah video YouTube biasa (bukan lagu YouTube Music) untuk lagu non-podcast dan durasi file-nya
-     * menyimpang dari durasi lagu melebihi toleransi ketat. Pilihan manual tetap sah; ini hanya memberi kesempatan pada
-     * rekaman asli sebelum versi lain dipakai. Durasi yang tak terbaca tidak dianggap beda versi.
-     */
     private fun pinnedVideoIsOtherVersion(
         wanted: WantedTrack,
         pin: ManualPick,
@@ -234,7 +194,6 @@ class SourceMatcher(
         options: ResolveOptions,
         expected: Double?,
     ): MatchResult {
-        // Kualitas hanya berlaku untuk unduhan; selain "tinggi" hasilnya di kunci sendiri agar tidak menimpa pemutaran.
         val quality = if (options.strict) options.quality else DownloadQuality.High
         val baseKey = ResolveCache.cacheKeyOf(wanted)
         val key = if (quality == DownloadQuality.High) baseKey else "$baseKey|q:${quality.name.lowercase()}"
@@ -256,7 +215,6 @@ class SourceMatcher(
     ): Boolean {
         val probed = cached.audio.probedDurationSeconds
         val info = MatchCandidate(cached.title, cached.artist, clockSecondsOf(probed), "")
-        // Hasil lama dinilai ulang dan dibuang bila tidak cocok; mode unduhan menambah pemeriksaan ketat.
         return !isUnwantedInstrumental(wanted, cached.title) &&
             scoreWithAliases(wanted, info, false, probed, aliasProvider.peek(wanted)) >= ACCEPT_SCORE &&
             (cached.audio.source == null || cached.audio.source !in options.avoid) &&
@@ -284,7 +242,6 @@ class SourceMatcher(
         coroutineScope {
             val queries = buildSearchQueries(wanted)
             val spotifyUrl = extractSpotifyTrackLink(wanted.url.orEmpty()).orEmpty()
-            // Nama lain lagu dicari paralel dengan pencarian pertama; tidak menghambat bila lambat.
             val aliasJob: Deferred<List<TrackAlias>> =
                 async {
                     try {
@@ -388,7 +345,6 @@ class SourceMatcher(
                                     return@coroutineScope MatchResult(match, ResolveOutcome.Ok)
                                 }
                             }
-                            // Belum ada yang lolos setelah kata kunci terakhir: coba nama lain lagu (aksara lain).
                             if (qi == queue.size - 1 && !aliasesQueued) {
                                 aliasesQueued = true
                                 aliases = aliasJob.within(ALIAS_WAIT_LAST_MS)
@@ -415,14 +371,9 @@ class SourceMatcher(
             }
         }
 
-    /**
-     * Mengambil stream untuk hasil yang DIPILIH pengguna. Tanpa pemeriksaan judul/artis/durasi: audionya dipakai apa
-     * adanya; stream yang metadatanya terbaca didahulukan, bila tidak ada yang terbaca stream pertama tetap dipakai.
-     */
     suspend fun resolvePick(
         pick: ManualPick,
         quality: DownloadQuality = DownloadQuality.High,
-        /** false = id lagu sendiri (bukan pilihan pengguna), jadi kartu info menampilkan "Auto match". */
         manual: Boolean = true,
     ): MatchResult {
         val plugin = plugins.firstOrNull { it.id == pick.pluginId } ?: return MatchResult(null, ResolveOutcome.NoMatch)
@@ -430,7 +381,6 @@ class SourceMatcher(
             try {
                 val streams =
                     orderStreamsForQuality(plugin.streams(pick.hit.id), quality).take(MAX_STREAMS_PER_CANDIDATE)
-                // Tidak ada stream sama sekali: gangguan sesaat (diulang pemanggil), bukan "lagu tidak ada".
                 if (streams.isEmpty()) return@withTimeoutOrNull MatchResult(null, ResolveOutcome.Failed)
                 var fallback: ResolvedMatch? = null
                 for (stream in streams) {
@@ -490,7 +440,6 @@ class SourceMatcher(
         try {
             observer.onEvent(event)
         } catch (ignored: Exception) {
-            // Pengamat tidak boleh menjatuhkan resolve.
         }
     }
 

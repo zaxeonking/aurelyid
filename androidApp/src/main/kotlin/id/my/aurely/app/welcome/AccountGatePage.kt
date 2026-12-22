@@ -41,13 +41,7 @@ import id.my.aurely.app.designsystem.MvTheme
 import id.my.aurely.shared.together.cleanMemberName
 import kotlinx.coroutines.launch
 
-/**
- * Pengguna LAMA (onboarding sudah dilewati dulu) yang belum punya identitas: tidak login Google dan belum punya
- * profil Guest. Dulu mereka cukup tanpa akun; sekarang tiap pengguna harus punya salah satunya.
- * Dipakai oleh [WelcomeGate] sebelum isi aplikasi dibuka; sekali salah satunya ada, gate ini tidak muncul lagi.
- */
 internal suspend fun needsAccountGate(app: AurelyApp): Boolean {
-    // `currentUser` Firebase dipulihkan dari disk secara sinkron: sudah login = tidak perlu gate.
     if (app.isFirebaseSignedIn()) return false
     app.guestProfileStore.load()
     return app.guestProfileStore.name.value == null
@@ -66,7 +60,6 @@ internal fun AccountGateScreen(
         val model = app.accountAuthModel
         val ui by model.ui.collectAsState()
         val scope = rememberCoroutineScope()
-        // false = pilihan (Guest / Google); true = isi nama Guest.
         var guestStep by rememberSaveable { mutableStateOf(false) }
         var guestName by rememberSaveable { mutableStateOf("") }
         var saving by remember { mutableStateOf(false) }
@@ -77,7 +70,6 @@ internal fun AccountGateScreen(
             Modifier
                 .fillMaxSize()
                 .background(c.bg)
-                // Isi aplikasi sudah dikomposisi di baliknya: ketukan tidak boleh tembus.
                 .pointerInput(Unit) {}
                 .statusBarsPadding()
                 .navigationBarsPadding()
@@ -123,7 +115,6 @@ internal fun AccountGateScreen(
                     if (error != null && !ui.messageOk) Body(error)
                     Body(stringResource(R.string.gate_note))
                 } else {
-                    // Nama (wajib) + foto (opsional): layar yang sama dengan onboarding pengguna baru.
                     ProfilePage(app, name = guestName, onName = { guestName = it })
                     Spacer(Modifier.height(20.dp))
                     MvButton(
@@ -132,7 +123,6 @@ internal fun AccountGateScreen(
                             if (!saving && cleanMemberName(guestName) != null) {
                                 saving = true
                                 scope.launch {
-                                    // Simpan dulu, baru masuk: profil Guest tidak boleh hilang bila proses mati.
                                     app.guestProfileStore.save(guestName)
                                     onDone()
                                 }

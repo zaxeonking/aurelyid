@@ -11,37 +11,23 @@ import id.my.aurely.shared.domain.track.Track
 import id.my.aurely.shared.domain.track.localIdOf
 import kotlinx.coroutines.flow.first
 
-/** Keadaan berkas unduhan di perangkat. */
 sealed interface StoredFileState {
-    /** Ada; [uri] bisa dimuat mesin pemutar, [sizeBytes] ukuran sebenarnya. */
     data class Present(
         val uri: String,
         val sizeBytes: Long,
     ) : StoredFileState
 
-    /** Berkas (atau folder unduhan) memang tidak ada: entri indeks boleh dibuang. */
     data object Missing : StoredFileState
 
-    /** Gangguan sesaat (penyimpanan belum siap, izin): JANGAN menghapus apa pun. */
     data object Unavailable : StoredFileState
 }
 
-/** Akses berkas perangkat untuk [DeviceStoredAudio]; implementasi Android di `AndroidStoredFiles`. */
 interface DeviceFiles {
     suspend fun downloadedAudio(fileName: String): StoredFileState
 
-    /** URI putar lagu lokal [id] (id sudah divalidasi angka); null bila platform tidak punya. */
     fun localAudioUri(id: String): String?
 }
 
-/**
- * [StoredAudioLookup] di atas indeks unduhan (Fase 16), folder Lokal, dan [DeviceFiles]. Padanan
- * `resolveLocalPlayback` dan `resolveOfflinePlayback` legacy.
- *
- * Unduhan: dicari lewat [downloadKeyOf]. Berkas tidak ada = entri indeks dibuang (hanya bila memang tidak ada, bukan
- * gangguan sesaat). Berkas jelas rusak/cuplikan ([isCorruptDownloadFile]) = entri dibuang dan [discardFiles] dipanggil
- * supaya berkasnya ikut dihapus; lagu lalu diambil dari internet. Hasilnya tanpa [ResolvedAudio.source] (offline).
- */
 class DeviceStoredAudio(
     private val downloads: DownloadRepository,
     private val files: DeviceFiles,
@@ -76,7 +62,6 @@ class DeviceStoredAudio(
         }
     }
 
-    /** Gagal menulis indeks bukan alasan menggagalkan pemutaran: lagu tetap diambil dari internet. */
     private suspend fun dropFromIndex(key: String) {
         downloads.removeDownloads(setOf(key))
     }

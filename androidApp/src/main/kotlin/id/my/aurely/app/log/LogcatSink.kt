@@ -4,10 +4,6 @@ import android.util.Log
 import id.my.aurely.shared.core.log.LogLevel
 import id.my.aurely.shared.core.log.LogSink
 
-/**
- * Sink Logcat. Hanya menerima teks yang SUDAH diredaksi oleh `Logger` (kontrak `LogSink`).
- * Tag dipotong 23 karakter (batas API < 26 [I]) dan pesan dipecah agar tidak terpotong Logcat.
- */
 class LogcatSink : LogSink {
     override fun write(
         level: LogLevel,

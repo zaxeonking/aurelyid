@@ -25,16 +25,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
-/** Batas aman jumlah `?` per kueri `IN (...)` (SQLite lama membatasi 999). */
 private const val KEY_CHUNK = 500
 
-/**
- * [DownloadRepository] di atas SQLDelight. Semua tulis = satu transaksi; semua akses di dispatcher I/O. Galat tulis
- * menjadi `Err(Unexpected(kind))` lewat [guarded].
- *
- * Pembacaan membuang baris yang melanggar invarian [Download] (kunci/nama berkas tidak sah): basis data bisa rusak atau
- * diubah dari luar, dan nama berkas akan digabung dengan folder unduhan.
- */
 class SqlDownloadRepository(
     private val db: AurelyDb,
     private val dispatchers: AppDispatchers,
@@ -209,7 +201,6 @@ class SqlDownloadRepository(
     }
 }
 
-/** Baris `download_item` -> [Download]; null bila kunci atau nama berkas audio tidak sah. Sampul tak sah -> null. */
 private fun downloadOf(
     key: String,
     title: String,

@@ -47,7 +47,7 @@ class AppForegroundTrackerTest {
             tracker.activityStarted()
             tracker.activityStopped()
             advanceTimeBy(100)
-            tracker.activityStarted() // Activity baru setelah rotasi
+            tracker.activityStarted()
             advanceTimeBy(5_000)
             runCurrent()
             assertTrue(events.isEmpty())
@@ -64,7 +64,7 @@ class AppForegroundTrackerTest {
             advanceTimeBy(700)
             runCurrent()
             tracker.activityStarted()
-            tracker.activityStarted() // dua Activity: tetap satu laporan
+            tracker.activityStarted()
             runCurrent()
             assertEquals(listOf(SystemEvent.AppBackgrounded, SystemEvent.AppForegrounded), events)
             assertTrue(tracker.isForeground)

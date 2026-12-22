@@ -20,7 +20,6 @@ private fun play(
 
 private fun ids(tracks: List<Track>) = tracks.map { it.id.value }
 
-/** Putaran yang lama dengarnya tercatat: log + [PlayTimeEntry] (default 3 menit). */
 private fun timedOf(
     log: List<PlayLogEntry>,
     ms: (PlayLogEntry) -> Long = { 180_000L },
@@ -31,15 +30,15 @@ class LocalPicksTest {
     fun seedsAreRecentThenWeekTopThenAllTimeTopWithoutDuplicates() {
         val log =
             buildList {
-                repeat(6) { add(play("lama", 60.0 + it)) } // terbanyak sepanjang masa, tapi sudah lama
-                repeat(3) { add(play("pekan", 2.0 + it / 10.0)) } // terbanyak 7 hari
+                repeat(6) { add(play("lama", 60.0 + it)) }
+                repeat(3) { add(play("pekan", 2.0 + it / 10.0)) }
                 add(play("r1", 0.01))
                 add(play("r2", 0.02))
             }
         val seeds = ids(quickPickSeeds(log, timedOf(log), NOW))
-        assertEquals(listOf("r1", "r2", "pekan"), seeds.take(3)) // 5 putaran terakhir: r1, r2, lalu pekan x3 (satu kunci)
+        assertEquals(listOf("r1", "r2", "pekan"), seeds.take(3))
         assertTrue("lama" in seeds)
-        assertEquals(seeds.toSet().size, seeds.size) // tanpa kembar
+        assertEquals(seeds.toSet().size, seeds.size)
     }
 
     @Test
@@ -50,7 +49,6 @@ class LocalPicksTest {
     @Test
     fun seedsCapAllTimeAtTen() {
         val log = (1..30).map { play("s$it", 40.0 + it) }
-        // tak ada putaran 7 hari terakhir; 5 terbaru + 10 terbanyak (seri -> terbaru dulu), saling tumpang tindih
         val seeds = quickPickSeeds(log, timedOf(log), NOW)
         assertTrue(seeds.size <= QUICK_PICK_RECENT_SEEDS + QUICK_PICK_ALL_TIME_SEEDS)
         assertEquals(seeds.map { recentKey(it) }.toSet().size, seeds.size)
@@ -62,7 +60,6 @@ class LocalPicksTest {
         val b = homeTrack("b", "Lain")
         val c = homeTrack("c", "Lain")
         val result = voteQuickPicks(listOf(listOf(a, b, b), listOf(c, b), listOf(c, a)))
-        // b: 2 suara (ganda dalam satu benih dihitung sekali); a: 2; c: 2 -> seri = yang pertama muncul
         assertEquals(listOf("a", "b", "c"), ids(result))
         val strong = voteQuickPicks(listOf(listOf(a), listOf(a, b), listOf(a, b, c)))
         assertEquals(listOf("a", "b", "c"), ids(strong))
@@ -92,12 +89,12 @@ class LocalPicksTest {
     fun forgottenNeedsOldPlaysAndAFivefoldDropRecently() {
         val log =
             buildList {
-                repeat(10) { add(play("lupa", 50.0 + it)) } // 10 lama, 0 baru -> terlupakan
-                repeat(10) { add(play("masihSuka", 50.0 + it)) } // 10 lama
-                repeat(3) { add(play("masihSuka", 1.0 + it)) } // 3 baru: 0,2 x 10 = 2 < 3 -> tidak
+                repeat(10) { add(play("lupa", 50.0 + it)) }
+                repeat(10) { add(play("masihSuka", 50.0 + it)) }
+                repeat(3) { add(play("masihSuka", 1.0 + it)) }
                 repeat(10) { add(play("hampir", 50.0 + it)) }
-                add(play("hampir", 1.0)) // 1 baru: 2 > 1 -> terlupakan
-                add(play("baruSaja", 1.0)) // tanpa putaran lama -> tidak
+                add(play("hampir", 1.0))
+                add(play("baruSaja", 1.0))
             }
         val result = ids(forgottenFavorites(log, timedOf(log), NOW))
         assertEquals(setOf("lupa", "hampir"), result.toSet())
@@ -114,7 +111,7 @@ class LocalPicksTest {
                 repeat(5) { add(play("limaLebihLama", 90.0 + it)) }
             }
         val order = ids(forgottenFavorites(log, timedOf(log), NOW))
-        assertEquals("delapan", order.last()) // lama dengar lama terbesar di belakang
+        assertEquals("delapan", order.last())
         assertEquals(setOf("lima", "limaLebihLama"), order.take(2).toSet())
     }
 
@@ -127,7 +124,6 @@ class LocalPicksTest {
         assertEquals(picks.map { recentKey(it) }.toSet().size, picks.size)
         assertTrue(picks.none { it.id.value.startsWith("f") && it.id.value.removePrefix("f").toInt() > CLASSIC_FORGOTTEN_TAKE })
 
-        // yang ditolak tidak memakan jatah: hanya 3 lolos -> 3 hasil, bukan 3 dari 20
         val few = classicQuickPicks(quick, forgotten, Random(2), exclude = { it.id.value !in setOf("q1", "q2", "f1") })
         assertEquals(setOf("q1", "q2", "f1"), ids(few).toSet())
     }
@@ -172,15 +168,15 @@ class LocalPicksTest {
     fun listeningTimeNotPlayCountDecidesSeedsAndForgotten() {
         val log =
             buildList {
-                repeat(5) { add(play("sering", 60.0 + it)) } // 5 putaran tapi cuma 10 dtk tiap putaran
-                add(play("lama", 61.5)) // 1 putaran tapi 4 menit
-                repeat(5) { add(play("baru$it", 0.1 + it / 100.0)) } // mengisi 5 benih "putaran terakhir"
+                repeat(5) { add(play("sering", 60.0 + it)) }
+                add(play("lama", 61.5))
+                repeat(5) { add(play("baru$it", 0.1 + it / 100.0)) }
             }
         val short = { e: PlayLogEntry -> if (e.track.id.value == "sering") 10_000L else 240_000L }
         val seeds = ids(quickPickSeeds(log, timedOf(log, short), NOW))
-        assertTrue(seeds.indexOf("lama") < seeds.indexOf("sering")) // lama dengar menang atas jumlah putaran
+        assertTrue(seeds.indexOf("lama") < seeds.indexOf("sering"))
         val forgotten = ids(forgottenFavorites(log, timedOf(log, short), NOW))
-        assertEquals(listOf("sering", "lama"), forgotten) // menaik menurut lama dengar lama: 50 dtk < 240 dtk
+        assertEquals(listOf("sering", "lama"), forgotten)
     }
 
     @Test
@@ -188,7 +184,6 @@ class LocalPicksTest {
         val log = (0..5).map { play("a", 50.0 + it) } + (0..5).map { play("b", 50.0 + it) }
         val onlyA = timedOf(log.filter { it.track.id.value == "a" })
         assertEquals(listOf("a"), ids(forgottenFavorites(log, onlyA, NOW)))
-        // tanpa catatan sama sekali: cadangan hitung putaran, jadi keduanya muncul
         assertEquals(setOf("a", "b"), ids(forgottenFavorites(log, emptyList(), NOW)).toSet())
     }
 }

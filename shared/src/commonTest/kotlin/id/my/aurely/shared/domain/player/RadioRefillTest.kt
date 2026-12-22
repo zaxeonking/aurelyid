@@ -55,7 +55,7 @@ class RadioRefillTest {
             val results =
                 listOf(seed, excluded, trackBy(50, "E", "T1")) +
                     List(20) { trackBy(100 + it, "O$it") } +
-                    trackBy(300, "O0", "T100") // kunci sama dengan trackBy(100, "O0")
+                    trackBy(300, "O0", "T100")
             val out = finder(online = SimilarTrackSource { results }).findSimilar(seed, setOf(radioTrackKey(excluded)))
             assertEquals(RadioPolicy.BATCH, out.size)
             assertTrue(out.none { it.id == seed.id || it.id == excluded.id })
@@ -77,7 +77,7 @@ class RadioRefillTest {
                     seed,
                 )
             val out = finder(online = SimilarTrackSource { error("offline") }, log = log).findSimilar(seed, emptySet())
-            assertEquals(5, out.size) // satu per kunci, tanpa seed
+            assertEquals(5, out.size)
             assertEquals(setOf("t1", "t3", "t4"), out.take(3).map { it.id.value }.toSet())
             assertEquals(setOf("t2", "t5"), out.drop(3).map { it.id.value }.toSet())
         }
@@ -123,12 +123,10 @@ class RadioRefillTest {
     fun batchSpreadsArtistsAndCapsOneArtist() =
         runTest {
             val seed = trackBy(0, "Seed")
-            // Relevansi tertinggi dikuasai satu artis (A); artis lain di belakang.
             val results = List(6) { trackBy(10 + it, "A") } + List(4) { trackBy(30 + it, "B$it") }
             val out = finder(online = SimilarTrackSource { results }).findSimilar(seed, emptySet())
             assertEquals(10, out.size)
             val artists = out.map { it.artistText }
-            // Tidak ada dua artis A berurutan selama masih ada artis lain; 3 pertama sebelum artis lain terselip.
             assertEquals("A", artists[0])
             assertTrue(artists[1] != "A")
             assertTrue(artists.take(7).count { it == "A" } <= RadioPolicy.ARTIST_CAP)
@@ -139,7 +137,7 @@ class RadioRefillTest {
         runTest {
             val seed = trackBy(0, "Seed")
             val results = List(4) { trackBy(10 + it, "O$it") }
-            val log = listOf(results[0], results[1]) // baru diputar
+            val log = listOf(results[0], results[1])
             val out = finder(online = SimilarTrackSource { results }, log = log).findSimilar(seed, emptySet())
             assertEquals(listOf("t12", "t13"), out.take(2).map { it.id.value })
             assertEquals(setOf("t10", "t11"), out.drop(2).map { it.id.value }.toSet())

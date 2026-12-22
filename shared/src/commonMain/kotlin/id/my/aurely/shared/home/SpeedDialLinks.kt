@@ -13,32 +13,21 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.longOrNull
 
-/** Kunci KV baru (fitur baru): larik tautan non-lagu yang disematkan ke Speed dial (playlist, artis, album). */
 const val SPEED_DIAL_LINKS_KEY = "mv2:speed-dial-links:v1"
 
-/** Kunci KV baru: peta kunci tautan -> waktu (epoch ms) penyegaran judul/sampul terakhir dari jaringan. */
 const val SPEED_DIAL_LINK_REFRESH_KEY = "mv2:speed-dial-links-refresh:v1"
 
-/**
- * Jenis tautan Speed dial non-lagu (padanan album/artis/playlist Metrolist). Tautan memakai batas yang SAMA dengan lagu
- * ([SPEED_DIAL_MAX_PINS] untuk jumlah keduanya), tidak punya batas sendiri.
- */
 enum class LinkKind(
     val key: String,
 ) {
-    /** Playlist saya: [PinnedLink.id] = id playlist, dibuka lewat halaman Playlist saya. */
     Mine("mine"),
 
-    /** Artis: [PinnedLink.id] = nama artis, dibuka lewat pencarian nama. */
     Artist("artist"),
 
-    /** Album Deezer: [PinnedLink.id] = id album, dibuka lewat Cari > album. */
     Album("album"),
 
-    /** Playlist Deezer: [PinnedLink.id] = id playlist, dibuka lewat Cari > playlist. */
     Playlist("playlist"),
 
-    /** Playlist Koleksi (hasil tempel tautan): [PinnedLink.id] = id playlist tersimpan, dibuka dari data perangkat. */
     Saved("saved"),
     ;
 
@@ -51,15 +40,12 @@ data class PinnedLink(
     val kind: LinkKind,
     val id: String,
     val title: String,
-    /** Baris kedua kartu (artis album, dsb.); boleh kosong. */
     val subtitle: String? = null,
     val coverUrl: String? = null,
 ) {
-    /** Kunci identitas: jenis + id (nama artis tak peka huruf besar/kecil). */
     val key: String get() = "${kind.key}:${if (kind == LinkKind.Artist) id.trim().lowercase() else id}"
 }
 
-/** Penyimpan tautan tersemat Speed dial; satu per proses, aman dari beberapa coroutine. */
 class SpeedDialLinks(
     private val store: KeyValueStore,
     private val gate: SpeedDialGate = SpeedDialGate(),
@@ -81,7 +67,6 @@ class SpeedDialLinks(
 
     fun isPinned(link: PinnedLink): Boolean = state.value.any { it.key == link.key }
 
-    /** Sematkan bila belum, lepas bila sudah. [PinResult.Full] = lagu + tautan sudah [SPEED_DIAL_MAX_PINS], tidak berubah. */
     suspend fun toggle(link: PinnedLink): PinResult =
         lock.withLock {
             ensureLoaded()
@@ -93,7 +78,6 @@ class SpeedDialLinks(
                 next = current.filterNot { it.key == link.key }
                 result = PinResult.Unpinned
             } else {
-                // Satu batas untuk lagu + tautan (jumlah lagu dibaca di bawah kunci bersama).
                 if (current.size + gate.trackCount() >= SPEED_DIAL_MAX_PINS) return@withLock PinResult.Full
                 next = current + link
                 result = PinResult.Pinned
@@ -103,11 +87,6 @@ class SpeedDialLinks(
             result
         }
 
-    /**
-     * Terapkan judul/subjudul/sampul baru ke tautan yang MASIH tersemat (kunci -> tautan baru). Urutan dan jenis tidak
-     * berubah; tautan yang sudah dilepas selama penyegaran jalan diabaikan. Menulis hanya bila ada yang berubah.
-     * Mengembalikan jumlah tautan yang berubah.
-     */
     suspend fun applyRefresh(updated: Map<String, PinnedLink>): Int =
         lock.withLock {
             ensureLoaded()
@@ -126,11 +105,9 @@ class SpeedDialLinks(
             changed
         }
 
-    /** Waktu penyegaran jaringan terakhir per kunci tautan; data rusak = kosong. */
     suspend fun readRefreshTimes(): Map<String, Long> =
         lock.withLock { parseRefreshTimes(store.get(SPEED_DIAL_LINK_REFRESH_KEY)) }
 
-    /** Simpan waktu penyegaran; hanya kunci tautan yang masih tersemat yang disimpan (tidak menumpuk). */
     suspend fun writeRefreshTimes(times: Map<String, Long>) =
         lock.withLock {
             ensureLoaded()
@@ -175,7 +152,6 @@ fun linksText(links: List<PinnedLink>): String =
         },
     ).toString()
 
-/** Data rusak/bukan larik = kosong; elemen rusak atau jenis tak dikenal dibuang; duplikat dibuang; dipotong ke [SPEED_DIAL_MAX_PINS]. */
 fun parseLinks(raw: String?): List<PinnedLink> {
     if (raw == null) return emptyList()
     val array =

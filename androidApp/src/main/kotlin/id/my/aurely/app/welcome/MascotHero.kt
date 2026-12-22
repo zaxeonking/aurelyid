@@ -17,10 +17,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import id.my.aurely.app.R
 
-/** Maskot halaman Sambutan: diam (tanpa kedip), bagian bawah memudar. */
 @Composable
 internal fun MascotHero(height: Dp) {
-    // 1122 x 1402 = ukuran asli gambar maskot
     Box(Modifier.height(height).aspectRatio(1122f / 1402f)) {
         Box(
             Modifier

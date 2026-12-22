@@ -23,11 +23,6 @@ import kotlinx.serialization.json.put
 import kotlin.math.abs
 import kotlin.math.floor
 
-/**
- * Pembaca/penulis pengaturan lirik legacy di atas teks JSON (`utils/lyricProviderPrefs.ts`, `lyricSourcePins.ts`,
- * `lyricOffset.ts`). Kunci SAMA dengan legacy supaya data hasil impor (`classifyLegacyKey` -> `Setting`) terbaca.
- * Data tidak tepercaya: nilai rusak diabaikan, tidak pernah melempar.
- */
 object LyricSettingKeys {
     const val PROVIDERS = "aurely:lyricProviders"
     const val PINS = "mv:lyricSource:v1"
@@ -39,11 +34,6 @@ private fun parseOrNull(raw: String?): JsonElement? {
     return (parseJsonText(raw) as? Outcome.Ok)?.value
 }
 
-/**
- * `loadProviderPrefs`: nilai rusak/tidak dikenal = bawaan; provider baru yang belum tersimpan ditaruh di akhir.
- * [bestMatchDefault] = nilai mode "cari di semua sumber dulu" bila data belum menyimpannya (data lama / belum ada
- * data). Bawaan `false` menjaga arti data lama untuk pemanggil murni (tes); [KvLyricSettings] memberi `true`.
- */
 fun parseLyricProviderPrefs(
     raw: String?,
     bestMatchDefault: Boolean = false,
@@ -99,13 +89,11 @@ fun encodeLyricProviderPrefs(prefs: LyricProviderPrefs): String =
         put("legacyDisabled", JsonArray(prefs.legacyDisabled.map { JsonPrimitive(LyricSourceOrder.idOf(it)) }))
     }.toString()
 
-/** Satu pilihan sumber tersimpan: [at] = epoch ms simpan (0 bila tidak ada), untuk membuang yang terlama. */
 data class LyricPin(
     val source: LyricSourceId,
     val at: Double,
 )
 
-/** `read()` di `lyricSourcePins.ts`: objek (bukan array); entri tanpa sumber valid dibuang; urutan = urutan JSON. */
 fun parseLyricPins(raw: String?): LinkedHashMap<String, LyricPin> {
     val out = LinkedHashMap<String, LyricPin>()
     val obj = parseOrNull(raw) as? JsonObject ?: return out
@@ -117,10 +105,6 @@ fun parseLyricPins(raw: String?): LinkedHashMap<String, LyricPin> {
     return out
 }
 
-/**
- * `setLyricSourcePin` pada peta [pins]: [source] `null` = kembali otomatis (hapus). Bila lebih dari
- * [LyricSettingKeys.MAX_PINS], yang paling lama (`at` terkecil; seri = urutan masuk) dibuang.
- */
 fun withLyricPin(
     pins: LinkedHashMap<String, LyricPin>,
     key: String,
@@ -149,7 +133,6 @@ fun encodeLyricPins(pins: Map<String, LyricPin>): String =
 private fun jsonNumber(value: Double): JsonPrimitive =
     if (value == floor(value) && abs(value) < 1e15) JsonPrimitive(value.toLong()) else JsonPrimitive(value)
 
-/** `getLyricOffset` (tanpa memori): angka JSON hingga -> [LyricOffset.clamp]; selain itu 0. */
 fun parseLyricOffset(raw: String?): Double {
     val n = parseOrNull(raw).numberOrNull() ?: return 0.0
     return if (n.isFinite()) LyricOffset.clamp(n) else 0.0

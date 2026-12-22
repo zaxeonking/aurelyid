@@ -14,8 +14,6 @@ import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-// DIHASILKAN oleh docs/migration/17-5-gen-kotlin-tests.py dari keluaran kode LEGACY (lyricProviderPrefs.ts,
-// lyricSourcePins.ts, lyricOffset.ts, offlineLyrics.ts). Jangan disunting tangan. Kotlin belum dikompilasi/dijalankan.
 @Suppress("ktlint:standard:max-line-length")
 class Lyrics175GoldenTest {
     private class Prefs(

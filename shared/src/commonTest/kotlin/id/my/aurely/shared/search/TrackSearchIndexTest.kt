@@ -3,7 +3,6 @@ package id.my.aurely.shared.search
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Ekspektasi dari salinan harfiah `buildSearchIndex`/`filterSearchIndex` legacy di Node (`21-5-golden.mjs`). */
 class TrackSearchIndexTest {
     private val tracks =
         listOf(

@@ -36,22 +36,16 @@ import id.my.aurely.shared.domain.track.isSafeHttpUrl
 import androidx.compose.ui.res.stringResource
 import id.my.aurely.app.R
 
-/**
- * Alamat foto profil Google yang pas untuk avatar. Foto akun Google biasanya `...=s96-c`; ukuran diganti ke
- * [px] persegi supaya tidak mengunduh gambar besar. URL lain dikembalikan apa adanya.
- */
 internal fun avatarThumbUrl(
     url: String?,
     px: Int,
     animated: Boolean = false,
 ): String? {
     val raw = url?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-    // `rwa` = minta WebP animasi bila foto aslinya bergerak (parameter CDN Google tak resmi; foto diam tetap diam).
     val suffix = if (animated) "-rwa" else ""
     return AVATAR_GOOGLE_SIZED.matchEntire(raw)?.let { "${it.groupValues[1]}=s$px-c$suffix" } ?: raw
 }
 
-/** WebP animasi hanya bisa didekode ImageDecoder sistem (API 28+). */
 private val AnimatedAvatarSupported = android.os.Build.VERSION.SDK_INT >= 28
 
 private val AVATAR_GOOGLE_SIZED =
@@ -66,7 +60,6 @@ private fun avatarRequest(
 ): ImageRequest =
     ImageRequest
         .Builder(context)
-        // coil3.Uri, bukan String: melewati OfflineCoverInterceptor (khusus sampul, unduh 544px + simpan offline).
         .data(url.toUri())
         .size(Size(px, px))
         .memoryCacheKey(url)
@@ -77,10 +70,6 @@ private fun avatarRequest(
         .apply { if (reduceMotion) repeatCount(0) }
         .build()
 
-/**
- * Foto kustom dari berkas lokal (bisa GIF/WebP bergerak). Tanpa cache jaringan; ukuran target dibatasi supaya
- * dekoder animasi tidak membuat frame sebesar aslinya. [reduceMotion] = animasi diputar sekali lalu berhenti.
- */
 private fun localAvatarRequest(
     context: PlatformContext,
     fileUri: String,
@@ -97,7 +86,6 @@ private fun localAvatarRequest(
         .apply { if (reduceMotion) repeatCount(0) }
         .build()
 
-/** Panaskan cache avatar di latar belakang (aman dipanggil berulang; URL tak sah diabaikan). */
 fun prefetchProfileAvatar(
     context: PlatformContext,
     photoUrl: String?,
@@ -107,11 +95,6 @@ fun prefetchProfileAvatar(
     SingletonImageLoader.get(context).enqueue(avatarRequest(context, url, sizePx))
 }
 
-/**
- * Avatar akun: inisial langsung tampil (tanpa menunggu jaringan), foto memudar masuk di atasnya setelah dimuat
- * di latar belakang. Gagal dimuat = inisial tetap terlihat. Cache mengikuti URL, jadi foto baru otomatis
- * menggantikan yang lama.
- */
 @Composable
 fun ProfileAvatar(
     photoUrl: String?,
@@ -119,15 +102,12 @@ fun ProfileAvatar(
     modifier: Modifier = Modifier,
     size: Dp = 88.dp,
     description: String = stringResource(R.string.acct_profile_photo),
-    /** `file://` foto kustom pilihan pengguna (GIF/WebP animasi didukung); bila ada, menggantikan [photoUrl]. */
     localUri: String? = null,
     shape: Shape = CircleShape,
 ) {
     val c = MvTheme.colors
     val px = with(LocalDensity.current) { size.roundToPx() }.coerceAtLeast(1)
-    // Bucket 96/192/288/384 agar variasi densitas tidak membuat URL berbeda-beda.
     val bucket = ((px + 95) / 96 * 96).coerceIn(96, 384)
-    // Foto Google bergerak: minta varian animasi dulu; bila gagal (CDN menolak / tak terdekode), ulangi dengan foto diam.
     var animFailed by remember(photoUrl) { mutableStateOf(false) }
     val wantAnimated = AnimatedAvatarSupported && !animFailed
     val plainUrl = remember(photoUrl, bucket) { avatarThumbUrl(photoUrl, bucket)?.takeIf { isSafeHttpUrl(it) } }

@@ -50,10 +50,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import id.my.aurely.app.R
 
-/**
- * Kepala bagian. Dua gaya legacy memang ada (03 §13.4): [withAccentLine] = gaya Beranda (1,6rem, garis coral 36x3,
- * subjudul); tanpa itu = `SectionHeader` umum (20 sp bold). Ditandai `heading` untuk TalkBack.
- */
 @Composable
 fun MvSectionHeader(
     title: String,
@@ -75,11 +71,6 @@ fun MvSectionHeader(
     }
 }
 
-/**
- * Sampul persegi (legacy `CoverArt`): latar `raised`, sudut thumbnail (atau bulat untuk artis). Pemuatan gambar
- * (Coil, pudar-silang 500 ms) belum ada di 19.x: pemakai mengisi [image]. Tanpa [image], ikon nada tampil sebagai
- * sampul cadangan. [contentDescription] `null` = dekoratif (baris sudah punya teks judul).
- */
 @Composable
 fun MvCoverArt(
     modifier: Modifier = Modifier,
@@ -109,13 +100,6 @@ fun MvCoverArt(
     }
 }
 
-/**
- * Kerangka pemuatan (legacy `.skeleton`): `raised` dengan kilau veil 5% yang bergeser 1,6 dtk. Kurangi-gerakan = diam.
- *
- * Fase kilau diambil dari jam bersama (bukan dari awal tiap kerangka), jadi semua kerangka di layar berkilau serempak
- * seperti satu sapuan, bukan berkedip sendiri-sendiri. Nilai animasi hanya dibaca di tahap gambar, sehingga tiap frame
- * hanya menggambar ulang, tidak menyusun ulang komposisi.
- */
 @Composable
 fun MvSkeleton(modifier: Modifier = Modifier, shape: Shape = MvTheme.shapes.thumb) {
     val c = MvTheme.colors
@@ -137,7 +121,6 @@ fun MvSkeleton(modifier: Modifier = Modifier, shape: Shape = MvTheme.shapes.thum
                 .clip(shape)
                 .drawBehind {
                     drawRect(c.raised)
-                    // Membaca `tick` di sini mendaftarkan penggambaran ulang tiap frame; fasenya sendiri dari jam bersama.
                     val phase =
                         if (tick == null) {
                             0.5f
@@ -161,10 +144,6 @@ fun MvSkeleton(modifier: Modifier = Modifier, shape: Shape = MvTheme.shapes.thum
 
 private const val SHIMMER_MS = 1600
 
-/**
- * Status kosong/galat (legacy `EmptyState`, 03 §9.7): kartu `px-6 py-14` (ringkas `py-8`), ikon 40 (ringkas 32),
- * judul, keterangan, aksi opsional. [isError] = ikon `danger` dan diumumkan TalkBack segera (padanan `role="alert"`).
- */
 @Composable
 @Suppress("UNUSED_PARAMETER")
 fun MvEmptyState(
@@ -187,9 +166,6 @@ fun MvEmptyState(
                 .padding(horizontal = 24.dp, vertical = if (compact) 32.dp else 56.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // Legacy: ikon mb-4 (ringkas mb-3), deskripsi mt-1, aksi mt-6 (ringkas mt-4).
-        // Bloub menggantikan ikon: galat = tanda seru, selainnya awan berkedip. [icon] dipertahankan supaya pemanggil
-        // tidak perlu diubah (tidak dipakai lagi; kembalikan MvIcon bila ingin ikon per layar).
         Bloub(
             mood = if (isError) BloubMood.Alert else BloubMood.Idle,
             size = if (compact) 56.dp else 72.dp,
@@ -209,13 +185,11 @@ fun MvEmptyState(
     }
 }
 
-/** Lingkaran centang kecil di depan judul: tanda lagu ini sudah ada di salah satu Playlist saya (legacy `CheckCircle2`). */
 @Composable
 fun MvSavedMark(modifier: Modifier = Modifier) {
     MvIcon(MvIcons.CheckCircle, contentDescription = null, modifier = modifier, tint = MvTheme.colors.accent, size = 16.dp)
 }
 
-/** Baris "Sudah ada di <playlist>": ikon daftar-musik + teks aksen kecil (legacy `ListMusic` + `text-xs`). */
 @Composable
 fun MvSavedInLine(
     text: String,
@@ -233,12 +207,6 @@ fun MvSavedInLine(
     }
 }
 
-
-/**
- * Baris lagu (gabungan `playlist/TrackRow` dan baris Beranda, 03 §9.4). Status: [active] = judul beraksen (sedang
- * diputar); [selected] = latar `raised` + garis aksen 3 dp di kiri; [failed] = " · Gagal diputar" `danger`.
- * Sampul ([cover]) dan aksi ([trailing]) adalah slot. Seluruh baris = satu target sentuh; [trailing] punya sendiri.
- */
 @Composable
 fun MvTrackRow(
     title: String,
@@ -251,7 +219,6 @@ fun MvTrackRow(
     selected: Boolean = false,
     failed: Boolean = false,
     onLongClick: (() -> Unit)? = null,
-    /** Teks "Sudah ada di <playlist>" (dari `rememberTrackPlaylistLabel`); null = lagu belum ada di playlist mana pun. */
     savedIn: String? = null,
     cover: @Composable () -> Unit = { MvCoverArt(size = MvTheme.dims.coverRow) },
     trailing: (@Composable () -> Unit)? = null,

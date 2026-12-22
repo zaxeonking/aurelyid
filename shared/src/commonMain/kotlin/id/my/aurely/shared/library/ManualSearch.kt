@@ -14,9 +14,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 
-/** Penyimpanan pilihan manual (`mv:manualPins:v1`, PAR-LIB-08). Pembacaan memakai [ManualPinLookup]. */
 interface ManualPinStore : ManualPinLookup {
-    /** False bila penyimpanan gagal. */
     suspend fun pin(
         wanted: WantedTrack,
         pick: ManualPick,
@@ -25,10 +23,8 @@ interface ManualPinStore : ManualPinLookup {
     suspend fun forget(wanted: WantedTrack)
 }
 
-/** Batas hasil per penyedia di daftar Cari manual (**[?]** D22-20: legacy belum dibaca). */
 const val MANUAL_RESULTS_PER_PLUGIN = 8
 
-/** Kata kunci awal: `judul artis`, spasi dirapikan, dipotong ke [MAX_QUERY_LENGTH]. */
 fun defaultManualQuery(track: Track): String {
     val raw = "${track.title} ${track.artistText}"
     val sb = StringBuilder(raw.length)
@@ -45,19 +41,13 @@ fun defaultManualQuery(track: Track): String {
     return sb.toString().take(MAX_QUERY_LENGTH)
 }
 
-/** Hasil pencarian manual: [failedPlugins] = nama penyedia yang gagal (tidak menggagalkan penyedia lain). */
 data class ManualSearchResult(
     val picks: List<ManualPick>,
     val failedPlugins: List<String>,
 ) {
-    /** Tidak ada hasil sama sekali DAN ada yang gagal = kemungkinan masalah jaringan, bukan "tidak ada lagu". */
     val looksOffline: Boolean get() = picks.isEmpty() && failedPlugins.isNotEmpty()
 }
 
-/**
- * Mencari sumber audio di semua penyedia sekaligus untuk dipilih pengguna (PAR-LIB-08). Hasil diurutkan per penyedia
- * (urutan [plugins]) lalu urutan hasil penyedia itu; hit tanpa id dan hit ganda (penyedia + id sama) dibuang.
- */
 class ManualSearcher(
     private val plugins: List<SourcePlugin>,
     private val perPlugin: Int = MANUAL_RESULTS_PER_PLUGIN,
@@ -100,7 +90,6 @@ class ManualSearcher(
     }
 }
 
-/** Membungkus [ManualPinStore] untuk satu lagu di playlist. */
 class ManualPinner(
     private val store: ManualPinStore,
 ) {

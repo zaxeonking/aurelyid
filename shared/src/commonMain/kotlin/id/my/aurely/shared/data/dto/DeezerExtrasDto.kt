@@ -4,16 +4,6 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
-/**
- * DTO Deezer tambahan untuk irisan 9.3b (`artistApi.ts`: playlist kurasi, rilis baru, id radio, genre album, BPM/ISRC).
- * Gaya sama dengan [DeezerTrackDto]: semua field opsional, tipe salah menjadi null (M1), elemen daftar yang bukan
- * objek dilewati.
- */
-
-/**
- * Satu baris lagu beserta id-nya. [trackId], [artistId], dan [albumId] mengikuti `if (row.id)` legacy: angka 0 dan
- * string kosong = null (beda dengan [DeezerTrackDto.id] yang mempertahankan 0 karena legacy memakai `??` di sana).
- */
 data class DeezerTrackRefDto(
     val track: DeezerTrackDto,
     val trackId: String?,
@@ -22,11 +12,9 @@ data class DeezerTrackRefDto(
 )
 
 data class DeezerPlaylistDto(
-    /** ID "truthy" (angka != 0 atau string tak kosong); null = baris tak bisa dipakai. */
     val id: String?,
     val title: String?,
     val description: String?,
-    /** `nb_tracks` apa adanya (angka JSON); null bila bukan angka. */
     val trackCount: Double?,
     val pictureBig: String?,
     val pictureXl: String?,
@@ -35,13 +23,11 @@ data class DeezerPlaylistDto(
     val creatorName: String?,
 )
 
-/** Hasil `/playlist/{id}`: playlist + paling banyak 100 baris lagu pertama (sebelum baris tanpa judul disaring). */
 data class DeezerPlaylistDetailDto(
     val playlist: DeezerPlaylistDto,
     val tracks: List<DeezerTrackDto>,
 )
 
-/** Baris `/editorial/0/releases`. */
 data class DeezerReleaseDto(
     val id: String?,
     val title: String?,
@@ -50,16 +36,11 @@ data class DeezerReleaseDto(
     val coverMedium: String?,
 )
 
-/** Bagian `/track/{id}` yang dipakai: tempo dan ISRC, nilai mentah (pembersihan ada di mapper). */
 data class DeezerTrackDetailDto(
     val bpm: Double?,
     val isrc: String?,
 )
 
-/**
- * Baris lagu + id (padanan `fetchArtistRadioCandidates` dan `findDeezerSeed`). Barisnya sama dengan
- * [parseDeezerTracks]: bukan objek atau tanpa pembentuk [DeezerTrackDto] dibuang; urutan dipertahankan.
- */
 fun parseDeezerTrackRefs(rows: List<JsonElement>): List<DeezerTrackRefDto> =
     rows.mapNotNull { raw ->
         val obj = raw.asObjectOrNull() ?: return@mapNotNull null
@@ -72,7 +53,6 @@ fun parseDeezerTrackRefs(rows: List<JsonElement>): List<DeezerTrackRefDto> =
         )
     }
 
-/** Satu baris playlist; bukan objek = null. Dipakai daftar playlist dan badan `/playlist/{id}` (objek yang sama). */
 fun parseDeezerPlaylist(raw: JsonElement?): DeezerPlaylistDto? {
     val obj = raw.asObjectOrNull() ?: return null
     return DeezerPlaylistDto(
@@ -90,10 +70,6 @@ fun parseDeezerPlaylist(raw: JsonElement?): DeezerPlaylistDto? {
 
 fun parseDeezerPlaylists(rows: List<JsonElement>): List<DeezerPlaylistDto> = rows.mapNotNull { parseDeezerPlaylist(it) }
 
-/**
- * Lagu `tracks.data` dipotong 100 DULU (seperti `.slice(0, 100)` legacy), baru dibaca. `tracks.data` bukan array =
- * kosong. Bukan playlist valid pun tetap dikembalikan di sini; penyaringan ID/judul ada di mapper.
- */
 fun parseDeezerPlaylistDetail(body: JsonObject): DeezerPlaylistDetailDto? {
     val playlist = parseDeezerPlaylist(body) ?: return null
     val data = body["tracks"].asObjectOrNull()?.get("data") as? JsonArray
@@ -114,10 +90,6 @@ fun parseDeezerReleases(rows: List<JsonElement>): List<DeezerReleaseDto> =
         )
     }
 
-/**
- * Id genre dari `/album/{id}` (`genres.data[].id`): hanya ANGKA JSON > 0 (string "5" dan 0 dibuang, legacy
- * `typeof id === 'number' && id > 0`); bagian pecahan dibuang. Urutan dan duplikat dipertahankan.
- */
 fun parseAlbumGenreIds(body: JsonObject): List<Long> {
     val data = body["genres"].asObjectOrNull()?.get("data") as? JsonArray ?: return emptyList()
     return data.mapNotNull { element ->

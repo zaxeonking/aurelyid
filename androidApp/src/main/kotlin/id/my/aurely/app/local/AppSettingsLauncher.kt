@@ -5,10 +5,6 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 
-/**
- * Halaman info aplikasi (`openAppSettings` legacy): jalan keluar bila izin audio ditolak permanen (dialog sistem tidak
- * muncul lagi). false bila tak ada yang bisa membukanya. Tombolnya = fase UI.
- */
 fun openAppSettings(context: Context): Boolean {
     val intent =
         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))

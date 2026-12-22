@@ -11,31 +11,18 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlin.random.Random
 
-/** Kunci KV baru (fitur baru): larik objek lagu yang disematkan ke Speed dial, urutan sematan. */
 const val SPEED_DIAL_KEY = "mv2:speed-dial:v1"
 
-/** Kunci KV baru: "1" bila petak Kejutan disematkan (Speed dial tampil walau belum ada lagu). */
 const val SPEED_DIAL_SURPRISE_KEY = "mv2:speed-dial-surprise:v1"
 
-/**
- * Maks. sematan Speed dial, SATU batas untuk semuanya (lagu, playlist, Koleksi, artis, album), sama dengan Metrolist
- * (`MAX_PINNED_ITEMS = 27`). Petak "Kejutan" mengambil satu dari total petak.
- */
 const val SPEED_DIAL_MAX_PINS = 27
 
-/** Maks. petak yang tampil (tidak termasuk petak Kejutan); sematan tidak pernah terpotong oleh batas ini. */
 const val SPEED_DIAL_TILE_LIMIT = SPEED_DIAL_MAX_PINS - 1
 
-/** Speed dial tampil bila ada sematan atau minimal sebanyak ini lagu rekomendasi. */
 const val SPEED_DIAL_MIN_TO_SHOW = 4
 
 enum class PinResult { Pinned, Unpinned, Full }
 
-/**
- * Susunan Speed dial: sematan dulu (urutan sematan), lalu rekomendasi yang belum tersemat. Duplikat dibuang menurut
- * [radioTrackKey] (versi lagu yang sama dari sumber lain dianggap satu). Daftar dipotong ke [limit], tetapi sematan
- * tidak pernah terpotong.
- */
 fun mergeSpeedDial(
     pins: List<Track>,
     recommendations: List<Track>,
@@ -45,11 +32,6 @@ fun mergeSpeedDial(
     return (pinned + recommendations).distinctBy(::radioTrackKey).take(maxOf(limit, pinned.size))
 }
 
-/**
- * Metadata sematan lagu disegarkan dari data terbaru (padanan `enrichSpeedDialPins` Metrolist): bila lagu yang sama
- * (menurut [radioTrackKey]) ada di [fresh] (rekomendasi, dsb.), judul/artis/album/sampul/durasi dari sana dipakai,
- * dan bagian yang kosong di sana diisi dari sematan. Urutan sematan tidak berubah; hanya data yang diperbarui.
- */
 fun enrichSpeedDialPins(
     pins: List<Track>,
     fresh: List<Track>,
@@ -59,7 +41,6 @@ fun enrichSpeedDialPins(
     for (t in fresh) byKey.putIfAbsent(radioTrackKey(t), t)
     return pins.map { pin ->
         val other = byKey[radioTrackKey(pin)] ?: return@map pin
-        // Identitas (id, tautan) tetap milik sematan supaya memutar dan melepas sematan tidak berubah.
         pin.copy(
             title = other.title.ifBlank { pin.title },
             artistText = other.artistText.ifBlank { pin.artistText },
@@ -71,13 +52,8 @@ fun enrichSpeedDialPins(
     }
 }
 
-/** Petak Kejutan tampil bila ada lagu yang bisa dipilih. */
 fun shouldShowSurprise(itemCount: Int): Boolean = itemCount > 0
 
-/**
- * Lagu acak untuk "Kejutan". [previous] (kunci [radioTrackKey] hasil sebelumnya) dihindari selama masih ada pilihan
- * lain, supaya ketukan beruntun tidak mengulang lagu yang sama. null bila [items] kosong.
- */
 fun pickSurprise(
     items: List<Track>,
     random: Random = Random.Default,
@@ -88,9 +64,7 @@ fun pickSurprise(
     return pool[random.nextInt(pool.size)]
 }
 
-/** Sasaran petak "Kejutan": satu lagu atau satu tautan (playlist, Koleksi, artis, album). */
 sealed interface SurpriseTarget {
-    /** Kunci identitas, dipakai supaya ketukan beruntun tidak mengulang hasil yang sama. */
     val key: String
 
     data class Song(
@@ -106,11 +80,6 @@ sealed interface SurpriseTarget {
     }
 }
 
-/**
- * Pilihan acak "Kejutan" dari SEMUA petak: lagu dan tautan (playlist, Koleksi, artis, album) sama-sama ikut undian,
- * seperti Metrolist (`enabledItems.randomOrNull()`). [previous] ([SurpriseTarget.key] hasil sebelumnya) dihindari
- * selama masih ada pilihan lain. null bila tidak ada petak sama sekali.
- */
 fun pickSurpriseTarget(
     tracks: List<Track>,
     links: List<PinnedLink>,
@@ -123,7 +92,6 @@ fun pickSurpriseTarget(
     return pool[random.nextInt(pool.size)]
 }
 
-/** Lagu acak dari isi satu playlist untuk bibit radio (padanan benih acak Metrolist saat Kejutan memilih playlist). */
 fun pickSurpriseSeed(
     tracks: List<Track>,
     random: Random = Random.Default,
@@ -133,17 +101,12 @@ fun pickSurpriseSeed(
     return usable[random.nextInt(usable.size)]
 }
 
-/**
- * Pintu bersama sematan lagu ([SpeedDialPins]) dan tautan ([SpeedDialLinks]): satu kunci dan satu batas
- * [SPEED_DIAL_MAX_PINS] untuk jumlah keduanya. Kedua penyimpan harus memakai [SpeedDialGate] yang sama.
- */
 class SpeedDialGate {
     internal val lock = Mutex()
     internal var trackCount: suspend () -> Int = { 0 }
     internal var linkCount: suspend () -> Int = { 0 }
 }
 
-/** Penyimpan sematan Speed dial. Satu per proses; aman dipanggil dari beberapa coroutine. */
 class SpeedDialPins(
     private val store: KeyValueStore,
     private val gate: SpeedDialGate = SpeedDialGate(),
@@ -160,10 +123,8 @@ class SpeedDialPins(
         }
     }
 
-    /** Petak Kejutan disematkan: Speed dial selalu tampil dan Kejutan memilih dari semua lagu Beranda. */
     val surprisePinned: StateFlow<Boolean> get() = surprise
 
-    /** Sematan terkini (urutan sematan); baru terisi setelah [restore]. */
     val pins: StateFlow<List<Track>> get() = state
 
     suspend fun restore() = lock.withLock { ensureLoaded() }
@@ -172,7 +133,6 @@ class SpeedDialPins(
 
     fun isPinned(track: Track): Boolean = state.value.any { radioTrackKey(it) == radioTrackKey(track) }
 
-    /** Sematkan bila belum, lepas bila sudah. [PinResult.Full] = lagu + tautan sudah [SPEED_DIAL_MAX_PINS], tidak berubah. */
     suspend fun toggle(track: Track): PinResult =
         lock.withLock {
             ensureLoaded()
@@ -185,7 +145,6 @@ class SpeedDialPins(
                 next = current.filterNot { radioTrackKey(it) == key }
                 result = PinResult.Unpinned
             } else {
-                // Satu batas untuk lagu + tautan (jumlah tautan dibaca di bawah kunci bersama).
                 if (current.size + gate.linkCount() >= SPEED_DIAL_MAX_PINS) return@withLock PinResult.Full
                 next = current + track
                 result = PinResult.Pinned
@@ -195,7 +154,6 @@ class SpeedDialPins(
             result
         }
 
-    /** Pindahkan lagu tersemat ke urutan pertama. false bila lagu itu tidak tersemat atau sudah pertama. */
     suspend fun moveToFront(track: Track): Boolean =
         lock.withLock {
             ensureLoaded()
@@ -225,7 +183,6 @@ class SpeedDialPins(
     }
 }
 
-/** Data rusak/bukan larik = kosong; elemen rusak dibuang; duplikat dibuang; dipotong ke [SPEED_DIAL_MAX_PINS]. */
 fun parsePins(raw: String?): List<Track> {
     if (raw == null) return emptyList()
     val array =

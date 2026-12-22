@@ -44,19 +44,16 @@ import id.my.aurely.app.designsystem.MvTheme
 import id.my.aurely.app.designsystem.mvPopupSurface
 import kotlinx.coroutines.launch
 
-/** Tawaran satu kali sesudah Guest masuk dengan Google. Tidak tampil untuk pengguna tanpa profil Guest. */
 @Composable
 fun GuestUpgradeDialog(app: AurelyApp) {
     val ui by app.accountAuthModel.ui.collectAsState()
     val session = ui.session ?: return
-    // Tunggu nama akun yang sebenarnya selesai dimuat.
     if (ui.profileLoading) return
 
     val userId = session.userId
     var guestName by remember(userId) { mutableStateOf<String?>(null) }
     LaunchedEffect(userId) {
         val pending = app.guestUpgrade.pendingName(userId)
-        // Nama sama dan tidak ada foto tamu = tidak ada yang perlu dipilih.
         if (pending != null && pending == session.displayName?.trim() && !app.guestUpgrade.hasGuestPhoto()) {
             app.guestUpgrade.markAnswered(userId)
         } else {
@@ -75,7 +72,6 @@ fun GuestUpgradeDialog(app: AurelyApp) {
         guestPhoto = app.guestUpgrade.hasGuestPhoto()
         if (guestPhoto) {
             accountPhoto = app.guestUpgrade.accountHasPhoto(userId)
-            // Dicentang otomatis hanya bila dipastikan tidak menimpa foto akun.
             usePhoto = accountPhoto == false
             photoChecked = true
         }

@@ -21,7 +21,6 @@ class MoodGridTest {
         assertEquals(listOf(0, 4, 2, 2), cells.at("fokus"))
         assertEquals(listOf(1, 0, 2, 1), cells.at("nightdrive"))
         assertEquals(listOf(1, 2, 2, 1), cells.at("gaspol"))
-        // Kotak 6 lebar tidak muat di sisa baris 2 (kolom 4-5 milik kotak tinggi): turun ke baris 3.
         assertEquals(listOf(2, 0, 6, 1), cells.at("galau"))
     }
 
@@ -40,8 +39,6 @@ class MoodGridTest {
 
     @Test
     fun cursorNeverMovesBackwardSoEarlierGapsStayEmpty() {
-        // 4 lebar lalu 3 lebar: 3 tidak muat di sisa 2 kolom -> baris berikutnya; sisa 2 kolom baris 1 tetap kosong,
-        // dan kotak 2 lebar sesudahnya TIDAK mengisinya (CSS tanpa `dense`).
         val cells = placeMoodGrid(listOf(m("a", 4), m("b", 3), m("c", 2)))
         assertEquals(listOf(0, 0, 4, 1), cells.at("a"))
         assertEquals(listOf(1, 0, 3, 1), cells.at("b"))

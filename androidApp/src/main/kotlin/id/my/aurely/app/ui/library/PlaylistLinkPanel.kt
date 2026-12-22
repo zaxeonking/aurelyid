@@ -25,12 +25,6 @@ import id.my.aurely.shared.sync.SyncProvider
 private fun providerName(provider: SyncProvider): String =
     stringResource(id.my.aurely.app.ui.settings.providerNameRes(provider))
 
-/**
- * Isi menu kartu playlist > "Tautkan ke Spotify/YouTube Music". Per layanan: belum masuk = tombol ke Pengaturan > Akun
- * & sinkron; sudah masuk dan belum tertaut = "Buat playlist baru" atau "Tautkan ke playlist yang ada"; sudah tertaut
- * = nama playlist remote dan "Lepas tautan" (hanya menghapus tautan, tidak menghapus playlist di mana pun).
- * Sinkron pertama berjalan otomatis saat tautan dibuat; sinkron berikutnya lewat "Sinkron sekarang" atau Worker.
- */
 @Composable
 internal fun PlaylistLinkPanel(
     links: PlaylistLinkModel,
@@ -42,7 +36,6 @@ internal fun PlaylistLinkPanel(
     val ui by links.ui.collectAsState()
     val c = MvTheme.colors
     val picker = ui.picker
-    // Satu flag `busy` untuk semua aksi: catat baris yang terakhir diketuk supaya titik memuat hanya di baris itu.
     var active by remember { mutableStateOf("") }
 
     Column(Modifier.fillMaxWidth()) {
@@ -190,7 +183,6 @@ private fun linkMessageText(message: PlaylistLinkMessage): String =
                 } else {
                     stringResource(R.string.plink_msg_synced, message.report.addedToRemote, message.report.addedToLocal)
                 }
-            // Beberapa layanan sekaligus: nama layanan tidak diketahui per lagu, jadi pakai kata umum.
             withSkipDetail(head, skipSummary(message.report.skipped, null))
         }
         is PlaylistLinkMessage.NeedsLogin -> stringResource(R.string.plink_msg_needs_login, providerName(message.provider))

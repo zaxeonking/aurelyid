@@ -92,11 +92,11 @@ class SleepTimerTest {
         runTest {
             val probe = Probe()
             val timer = controller(probe)
-            timer.trackEndReached() // tanpa mode akhir lagu: diabaikan
+            timer.trackEndReached()
             assertTrue(probe.events.isEmpty())
             timer.startAtTrackEnd()
             timer.trackEndReached()
-            timer.trackEndReached() // kedua kali diabaikan
+            timer.trackEndReached()
             assertEquals(listOf(SleepTimerEvent.Started(null, null), SleepTimerEvent.Fired), probe.events)
         }
 
@@ -141,7 +141,6 @@ class SleepTimerTest {
             at(60_000)
             assertEquals(1, probe.log.count { it == "pause" })
             assertNull(timer.endsAtMs.value)
-            // jeda lebih dulu, baru volume dikembalikan
             val pauseAt = probe.log.indexOf("pause")
             assertEquals("cancelFade", probe.log[pauseAt + 1])
         }

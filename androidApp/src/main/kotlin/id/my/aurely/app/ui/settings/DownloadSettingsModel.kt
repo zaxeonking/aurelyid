@@ -10,14 +10,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
-/**
- * Pengaturan > Unduhan (legacy `DownloadSettingsPage`). Satu-satunya sumber nilai = state `DownloadQueueController`;
- * perubahan lewat `updateSettings`, yang langsung berlaku pada antrean, disimpan, dan (bila "Salin ke folder Musik"
- * baru dinyalakan) menyalin unduhan yang sudah ada.
- *
- * Belum ada di sini: "Rapikan unduhan lama" (belum dipindahkan) dan "Cadangan server" (resolver unduhan KMP tidak
- * memakai sumber pihak ketiga, jadi saklarnya tidak berfungsi).
- */
 class DownloadSettingsModel(
     scope: CoroutineScope,
     private val controller: DownloadQueueController,

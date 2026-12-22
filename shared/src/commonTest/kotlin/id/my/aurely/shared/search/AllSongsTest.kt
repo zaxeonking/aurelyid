@@ -3,7 +3,6 @@ package id.my.aurely.shared.search
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Ekspektasi dari salinan harfiah `collectAllSongs` legacy di Node (`21-5-golden.mjs`). */
 class AllSongsTest {
     private fun sp(id: String) = "https://open.spotify.com/track/$id"
 

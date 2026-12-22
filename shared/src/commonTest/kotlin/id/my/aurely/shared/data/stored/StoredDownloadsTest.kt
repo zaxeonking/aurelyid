@@ -14,10 +14,6 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/**
- * Fixture SINTETIS meniru `aurely:downloads:v1` dan `download/meta/<kunci>.json` (G3). Ekspektasi dari `parseItem`
- * dan `loadIndex` legacy yang dijalankan di Node [V]. Bagian `readJson` legacy (kunci kosong/rusak) = Fase 10.
- */
 class StoredDownloadsTest {
     private fun json(text: String): JsonElement = Json.parseToJsonElement(text)
 

@@ -43,15 +43,8 @@ import id.my.aurely.app.ui.image.CoverImage
 import id.my.aurely.app.ui.search.BackPill
 import id.my.aurely.shared.domain.track.Track
 
-/** Berapa lagu yang diperlihatkan di pratinjau; sisanya diringkas "+N lagu lainnya". */
 private const val PREVIEW_ROWS = 8
 
-/**
- * Layar impor `/p/<kode>` (dibuka dari tautan, atau dari pil "Impor dari tautan" di Pustaka). Urutannya: kipas sampul
- * yang sama dengan sheet pengirim, daftar sebagian lagu, "Simpan ke Pustaka" (satu-satunya yang mengubah data) dan
- * "Putar dulu" (tanpa menyimpan). Sesudah tersimpan tombol berubah jadi "Buka playlist".
- */
-/** Jeda pemeriksaan ulang tautan selama layar terbuka (15 dtk = 240/jam; server membatasi lewat nginx, 10 req/dtk per IP). */
 private const val RECHECK_MS = 15_000L
 
 @Composable
@@ -65,8 +58,6 @@ fun ImportShareScreen(
     modifier: Modifier = Modifier,
 ) {
     LaunchedEffect(code) { model.load(code) }
-    // Selama layar ini terbuka DAN aplikasi di depan, server dicek berkala: tautan yang dicabut pengirim langsung berganti
-    // jadi "Tautan tidak berlaku" tanpa perlu membuka ulang. Activity adalah LifecycleOwner (pola yang sama dengan DownloadsScreen).
     val context = androidx.compose.ui.platform.LocalContext.current
     var foreground by remember { mutableStateOf(true) }
     DisposableEffect(context) {
@@ -77,7 +68,7 @@ fun ImportShareScreen(
                 when (event) {
                     Lifecycle.Event.ON_START -> {
                         foreground = true
-                        model.recheck(code) // kembali ke aplikasi = cek langsung
+                        model.recheck(code)
                     }
                     Lifecycle.Event.ON_STOP -> foreground = false
                     else -> Unit
@@ -130,7 +121,6 @@ fun ImportShareScreen(
                     }
                 }
 
-            // Playlist sudah dihapus pemiliknya atau tautan kedaluwarsa: kartu kosong yang sama dengan halaman playlist kosong.
             ui.error == ImportShareError.NotFound ->
                 item(key = "gone") {
                     MvEmptyState(
@@ -144,7 +134,6 @@ fun ImportShareScreen(
                 item(key = "error") {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         BasicText(errorText(ui.error!!), style = MvTheme.type.body.copy(color = c.danger))
-                        // "Tidak berlaku" dan "bukan tautan sah" tidak akan membaik dengan mengulang.
                         if (ui.error in RETRYABLE_IMPORT_ERRORS) {
                             MvButton(
                                 stringResource(R.string.sharelink_retry),
@@ -161,7 +150,6 @@ fun ImportShareScreen(
                     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         val saved = ui.saved
                         if (saved == null) {
-                            // Satu lagu (tautan lagu): memutar adalah tujuan utama, menyimpan ke Pustaka pilihan kedua.
                             val one = ui.tracks.size == 1
                             MvButton(
                                 text = stringResource(if (one) R.string.shareimport_play_song else R.string.shareimport_save),
@@ -205,7 +193,6 @@ fun ImportShareScreen(
                         )
                     }
                 }
-                // Kunci = urutan: playlist bagikan boleh memuat lagu/episode yang sama dua kali, dan LazyColumn menolak kunci kembar.
                 itemsIndexed(ui.tracks.take(PREVIEW_ROWS), key = { index, _ -> "t$index" }) { _, track -> PreviewRow(track) }
                 if (ui.tracks.size > PREVIEW_ROWS) {
                     item(key = "more") {
@@ -238,7 +225,6 @@ private fun errorText(error: ImportShareError): String =
         },
     )
 
-/** Galat yang masuk akal diulang (koneksi/server sementara); sisanya tidak membaik dengan menekan lagi. */
 private val RETRYABLE_IMPORT_ERRORS =
     setOf(
         ImportShareError.Offline,

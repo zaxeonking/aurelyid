@@ -12,9 +12,9 @@ class CoverAccentTest {
     @Test
     fun kosongAtauTakLayakMenghasilkanNull() {
         assertNull(CoverAccent.accentHex(IntArray(0)))
-        assertNull(CoverAccent.accentHex(IntArray(16) { argb(0, 255, 0, 0) })) // transparan
-        assertNull(CoverAccent.accentHex(IntArray(16) { argb(255, 0, 0, 0) })) // hitam
-        assertNull(CoverAccent.accentHex(IntArray(16) { argb(255, 255, 255, 255) })) // putih
+        assertNull(CoverAccent.accentHex(IntArray(16) { argb(0, 255, 0, 0) }))
+        assertNull(CoverAccent.accentHex(IntArray(16) { argb(255, 0, 0, 0) }))
+        assertNull(CoverAccent.accentHex(IntArray(16) { argb(255, 255, 255, 255) }))
     }
 
     @Test

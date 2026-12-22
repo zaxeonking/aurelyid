@@ -9,13 +9,6 @@ import id.my.aurely.shared.domain.download.run.isActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 
-/**
- * Penjaga proses unduhan (D16-1 a): foreground tipe `dataSync` + wake lock WorkManager selama antrean punya kerja.
- * Kerja unduhan sendiri dijalankan [id.my.aurely.shared.domain.download.run.DownloadQueueController] di proses
- * aplikasi; Worker hanya hidup selama antrean aktif (berjalan atau menunggu syarat) dan selesai saat habis/dijeda.
- * Syarat Wi-Fi/cas TIDAK dipasang sebagai `Constraints` (D16-14): mesin yang memutuskan agar "unduh sekarang" dan
- * "selesaikan lagu berjalan" tetap sama dengan legacy.
- */
 class DownloadWorker(
     context: Context,
     params: WorkerParameters,
@@ -29,15 +22,12 @@ class DownloadWorker(
         try {
             setForeground(getForegroundInfo())
         } catch (e: IllegalStateException) {
-            // Android 12+ menolak foreground dari latar belakang: lanjut tanpa perlindungan (hanya wake lock Worker).
         } catch (e: SecurityException) {
-            // Izin foreground dataSync tak diberikan: sama.
         }
         val controller = app.downloadController
         controller.start()
         while (true) {
             controller.activity.first { !it }
-            // Ekor pendek: antrean sering berhenti sesaat di antara dua lagu/aksi.
             delay(TAIL_MS)
             if (!controller.state.value.isActive) return Result.success()
         }

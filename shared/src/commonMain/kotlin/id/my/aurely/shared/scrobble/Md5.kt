@@ -3,10 +3,6 @@ package id.my.aurely.shared.scrobble
 import kotlin.math.abs
 import kotlin.math.sin
 
-/**
- * MD5 murni Kotlin (tanpa API platform) untuk tanda tangan permintaan Last.fm. Bukan untuk keamanan: Last.fm
- * mewajibkan MD5 pada `api_sig`.
- */
 private val SHIFTS =
     intArrayOf(
         7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22,
@@ -17,7 +13,6 @@ private val SHIFTS =
 
 private val CONSTANTS = IntArray(64) { (abs(sin((it + 1).toDouble())) * 4294967296.0).toLong().toInt() }
 
-/** Hex huruf kecil 32 karakter dari MD5 teks UTF-8 [input]. */
 fun md5Hex(input: String): String {
     val message = input.encodeToByteArray()
     val padded = ((message.size + 8) / 64 + 1) * 64

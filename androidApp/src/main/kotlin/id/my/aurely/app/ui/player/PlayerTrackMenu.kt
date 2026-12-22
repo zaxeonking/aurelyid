@@ -39,12 +39,6 @@ import id.my.aurely.shared.library.TrackMenuItem
 import id.my.aurely.shared.library.trackMenuEntries
 import kotlinx.coroutines.launch
 
-/**
- * Menu titik tiga pemutar penuh (Langkah 2). Urutan mengikuti rancangan: Putar ulang dari awal, Putar berikutnya,
- * Tambah ke antrean (abu-abu karena lagu ini sedang diputar), Simpan ke playlist saya, Mulai radio, Bagikan kartu lagu,
- * Kecepatan putar, Unduh offline. Semua pemanggilan memakai fungsi yang sudah ada (tidak ada logika baru).
- * Belum dikompilasi/dicoba di perangkat.
- */
 @Composable
 fun rememberPlayerTrackMenu(
     host: PlaybackHost,
@@ -56,7 +50,6 @@ fun rememberPlayerTrackMenu(
     download: (Track, (LibraryNotice) -> Unit) -> Unit,
     onShare: () -> Unit,
     onNotice: (LibraryNotice) -> Unit,
-    /** Episode podcast? Id `ytpod:` saja tidak cukup: episode di playlist podcast kehilangan awalan itu (disalin dengan id baru). */
     isEpisode: (Track) -> Boolean = { it.id.value.startsWith(id.my.aurely.shared.search.PODCAST_TRACK_PREFIX) },
 ): (Track) -> Unit {
     val overlays = LocalMvOverlays.current
@@ -162,7 +155,7 @@ private fun PlayerTrackMenuContent(
                             dismiss()
                         },
                     )
-                TrackMenuItem.SaveToPlaylist -> Unit // tampil sebagai kartu di atas
+                TrackMenuItem.SaveToPlaylist -> Unit
                 TrackMenuItem.StartRadio ->
                     MvSheetAction(
                         label = stringResource(if (isPodcast) R.string.menu_pod_radio else R.string.menu_radio),

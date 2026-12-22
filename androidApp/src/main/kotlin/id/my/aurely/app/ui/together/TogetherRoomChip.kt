@@ -27,10 +27,6 @@ import id.my.aurely.app.ui.player.PlayerIcons
 import id.my.aurely.shared.together.TogetherRole
 import id.my.aurely.shared.together.TogetherStatus
 
-/**
- * Pil room di atas tengah pemutar penuh selama di dalam room Listen Together (musik maupun video): ikon siaran,
- * nama room, jumlah anggota. Pil kaca tipis seperti pil status di pemutar. Diketuk = [onClick] (buka halaman room).
- */
 @Composable
 internal fun TogetherRoomChip(
     status: TogetherStatus.InRoom,

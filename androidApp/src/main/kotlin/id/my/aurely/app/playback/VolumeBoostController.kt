@@ -25,11 +25,6 @@ data class VolumeBoostUi(
     val active: Boolean get() = db > 0
 }
 
-/**
- * Volume boost global. Dipakai pemutar penuh (sheet Pengaturan suara) dan mode ambient lewat `PlaybackHost.volumeBoost`,
- * jadi keduanya selalu menunjukkan nilai yang sama. Efek dipasang saat penggeser digeser, dipasang ulang saat sesi audio
- * berganti, dan dilepas saat nilai 0. Tulis ke penyimpanan ditunda 300 ms dan digabung. Thread utama.
- */
 class VolumeBoostController(
     private val scope: CoroutineScope,
     private val store: KeyValueStore,
@@ -42,7 +37,6 @@ class VolumeBoostController(
     private var touched = false
     private var persistJob: Job? = null
 
-    /** Idempoten. [changes] = snapshot pemutar (dipakai untuk mendeteksi sesi audio baru). */
     fun start(changes: Flow<Any?>) {
         if (started) return
         started = true

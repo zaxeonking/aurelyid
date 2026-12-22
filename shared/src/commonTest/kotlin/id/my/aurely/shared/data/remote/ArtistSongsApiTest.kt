@@ -14,7 +14,6 @@ import kotlin.test.assertTrue
 
 private val ARTIST = Artist(id = "10", name = "Ungu", pictureUrl = null, fans = 0L)
 
-/** Pengarah URL per sumber; yang tidak diisi menjawab HTTP 500. */
 private class Routes(
     var deezerTop: Reply = Reply("{}", HttpStatusCode.InternalServerError),
     var profiles: Reply = Reply("{}", HttpStatusCode.InternalServerError),
@@ -54,12 +53,10 @@ class ArtistSongsApiTest {
                     profiles = Reply(resultsBody(itunesArtistJson(7, "Ungu"), itunesArtistJson(8, "UNGU"))),
                     songs =
                         mapOf(
-                            // profil 7 berbagi judul dengan Deezer: diterima
                             "7" to
                                 Reply(
                                     resultsBody(itunesTrackJson(70, "cinta pertama"), itunesTrackJson(71, "Lagu Baru")),
                                 ),
-                            // profil 8 tidak berbagi judul: artis lain ber-nama sama, ditolak
                             "8" to Reply(resultsBody(itunesTrackJson(80, "Lagu Orang Lain"))),
                         ),
                 )
@@ -122,7 +119,6 @@ class ArtistSongsApiTest {
     @Test
     fun deezerEmptyAndItunesProfileLookupFailingIsOkEmpty() =
         runTest {
-            // Deezer BERHASIL tetapi kosong, iTunes gagal: bukan galat total (legacy: hanya bila Deezer rejected).
             val routes = Routes(deezerTop = Reply(dataBody()))
             assertEquals(emptyList(), titles(songsApi(routes).artistSongs(ARTIST)))
         }

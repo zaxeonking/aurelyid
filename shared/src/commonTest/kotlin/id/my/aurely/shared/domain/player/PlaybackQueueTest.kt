@@ -5,7 +5,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Aturan antrean murni (`05` §7.4). Ekspektasi dari dokumen kontrak; belum dibandingkan dengan `playerQueue.ts` asli [I]. */
 class PlaybackQueueTest {
     private fun snap(
         n: Int,
@@ -35,8 +34,8 @@ class PlaybackQueueTest {
 
     @Test
     fun unusableOrderFallsBackToLinear() {
-        assertEquals(1, nextIndex(3, 0, listOf(0, 1))) // panjang salah
-        assertEquals(1, nextIndex(3, 0, listOf(5, 6, 7))) // tidak memuat indeks aktif
+        assertEquals(1, nextIndex(3, 0, listOf(0, 1)))
+        assertEquals(1, nextIndex(3, 0, listOf(5, 6, 7)))
     }
 
     @Test
@@ -99,7 +98,6 @@ class PlaybackQueueTest {
 
     @Test
     fun editingWhileShuffledRespectsUserOrderAndResetsOrder() {
-        // order 2,0,1 dengan lagu aktif t0 (posisi ke-2 dalam order) -> tampil: t2,t0,t1
         val e = addToQueue(snap(3, 0, listOf(2, 0, 1)), track(9), QueuePosition.Next, fromSearch = true)
         assertEquals(listOf("t2", "t0", "t9", "t1"), ids(e.queue))
         assertEquals(1, e.index)
@@ -108,7 +106,7 @@ class PlaybackQueueTest {
 
     @Test
     fun moveUpcoming() {
-        val e = moveUpcoming(snap(5, 1), from = 0, to = 2)!! // upcoming: t2,t3,t4 -> t3,t4,t2
+        val e = moveUpcoming(snap(5, 1), from = 0, to = 2)!!
         assertEquals(listOf("t0", "t1", "t3", "t4", "t2"), ids(e.queue))
         assertEquals(1, e.index)
     }
@@ -117,7 +115,7 @@ class PlaybackQueueTest {
     fun moveUpcomingInvalidIsNull() {
         assertNull(moveUpcoming(snap(3, 0), 0, 5))
         assertNull(moveUpcoming(snap(3, 0), -1, 0))
-        assertNull(moveUpcoming(snap(3, 2), 0, 0)) // tidak ada "Berikutnya"
+        assertNull(moveUpcoming(snap(3, 2), 0, 0))
         assertNull(moveUpcoming(QueueSnapshot(emptyList(), null, null), 0, 0))
     }
 
@@ -132,7 +130,7 @@ class PlaybackQueueTest {
 
     @Test
     fun removeWhileShuffledMaterializes() {
-        val e = removeUpcoming(snap(4, 0, listOf(0, 3, 1, 2)), 0)!! // tampil t0,t3,t1,t2 -> hapus t3
+        val e = removeUpcoming(snap(4, 0, listOf(0, 3, 1, 2)), 0)!!
         assertEquals(listOf("t0", "t1", "t2"), ids(e.queue))
         assertEquals(listOf(0, 1, 2), e.shuffleOrder)
     }

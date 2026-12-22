@@ -1,8 +1,6 @@
 package id.my.aurely.shared.domain.player.proxy
 
-/** Perilaku satu panggilan `open` pada [FakeUpstream]. */
 sealed interface Behavior {
-    /** Respons sukses; setelah [cutAfter] byte terkirim, bacaan berikutnya putus (null = tidak putus). */
     data class Ok(
         val cutAfter: Int? = null,
     ) : Behavior
@@ -14,10 +12,6 @@ sealed interface Behavior {
     data object IoFail : Behavior
 }
 
-/**
- * Sumber palsu di atas [data]. [honorRange] false = selalu 200 dengan berkas utuh (sumber mengabaikan Range);
- * [knownLength] false = tanpa Content-Length. [calls] mencatat (from, to) tiap panggilan.
- */
 class FakeUpstream(
     val data: ByteArray,
     private val honorRange: Boolean = true,
@@ -85,7 +79,6 @@ class FakeUpstream(
     }
 }
 
-/** Penampung byte tanpa tipe JVM (commonTest tetap bebas `java.*`). */
 class ByteSink {
     private val parts = ArrayList<ByteArray>()
     private var total = 0

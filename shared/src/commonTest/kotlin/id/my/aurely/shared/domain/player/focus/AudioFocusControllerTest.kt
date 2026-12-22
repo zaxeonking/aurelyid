@@ -22,7 +22,6 @@ class AudioFocusControllerTest {
         val wakeHolds = mutableListOf<Long>()
         var gaveUps = 0
 
-        /** Meniru mesin Fase 11: `AudioFocusLost` menandai gangguan, `AudioFocusGained` menghapusnya. */
         var interrupted = false
 
         val controller =
@@ -144,7 +143,7 @@ class AudioFocusControllerTest {
             val r = Rig(this)
             r.controller.acquireForPlayback()
             r.port.fire(FocusChange.Loss)
-            r.interrupted = false // pengguna menekan jeda/putar: mesin menghapus gangguan
+            r.interrupted = false
             at(60_000)
             assertEquals(1, r.port.requests)
             assertEquals(1, r.events.size)
@@ -163,7 +162,7 @@ class AudioFocusControllerTest {
             assertFalse(r.controller.isWaitingForInterruption)
             r.port.fire(FocusChange.Gain)
             assertEquals(listOf(AudioFocusController.DUCK_VOLUME, AudioFocusController.FULL_VOLUME), r.volumes)
-            assertTrue(r.events.isEmpty()) // Gain setelah ducking BUKAN pemulihan gangguan
+            assertTrue(r.events.isEmpty())
         }
 
     @Test
@@ -188,9 +187,8 @@ class AudioFocusControllerTest {
             r.controller.acquireForPlayback()
             r.port.fire(FocusChange.LossTransient)
             assertFalse(r.controller.isWaitingForInterruption)
-            r.port.fire(FocusChange.Gain) // legacy: ExoPlayer tetap melanjutkan sendiri
+            r.port.fire(FocusChange.Gain)
             assertEquals(SystemEvent.AudioFocusGained, r.events.last())
-            // Kehilangan permanen: tidak ada pemulihan otomatis.
             r.port.fire(FocusChange.Loss)
             at(60_000)
             assertEquals(1, r.port.requests)

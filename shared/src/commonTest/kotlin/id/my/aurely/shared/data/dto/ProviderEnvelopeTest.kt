@@ -6,7 +6,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
-/** Ekspektasi dari `getJson`/`getList` legacy yang dijalankan di Node dengan `pluginFetch` palsu (`08` §5). */
 class ProviderEnvelopeTest {
     private fun size(body: String): Int {
         val result = parseProviderList(body, ProviderListKey.DEEZER)
@@ -65,7 +64,6 @@ class ProviderEnvelopeTest {
         val ok = parseProviderList("""{"data":[5,"x",{"title":"ok"}]}""", ProviderListKey.DEEZER)
         val rows = assertIs<Outcome.Ok<List<kotlinx.serialization.json.JsonElement>>>(ok).value
         assertEquals(listOf("ok"), parseDeezerTracks(rows).map { it.title })
-        // Legacy melempar TypeError pada `null` di dalam daftar; Kotlin melewatinya (`08` D9).
         val withNull = parseProviderList("""{"data":[null,{"title":"ok"}]}""", ProviderListKey.DEEZER)
         val nullRows = assertIs<Outcome.Ok<List<kotlinx.serialization.json.JsonElement>>>(withNull).value
         assertEquals(listOf("ok"), parseDeezerTracks(nullRows).map { it.title })

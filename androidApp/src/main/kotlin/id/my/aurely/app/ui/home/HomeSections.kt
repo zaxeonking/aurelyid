@@ -56,7 +56,6 @@ import id.my.aurely.shared.home.splitFavArtists
 import id.my.aurely.shared.home.topArtistCaption
 import id.my.aurely.shared.navigation.AppRoute
 
-/** Bungkus blok Beranda: jarak atas [HomeBlockSpacing]. */
 @Composable
 internal fun HomeBlock(
     modifier: Modifier = Modifier,
@@ -65,7 +64,6 @@ internal fun HomeBlock(
     Column(modifier.fillMaxWidth().padding(top = HomeBlockSpacing)) { content() }
 }
 
-/** "Sering kamu dengar": petak 2 kolom playlist yang paling sering dibuka (legacy, maks. 6 diatur `homeBlocks`). */
 @Composable
 fun HomeFavPlaylists(
     items: List<FavPlaylist>,
@@ -132,10 +130,6 @@ private fun FavPlaylistCard(
     }
 }
 
-/**
- * "Terakhir diputar": petak lagu 3 baris yang digeser; ketuk = putar dari lagu itu dengan [tracks] (maks. 15) sebagai
- * antrean. Ketuk judul = halaman Riwayat.
- */
 @Composable
 fun HomeRecentlyBlock(
     tracks: List<Track>,
@@ -156,10 +150,6 @@ fun HomeRecentlyBlock(
     }
 }
 
-/**
- * "Artis favoritmu": artis teratas tampil besar (foto bulat menjorok di kanan), sisanya gelembung kecil menyamping
- * (legacy `HomeArtists`). [onOpen] menerima artis yang diketuk.
- */
 @Composable
 fun HomeArtistsBlock(
     artists: List<FavArtist>,
@@ -170,7 +160,6 @@ fun HomeArtistsBlock(
     val (top, rest) = splitFavArtists(artists) ?: return
     HomeBlock(modifier) {
         HomeSectionTitle(
-            // Ada podcast di daftar = judul ikut menyebut podcast.
             title = stringResource(if (artists.any { it.podcast }) R.string.home_artists_podcasts_title else R.string.home_artists_title),
             subtitle = stringResource(if (artists.any { it.podcast }) R.string.home_artists_podcasts_subtitle else R.string.home_artists_subtitle),
             modifier = Modifier.padding(horizontal = gutter),
@@ -256,10 +245,6 @@ private fun TopArtistCard(
     }
 }
 
-/**
- * Rekomendasi dari riwayat: yang pertama = petak lagu 3 baris, sisanya deretan kartu menyamping, supaya ritme tampilan
- * berganti.
- */
 @Composable
 fun HomeRecommendationBlock(
     section: RecSection,
@@ -280,7 +265,6 @@ fun HomeRecommendationBlock(
     }
 }
 
-/** "Dengar lagi": lagu yang sudah beberapa hari tidak diputar (legacy; tampil bila >= 4 lagu, diatur `homeBlocks`). */
 @Composable
 fun HomeReplayBlock(
     tracks: List<Track>,
@@ -298,7 +282,6 @@ fun HomeReplayBlock(
     }
 }
 
-/** "Favorit yang terlupakan": lagu yang dulu sering diputar tetapi sebulan terakhir hampir tidak (diatur `homeBlocks`). */
 @Composable
 fun HomeForgottenBlock(
     tracks: List<Track>,
@@ -326,7 +309,6 @@ private fun TrackRow(
 ) {
     HomeHorizontalRow(gutter) {
         items(tracks.size, contentType = { "HomeSections:items:534" }, key = { "${tracks[it].id.value}-$it" }) { index ->
-            // Lima kartu pertama masuk bertingkat; sisanya langsung ada supaya gulir tidak diperlambat.
             Box(if (index < 5) Modifier.mvIn(index) else Modifier) {
                 TrackMediaCard(tracks[index], onPlay = { onPlay(index) })
             }
@@ -334,7 +316,6 @@ private fun TrackRow(
     }
 }
 
-/** Pembungkus blok "Pilih suasanamu" dengan gutter (judul + grid memakai lebar halaman). */
 @Composable
 fun HomeMoodsBlock(
     gutter: Dp,

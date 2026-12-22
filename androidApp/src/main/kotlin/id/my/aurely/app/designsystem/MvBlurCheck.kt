@@ -24,11 +24,6 @@ import id.my.aurely.app.R
 import java.util.Locale
 import kotlinx.coroutines.delay
 
-/**
- * Peringatan "HP mungkin kurang kuat untuk blur" ala onboarding Mochy (`BlurCapability`): mengukur waktu frame asli sekali
- * saja setelah aplikasi tampil, lalu bila HP terbaca lag menawarkan mematikan blur. Pilihan bisa diubah lagi di
- * Pengaturan > Tema > Gerak.
- */
 object MvBlurCheck {
     enum class Verdict { Fine, Laggy }
 
@@ -38,8 +33,7 @@ object MvBlurCheck {
 
     data class Result(val verdict: Verdict, val summary: String)
 
-    // Chip yang terbukti patah-patah di bawah kaca (sama dengan Mochy), dan yang terbukti aman walau ukuran frame mepet.
-    private val knownLaggy = listOf("mt6781") // Helio G96
+    private val knownLaggy = listOf("mt6781")
     private val knownFine = listOf("mt6789", "t606", "ums9230", "sc9863")
 
     private const val PREFS = "mv_perf"
@@ -48,7 +42,6 @@ object MvBlurCheck {
     private const val AVERAGE_LIMIT = 1.3f
     private const val DAY_MS = 24L * 60 * 60 * 1000
 
-    /** true bila baru saja ditanya: jangan tanya lagi sebelum waktunya habis. */
     fun snoozed(context: Context): Boolean =
         System.currentTimeMillis() < context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(KEY_SNOOZE, 0L)
 
@@ -57,7 +50,6 @@ object MvBlurCheck {
             .putLong(KEY_SNOOZE, System.currentTimeMillis() + days * DAY_MS).apply()
     }
 
-    /** Satu jendela frame dianggap lag: banyak frame terlambat, atau rata-rata frame jauh melewati selang refresh. */
     fun isLaggy(probe: Probe): Boolean =
         probe.frames >= 20 && (probe.slowRatio > SLOW_RATIO_LIMIT || probe.averageFrameMs > (1000f / probe.refreshHz) * AVERAGE_LIMIT)
 
@@ -122,11 +114,6 @@ private tailrec fun Context.findActivity(): Activity? =
         else -> null
     }
 
-/**
- * Memantau frame yang BENAR-BENAR digambar aplikasi (FrameMetrics, tidak memaksa frame tambahan, jadi tidak boros baterai).
- * Tiap jendela [WINDOW] frame dinilai; jendela lag menaikkan hitungan, jendela mulus menurunkannya. Setelah [BAD_LIMIT]
- * jendela lag yang tak terputus (patah-patah berkelanjutan, bukan sekali lompat saat membuka halaman berat) baru [onLaggy].
- */
 @RequiresApi(Build.VERSION_CODES.N)
 internal class FrameWatcher(
     private val refreshHz: Float,
@@ -138,7 +125,6 @@ internal class FrameWatcher(
     private var bad = 0
 
     override fun onFrameMetricsAvailable(window: Window?, frameMetrics: FrameMetrics, dropCountSinceLastInvocation: Int) {
-        // Frame pertama setelah layar muncul selalu mahal (inflate, shader): tidak mewakili.
         if (frameMetrics.getMetric(FrameMetrics.FIRST_DRAW_FRAME) == 1L) return
         val total = frameMetrics.getMetric(FrameMetrics.TOTAL_DURATION)
         frames++
@@ -161,17 +147,11 @@ internal class FrameWatcher(
     }
 
     private companion object {
-        const val WINDOW = 90 // sekitar 1,5 dtk gerak terus-menerus di 60 Hz
+        const val WINDOW = 90
         const val BAD_LIMIT = 3
     }
 }
 
-/**
- * Dipasang sekali di akar aplikasi. Selama blur NYALA (Android 12+):
- * 1) HP yang memang lemah (low-RAM / chip yang terbukti lag) -> ditanya sekali di awal pemakaian;
- * 2) HP yang sering patah-patah saat dipakai (jendela frame lag berturut-turut) -> ditanya kapan pun terjadi.
- * Pilihan "Tidak, lanjut" menunda pertanyaan 3 hari. Menjawab "Matikan blur" menunda 1 hari bila blur dinyalakan lagi.
- */
 @Composable
 fun MvBlurCheckHost() {
     val context = LocalContext.current
@@ -181,7 +161,6 @@ fun MvBlurCheckHost() {
 
     LaunchedEffect(blurOn) {
         if (!canWatch || !blurOn || MvBlurCheck.snoozed(context)) return@LaunchedEffect
-        // HP lemah dari spesifikasinya (tanpa perlu menunggu patah-patah): tanya setelah splash + beranda selesai tampil.
         delay(2500)
         val result = MvBlurCheck.decide(context, null)
         if (result.verdict == MvBlurCheck.Verdict.Laggy && summary == null && !MvBlurCheck.snoozed(context)) summary = result.summary

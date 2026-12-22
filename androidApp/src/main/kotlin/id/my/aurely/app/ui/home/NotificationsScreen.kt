@@ -54,14 +54,12 @@ import id.my.aurely.app.friends.Friends
 import id.my.aurely.app.notify.NotificationInbox
 import id.my.aurely.app.shell.ShellIcons
 
-/** Dipasang sekali di akar: menampilkan halaman Notifikasi saat diminta (lonceng atau ketukan notifikasi). */
 @Composable
 fun NotificationsHost() {
     val request by NotificationInbox.request.collectAsState()
     request?.let { key -> NotificationsScreen(key, onClose = { NotificationInbox.request.value = null }) }
 }
 
-/** Halaman Notifikasi layar penuh: daftar, atau detail satu pesan bila [key] cocok dengan sebuah entri. */
 @Composable
 private fun NotificationsScreen(key: String, onClose: () -> Unit) {
     val context = LocalContext.current
@@ -71,7 +69,6 @@ private fun NotificationsScreen(key: String, onClose: () -> Unit) {
     val uid = remember { runCatching { AurelyFirebase.auth.currentUser?.uid }.getOrNull() }
     val list = all.filter { it.uid == null || it.uid == uid }
     val detail = list.firstOrNull { it.key == key }
-    // Kembali dari detail = ke daftar; dari daftar = tutup.
     val back = { if (detail != null) NotificationInbox.request.value = "" else onClose() }
 
     Dialog(onDismissRequest = back, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
@@ -83,7 +80,6 @@ private fun NotificationsScreen(key: String, onClose: () -> Unit) {
                 it.setDimAmount(0f)
             }
         }
-        // Jendela Dialog memakai kepadatan asli; pasang lagi kepadatan tema (ukuran UI).
         CompositionLocalProvider(LocalDensity provides density) {
             val c = MvTheme.colors
             Column(Modifier.fillMaxSize().background(c.bg).systemBarsPadding()) {

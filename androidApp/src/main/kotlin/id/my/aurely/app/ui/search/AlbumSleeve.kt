@@ -31,11 +31,6 @@ import id.my.aurely.app.designsystem.MvPerf
 import id.my.aurely.app.designsystem.mvSoftBlur
 import id.my.aurely.shared.domain.track.Track
 
-/**
- * Kepala halaman album/playlist katalog, gayanya sama dengan header playlist ([MyPlaylistHero]): sampul selebar layar
- * yang memudar ke latar (blur progresif di Android 12+), judul + artis + "N lagu, durasi" di kiri bawah. Isinya tetap
- * (milik katalog), jadi tidak ada tombol ubah/hapus/urutkan seperti playlist sendiri.
- */
 @Composable
 internal fun AlbumSleeve(
     title: String,
@@ -50,7 +45,6 @@ internal fun AlbumSleeve(
     val urls = remember(coverUrl) { listOfNotNull(coverUrl?.takeIf { it.isNotBlank() }) }
     Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
         CoverMosaic(urls, title, Modifier.fillMaxSize())
-        // Pudar atas: tepi atas sampul lebur ke warna latar, tanpa garis batas keras.
         Box(
             Modifier
                 .fillMaxWidth()
@@ -67,7 +61,6 @@ internal fun AlbumSleeve(
                     ),
                 ),
         )
-        // Blur progresif bawah (Android 12+): salinan sampul yang diburamkan, hanya terlihat di separuh bawah.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && MvPerf.blurOn) {
             CoverMosaic(
                 urls,
@@ -90,7 +83,6 @@ internal fun AlbumSleeve(
                     .mvSoftBlur(),
             )
         }
-        // Gelapkan bawah supaya teks terbaca dan tidak ada tepi sampul di batas bawah.
         Box(
             Modifier
                 .fillMaxSize()

@@ -1,4 +1,3 @@
-// Plat title (bentuk tetap, sama dengan TitlePlate.kt) + hiasan per tingkat. plateSvg(index, detik) -> SVG.
 import {BADGES, badgeSvg} from './badge';
 
 const f = (v) => +v.toFixed(2);
@@ -11,14 +10,12 @@ export function plateSvg(i, t) {
   const gold = '#ffd45a';
   const wing = (col, n) => Array.from({length: n}, (_, k) => `<path d="M44 ${40+k*10}Q22 ${30+k*9} ${6+k*5} ${14+k*17}Q18 ${44+k*10} 44 ${52+k*10}Z" fill="${col}" opacity="${f(1-k*.15)}" transform="rotate(${f(s(t*3-k*.6)*5)} 44 56)"/>`).join('');
   const has = (n) => i >= n;
-  // lapisan belakang: ekor / ujung kanan / sayap
   let back = '';
   if (has(1)) back += `<path d="M286 34L${f(316+s(t*3)*3)} 56L286 78Z" fill="${c}" opacity=".5"/>`;
   if (has(3)) back += `<path d="M294 30L${f(328+s(t*3-.8)*4)} 56L294 82" fill="none" stroke="${c}" stroke-width="3"/>`;
   if (has(5)) back += [0,1,2].map((k) => `<rect x="${292+k*9}" y="${38+k*7}" width="14" height="${36-k*14}" rx="2" fill="${c}" opacity="${f(.5+.5*s(t*5-k))}"/>`).join('');
   if (has(8)) back += wing(i >= 12 ? gold : c, i >= 11 ? 4 : 3);
   if (has(14)) back += `<g transform="translate(352 0) scale(-1 1)">${wing(gold, 4)}</g>`;
-  // lapisan depan: tepi, mahkota, permata
   let front = '';
   if (has(2)) front += Array.from({length: 12}, (_, k) => `<rect x="${92+k*14}" y="83" width="7" height="${f(3+Math.abs(s(t*6+k))*9)}" rx="2" fill="${c}"/>`).join('');
   if (has(4)) front += `<path d="M60 30${Array.from({length: 20}, (_, k) => `L${70+k*11} ${f(27+s(t*7+k)*3)}`).join('')}" fill="none" stroke="#fff" stroke-width="1.5"/>`;

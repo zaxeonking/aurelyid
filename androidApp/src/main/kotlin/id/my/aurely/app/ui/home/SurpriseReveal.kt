@@ -60,11 +60,6 @@ private const val FLIP_MS = 500
 private const val HOLD_MS = 900L
 private val CardSize = 128.dp
 
-/**
- * Isi sheet "Kejutan": kartu dikocok, satu kartu terbalik memperlihatkan [target] (yang sudah dipilih sebelumnya,
- * animasi ini hanya menyajikannya). [onReveal] dipanggil sekali: setelah hasil sempat terbaca, atau saat "Lewati".
- * Menutup sheet sebelum itu = batal.
- */
 @Composable
 internal fun SurpriseReveal(
     targetState: State<SurpriseTarget?>,
@@ -78,7 +73,6 @@ internal fun SurpriseReveal(
 
     LaunchedEffect(Unit) {
         shuffle.animateTo(1f, tween(SHUFFLE_MS, easing = LinearEasing))
-        // Hasil undian masih dimuat dari jaringan: terus kocok sampai ada (t=0 dan t=1 sama-sama tumpukan diam).
         while (targetState.value == null) {
             shuffle.snapTo(0f)
             shuffle.animateTo(1f, tween(SHUFFLE_MS, easing = LinearEasing))
@@ -122,7 +116,6 @@ internal fun SurpriseReveal(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(Modifier.fillMaxWidth().height(CardSize + 80.dp), contentAlignment = Alignment.Center) {
-            // Kartu terakhir = pemenang, digambar paling atas.
             repeat(CARD_COUNT) { index ->
                 val winner = index == CARD_COUNT - 1
                 val shape = MvTheme.shapes.leaf(24.dp, 10.dp)
@@ -131,7 +124,6 @@ internal fun SurpriseReveal(
                         .size(CardSize)
                         .graphicsLayer {
                             val t = shuffle.value
-                            // Ayunan yang membesar lalu kembali ke tumpukan.
                             val wave = sin(t * PI.toFloat() * 5f + index * 1.7f) * sin(t * PI.toFloat())
                             val spread = index - (CARD_COUNT - 1) / 2f
                             val f = flip.value
@@ -143,7 +135,6 @@ internal fun SurpriseReveal(
                                 scaleX = scale
                                 scaleY = scale
                                 translationY = -sin(f * PI.toFloat()) * 16.dp.toPx()
-                                // Lewat 90 derajat sisi depan diputar dari -90 supaya sampul tidak tercermin.
                                 rotationY = if (f < 0.5f) f * 180f else (f - 1f) * 180f
                                 cameraDistance = 12f * density
                             } else {
@@ -183,11 +174,6 @@ internal fun SurpriseReveal(
     }
 }
 
-/**
- * Peluncur "Kejutan" yang dipakai Beranda DAN Cari, jadi animasinya sama persis: sheet kartu-dikocok terbuka seketika
- * selagi [load] mengundi tema dari jaringan; setelah hasil ada, satu kartu terbalik memperlihatkan lagu pertama, lalu
- * [onPlay] memutar seluruh mix. [load] null = gagal: sheet ditutup dan [onFailed] dipanggil. Kurangi-gerakan: tanpa sheet.
- */
 @Composable
 internal fun rememberSurpriseLauncher(
     load: suspend () -> SurpriseMix?,
@@ -259,7 +245,6 @@ internal fun rememberSurpriseLauncher(
                 finish()
                 currentPlay(result)
             } else if (dismissed) {
-                // Sheet sudah ditutup sebelum hasil siap ("Lewati" dulu): putar bila memang memilih lewati.
                 finish()
                 if (chosen) currentPlay(result)
             } else {

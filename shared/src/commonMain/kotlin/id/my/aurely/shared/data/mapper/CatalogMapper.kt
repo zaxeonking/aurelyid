@@ -15,7 +15,6 @@ import id.my.aurely.shared.domain.track.Track
 import id.my.aurely.shared.domain.track.TrackId
 import id.my.aurely.shared.domain.track.secondsFromMillis
 
-/** Satu artis iTunes ber-nama sama boleh punya beberapa profil ("Ungu" dan "UNGU"): ambil paling banyak segini. */
 const val MAX_ITUNES_PROFILES = 3
 
 private const val ITUNES_BASE = "https://itunes.apple.com"
@@ -24,12 +23,6 @@ private const val DEEZER_DEFAULT_PICTURE_MD5 = "d41d8cd98f00b204e9800998ecf8427e
 
 private fun String?.blankToNull(): String? = this?.ifEmpty { null }
 
-/* ---------- Artis ---------- */
-
-/**
- * Padanan `pictureOf`: `picture_big` lalu `picture_medium`; foto bawaan Deezer (siluet abu-abu: alamat tanpa kode
- * gambar `/artist//` atau md5 string kosong) dianggap tidak ada supaya UI memakai gradien. null = tidak ada foto.
- */
 fun DeezerArtistDto.pictureUrl(): String? {
     val url = pictureBig.orEmpty().ifEmpty { pictureMedium.orEmpty() }
     val isDefault = url.contains("/artist//") || url.contains(DEEZER_DEFAULT_PICTURE_MD5)
@@ -47,10 +40,6 @@ private fun DeezerArtistDto.toArtist(fans: Long? = null): Artist? {
     )
 }
 
-/**
- * Padanan `searchArtists` setelah respons: baris tanpa ID/nama dibuang, ID ganda dibuang (yang pertama tetap),
- * lalu urut penggemar terbanyak dulu (stabil: yang sama banyak tetap urutan relevansi Deezer).
- */
 fun mapArtistSearch(rows: List<DeezerArtistDto>): List<Artist> {
     val seen = HashSet<String>()
     val out = ArrayList<Artist>()
@@ -61,26 +50,16 @@ fun mapArtistSearch(rows: List<DeezerArtistDto>): List<Artist> {
     return out.sortedByDescending { it.fans }
 }
 
-/**
- * Padanan `fetchChartArtists` dan `fetchGenreArtists`: tanpa dedupe dan tanpa pengurutan (urutan chart Deezer);
- * baris tanpa ID/nama dibuang.
- */
 fun mapArtistChart(rows: List<DeezerArtistDto>): List<Artist> = rows.mapNotNull { it.toArtist() }
 
-/** Padanan `searchTrackArtist` (artis dari hasil teratas pencarian lagu); penggemar selalu 0. */
 fun mapTrackArtist(row: DeezerArtistDto?): Artist? = row?.toArtist(fans = 0L)
 
-/* ---------- Genre ---------- */
-
-/** Padanan `fetchGenres`: baris tanpa ID (0 = "Semua" juga jatuh di sini) atau nama dibuang. */
 fun mapGenres(rows: List<DeezerGenreDto>): List<Genre> =
     rows.mapNotNull { row ->
         val genreId = row.id ?: return@mapNotNull null
         val genreName = row.name?.ifEmpty { null } ?: return@mapNotNull null
         Genre(genreId, genreName, row.pictureMedium.blankToNull())
     }
-
-/* ---------- Album ---------- */
 
 private val ALBUM_KIND =
     mapOf("album" to "Album", "single" to "Single", "ep" to "EP", "compile" to "Compilation")
@@ -90,11 +69,6 @@ private fun albumKindOf(recordType: String?): String {
     return ALBUM_KIND[kind] ?: if (kind.isNotEmpty()) kind.substring(0, 1).uppercase() + kind.substring(1) else "Album"
 }
 
-/**
- * Padanan `fetchArtistAlbums` setelah respons: baris tanpa ID/judul dibuang, terbaru dulu menurut `release_date`
- * (teks, tanggal kosong paling akhir, sort stabil), satu album per judul ternormalisasi (yang terbaru).
- * `record_type` dipetakan (album/single/ep/compile) atau diberi huruf depan besar; kosong -> "Album".
- */
 fun mapArtistAlbums(rows: List<DeezerAlbumDto>): List<Album> {
     val sorted =
         rows
@@ -118,10 +92,6 @@ fun mapArtistAlbums(rows: List<DeezerAlbumDto>): List<Album> {
     return out
 }
 
-/**
- * Padanan `albumsFromSongs` (cadangan): kelompokkan lagu menurut nama album (dipangkas, kunci ternormalisasi);
- * sampul = sampul pertama yang tidak kosong; ID `local:<kunci>`; jenis "N lagu"; urutan = kemunculan pertama.
- */
 fun albumsFromTracks(tracks: List<Track>): List<Album> {
     class Group(
         val title: String,
@@ -154,14 +124,8 @@ fun albumsFromTracks(tracks: List<Track>): List<Album> {
     }
 }
 
-/* ---------- Lagu (ID berawalan dz-/it-, keputusan O1) ---------- */
-
 private fun deezerSearchUrl(title: String) = DEEZER_SEARCH_PAGE + encodeUriComponent(title)
 
-/**
- * Padanan `mapDeezerRows`: baris tanpa judul dibuang; ID `dz-<id>` (angka 0 tetap "dz-0"; tanpa ID -> nomor urut
- * di antara lagu yang DITERIMA); `link` null -> halaman pencarian Deezer, tetapi `link` KOSONG tetap kosong (`??`).
- */
 fun mapDeezerTracks(rows: List<DeezerTrackDto>): List<Track> {
     val out = ArrayList<Track>()
     for (row in rows) {
@@ -182,10 +146,6 @@ fun mapDeezerTracks(rows: List<DeezerTrackDto>): List<Track> {
     return out
 }
 
-/**
- * Padanan `fetchAlbumSongs`: lagu satu album. ID `dz-<id>` atau `dz-<albumId>-<urut>`; artis cadangan = [artistName];
- * nama album dan sampul diambil dari [album], bukan dari baris lagu.
- */
 fun mapAlbumTracks(
     rows: List<DeezerTrackDto>,
     album: Album,
@@ -210,10 +170,6 @@ fun mapAlbumTracks(
     return out
 }
 
-/**
- * Padanan `itunesProfiles`: ID profil artis iTunes yang namanya SAMA PERSIS dengan [artistName] (dinormalisasi),
- * tanpa duplikat, paling banyak [MAX_ITUNES_PROFILES], urutan respons.
- */
 fun pickItunesProfileIds(
     rows: List<ItunesRowDto>,
     artistName: String,
@@ -230,10 +186,6 @@ fun pickItunesProfileIds(
     return ids
 }
 
-/**
- * Padanan `itunesSongs`: baris artis (`wrapperType` bukan "track") dan baris tanpa judul dibuang; ID `it-<trackId>`
- * atau `it-<profileId>-<urut>`; sampul 100x100 dinaikkan ke 300x300 (kemunculan PERTAMA saja, seperti `replace` JS).
- */
 fun mapItunesTracks(
     rows: List<ItunesRowDto>,
     profileId: String,
@@ -258,13 +210,6 @@ fun mapItunesTracks(
     return out
 }
 
-/**
- * Padanan bagian gabung `fetchArtistSongs` (sesudah semua respons ada). [deezerTop] = 100 lagu terpopuler Deezer;
- * [profileSongs] = lagu tiap profil iTunes yang BERHASIL dimuat (yang gagal dibuang pemanggil, seperti
- * `Promise.allSettled`). Profil iTunes diterima hanya bila ada lagunya yang judulnya (ternormalisasi) juga ada di
- * daftar Deezer (mencegah artis lain ber-nama sama); bila Deezer kosong, profil PERTAMA dipakai. Hasil: Deezer dulu,
- * lalu iTunes, satu lagu per judul ternormalisasi (yang lebih dulu menang).
- */
 fun mergeArtistTracks(
     deezerTop: List<Track>,
     profileSongs: List<List<Track>>,

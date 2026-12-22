@@ -5,7 +5,6 @@ import id.my.aurely.shared.core.error.PlayerErrorCode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Mengunci angka di [EngineLogic] ke konstanta Media3 sungguhan (versi di `libs.versions.toml`). */
 class Media3ErrorCodeConstantsTest {
     @Test
     fun hardCodedCodesMatchMedia3() {

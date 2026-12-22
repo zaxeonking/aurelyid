@@ -10,27 +10,18 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.longOrNull
 
-/** Awalan kunci KV baru (fitur baru): satu kunci per episode, isinya larik penanda waktu. */
 const val POD_BOOKMARKS_PREFIX: String = "mv2:pod-bookmarks:v1:"
 
-/** Maks. penanda per episode. */
 const val MAX_BOOKMARKS_PER_EPISODE: Int = 50
 
-/** Dua penanda yang berjarak kurang dari ini (detik) dianggap satu titik. */
 const val BOOKMARK_MERGE_SECONDS: Int = 3
 
-/** Penanda di [seconds] detik dari awal episode; [label] boleh kosong (UI menampilkan jamnya). */
 data class PodcastBookmark(
     val seconds: Int,
     val label: String,
     val createdAtMs: Long,
 )
 
-/**
- * Menambah penanda. Titik yang berdekatan (< [BOOKMARK_MERGE_SECONDS] detik) digabung: yang lama diganti, label baru
- * dipakai bila tidak kosong. Hasil diurut menurut waktu; bila melebihi [MAX_BOOKMARKS_PER_EPISODE], yang paling lama
- * DIBUAT dibuang.
- */
 fun addBookmark(
     list: List<PodcastBookmark>,
     seconds: Int,
@@ -50,19 +41,16 @@ fun removeBookmark(
     seconds: Int,
 ): List<PodcastBookmark> = list.filter { it.seconds != seconds }
 
-/** Penanda berikutnya setelah posisi sekarang (selisih > 1 detik supaya tidak menempel di penanda yang baru dilompati). */
 fun nextBookmark(
     list: List<PodcastBookmark>,
     positionSeconds: Double,
 ): PodcastBookmark? = list.sortedBy { it.seconds }.firstOrNull { it.seconds > positionSeconds + 1.0 }
 
-/** Penanda sebelumnya; lebih dari 3 detik di belakang supaya ketukan kedua benar-benar mundur satu penanda. */
 fun previousBookmark(
     list: List<PodcastBookmark>,
     positionSeconds: Double,
 ): PodcastBookmark? = list.sortedBy { it.seconds }.lastOrNull { it.seconds < positionSeconds - 3.0 }
 
-/** Episode diidentifikasi [radioTrackKey]: id episode berubah antar playlist, judul + acara tidak. */
 fun bookmarkKey(track: Track): String = POD_BOOKMARKS_PREFIX + radioTrackKey(track)
 
 fun parseBookmarks(raw: String?): List<PodcastBookmark> {
@@ -94,7 +82,6 @@ fun bookmarksText(list: List<PodcastBookmark>): String =
         },
     ).toString()
 
-/** Penyimpan penanda waktu episode podcast di KV. Gagal menyimpan = diam (penanda bukan data kritis). */
 class PodcastBookmarks(
     private val store: KeyValueStore,
 ) {
@@ -120,6 +107,5 @@ class PodcastBookmarks(
         return next
     }
 
-    /** Berapa episode yang punya penanda (untuk pembersihan/indikator di masa depan). */
     suspend fun episodeCount(): Int = store.keys(POD_BOOKMARKS_PREFIX).size
 }

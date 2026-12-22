@@ -62,7 +62,6 @@ import id.my.aurely.shared.together.TOGETHER_MAX_NAME
 import id.my.aurely.shared.together.cleanMemberName
 import kotlinx.coroutines.launch
 
-/** Akun tamu (belum masuk): ganti nama dan foto yang tersimpan di HP ini, lalu tombol sambungkan ke Google. */
 @Composable
 internal fun GuestAccountPage(
     contentPadding: PaddingValues,
@@ -187,7 +186,6 @@ internal fun GuestAccountPage(
         MvButton(
             text = stringResource(R.string.guest_connect),
             onClick = {
-                // Nama yang sudah diketik ikut disimpan, supaya itu yang ditawarkan sesudah masuk.
                 if (canSave) save()
                 app.guestUpgrade.askAgain()
                 onConnectGoogle()

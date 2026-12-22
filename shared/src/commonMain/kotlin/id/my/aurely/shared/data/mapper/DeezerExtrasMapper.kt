@@ -12,16 +12,8 @@ import id.my.aurely.shared.domain.catalog.PlaylistHitWithTracks
 import id.my.aurely.shared.domain.catalog.RadioCandidate
 import id.my.aurely.shared.domain.catalog.TrackLookupRow
 
-/** Irisan 9.3b: pemetaan DTO Deezer tambahan ke domain (padanan `mapPlaylistRow` dst. di `artistApi.ts`). */
-
-/** String pertama yang TIDAK kosong (padanan rantai `a || b || c` JS untuk string), atau null. */
 private fun firstNonEmpty(vararg values: String?): String? = values.firstOrNull { !it.isNullOrEmpty() }
 
-/**
- * Padanan `mapPlaylistRow`: baris tanpa ID "truthy" atau judul dibuang. Sampul kartu = `picture_big` lalu `medium`
- * lalu `xl`; sampul banner = `xl` lalu `big` lalu `medium`; jumlah lagu bawaan 0; pembuat = `user.name` lalu
- * `creator.name`; deskripsi dipangkas (JS `trim`), kosong = null.
- */
 fun mapPlaylistHit(dto: DeezerPlaylistDto): PlaylistHit? {
     val id = dto.id ?: return null
     val title = dto.title?.ifEmpty { null } ?: return null
@@ -38,14 +30,12 @@ fun mapPlaylistHit(dto: DeezerPlaylistDto): PlaylistHit? {
 
 fun mapPlaylistHits(rows: List<DeezerPlaylistDto>): List<PlaylistHit> = rows.mapNotNull(::mapPlaylistHit)
 
-/** Padanan `fetchPlaylistDetail` setelah respons: null bila badan bukan playlist yang valid (tanpa ID/judul). */
 fun mapPlaylistDetail(dto: DeezerPlaylistDetailDto?): PlaylistHitWithTracks? {
     val detail = dto ?: return null
     val playlist = mapPlaylistHit(detail.playlist) ?: return null
     return PlaylistHitWithTracks(playlist, mapDeezerTracks(detail.tracks))
 }
 
-/** Padanan `fetchNewReleases`: baris tanpa ID/judul dibuang; sampul `cover_big` lalu `cover_medium`; artis "". */
 fun mapNewReleases(rows: List<DeezerReleaseDto>): List<NewAlbumHit> =
     rows.mapNotNull { row ->
         val id = row.id ?: return@mapNotNull null
@@ -53,18 +43,12 @@ fun mapNewReleases(rows: List<DeezerReleaseDto>): List<NewAlbumHit> =
         NewAlbumHit(id, title, row.artistName.orEmpty(), firstNonEmpty(row.coverBig, row.coverMedium))
     }
 
-/**
- * Padanan `fetchArtistRadioCandidates`: tiap baris dipetakan SENDIRIAN lewat [mapDeezerTracks] (seperti
- * `mapDeezerRows([row])` legacy), jadi lagu tanpa `id` selalu mendapat ID `dz-0` (nomor urut di dalam daftar satu
- * baris). Itu perilaku legacy yang dipertahankan; ID Deezer asli ada di [RadioCandidate.deezerTrackId].
- */
 fun mapRadioCandidates(rows: List<DeezerTrackRefDto>): List<RadioCandidate> =
     rows.mapNotNull { row ->
         val track = mapDeezerTracks(listOf(row.track)).firstOrNull() ?: return@mapNotNull null
         RadioCandidate(track, row.trackId, row.albumId)
     }
 
-/** Baris pencarian lagu mentah untuk pencocokan (Fase 18); tidak ada penyaringan. */
 fun mapTrackLookupRows(rows: List<DeezerTrackRefDto>): List<TrackLookupRow> =
     rows.map { row ->
         TrackLookupRow(
@@ -77,8 +61,6 @@ fun mapTrackLookupRows(rows: List<DeezerTrackRefDto>): List<TrackLookupRow> =
         )
     }
 
-/** Padanan `fetchTrackTempo`: angka hingga > 0 = BPM; selain itu null (legacy: 0 = tidak diketahui). */
 fun mapTrackTempo(dto: DeezerTrackDetailDto): Double? = dto.bpm?.takeIf { !it.isNaN() && !it.isInfinite() && it > 0.0 }
 
-/** Padanan `fetchTrackIsrc`: string dipangkas (JS `trim`), tak kosong, huruf besar; selain itu null. */
 fun mapTrackIsrc(dto: DeezerTrackDetailDto): String? = dto.isrc?.trimJs()?.ifEmpty { null }?.uppercase()

@@ -76,30 +76,18 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.random.Random
 
-/** Yang layar Cari butuh dari luar; semuanya lambda supaya layar tidak mengenal `AurelyApp`/pemutar. */
 class SearchActions(
     val navigate: (AppRoute) -> Unit,
     val up: () -> Unit,
     val playTracks: (List<Track>, Int) -> Unit,
-    /** Radio dari satu lagu (menu lagu); bawaan tidak melakukan apa-apa. */
     val startRadio: (Track) -> Unit = {},
-    /** Bagikan satu lagu lewat tautan (menu lagu); null = entri Bagikan tidak tampil. */
     val shareSong: ((Track) -> Unit)? = null,
-    /** Buka pemutar penuh (dipakai saat video diketuk, supaya gambarnya langsung terlihat). */
     val openPlayer: () -> Unit = {},
-    /** Putar satu lagu mulai dari detik tertentu (hasil "Dari lirik"); bawaan memutar dari awal. */
     val playTrackAt: (Track, Double) -> Unit = { track, _ -> playTracks(listOf(track), 0) },
 )
 
 private const val TOAST_MS = 2_600L
 
-/**
- * Layar Cari (legacy `SearchPage.tsx`): judul, kolom cari, lalu salah satu isi menurut [searchBody]: hasil lagu, panel
- * artis, "Semua lagu", detail (suasana/genre/playlist/album), atau jelajah. Satu `LazyColumn`; tiap isi menambah
- * item lewat fungsi `...Items`. [route] dari shell; teks kolom disimpan `rememberSaveable`.
- *
- * Belum: tarik-untuk-segarkan.
- */
 @Composable
 fun SearchScreen(
     model: SearchModel,
@@ -109,9 +97,7 @@ fun SearchScreen(
     currentTrack: Track?,
     contentPadding: PaddingValues,
     actions: SearchActions,
-    /** Alat playlist bersama (cek ketersediaan + Cari manual); status per layar dibersihkan saat layar ditutup. */
     tools: id.my.aurely.app.ui.library.PlaylistToolsModel,
-    /** Sheet pilih-playlist ("Simpan ke playlist saya" dari menu lagu). */
     picker: id.my.aurely.app.ui.library.PlaylistPickerModel,
     isOnline: () -> Boolean,
     modifier: Modifier = Modifier,
@@ -121,7 +107,6 @@ fun SearchScreen(
     val listState = remember { LazyListState() }
     val scope = rememberCoroutineScope()
     var toast by remember { mutableStateOf<String?>(null) }
-    // Galat simpan Koleksi (limit/single/invalid) membawa judul, jadi teksnya disusun di komposisi (`libraryNoticeText`).
     var saveNotice by remember { mutableStateOf<id.my.aurely.shared.library.LibraryNotice?>(null) }
     val saveNoticeText = saveNotice?.let { id.my.aurely.app.ui.library.libraryNoticeText(it) }
     LaunchedEffect(saveNotice, saveNoticeText) {
@@ -133,8 +118,6 @@ fun SearchScreen(
 
     LaunchedEffect(Unit) { model.start() }
 
-    // Panel ketersediaan (PAR-LIB-07): hanya untuk playlist Spotify dari tautan (legacy `PlaylistView`); hasil cari judul
-    // tidak dicek **[?]**. Cek jalan otomatis saat playlist termuat dan ada koneksi; offline = panel menjelaskan.
     val searchState by model.search.state.collectAsState()
     val availability by tools.availability.collectAsState()
     val checkingNow by tools.checking.collectAsState()
@@ -148,12 +131,9 @@ fun SearchScreen(
         if (checkTarget == null) {
             tools.clearAvailability()
         } else if (isOnline()) {
-            // Cek berjalan di scope aplikasi: tidak dihentikan saat pindah tab; kembali ke sini tidak mengulang dari nol.
             tools.ensureAvailabilityCheck("${checkTarget.id}:${checkTarget.tracks.size}", checkTarget.tracks)
         }
     }
-    // Terkunci juga di jeda sebelum cek benar-benar mulai (online, playlist sudah tampil, hasil masih kosong): tanpa ini
-    // ada celah singkat saat lagu bisa diputar sebelum `checking` menyala.
     val checkPending = checkTarget != null && isOnline() && availability.isEmpty()
     val lockPlayback = checkTarget != null && (checkingNow || checkPending)
     val availabilityPanel: (@Composable () -> Unit)? =
@@ -182,7 +162,6 @@ fun SearchScreen(
 
     val artistState by model.artists.state.collectAsState()
     val podcastState by model.podcasts.state.collectAsState()
-    // Halaman daftar episode acara terbuka; kembali ke 0 tiap ganti acara.
     var podcastPage by rememberSaveable(podcastState.selected?.id) { mutableStateOf(0) }
     var podcastFilter by rememberSaveable(podcastState.selected?.id) { mutableStateOf("") }
     var artistSongFilter by rememberSaveable(artistState.selected?.id) { mutableStateOf("") }
@@ -192,11 +171,8 @@ fun SearchScreen(
     val recent by model.recent.collectAsStateCached("search.recent", emptyList())
     val minePlaylists by model.mineSummaries.collectAsStateCached("search.mine", emptyList())
     val likedKeys by model.likedKeys.collectAsStateCached("search.liked", emptySet())
-    // Dibaca di sini (bukan di dalam LazyColumn yang bukan composable) untuk tombol ✓ kartu hasil.
     val trackPlaylistIndex = id.my.aurely.app.ui.LocalTrackPlaylists.current
 
-    // Kembali ke layar Cari (mis. setelah ke Pustaka): kolom berisi kata kunci terakhir menurut mode aktif (Artis, Podcast, Lagu),
-    // bukan kosong. Hasilnya sendiri tersimpan di pelari (tingkat aplikasi), jadi kolom dan hasil tetap sejalan.
     var text by id.my.aurely.app.session.rememberPersistedText("search.text") {
         when (artistState.mode) {
             SearchMode.Artist -> artistState.submitted
@@ -205,10 +181,7 @@ fun SearchScreen(
         }
     }
     var validation by remember { mutableStateOf<String?>(null) }
-    // Teks terakhir yang benar-benar diketik/ditempel. Pencarian live Lagu hanya untuk ini, supaya teks lama yang
-    // dipulihkan saat kembali ke layar Cari tidak menimpa playlist yang sedang dibuka.
     var typedText by remember { mutableStateOf<String?>(null) }
-    // "Dari lirik": dicari 400 ms setelah berhenti mengetik, hanya di mode Lagu.
     var lyricHits by remember { mutableStateOf<List<id.my.aurely.shared.domain.lyrics.LyricHit>>(emptyList()) }
     LaunchedEffect(text, artistState.mode) {
         if (artistState.mode != SearchMode.Track) {
@@ -230,16 +203,12 @@ fun SearchScreen(
     var resultFilter by rememberSaveable(searchState.requestId) { mutableStateOf("") }
 
     val mode = artistState.mode
-    // Titik memuat di tombol Cari mengikuti mode: lagu, artis, atau podcast punya status pencarian masing-masing.
     val searchBusy =
         when (mode) {
             SearchMode.Track -> searchState.status == SearchStatus.Loading
             SearchMode.Artist -> artistState.phase == id.my.aurely.shared.search.ArtistPhase.Searching
             SearchMode.Podcast -> podcastState.phase == id.my.aurely.shared.search.PodcastPhase.Searching
         }
-    // Album yang dibuka dari bagian "Album" di bawah hasil cari lagu. Hasil cari yang terbuka biasanya menang atas alamat
-    // ([searchBody]), jadi tanpa ini rutenya pindah ke halaman album tetapi layar tetap di hasil cari (tampak tidak bisa dibuka).
-    // Selama rute masih album itu, halaman album menang; begitu kembali, hasil cari tampil lagi seperti semula.
     var albumFromResults by rememberSaveable { mutableStateOf<String?>(null) }
     val routeAlbumId = route.id
     val body =
@@ -251,7 +220,6 @@ fun SearchScreen(
     LaunchedEffect(routeAlbumId, route.view) {
         if (albumFromResults != null && (route.view != SearchView.Album || routeAlbumId != albumFromResults)) albumFromResults = null
     }
-    // Dihitung di sini (konteks @Composable), bukan di dalam isi LazyColumn: `remember` tidak boleh dipanggil di LazyListScope.
     val allSongs =
         if (body == SearchBody.AllSongs) {
             remember(searchState.result, saved, recent) {
@@ -263,7 +231,6 @@ fun SearchScreen(
             emptyList()
         }
 
-    // Detail dimuat per (view, id); `produceState` membatalkan pemuatan lama saat berpindah (legacy flag `off`).
     val detail = body as? SearchBody.Detail
     var detailQuery by remember(detail) { mutableStateOf("") }
     val detailState by produceState<BrowseDetailState>(BrowseDetailState.Loading, detail) {
@@ -280,25 +247,21 @@ fun SearchScreen(
         }
 
     LaunchedEffect(Unit) { history = model.readHistory() }
-    // Riwayat Podcast: dibaca ulang tiap pencarian podcast baru dikirim (pencatatan berjalan di latar belakang).
     LaunchedEffect(podcastState.submitted) {
         delay(150)
         podcastHistory = model.readPodcastHistory()
     }
-    // Datang dari kolom cari Beranda: fokus ke kolom, sekali saja.
     LaunchedEffect(Unit) {
         if (model.consumeFocusRequest()) {
             delay(80)
             runCatching { focusRequester.requestFocus() }
         }
     }
-    // Kembali dari halaman artis yang dibuka lewat Beranda/jelajah: pulihkan mode Lagu supaya jelajah tampil lagi.
     LaunchedEffect(mode, artistState.phase) {
         if (mode == SearchMode.Artist && artistState.phase == id.my.aurely.shared.search.ArtistPhase.Idle && model.consumeFeedReturn()) {
             model.artists.setMode(SearchMode.Track)
         }
     }
-    // Artis yang cocok dengan kata saring "Semua lagu" (ditunda 400 ms, minimal 2 huruf).
     LaunchedEffect(filter, body is SearchBody.AllSongs) {
         val q = filter.trim()
         if (body !is SearchBody.AllSongs || q.length < 2) {
@@ -309,14 +272,12 @@ fun SearchScreen(
         matches = model.artistMatches(q)
     }
     LaunchedEffect(searchState.requestId, artistState.submitted) {
-        delay(150) // `record` berjalan di latar belakang
+        delay(150)
         history = model.readHistory()
     }
     LaunchedEffect(body is SearchBody.Browse) {
         if (body is SearchBody.Browse && genres.isEmpty()) model.genres()?.let { genres = it }
     }
-    // Saran judul diminta paralel dengan pencarian utama; hanya tampil saat kolom fokus dan mode Lagu aktif.
-    // LaunchedEffect otomatis membatalkan permintaan lama saat teks berubah.
     LaunchedEffect(text, mode, focused) {
         liveSuggestions = emptyList()
         if (!focused || mode != SearchMode.Track || text.trim().length < 2 || classifyImportInput(text) !is ImportInput.Search) {
@@ -332,7 +293,6 @@ fun SearchScreen(
         }
     }
 
-    // Lagu, Artis, dan Podcast: hasil muncul saat mengetik setelah debounce singkat; kata kunci lama dibatalkan.
     LaunchedEffect(text, mode) {
         val submitted =
             when (mode) {
@@ -345,7 +305,6 @@ fun SearchScreen(
         when (mode) {
             SearchMode.Artist -> model.artists.search(query)
             SearchMode.Podcast -> model.podcasts.search(query)
-            // Diperiksa lagi: tombol cari bisa saja sudah mengirim kata yang sama selama jeda.
             SearchMode.Track -> if (searchState.input != query) model.liveSearch(query)
         }
     }
@@ -406,7 +365,6 @@ fun SearchScreen(
                     actions.playTracks(tracks, index)
                     actions.openPlayer()
                 }
-            // Album punya halaman penuh sendiri (hero ala playlist), bukan ditempel di halaman Cari.
             id.my.aurely.shared.search.CatalogKind.Album -> {
                 model.hints.put(
                     SearchView.Album,
@@ -427,7 +385,6 @@ fun SearchScreen(
             }
         }
     }
-    // Mode pilih banyak di halaman album/playlist katalog (dipilih lewat trackIdentity supaya tahan muat ulang).
     var selecting by remember { mutableStateOf(false) }
     var pickedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     val selectState =
@@ -464,10 +421,8 @@ fun SearchScreen(
     val keyboardController = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
 
     fun submit() {
-        // Dicari (dari tombol keyboard maupun tombol di layar): lepas fokus dan tutup papan ketik seketika.
         focusManager.clearFocus()
         keyboardController?.hide()
-        // Tautan bagikan Aurely (dulu pil "Impor dari tautan" di Pustaka): langsung ke pratinjau impor.
         val shareCode = id.my.aurely.shared.share.parseShareLink(text)
         if (shareCode != null) {
             validation = null
@@ -501,9 +456,6 @@ fun SearchScreen(
     val titles = rememberSearchBrowseTitles()
 
     val stuck by remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex >= 1 } }
-    // Tombol kembali untuk isi saat ini. SATU tombol saja: hidup di dalam stickyHeader kolom cari (hanya satu stickyHeader
-    // yang bisa menempel di LazyColumn), jadi ia ikut menempel saat digulir tanpa ada salinan/duplikat.
-    // Keluar dari daftar artis/podcast: kembali ke hasil cari sebelumnya bila ada, kalau tidak ke jelajah.
     val leaveList: () -> Unit = {
         validation = null
         model.artists.setMode(SearchMode.Track)
@@ -527,7 +479,6 @@ fun SearchScreen(
                 } else {
                     Triple("artist:back", stringResource(R.string.search_back_albums), model.artists::closeAlbum)
                 }
-            // Podcast: sama seperti Artis, tombol Kembali ikut menempel di stickyHeader kolom cari.
             SearchBody.PodcastResults ->
                 if (podcastState.selected == null) {
                     Triple("podcast:list-back", backLabel, leaveList)
@@ -544,7 +495,6 @@ fun SearchScreen(
             }
             else -> null
         }
-    // Halaman artis/album/playlist/acara podcast = layar penuh: judul, kolom cari, dan filter disembunyikan, tersisa tombol Kembali.
     val pageKey: String? =
         when (body) {
             SearchBody.ArtistResults -> artistState.selected?.let { "artist:${it.id}:${artistState.album?.id}" }
@@ -553,31 +503,26 @@ fun SearchScreen(
             SearchBody.PodcastResults -> podcastState.selected?.let { "podcast:${it.id}" }
             else -> null
         }
-    // Hasil cari lagu tanpa tombol Kembali di layar; tombol Kembali HP tetap membawa ke jelajah.
     androidx.activity.compose.BackHandler(enabled = body == SearchBody.TrackResults) {
         text = ""
         typedText = null
         model.reset()
     }
-    // Tombol Kembali HP mundur satu langkah seperti tombol di layar (yang terakhir di bawah ini menang).
     androidx.activity.compose.BackHandler(enabled = backSpec != null) { backSpec?.third?.invoke() }
     androidx.activity.compose.BackHandler(enabled = selecting) {
         selecting = false
         pickedIds = emptySet()
     }
-    // Keluar dari mode pilih setiap berpindah halaman.
     LaunchedEffect(pageKey) {
         selecting = false
         pickedIds = emptySet()
     }
-    // Lagu yang sedang tampil di halaman album/playlist (bahan "Pilih semua" dan aksi massal).
     val pageTracks: List<id.my.aurely.shared.domain.track.Track> =
         when (body) {
             is SearchBody.Detail -> (detailState as? id.my.aurely.shared.search.BrowseDetailState.Ready)?.tracks.orEmpty()
             SearchBody.ArtistResults -> if (artistState.album != null) artistState.albumSongs else emptyList()
             else -> emptyList()
         }
-    // Gulir sendiri per halaman: posisi di daftar hasil cari tetap saat kembali.
     val pageState = remember(pageKey) { androidx.compose.foundation.lazy.LazyListState() }
     Box(modifier.fillMaxSize()) {
         LazyColumn(
@@ -597,7 +542,6 @@ fun SearchScreen(
                     modifier = Modifier.padding(horizontal = gutter).padding(top = 8.dp, bottom = 16.dp).semantics { heading() },
                 )
              }}
-            // Kolom cari menempel di tepi atas saat digulir; di sana ia melebar ke kiri dan kanan. Disentuh saat menempel = gulir mulus ke atas.
             stickyHeader(key = "input") {
               Column {
                Box {
@@ -610,7 +554,6 @@ fun SearchScreen(
                     onValueChange = { next ->
                         validation = null
                         if (next.trim().isEmpty()) {
-                            // Dihapus sampai kosong: tidak mungkin ada hasil, jadi langsung kembali (legacy `handleReset`).
                             text = ""
                             typedText = null
                             model.artists.setMode(SearchMode.Track)
@@ -634,7 +577,6 @@ fun SearchScreen(
                }
                val pinned = backSpec
                if (pinned != null) {
-                   // Selalu ada di bawah kolom cari; tombol yang sama ini yang menempel saat digulir (bukan salinan).
                    Box(Modifier.padding(start = gutter, top = 0.dp, bottom = 8.dp)) {
                        BackPill(text = pinned.second, onClick = pinned.third, pinned = true)
                    }
@@ -647,7 +589,6 @@ fun SearchScreen(
                     mode = mode,
                     loading = searchBusy,
                     validationError = validation,
-                    // Riwayat pencarian: Lagu (di jelajah) dan Podcast (riwayat sendiri) saat kolom kosong; mode Artis tidak menampilkannya.
                     history =
                         when {
                             body == SearchBody.Browse && mode == id.my.aurely.shared.search.SearchMode.Track -> history
@@ -800,13 +741,10 @@ fun SearchScreen(
                             if (playlist != null) scope.launch { saveNotice = model.addAsPlaylist(playlist) }
                         },
                         addedAsPlaylist = searchState.result?.id?.let { id -> minePlaylists.any { it.sourceId == id } } == true,
-                        // Ketuk ✓: hapus playlist ini dari library (Playlist saya).
                         onRemoveAsPlaylist = {
                             val id = searchState.result?.id
                             if (id != null) scope.launch { model.removeSourcePlaylist(id, minePlaylists)?.let { saveNotice = it } }
                         },
-                        // true hanya bila benar-benar masuk antrean: kartu hasil memunculkan ✓ sebentar.
-                        // Lagu hasil yang sedang diputar: tombol antrean disembunyikan (hindari duplikasi).
                         onAddToQueue =
                             if (currentTrack != null && searchState.result?.tracks?.firstOrNull()?.id == currentTrack.id) {
                                 null
@@ -827,12 +765,10 @@ fun SearchScreen(
                             }
                                 }
                             },
-                        // Lagu satuan: pilih playlist tujuan (yang sudah ada atau baru) lewat sheet, bukan membuat playlist "Hasil pencarian: ...".
                         onAddToPlaylist = {
                             val track = searchState.result?.tracks?.firstOrNull()
                             if (track != null) sheets.addTo(listOf(track))
                         },
-                        // ✓ menetap selama lagu hasil ada di salah satu Playlist saya; ketuk ✓ = keluarkan dari playlist itu.
                         addedToPlaylist =
                             searchState.result?.tracks?.firstOrNull()?.let { t -> trackPlaylistIndex.namesOf(t).isNotEmpty() } == true,
                         onRemoveFromPlaylist = {
@@ -840,7 +776,6 @@ fun SearchScreen(
                             if (track != null) scope.launch { model.removeFromPlaylist(track)?.let { saveNotice = it } }
                         },
                         onReload = { searchState.result?.url?.let(model::reload) },
-                        // Memuat ulang = sedang memuat permintaan yang sama dengan hasil yang tampil (bukan pencarian baru).
                         reloading =
                             searchState.status == SearchStatus.Loading &&
                                 searchState.result != null &&
@@ -938,10 +873,8 @@ fun SearchScreen(
                     id.my.aurely.app.designsystem.MvButton(
                         text = stringResource(R.string.search_add_queue),
                         onClick = {
-                            // Lagu yang sedang diputar dilewati (tidak diduplikasi); pesan diambil dari lagu terakhir yang diproses.
                             chosen.filterNot { it.id == currentTrack?.id }.map { model.addToQueue(it) }.lastOrNull()?.let(postRowNotice)
                         },
-                        // Nonaktif bila semua pilihan hanya lagu yang sedang diputar.
                         enabled = chosen.any { it.id != currentTrack?.id },
                         variant = id.my.aurely.app.designsystem.MvButtonVariant.Secondary,
                     )

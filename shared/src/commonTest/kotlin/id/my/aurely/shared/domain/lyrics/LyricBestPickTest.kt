@@ -12,10 +12,6 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/**
- * Tes mode "cari di semua sumber dulu": penilaian persis/mirip, urutan pilihan, henti dini, dan penyimpanan
- * pengaturan. Kotlin belum dikompilasi/dijalankan (CI yang menjalankan).
- */
 class LyricBestPickTest {
     private val track = Track(TrackId("t1"), "Hello", "Adele", "25", 200, null, null, null)
     private val lookup = lyricsLookupFor(track)
@@ -70,7 +66,6 @@ class LyricBestPickTest {
         assertEquals(LyricOrigin.LyricsPlus, picker.pick(listOf(close, exact))?.origin)
         val offTiming = offer(LyricOrigin.Unison, synced(LyricOrigin.Unison, word = false), MatchGrade.Close)
         assertEquals(LyricOrigin.Lrclib, picker.pick(listOf(offTiming, exact))?.origin)
-        // Tidak ada yang waktunya pas: yang bisa mengikuti lagu tetap di atas lirik polos.
         val exactPlain = offer(LyricOrigin.YtMusic, plain(LyricOrigin.YtMusic))
         assertEquals(LyricOrigin.Unison, picker.pick(listOf(exactPlain, offTiming))?.origin)
     }
@@ -156,7 +151,6 @@ class LyricBestPickTest {
         assertEquals(LyricOrigin.Ovh, picker.pick(listOf(plainEarlier, timed))?.origin)
         val a = offer(LyricOrigin.Netease, synced(LyricOrigin.Netease, word = false))
         val b = offer(LyricOrigin.Lrclib, synced(LyricOrigin.Lrclib, word = false))
-        // Lrclib lebih atas dari Netease di urutan bawaan.
         assertEquals(LyricOrigin.Lrclib, picker.pick(listOf(a, b))?.origin)
     }
 
@@ -170,12 +164,9 @@ class LyricBestPickTest {
     fun canStopOnlyWhenNoPendingSourceCouldWin() {
         val picker = LyricPicker(LyricProviderPrefs(bestMatch = true, wordFirst = true))
         val lrclib = listOf(offer(LyricOrigin.Lrclib, synced(LyricOrigin.Lrclib, word = false)))
-        // Provider kata masih ditunggu dan bisa menang (per kata): jangan berhenti.
         assertFalse(picker.canStop(lrclib, setOf(LyricOrigin.LyricsPlus, LyricOrigin.Ovh)))
-        // Yang tersisa hanya sumber per baris di bawah Lrclib: berhenti.
         assertTrue(picker.canStop(lrclib, setOf(LyricOrigin.Netease, LyricOrigin.Ovh)))
         val word = listOf(offer(LyricOrigin.LyricsPlus, synced(LyricOrigin.LyricsPlus, word = true)))
-        // Per kata persis dari provider teratas: tidak ada yang bisa mengalahkan.
         assertTrue(picker.canStop(word, setOf(LyricOrigin.BetterLyrics, LyricOrigin.Lrclib)))
         assertFalse(picker.canStop(emptyList(), setOf(LyricOrigin.Lrclib)))
     }
@@ -203,7 +194,7 @@ class LyricBestPickTest {
     @Test
     fun moveSourceKeepsWordOrderInSync() {
         val base = LyricProviderPrefs(bestMatch = true)
-        val moved = LyricPrefsEdit.moveSource(base, 1, -1) // BetterLyrics naik di atas LyricsPlus
+        val moved = LyricPrefsEdit.moveSource(base, 1, -1)
         assertEquals(LyricOrigin.BetterLyrics, moved.sourceOrder.first())
         assertEquals(listOf(WordProviderId.BetterLyrics, WordProviderId.LyricsPlus, WordProviderId.SimpMusic, WordProviderId.Kugou, WordProviderId.Unison, WordProviderId.QqMusic, WordProviderId.LrcRed, WordProviderId.YtSubtitle, WordProviderId.YtAutoCaption), moved.order)
         assertEquals(base, LyricPrefsEdit.moveSource(base, 0, -1))
@@ -229,8 +220,6 @@ class LyricBestPickTest {
         assertFalse(LyricPrefsEdit.isAppDefault(LyricProviderPrefs()))
         assertFalse(LyricPrefsEdit.isAppDefault(LyricPrefsEdit.AppDefault.copy(wordFirst = false)))
     }
-
-    // --- Orkestrasi (fetchBest) dengan port palsu ---
 
     private class Records(
         val lrclibList: List<LyricCandidate> = emptyList(),

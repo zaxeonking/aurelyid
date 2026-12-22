@@ -11,14 +11,8 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 
-/** Kualitas blur kaca, sama seperti `BlurQuality` di Mochy: Low = lebih ringan, High = kaca lebih halus. */
 enum class MvBlurQuality { Low, High }
 
-/**
- * Pengatur blur, meniru Mochy (`DisableBlurKey` + `BlurQualityKey` + `DefaultBlurQuality`): satu saklar Blur nyala/mati
- * untuk SELURUH aplikasi (kaca navbar + mini player + menu, hero/latar, blur baris lirik) dan kualitas Low/High.
- * Kualitas awal: High hanya di HP kuat (performance class >= 12 atau chip flagship), sisanya Low.
- */
 object MvPerf {
     private const val PREFS = "mv_perf"
     private const val KEY_BLUR_ON = "blur_on"
@@ -26,24 +20,17 @@ object MvPerf {
     private const val KEY_MOVING_COVERS = "moving_covers"
     private const val KEY_HIGH_REFRESH = "high_refresh"
 
-    /** Dibaca di komposisi/gambar, jadi mengubahnya langsung berlaku. */
     var blurOn by mutableStateOf(true)
         private set
     var quality by mutableStateOf(MvBlurQuality.Low)
         private set
 
-    /**
-     * Sampul bergerak (klip video/Canvas): memecah video terus-menerus + unduh data, salah satu beban terberat.
-     * Awal: hanya di HP kuat. Dibaca di komposisi, jadi mengubahnya langsung berlaku.
-     */
     var movingCovers by mutableStateOf(false)
         private set
 
-    /** Minta layar 90/120 Hz. Awal: hanya di HP kuat; selain itu sistem yang memilih (umumnya 60 Hz, separuh kerja GPU). */
     var highRefresh by mutableStateOf(false)
         private set
 
-    /** true bila pengguna belum pernah menyentuh pengaturan blur (dipakai peringatan HP lemah). */
     var untouched: Boolean = true
         private set
 
@@ -78,11 +65,10 @@ object MvPerf {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_QUALITY, value.name).apply()
     }
 
-    // Chip flagship yang tidak selalu mengisi performance class (daftar sama dengan Mochy).
     private val strongChips =
         listOf(
-            "sm8350", "sm8450", "sm8475", "sm8550", "sm8635", "sm8650", "sm8750", // Snapdragon 888 sampai 8 Elite
-            "mt6983", "mt6985", "mt6989", "mt6991", // Dimensity 9000 sampai 9400
+            "sm8350", "sm8450", "sm8475", "sm8550", "sm8635", "sm8650", "sm8750",
+            "mt6983", "mt6985", "mt6989", "mt6991",
         )
 
     val strongDevice: Boolean by lazy {
@@ -96,15 +82,9 @@ object MvPerf {
 
     val defaultQuality: MvBlurQuality get() = if (strongDevice) MvBlurQuality.High else MvBlurQuality.Low
 
-    /** Pembagi resolusi blur kaca, seperti `glassDownscale` Mochy pada radius 48: High 2x, Low 4x. */
     val glassDownscale: Float get() = if (quality == MvBlurQuality.High) 2f else 4f
 }
 
-/**
- * Blur murah untuk gambar latar besar: isi disusun pada 1/[factor] ukuran lalu direntangkan GPU (bilinear) = kabut halus
- * tanpa RenderEffect. Pengganti `Modifier.blur(36.dp)` yang menghitung ulang Gaussian layar penuh. Pasang sebagai
- * modifier TERAKHIR (paling dalam) dan beri isi batas ukuran tetap (`fillMaxSize` / `matchParentSize`).
- */
 fun Modifier.mvSoftBlur(factor: Int = 10): Modifier =
     layout { measurable, constraints ->
         if (!constraints.hasBoundedWidth || !constraints.hasBoundedHeight) {
@@ -118,8 +98,6 @@ fun Modifier.mvSoftBlur(factor: Int = 10): Modifier =
         val p = measurable.measure(Constraints.fixed(sw, sh))
         layout(w, h) {
             p.placeWithLayer(0, 0) {
-                // Offscreen: gambar dirender dulu sebesar ukuran kecil, baru direntangkan (kalau tidak, bitmap besar
-                // yang diambil sampelnya langsung dan hasilnya tetap tajam).
                 compositingStrategy = CompositingStrategy.Offscreen
                 transformOrigin = TransformOrigin(0f, 0f)
                 scaleX = w.toFloat() / sw

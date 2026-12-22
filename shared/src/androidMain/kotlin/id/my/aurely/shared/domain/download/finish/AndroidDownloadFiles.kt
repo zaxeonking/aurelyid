@@ -10,11 +10,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/**
- * [DownloadFilesPort] di atas `java.io`; [root] = `getExternalFilesDir(null)`. Hanya berkas biasa yang namanya audio
- * polos yang dilaporkan. Folder `download/` tak ada atau tak terbaca = null (entri dipertahankan, seperti `readdir`
- * yang melempar di legacy). Jurnal ditulis lewat `.tmp` lalu diganti atomik, sama dengan penyelesai 16.5.
- */
 class AndroidDownloadFiles(
     private val root: File,
     private val io: CoroutineDispatcher = Dispatchers.IO,
@@ -52,7 +47,7 @@ class AndroidDownloadFiles(
                 moveReplace(tmp, file)
                 true
             } catch (e: IOException) {
-                false // jurnal hanya cadangan; indeks utama tetap ada
+                false
             }
         }
 }

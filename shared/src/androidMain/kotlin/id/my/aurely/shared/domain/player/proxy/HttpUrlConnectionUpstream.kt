@@ -5,17 +5,11 @@ import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
-/**
- * [UpstreamPort] di atas `HttpURLConnection`, sama dengan legacy `StreamProxy.open` **[K]**: sambung 8 dtk,
- * baca 15 dtk, ikuti pengalihan, `User-Agent` dari sumber (bila ada), `Accept` bebas, `Range: bytes=from-to`.
- * `Content-Length` dibaca dari header (bukan `getContentLengthLong`, API 24+; `minSdk` = 23).
- */
 internal class HttpUrlConnectionUpstream(
     private val url: String,
     private val userAgent: String,
     private val connectTimeoutMs: Int = CONNECT_TIMEOUT_MS,
     private val readTimeoutMs: Int = READ_TIMEOUT_MS,
-    /** Unduhan: tanpa gzip, karena kompresi mengubah Content-Length dan membuat Range tak bisa dipercaya **[K]**. */
     private val identityEncoding: Boolean = false,
 ) : UpstreamPort {
     override suspend fun open(

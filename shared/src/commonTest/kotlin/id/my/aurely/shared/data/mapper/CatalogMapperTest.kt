@@ -21,10 +21,6 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/**
- * Semua ekspektasi diambil dengan menjalankan `artistApi.ts` legacy di Node dengan `pluginFetch` palsu (`08` §5);
- * fixture sintetis (G3).
- */
 class CatalogMapperTest {
     private fun rows(
         json: String,
@@ -40,8 +36,6 @@ class CatalogMapperTest {
         cover: String? = null,
         url: String,
     ) = Track(TrackId(id), title, artist, album, seconds, cover, url, null)
-
-    // ---------- artis ----------
 
     @Test
     fun artistSearchDedupesDropsInvalidAndSortsByFansStably() {
@@ -66,7 +60,6 @@ class CatalogMapperTest {
                 Artist("1", "Ungu", "https://x/artist/abc/big.jpg", 100),
                 Artist("4", "Tie1", null, 100),
                 Artist("5", "Tie2", null, 100),
-                // Legacy menyimpan 7.9; Kotlin memotong ke 7 (`08` D10).
                 Artist("8", "StrId", null, 7),
                 Artist("6", "Blank", "https://x/m.jpg", 0),
                 Artist("7", "Md5", null, 0),
@@ -108,8 +101,6 @@ class CatalogMapperTest {
         assertNull(mapTrackArtist(parseFirstTrackArtist(rows("""{"data":[{"id":1,"artist":{"name":"X"}}]}"""))))
     }
 
-    // ---------- genre ----------
-
     @Test
     fun genresDropIdZeroAndMissingFields() {
         val body =
@@ -125,8 +116,6 @@ class CatalogMapperTest {
             mapGenres(parseDeezerGenres(rows(body))),
         )
     }
-
-    // ---------- album ----------
 
     @Test
     fun albumsAreNewestFirstOneTitlePerNormalizedTitleWithKinds() {
@@ -187,8 +176,6 @@ class CatalogMapperTest {
         )
     }
 
-    // ---------- lagu Deezer ----------
-
     @Test
     fun deezerTracksUseDzIdsAndLegacyFallbacks() {
         val body =
@@ -210,7 +197,6 @@ class CatalogMapperTest {
                 track("dz-11", "Satu", "A", "Alb", 186, "https://c/1", "https://dz/1"),
                 track("dz-0", "NolId", url = search + "NolId"),
                 track("dz-2", "TanpaId", seconds = 60, url = search + "TanpaId"),
-                // `link` kosong tetap kosong (legacy memakai `??`).
                 track("dz-14", "Pendek", url = ""),
                 track("dz-15", "Spasi & Ünï", seconds = 3725, url = search + "Spasi%20%26%20%C3%9Cn%C3%AF"),
                 track("dz-abc", "StrId", url = search + "StrId"),
@@ -244,8 +230,6 @@ class CatalogMapperTest {
         val noCover = mapAlbumTracks(parseDeezerTracks(rows(body)), withCover.copy(coverUrl = null), "Ungu")
         assertTrue(noCover.all { it.coverUrl == null })
     }
-
-    // ---------- iTunes dan gabungan ----------
 
     private val artistsBody =
         """{"results":[
@@ -291,7 +275,6 @@ class CatalogMapperTest {
         assertEquals(
             listOf(
                 track("it-5001", "DEMI WAKTU", "Ungu", "Alb2", 210, "https://a/300x300bb.jpg", "https://it/5001"),
-                // Hanya kemunculan PERTAMA "100x100" diganti, seperti `replace` JS.
                 track(
                     "it-5002",
                     "Lagu Baru",
@@ -320,7 +303,6 @@ class CatalogMapperTest {
         val deezer = mapDeezerTracks(parseDeezerTracks(rows(deezerTopBody)))
         val p900 = mapItunesTracks(parseItunesRows(rows(songs900, ProviderListKey.ITUNES)), "900")
         val p902 = mapItunesTracks(parseItunesRows(rows(songs902, ProviderListKey.ITUNES)), "902")
-        // Profil 903 gagal dimuat di skenario legacy, jadi tidak ikut daftar.
         val merged = mergeArtistTracks(deezer, listOf(p900, p902))
         assertEquals(
             listOf("dz-21", "dz-22", "it-5002", "it-900-2", "it-0"),

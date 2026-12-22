@@ -10,11 +10,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/**
- * Memudarkan tepi konten sampai transparan penuh supaya menyatu dengan warna latar halaman (tanpa garis potong keras).
- * Tiap sisi memudar sepanjang jarak yang diberikan; `0.dp` = sisi itu tidak dipudarkan. Dipakai untuk latar sampul
- * yang diburamkan pada header playlist/lagu dan hero artis.
- */
 fun Modifier.mvFadeEdges(
     top: Dp = 0.dp,
     bottom: Dp = 0.dp,

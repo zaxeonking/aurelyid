@@ -37,15 +37,9 @@ import id.my.aurely.shared.sync.SyncProvider
 internal val YoutubeRed = Color(0xFFFF0000)
 internal val SpotifyGreen = Color(0xFF1DB954)
 
-/**
- * Bagian "Account" di halaman induk Pengaturan: kartu berdampingan (YouTube Music, Spotify; Apple Music di baris berikutnya). Tombolnya membuka
- * alur akun penyedia itu ([onOpenProvider] -> [ProviderAccountFlow]: Connect atau Connected/Disconnect). Teks
- * tombol/keterangan mengikuti [rows].
- */
 @Composable
 fun AccountCardsSection(
     rows: List<AccountRow>,
-    /** Ketuk tombol kartu: membuka alur akun penyedia itu (Connect -> login -> Connected / Disconnect). */
     onOpenProvider: (SyncProvider) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -54,7 +48,7 @@ fun AccountCardsSection(
         BasicText(
             stringResource(R.string.settings_account_header),
             style = MvTheme.type.button.copy(color = c.inkMuted),
-            modifier = Modifier.padding(top = 24.dp).semantics { heading() }, // jarak sama dengan judul grup "Tentang"
+            modifier = Modifier.padding(top = 24.dp).semantics { heading() },
         )
         Row(
             Modifier.fillMaxWidth().height(IntrinsicSize.Max),
@@ -88,10 +82,6 @@ fun AccountCardsSection(
     }
 }
 
-/**
- * Baris memanjang penuh untuk Pustaka: dua akun (Spotify, YouTube Music) bersusun, tiap baris = foto akun + nama +
- * "Connected as ..." + panah. Ketuk membuka daftar playlist akun itu ([onOpen]); gaya kartu sama dengan [AccountCardsSection].
- */
 @Composable
 fun AccountLinkRows(
     rows: List<AccountRow>,
@@ -165,7 +155,6 @@ private fun AccountCard(
     val signedIn = row?.signedIn == true
     val needs = row?.needsLogin == true
     val shape = MvTheme.shapes.card
-    // Nuansa merek di atas permukaan kartu tema (bukan warna tetap), supaya tetap pas di tema terang maupun gelap.
     val tint = providerBrandColor(provider).copy(alpha = 0.10f)
     Column(
         modifier = modifier.mvSurface(MvSurfaceRole.Card, shape).background(tint, shape).padding(16.dp),
@@ -202,7 +191,6 @@ private fun AccountCard(
                         else -> providerConnectRes(provider)
                     },
                 ),
-            // Belum masuk = layar Connect; sudah masuk = layar Connected (Disconnect).
             onClick = onOpen,
             variant = MvButtonVariant.Secondary,
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
@@ -210,7 +198,6 @@ private fun AccountCard(
     }
 }
 
-/** Tanda YouTube Music: cakram merah, cincin putih, segitiga putar. Digambar sendiri (tanpa berkas gambar merek). */
 @Composable
 internal fun YoutubeMusicMark(diameter: Dp) {
     Canvas(Modifier.size(diameter)) {
@@ -229,14 +216,12 @@ internal fun YoutubeMusicMark(diameter: Dp) {
     }
 }
 
-/** Tanda Apple Music: cakram merah dengan not musik putih. Digambar sendiri (tanpa berkas gambar merek). */
 @Composable
 internal fun AppleMusicMark(diameter: Dp) {
     Canvas(Modifier.size(diameter)) {
         val r = size.minDimension / 2f
         val mid = Offset(r, r)
         drawCircle(AppleRed, r, mid)
-        // Not: kepala (cakram) kiri bawah, tangkai tegak, bendera ke kanan atas.
         val headR = r * 0.17f
         val head = Offset(mid.x - r * 0.14f, mid.y + r * 0.34f)
         drawCircle(Color.White, headR, head)
@@ -254,7 +239,6 @@ internal fun AppleMusicMark(diameter: Dp) {
     }
 }
 
-/** Tanda Spotify: cakram hijau dengan tiga lengkung gelap. */
 @Composable
 internal fun SpotifyMark(diameter: Dp) {
     Canvas(Modifier.size(diameter)) {
@@ -262,7 +246,6 @@ internal fun SpotifyMark(diameter: Dp) {
         val mid = Offset(r, r)
         drawCircle(SpotifyGreen, r, mid)
         val ink = Color(0xFF121212)
-        // (setengah lebar, tinggi lengkung, posisi y relatif, tebal garis) dalam satuan jari-jari.
         listOf(
             floatArrayOf(0.56f, 0.28f, -0.22f, 0.15f),
             floatArrayOf(0.46f, 0.22f, 0.06f, 0.12f),
@@ -278,7 +261,6 @@ internal fun SpotifyMark(diameter: Dp) {
     }
 }
 
-/** Tanda penyedia (YouTube Music merah / Spotify hijau) untuk layar Connect, login, dan Connected. */
 @Composable
 internal fun ProviderMark(
     provider: SyncProvider,
@@ -291,10 +273,6 @@ internal fun ProviderMark(
     }
 }
 
-/**
- * Foto akun bulat dengan lencana penyedia di pojok kanan bawah (seperti di aplikasi acuan). Tanpa [avatarUrl] (atau
- * gagal dimuat) yang tampil hanya tanda penyedia.
- */
 @Composable
 internal fun ProviderAvatar(
     provider: SyncProvider,

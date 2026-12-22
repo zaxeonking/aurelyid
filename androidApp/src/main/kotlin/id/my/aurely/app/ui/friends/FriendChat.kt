@@ -107,7 +107,6 @@ import kotlinx.coroutines.delay
 
 private val SendIcon = mvStrokeIcon("FriendSend", "M3 4 L21 12 L3 20 L6 12 Z M6 12 L13 12")
 
-/** Identitas pengirim di gelembung. [points] null = gelarnya belum diketahui. */
 private data class Speaker(
     val name: String,
     val username: String?,
@@ -149,7 +148,6 @@ private val ClearIcon = mvStrokeIcon("FriendClear", "M4 7 L20 7 M9 7 L9 4 L15 4 
 private val BlockIcon = mvStrokeIcon("FriendBlock", "M12 3 A9 9 0 1 0 12 21 A9 9 0 1 0 12 3 Z M5.6 5.6 L18.4 18.4")
 private val IdIcon = mvStrokeIcon("FriendId", "M3 5 L21 5 L21 19 L3 19 Z M8 9 L8 15 M12 9 L12 15 C18 15 18 9 12 9")
 
-/** Menu teman yang naik dari bawah: dari titik tiga di chat atau tahan nama di daftar. */
 @Composable
 internal fun FriendSheet(link: FriendLink, onDismiss: () -> Unit, onRemoved: () -> Unit) {
     val density = LocalDensity.current
@@ -157,7 +155,6 @@ internal fun FriendSheet(link: FriendLink, onDismiss: () -> Unit, onRemoved: () 
     val pinned by Friends.pinned.collectAsState()
     val muted by Friends.muted.collectAsState()
     var username by remember(link.fid) { mutableStateOf<String?>(null) }
-    // Tindakan yang menunggu konfirmasi.
     var askUnfriend by remember(link.fid) { mutableStateOf(false) }
     var askClear by remember(link.fid) { mutableStateOf(false) }
     LaunchedEffect(link.fid) { Friends.publicUsername(link.fid) { username = it } }
@@ -183,7 +180,6 @@ internal fun FriendSheet(link: FriendLink, onDismiss: () -> Unit, onRemoved: () 
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
                         .background(c.bg)
-                        // Ketukan di dalam lembar tidak boleh menutupnya.
                         .clickable(inside, null, onClick = {})
                         .navigationBarsPadding()
                         .verticalScroll(rememberScrollState())
@@ -311,7 +307,6 @@ internal fun ColumnScope.Chat(link: FriendLink) {
         Friends.markRead(link)
     }
 
-    // Poin dan identitasku: untuk gelembungku sendiri dan dikirim ke teman.
     val own = rememberOwnProfile("", null)
     val myPoints = listenerScore(own.libSongs, own.totalPlays)
     LaunchedEffect(myPoints) { if (myPoints > 0) Friends.publishPoints(myPoints) }
@@ -323,7 +318,9 @@ internal fun ColumnScope.Chat(link: FriendLink) {
             theirPoints = points ?: 0
         }
     }
-    val them = Speaker(link.name, theirUsername, link.photo, theirPoints)
+    LaunchedEffect(link.fid) { Friends.requestInfo(link.fid) }
+    val photos by Friends.photos.collectAsState()
+    val them = Speaker(link.name, theirUsername, photos[link.fid] ?: link.photo, theirPoints)
     val myFid by Friends.me.collectAsState()
     val myProfile by Friends.profile.collectAsState()
     val myUsername = Friends.shownUsername(myFid.orEmpty(), myProfile?.username)
@@ -347,8 +344,6 @@ internal fun ColumnScope.Chat(link: FriendLink) {
     LaunchedEffect(link.pair) { Friends.loadHidden(link.pair) }
     val hiddenIds = hiddenAll[link.pair].orEmpty()
     val newestFirst = messages.asReversed().filter { it.atMs > clearedAt && it.id !in hiddenIds }
-    // Daftar terbalik: indeks 0 = terbaru. Turun otomatis kalau pesannya milikku atau aku masih di dekat dasar;
-    // kalau sedang membaca yang lama, cukup dihitung di tombol panah.
     var lastSeen by remember(link.pair) { mutableStateOf<String?>(null) }
     var unseen by remember(link.pair) { mutableStateOf(0) }
     val atBottom by remember(list) { derivedStateOf { list.firstVisibleItemIndex == 0 } }
@@ -364,12 +359,10 @@ internal fun ColumnScope.Chat(link: FriendLink) {
         }
     }
     LaunchedEffect(atBottom) { if (atBottom) unseen = 0 }
-    // Pesan yang sedang dibalas ternyata dihapus: batalkan balasannya supaya teksnya tidak terkutip lagi.
     LaunchedEffect(messages) {
         val target = replyTo ?: return@LaunchedEffect
         if (messages.none { it.id == target.id } && target.atMs >= (messages.firstOrNull()?.atMs ?: 0L)) replyTo = null
     }
-    // Hanya pesan yang tiba sesudah chat dibuka yang "meletup", sekali saja (menggulir tidak mengulangnya).
     val openedAt = remember(link.pair) { System.currentTimeMillis() }
     val popped = remember(link.pair) { mutableSetOf<String>() }
     Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -418,7 +411,6 @@ internal fun ColumnScope.Chat(link: FriendLink) {
             }
         }
     }
-    // Kirim tanda mengetik tiap 2,5 dtk selagi mengetik; hapus setelah 3 dtk diam, pesan terkirim, atau chat ditutup.
     val typingSent = remember(link.pair) { longArrayOf(0L) }
     fun stopTyping() {
         if (typingSent[0] == 0L) return
@@ -436,7 +428,6 @@ internal fun ColumnScope.Chat(link: FriendLink) {
         stopTyping()
     }
     DisposableEffect(link.pair) { onDispose { stopTyping() } }
-    // Sisi penerima: tanda yang tidak diperbarui (mis. app teman mati) hilang sendiri.
     var theyType by remember(link.pair) { mutableStateOf(false) }
     LaunchedEffect(link.typingAtMs) {
         if (link.typingAtMs > 0 && kotlin.math.abs(System.currentTimeMillis() - link.typingAtMs) < 120_000) {
@@ -460,7 +451,6 @@ internal fun ColumnScope.Chat(link: FriendLink) {
             BasicText("\u2715", style = MvTheme.type.body.copy(color = c.inkMuted), modifier = Modifier.clickable { replyTo = null }.padding(10.dp))
         }
     }
-    // Tombol kirim membesar begitu ada teks.
     val sendScale by animateFloatAsState(if (text.isBlank()) 0.86f else 1f, spring(dampingRatio = 0.45f, stiffness = 500f), label = "send")
     Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
         Field(text, stringResource(R.string.together_chat_input_hint), Modifier.weight(1f)) { text = it.take(500) }
@@ -487,7 +477,6 @@ internal fun ColumnScope.Chat(link: FriendLink) {
     }
 }
 
-/** Semua pesan: nama, ID, gelar (teman juga foto). Jam di sisi dalam gelembung. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MessageRow(
@@ -509,7 +498,6 @@ private fun MessageRow(
     var askDeleteMe by remember { mutableStateOf(false) }
     var askDeleteAll by remember { mutableStateOf(false) }
     var drag by remember { mutableStateOf(0f) }
-    // Tombol "Hapus untuk semua" hilang begitu lewat batas, juga kalau menu atau dialognya sedang terbuka.
     var canDeleteAll by remember(m.id) { mutableStateOf(false) }
     LaunchedEffect(m.id, m.atMs, menuOpen, askDeleteAll) {
         if (!menuOpen && !askDeleteAll) return@LaunchedEffect
@@ -549,6 +537,7 @@ private fun MessageRow(
             verticalAlignment = Alignment.Bottom,
         ) {
             if (m.mine) {
+                Ticks(m.atMs, link, Modifier)
                 TimeLabel(time)
             } else {
                 Box(Modifier.clip(CircleShape).clickable { profileTarget.value = ProfileTarget(link.fid, who.name, who.photo) }) {
@@ -610,7 +599,6 @@ private fun MessageRow(
                         },
                     )
                 }
-                if (m.mine) Ticks(m.atMs, link, Modifier.align(Alignment.End))
             }
             if (!m.mine) TimeLabel(time)
         }

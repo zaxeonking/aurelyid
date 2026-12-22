@@ -38,12 +38,6 @@ import id.my.aurely.app.ui.image.CoverImage
 import id.my.aurely.app.ui.image.drawMoodMotif
 import id.my.aurely.shared.home.MoodShape
 
-/**
- * Ubin jelajah tab Cari (legacy `BrowseTile.tsx`): gradien 135 derajat, judul kiri atas (maks. 62%/65% lebar),
- * hiasan miring di pojok kanan bawah. Pojok: [busy] = pemuat; [icon] tanpa [imageUrl] = ikon besar 30% miring 12
- * derajat; selain itu kotak kecil miring 22 derajat berisi [imageUrl] (genre) atau hiasan [shape] (suasana).
- * [wide] = lebar penuh dan lebih tinggi ("Kejutkan aku"; pemanggil memberinya `fillMaxWidth`).
- */
 @Composable
 fun BrowseTile(
     title: String,
@@ -59,7 +53,7 @@ fun BrowseTile(
     imageSeed: String = title,
 ) {
     val source = remember { MutableInteractionSource() }
-    val tileShape = MvTheme.shapes.rowLarge // `rounded-xl` = 12 dp x pengali sudut
+    val tileShape = MvTheme.shapes.rowLarge
     Box(
         modifier =
             modifier

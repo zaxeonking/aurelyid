@@ -8,11 +8,6 @@ import id.my.aurely.shared.designsystem.ThemeMode
 import id.my.aurely.shared.designsystem.ThemeSettings
 import id.my.aurely.shared.theme.ThemeState
 
-/**
- * Jembatan penyimpanan -> UI. `ThemeState` (paket `theme`, yang disimpan layar Tema) dan `ThemeSettings`
- * (paket `designsystem`, yang dibaca `MvTheme`) punya enum sendiri-sendiri; dipetakan lewat `id` yang sama dengan
- * legacy, dan nilai tak dikenal jatuh ke bawaan.
- */
 fun ThemeState.toThemeSettings(): ThemeSettings =
     ThemeSettings(
         mode = ThemeMode.entries.firstOrNull { it.name.lowercase() == mode.id } ?: ThemeMode.Dark,

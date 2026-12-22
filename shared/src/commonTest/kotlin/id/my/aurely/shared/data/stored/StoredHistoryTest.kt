@@ -11,11 +11,6 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/**
- * Fixture SINTETIS meniru `aurely:recent:v1` dan `aurely:play-log:v1` (G3). Ekspektasi diambil dari
- * `parseRecentPlay`/`readRecentPlays`/`readPlayLog` legacy yang dijalankan di Node. Bagian `readJson` legacy
- * (kunci kosong/rusak/tak tersedia) adalah urusan Fase 10, jadi tidak ditiru di sini.
- */
 class StoredHistoryTest {
     private val pid = "37i9dQZF1DXcBWIGoYBM5M"
 

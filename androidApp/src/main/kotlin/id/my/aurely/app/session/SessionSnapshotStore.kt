@@ -7,14 +7,6 @@ import java.io.FileOutputStream
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
-/**
- * Catatan keadaan aplikasi di folder internal HP (`files/session/`): halaman terakhir (tumpukan navigasi) dan isi
- * kolom/tab penting. Dibaca sekali saat start ("Memuat konfigurasi"), ditulis ulang tiap ada perubahan (debounce),
- * lalu DIPAKSA tulis saat app ke latar belakang / ditutup / sistem butuh memori. Tulis atomik (tmp -> fsync -> rename)
- * dengan dua slot (`session.json` + `session.bak`), jadi proses dimatikan di tengah menulis tidak merusak catatan.
- *
- * Tetap terpakai setelah pembaruan APK (folder `files/` ikut bertahan); berkas tak terbaca = mulai bersih, tidak crash.
- */
 class SessionSnapshotStore(
     context: Context,
     private val versionCode: Long,
@@ -24,7 +16,6 @@ class SessionSnapshotStore(
     private val backup = File(dir, "session.bak")
     private val tmp = File(dir, "session.tmp")
 
-    /** Manifest hasil pemuatan konfigurasi pemasangan/pembaruan (lihat [writePrepared]). */
     private val prepared = File(dir, "prepared.json")
 
     private val io = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "mv-session-io").apply { isDaemon = true } }
@@ -36,7 +27,6 @@ class SessionSnapshotStore(
     private val ui = LinkedHashMap<String, String>()
     @Volatile private var loaded = false
 
-    /** Muat catatan ke memori (aman dipanggil berkali-kali; tak melempar). */
     fun preload() {
         if (loaded) return
         synchronized(lock) {
@@ -50,7 +40,6 @@ class SessionSnapshotStore(
         }
     }
 
-    /** Tumpukan navigasi terakhir (teks `NavState.encode`), atau null bila belum ada catatan. */
     fun navText(): String? {
         preload()
         return synchronized(lock) { nav }
@@ -73,7 +62,6 @@ class SessionSnapshotStore(
         markDirty()
     }
 
-    /** Tulis tertunda (debounce 400 ms) supaya ketikan/gulir cepat tidak menulis berkali-kali. */
     private fun markDirty() {
         dirty.set(true)
         if (scheduled.compareAndSet(false, true)) {
@@ -84,7 +72,6 @@ class SessionSnapshotStore(
         }
     }
 
-    /** Tulis SEKARANG dan tunggu selesai. Dipanggil saat ke latar belakang, ditutup, atau memori menipis. */
     fun flushNow() {
         if (!loaded) return
         if (dirty.getAndSet(false)) writeNow()
@@ -106,7 +93,6 @@ class SessionSnapshotStore(
                 out.write(body.toByteArray(Charsets.UTF_8))
                 out.fd.sync()
             }
-            // Slot lama jadi cadangan, baru yang baru dipasang (rename atomik di partisi yang sama).
             if (main.exists()) main.copyTo(backup, overwrite = true)
             if (!tmp.renameTo(main)) {
                 main.delete()
@@ -115,10 +101,6 @@ class SessionSnapshotStore(
         }
     }
 
-    /**
-     * Catatan pemasangan baru / pembaruan: versi, waktu, dan ringkasan apa saja yang sudah dimuat. Dipanggil dari
-     * langkah "Konfigurasi" di layar Menyiapkan setelah pemuatan selesai.
-     */
     fun writePrepared(summary: Map<String, Long>) {
         runCatching {
             val o = JSONObject().put("schema", SCHEMA).put("versionCode", versionCode).put("preparedAt", System.currentTimeMillis())

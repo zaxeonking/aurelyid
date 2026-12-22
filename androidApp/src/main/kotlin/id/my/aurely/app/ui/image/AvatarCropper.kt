@@ -67,11 +67,6 @@ private const val MAX_ZOOM = 8f
 private const val DECODE_SIDE = 2048
 private const val OUT_SIDE = ProfileAvatarStore.STATIC_SIDE
 
-/**
- * Editor foto profil layar penuh: geser untuk memilih bagian yang tampil, cubit / seret penggeser untuk zoom,
- * ketuk dua kali untuk zoom cepat, tombol putar 90 derajat. Hasil = JPEG persegi [OUT_SIDE] px lewat [onDone].
- * Bingkai bulat = bentuk foto profil di aplikasi.
- */
 @Composable
 fun AvatarCropDialog(
     uri: Uri,
@@ -131,7 +126,6 @@ fun AvatarCropDialog(
     }
 }
 
-/** Kotak potong dalam piksel bitmap sumber. */
 private data class CropRect(val left: Float, val top: Float, val size: Float)
 
 @Composable
@@ -146,7 +140,6 @@ private fun androidx.compose.foundation.layout.ColumnScope.CropEditor(
     val image = remember(bitmap) { bitmap.asImageBitmap() }
     val w = bitmap.width.toFloat()
     val h = bitmap.height.toFloat()
-    // zoom = 1 -> sisi terpendek gambar pas dengan kotak potong. offset = geseran pusat gambar dari pusat kotak (px layar).
     var zoom by remember(bitmap) { mutableFloatStateOf(1f) }
     var offX by remember(bitmap) { mutableFloatStateOf(0f) }
     var offY by remember(bitmap) { mutableFloatStateOf(0f) }
@@ -165,7 +158,6 @@ private fun androidx.compose.foundation.layout.ColumnScope.CropEditor(
     fun zoomTo(newZoom: Float, focusX: Float = 0f, focusY: Float = 0f) {
         val z = newZoom.coerceIn(1f, MAX_ZOOM)
         val f = z / zoom
-        // Titik di bawah fokus tetap diam saat zoom.
         offX = focusX - (focusX - offX) * f
         offY = focusY - (focusY - offY) * f
         zoom = z
@@ -214,7 +206,6 @@ private fun androidx.compose.foundation.layout.ColumnScope.CropEditor(
             )
             val r = side / 2f
             val circle = Path().apply { addOval(androidx.compose.ui.geometry.Rect(cx - r, cy - r, cx + r, cy + r)) }
-            // Gelapkan di luar lingkaran.
             val dim =
                 Path().apply {
                     fillType = PathFillType.EvenOdd
@@ -223,7 +214,6 @@ private fun androidx.compose.foundation.layout.ColumnScope.CropEditor(
                 }
             drawPath(dim, Color.Black.copy(alpha = 0.62f))
             drawCircle(Color.White.copy(alpha = 0.9f), radius = r, center = Offset(cx, cy), style = Stroke(width = 2.dp.toPx()))
-            // Garis bantu sepertiga di dalam lingkaran.
             clipPath(circle) {
                 val g = Color.White.copy(alpha = 0.28f)
                 val sw = 1.dp.toPx()
@@ -242,7 +232,6 @@ private fun androidx.compose.foundation.layout.ColumnScope.CropEditor(
         modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp),
     )
 
-    // Penggeser zoom.
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -351,7 +340,6 @@ private fun CropPill(
     }
 }
 
-/** Decode [uri] (sisi terpanjang <= [DECODE_SIDE]) lalu putar sesuai EXIF supaya tegak seperti di galeri. */
 private fun decodeOriented(
     context: Context,
     uri: Uri,

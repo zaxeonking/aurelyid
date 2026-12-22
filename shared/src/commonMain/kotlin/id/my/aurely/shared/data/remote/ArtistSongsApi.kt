@@ -10,15 +10,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 
-/**
- * Padanan `fetchArtistSongs` (`artistApi.ts`): semua lagu artis = 100 terpopuler Deezer + lagu profil iTunes yang
- * lolos (`mergeArtistTracks`). Urutan dan aturan galat meniru `Promise.allSettled` legacy:
- * 1. Deezer-top dan pencarian profil iTunes berjalan PARALEL; lagu tiap profil juga paralel.
- * 2. Gagal total hanya bila KEDUANYA gagal (galat yang dikembalikan = galat Deezer).
- * 3. Bila Deezer gagal, tidak ada lagu iTunes yang berhasil dimuat, dan Deezer kosong: galat Deezer.
- * 4. Selain itu, sumber yang gagal dianggap kosong dan hasil sumber lain tetap dikembalikan.
- * Pembatalan korutin membatalkan semua permintaan yang sedang jalan (legacy: `AbortSignal`).
- */
 class ArtistSongsApi(
     private val deezer: DeezerApi,
     private val itunes: ItunesApi,

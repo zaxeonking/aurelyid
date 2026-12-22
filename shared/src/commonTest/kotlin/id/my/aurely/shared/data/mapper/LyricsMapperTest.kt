@@ -28,7 +28,6 @@ private fun row(
     transliterationSyllabus = emptyList(),
 )
 
-/** Perilaku DTO -> `LyricLine` yang dikunci tanpa JSON. Paritas luas dengan legacy ada di `Lyrics173GoldenTest`. */
 class LyricsMapperTest {
     @Test
     fun noRowsGiveNull() {
@@ -37,7 +36,6 @@ class LyricsMapperTest {
 
     @Test
     fun singerIsLowercasedUnlikeTtml() {
-        // T11: LyricsPlus menurunkan huruf `singer`; TTML menyimpan agent mentah (lihat TtmlParserTest).
         val lines = mapLyricsPlus(listOf(row(1000.0, text = "x", singer = "V2")))!!
         assertEquals("v2", lines.single().agent)
     }
@@ -67,8 +65,6 @@ class LyricsMapperTest {
 
     @Test
     fun secondsMistakenForMillisecondsGoUndetected() {
-        // KARAKTERISASI risiko T8 (bukan perilaku yang diinginkan): bila server memakai detik, semua waktu ~1000x
-        // lebih kecil, tetapi `plausibleFor` tetap lolos. Pemeriksaan satuan = keputusan terbuka D17-8.
         val inSeconds = listOf(row(10.0, text = "a"), row(20.0, text = "b"), row(30.0, text = "c"))
         val lines: List<LyricLine> = mapLyricsPlus(inSeconds)!!
         assertEquals(0.01, lines[0].time, 1e-9)

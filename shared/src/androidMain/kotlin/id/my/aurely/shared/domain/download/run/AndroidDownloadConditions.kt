@@ -10,14 +10,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/**
- * Syarat unduhan di Android (`readConnectionType`, `readCharging`): "seluler" = jaringan aktif bertransport seluler
- * tanpa Wi-Fi/Ethernet; "tidak dicas" = status baterai bukan mengisi/penuh. Yang tidak bisa dibaca (izin tak ada,
- * layanan null, tanpa jaringan aktif) = false, jadi tidak memblokir unduhan (fail-open seperti legacy).
- *
- * Butuh `ACCESS_NETWORK_STATE` (sudah di manifest sejak Fase 9.2). Status baterai dibaca dari siaran lengket
- * `ACTION_BATTERY_CHANGED`, tanpa izin.
- */
 class AndroidDownloadConditions(
     context: Context,
     private val io: CoroutineDispatcher = Dispatchers.IO,

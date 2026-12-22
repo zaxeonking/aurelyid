@@ -9,7 +9,6 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Jalur tiap aksi ditelusuri tangan dari `downloads.ts` (`enqueue`, `pump`, `holdDownload`, ...). */
 class DownloadQueueMachineTest {
     private fun sp(id: String) =
         Track(TrackId("x-$id"), "T$id", "A", "", null, null, "https://open.spotify.com/track/$id", null)
@@ -47,8 +46,6 @@ class DownloadQueueMachineTest {
         for (id in ids) send(QueueAction.Enqueue(sp(id)))
         return this
     }
-
-    // ------------------------------------------------------------------ menambah
 
     @Test
     fun firstEnqueueStartsAtOnce() {
@@ -101,8 +98,6 @@ class DownloadQueueMachineTest {
         assertEquals(2, h.s.sessionTotal)
     }
 
-    // ------------------------------------------------------------------ progres
-
     @Test
     fun progressUpdatesTransferAndThrottlesNotifications() {
         val h = H().add("a")
@@ -112,7 +107,7 @@ class DownloadQueueMachineTest {
         assertEquals(25, t.percent)
         assertEquals(50L, t.bytes)
         assertEquals(200L, t.total)
-        assertTrue(h.of<QueueEffect.Notify>().isEmpty()) // 0 md sejak notifikasi mulai: ditahan
+        assertTrue(h.of<QueueEffect.Notify>().isEmpty())
         h.tick(NOTIFY_MIN_GAP_MS).send(JobEvent.Progress(key("a"), 100, 200))
         val n = h.of<QueueEffect.Notify>().single()
         assertEquals(50, n.percent)
@@ -143,8 +138,6 @@ class DownloadQueueMachineTest {
         assertTrue(t.forced)
         assertNull(t.percent)
     }
-
-    // ------------------------------------------------------------------ hasil lagu
 
     @Test
     fun successMovesOnAndClosesTheSession() {
@@ -204,8 +197,6 @@ class DownloadQueueMachineTest {
         assertEquals(3, h.s.pendingCount)
     }
 
-    // ------------------------------------------------------------------ jeda
-
     @Test
     fun pauseLetsTheRunningOneFinishThenStops() {
         val h = H().add("a", "b")
@@ -257,8 +248,6 @@ class DownloadQueueMachineTest {
         assertEquals("Downloads paused", h.of<QueueEffect.Notify>().single().title)
     }
 
-    // ------------------------------------------------------------------ tahan satu lagu
-
     @Test
     fun heldJobIsSkippedAndResumeHeldStartsIt() {
         val h = H().add("a", "b", "c")
@@ -269,7 +258,6 @@ class DownloadQueueMachineTest {
         h.send(JobEvent.Succeeded(key("a")))
         assertEquals(key("c"), h.s.current?.key)
         h.send(JobEvent.Succeeded(key("c")))
-        // Tersisa hanya yang ditahan: sesi ditutup seperti legacy, lagunya tetap menunggu.
         assertNull(h.s.current)
         assertEquals(listOf(key("b")), h.s.queue.map { it.key })
         assertEquals("2 songs downloaded", h.of<QueueEffect.Notify>().single().text)
@@ -300,7 +288,6 @@ class DownloadQueueMachineTest {
         assertEquals(QueueReply.Accepted(true), h.reply)
         assertTrue(h.s.shouldInterrupt(key("a")))
         assertTrue(h.s.shouldAbort(key("a")))
-        // Hold dua kali tidak berlaku lagi.
         h.send(QueueAction.Hold(key("a")))
         assertEquals(QueueReply.Accepted(false), h.reply)
         h.send(JobEvent.Interrupted(key("a")))
@@ -339,8 +326,6 @@ class DownloadQueueMachineTest {
         assertTrue(h.s.transfers.getValue(key("c")).forced)
         assertEquals(listOf(key("b")), h.s.queue.map { it.key })
     }
-
-    // ------------------------------------------------------------------ syarat Wi-Fi / cas
 
     @Test
     fun wifiOnlyOnCellularWaitsThenAutoStarts() {
@@ -405,8 +390,6 @@ class DownloadQueueMachineTest {
         assertTrue(h.all.none { it is QueueEffect.WatchConditions })
     }
 
-    // ------------------------------------------------------------------ batal, buang, coba lagi
-
     @Test
     fun cancelRemovesQueuedAndShrinksTheSession() {
         val h = H().add("a", "b", "c")
@@ -421,14 +404,11 @@ class DownloadQueueMachineTest {
     fun cancelStopsTheRunningOneThenDropsItAndStartsTheNext() {
         val h = H().add("a", "b").send(JobEvent.Downloading(key("a")))
         h.send(QueueAction.Cancel(key("a")))
-        // Berhenti diminta, baris langsung hilang dari layar.
         assertTrue(h.s.shouldAbort(key("a")))
         assertTrue(h.s.shouldInterrupt(key("a")))
         assertNull(h.s.transfers[key("a")])
-        // Laporan kemajuan yang masih datang tidak memunculkannya lagi.
         h.send(JobEvent.Progress(key("a"), 10L, 100L))
         assertNull(h.s.transfers[key("a")])
-        // Pembatalan kedua diabaikan.
         h.send(QueueAction.Cancel(key("a")))
         assertTrue(h.s.current?.cancelled == true)
 
@@ -535,8 +515,6 @@ class DownloadQueueMachineTest {
         assertTrue(h.s.queue.isEmpty())
     }
 
-    // ------------------------------------------------------------------ pemulihan
-
     @Test
     fun restoreQueuesPausedAndKeepsFailedMessages() {
         val restored =
@@ -580,8 +558,6 @@ class DownloadQueueMachineTest {
         assertFalse(h.s.paused)
         assertTrue(h.fx.isEmpty())
     }
-
-    // ------------------------------------------------------------------ lain-lain
 
     @Test
     fun persistOnlyWhenTheSavedContentChanges() {

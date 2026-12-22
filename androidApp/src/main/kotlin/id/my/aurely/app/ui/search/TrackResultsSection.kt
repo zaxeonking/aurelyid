@@ -68,51 +68,30 @@ import id.my.aurely.shared.search.SearchStatus
 import id.my.aurely.shared.search.buildSearchIndex
 import id.my.aurely.shared.search.userMessage
 
-/**
- * Hasil mode Lagu (legacy `PlaylistView`): memuat = kerangka; galat = judul + pesan + "Coba lagi" bila boleh;
- * berhasil = judul playlist/hasil, jumlah lagu, Putar semua/Acak, lagu, lalu "Terkait" (hanya hasil cari judul).
- *
- * Playlist dari tautan menampilkan panel ketersediaan di bawah Putar semua/Simpan (PAR-LIB-07).
- * Belum: mencampur ke antrean (PAR-SRCH-09), tambah otomatis (PAR-SRCH-08), menu lagu.
- */
 fun LazyListScope.trackResultsItems(
     state: SearchState<RemotePlaylist>,
     env: SearchEnv,
     onRetry: () -> Unit,
-    /** Panel ketersediaan (PAR-LIB-07); null = tidak ada (hasil cari judul). */
     availability: (@Composable () -> Unit)? = null,
-    /** Lagu terkunci selama cek ketersediaan berjalan (hanya baris playlist, bukan "Terkait"). */
     locked: (id.my.aurely.shared.domain.track.Track) -> Boolean = { false },
-    /** Putar semua/Acak dikunci selama cek ketersediaan berjalan. */
     playAllLocked: Boolean = false,
-    /** "Tambah/Perbarui playlist" (PAR-SRCH-07; hanya playlist dari tautan); null = tidak ada. */
     onAddAsPlaylist: (() -> Unit)? = null,
-    /** True bila playlist ini sudah ada di library: tombol tampil ✓ tetap dan ketukan berikutnya = [onRemoveAsPlaylist]. */
     addedAsPlaylist: Boolean = false,
-    /** Ketuk ✓ pada playlist dari tautan: hapus playlist itu dari library; null = tidak ada. */
     onRemoveAsPlaylist: (() -> Unit)? = null,
-    /** "Tambah ke antrean" (PAR-SRCH-09; hanya hasil cari judul/tautan lagu); null = tidak ada. */
     onAddToQueue: (() -> Boolean)? = null,
-    /** "Tambah ke playlist" (hasil cari judul/tautan lagu): pilih playlist yang sudah ada (atau buat baru) untuk lagu hasil; null = tidak ada. */
     onAddToPlaylist: (() -> Unit)? = null,
-    /** True bila lagu hasil sudah ada di Playlist saya: tombol tampil ✓ tetap dan ketukan berikutnya = [onRemoveFromPlaylist]. */
     addedToPlaylist: Boolean = false,
     onRemoveFromPlaylist: (() -> Unit)? = null,
-    /** "Muat ulang": mengulang permintaan yang sama; null = tidak ada. */
     onReload: (() -> Unit)? = null,
-    /** Muat ulang sedang berjalan: hasil lama tetap tampil, ikon Muat ulang berputar sampai selesai. */
     reloading: Boolean = false,
-    /** Kata saring daftar lagu hasil (kolom \"Cari judul, artis, atau album\"). */
     filter: String = "",
     onFilterChange: (String) -> Unit = {},
-    /** Tombol silang di header: tutup playlist ini (kembali ke jelajah); null = tidak ada. */
     onClose: (() -> Unit)? = null,
 ) {
     val actions = ResultActions(onAddAsPlaylist, addedAsPlaylist, onRemoveAsPlaylist, onAddToQueue, onAddToPlaylist, addedToPlaylist, onRemoveFromPlaylist, onReload, reloading, onClose)
     when (state.status) {
         SearchStatus.Idle -> Unit
         SearchStatus.Loading ->
-            // Muat ulang: hasil lama tetap tampil (tombol Muat ulang berputar); pencarian baru = kerangka seperti biasa.
             if (reloading && state.result != null) {
                 resultBodyItems(state, env, availability, locked, playAllLocked, actions, filter, onFilterChange)
             } else {
@@ -120,7 +99,6 @@ fun LazyListScope.trackResultsItems(
             }
         SearchStatus.Error ->
             if (state.result != null) {
-                // Legacy `PlaylistView`: galat + hasil lama = pesan di atas hasil ("Playlist sebelumnya tetap ditampilkan.").
                 item(key = "results:error-kept") { Box(mvItem()) {
                     BasicText(
                         "${state.failure?.userMessage().orEmpty()} " + stringResource(R.string.search_error_kept),
@@ -154,12 +132,10 @@ fun LazyListScope.trackResultsItems(
     }
 }
 
-/** Aksi tambahan baris tombol hasil (legacy `PlaylistHeader`); null = tombol tidak tampil. */
 private class ResultActions(
     val onAddAsPlaylist: (() -> Unit)?,
     val addedAsPlaylist: Boolean,
     val onRemoveAsPlaylist: (() -> Unit)?,
-    /** Mengembalikan true bila lagu benar-benar masuk antrean (bukan duplikat/ditolak): hanya itu yang memunculkan ✓. */
     val onAddToQueue: (() -> Boolean)?,
     val onAddToPlaylist: (() -> Unit)?,
     val addedToPlaylist: Boolean,
@@ -169,7 +145,6 @@ private class ResultActions(
     val onClose: (() -> Unit)?,
 )
 
-/** Isi hasil (judul, aksi, lagu, "Terkait"); dipakai status berhasil dan status galat dengan hasil lama. */
 private fun LazyListScope.resultBodyItems(
     state: SearchState<RemotePlaylist>,
     env: SearchEnv,
@@ -218,10 +193,6 @@ private fun LazyListScope.resultBodyItems(
     }
 }
 
-/**
- * Header playlist: latar dari sampul yang diperbesar dan digelapkan (memudar ke warna latar), sampul mosaik membulat
- * dengan bayangan di tengah, judul + info, lalu tombol putar BULAT + aksi bulat. Tanpa tombol ubah sampul (sampul mosaik dibuat otomatis dari lagu).
- */
 @Composable
 private fun ResultHero(
     playlist: RemotePlaylist,
@@ -232,7 +203,6 @@ private fun ResultHero(
     val c = MvTheme.colors
     val single = playlist.kind == PlaylistKind.SearchResult && classifyImportInput(playlist.url) is ImportInput.Track
     val first = playlist.tracks.firstOrNull()
-    // Sampul tiap lagu (bukan sampul playlist). Lagu satuan / tanpa sampul lagu: satu gambar penuh.
     val urls =
         remember(playlist) {
             val own = playlist.tracks.mapNotNull { t -> t.coverUrl?.takeIf { it.isNotBlank() } }.distinct().take(4)
@@ -264,11 +234,8 @@ private fun ResultHero(
     val hasPicture = urls.isNotEmpty()
     val coverShape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
     Box(Modifier.fillMaxWidth()) {
-        // Latar: sampul pertama diperbesar + digelapkan, memudar ke warna latar di bawah (tanpa sambungan keras).
-        // Tepi atas dipudarkan + gambar diburamkan supaya menyatu dengan halaman (tanpa garis potong keras).
         Box(Modifier.matchParentSize().clipToBounds().mvFadeEdges(top = 160.dp)) {
             if (hasPicture) {
-                // Kabut murah (gambar 32 px direntangkan) menggantikan Modifier.blur(28.dp): RenderEffect dihitung ulang tiap frame gulir.
                 SoftBackdrop(
                     urls.first(),
                     Modifier
@@ -293,7 +260,6 @@ private fun ResultHero(
             )
         }
         Column(Modifier.fillMaxWidth()) {
-            // Sampul utama di tengah: sudut membulat + bayangan; 2x2 dengan celah tipis bila lagu banyak.
             Box(Modifier.fillMaxWidth().padding(top = 24.dp), contentAlignment = Alignment.Center) {
                 Box(
                     Modifier
@@ -348,10 +314,7 @@ private fun ResultHero(
                     tint = c.bg,
                     enabled = enabled,
                 )
-                // Legacy: hasil cari (lagu satuan) TIDAK membuat playlist sumber; hanya tautan playlist yang punya tombol ini.
                 if (actions.onAddAsPlaylist != null && playlist.kind != PlaylistKind.SearchResult) {
-                    // ✓ menetap selama playlist ini sudah ada di library (juga saat dicari ulang); ketuk ✓ = hapus dari library
-                    // dan ikon kembali ke semula. Belum ada di library: ketuk = tambahkan.
                     val inLibrary = actions.addedAsPlaylist && actions.onRemoveAsPlaylist != null
                     HeroRoundButton(
                         SearchIcons.ListPlus,
@@ -360,8 +323,6 @@ private fun ResultHero(
                         done = inLibrary,
                     )
                 }
-                // Playlist hasil tempel tautan yang sudah ada di Koleksi bisa disematkan ke Speed dial (dibuka lagi dari
-                // data Koleksi, jadi tombolnya baru ada setelah ✓ tersimpan). ✓ = sedang tersemat; ketuk = lepas.
                 if (playlist.kind == PlaylistKind.Remote && actions.addedAsPlaylist) {
                     val pin =
                         id.my.aurely.app.ui.rememberLinkPin(
@@ -382,9 +343,7 @@ private fun ResultHero(
                         )
                     }
                 }
-                // Legacy: antrean = ikon `ListEnd`, tambah ke playlist = ikon `ListPlus` (membuka pemilih playlist).
                 if (actions.onAddToQueue != null && playlist.kind == PlaylistKind.SearchResult) {
-                    // Berhasil masuk antrean: ikon berubah ✓ sebentar, lalu kembali. Duplikat/ditolak: tidak ada ✓ (toast saja).
                     val flash = rememberHeroFlash()
                     HeroRoundButton(
                         SearchIcons.ListEnd,
@@ -394,7 +353,6 @@ private fun ResultHero(
                     )
                 }
                 if (actions.onAddToPlaylist != null && playlist.kind == PlaylistKind.SearchResult) {
-                    // Hasil cari = tombol ✓ yang menetap: berhasil masuk playlist -> ✓; ketuk ✓ -> keluar dari playlist -> ikon semula.
                     val inPlaylist = actions.addedToPlaylist && actions.onRemoveFromPlaylist != null
                     HeroRoundButton(
                         SearchIcons.ListPlus,
@@ -428,7 +386,6 @@ private fun ResultHero(
     }
 }
 
-/** Mosaik sampul: 1 = penuh, 2 = dua kolom, 3 = kiri tinggi + dua kanan, 4+ = 2x2. [gap] = celah antar sampul. */
 @Composable
 internal fun CoverMosaic(
     urls: List<String>,
@@ -466,7 +423,6 @@ internal fun CoverMosaic(
     }
 }
 
-/** Pemicu ✓ sementara: [on] true selama [HOLD_MS] setelah [fire] dipanggil (dipanggil ulang = hitung ulang dari awal). */
 internal class HeroFlash(
     val on: Boolean,
     val fire: () -> Unit,
@@ -488,7 +444,6 @@ internal fun rememberHeroFlash(): HeroFlash {
     return remember(on) { HeroFlash(on) { token++ } }
 }
 
-/** ✓ sementara setiap [value] naik dari false ke true (mis. status "sudah jadi playlist" berubah); awal komposisi tidak dihitung. */
 @Composable
 internal fun rememberFlashOnRise(value: Boolean): Boolean {
     val flash = rememberHeroFlash()
@@ -500,10 +455,6 @@ internal fun rememberFlashOnRise(value: Boolean): Boolean {
     return flash.on
 }
 
-/**
- * Tombol bulat kartu hasil. [done] = ikon [icon] mengecil-memudar jadi ✓ aksen (dan wadah ikut beraksen), `false` = kembali
- * ke ikon semula; keduanya beranimasi halus dan mengikuti pengaturan gerak.
- */
 @Composable
 internal fun HeroRoundButton(
     icon: ImageVector,
@@ -516,9 +467,7 @@ internal fun HeroRoundButton(
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
     done: Boolean = false,
-    /** Ikon berputar selama true (muat ulang berjalan); selesai = putaran dituntaskan. */
     spinning: Boolean = false,
-    /** Gerak ikon saat diketuk; null = otomatis menurut ikon. */
     fx: id.my.aurely.app.designsystem.MvIconFx? = null,
 ) {
     val source = remember { MutableInteractionSource() }

@@ -18,10 +18,6 @@ private fun wrap(body: String): String =
     "<tt xmlns=\"http://www.w3.org/ns/ttml\" xmlns:ttm=\"http://www.w3.org/ns/ttml#metadata\">" +
         "<body><div>$body</div></body></tt>"
 
-/**
- * Tes yang bisa dibaca orang untuk perilaku utama dan keputusan 17.3. Cakupan paritas luas (51 TTML, 39 jam,
- * 23 LyricsPlus, 22 `plausibleFor`) ada di `Lyrics173GoldenTest` yang dihasilkan dari kode legacy.
- */
 class TtmlParserTest {
     @Test
     fun parseClockUnderstandsLegacyFormats() {
@@ -70,14 +66,12 @@ class TtmlParserTest {
 
     @Test
     fun agentKeepsItsOriginalCaseUnlikeLyricsPlus() {
-        // T11: TTML menyimpan agent mentah; LyricsPlus menurunkan huruf `singer` (lihat LyricsMapperTest).
         val lines = parseTtml(wrap("<p begin=\"1.0s\" ttm:agent=\"V1\">x</p>"))
         assertEquals("V1", lines.single().agent)
     }
 
     @Test
     fun durAttributeAndRelativeParentTimesAreNotSupported() {
-        // T11 (perilaku legacy yang dipertahankan): `dur` diabaikan, waktu anak tidak ditambah waktu induk.
         val dur = parseTtml(wrap("<p begin=\"1.0s\" dur=\"2.0s\">dur</p>")).single()
         assertNull(dur.end)
         val relative = "<tt><body><div begin=\"10s\"><p begin=\"1s\" end=\"2s\">x</p></div></body></tt>"
@@ -88,7 +82,6 @@ class TtmlParserTest {
 
     @Test
     fun outOfRangeNumericEntityIsKeptAndTheRestStillParses() {
-        // D17-11: legacy melempar RangeError dan membuang seluruh TTML; di sini hanya entitas itu yang dibiarkan.
         val lines = parseTtml(wrap("<p begin=\"1.0s\">a &#1114112; b</p><p begin=\"2.0s\">c</p>"))
         assertEquals(listOf("a &#1114112; b", "c"), lines.map { it.text })
     }

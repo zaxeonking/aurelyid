@@ -63,11 +63,6 @@ import id.my.aurely.app.designsystem.MvIcons
 import id.my.aurely.app.designsystem.MvMotion
 import id.my.aurely.app.designsystem.MvTheme
 
-/**
- * Ikon avatar bergaya game untuk Dengar bareng (pengganti emoji polos). Gambarnya vektor buatan sendiri di kanvas 64x64,
- * jadi tajam di ukuran apa pun dan tanpa berkas gambar. KUNCI tetap emoji lama (`TOGETHER_FACES`), sehingga profil
- * tersimpan dan protokol tidak berubah: perangkat tanpa pembaruan ini tetap menampilkan emojinya.
- */
 internal class ArtLayer(
     val path: Path,
     val top: Color?,
@@ -118,7 +113,6 @@ private fun oval(
         alpha,
     )
 
-/** Semua ikon, urut tampil. Dibuat sekali (Path mahal dibuat ulang tiap rekomposisi). */
 internal val AVATAR_ARTS: List<AvatarArt> by lazy {
     listOf(
         AvatarArt(
@@ -413,10 +407,8 @@ internal val AVATAR_ARTS: List<AvatarArt> by lazy {
 
 private val ARTS_BY_KEY: Map<String, AvatarArt> by lazy { AVATAR_ARTS.associateBy { it.key } }
 
-/** Ikon untuk [face] (emoji kunci), atau null bila bukan salah satu pilihan (mis. emoji dari versi lain). */
 internal fun avatarArtFor(face: String?): AvatarArt? = face?.let { ARTS_BY_KEY[it] }
 
-/** Menggambar satu ikon persegi sebesar [size]. */
 @Composable
 internal fun AvatarArtIcon(
     art: AvatarArt,
@@ -447,7 +439,6 @@ internal fun AvatarArtIcon(
     }
 }
 
-/** Isi avatar bulat/kartu: ikon bila dikenal, selain itu teks (emoji asing atau inisial). */
 @Composable
 internal fun AvatarFace(
     face: String?,
@@ -460,10 +451,6 @@ internal fun AvatarFace(
     if (art != null) AvatarArtIcon(art, size) else BasicText(face ?: fallbackText, style = textStyle.copy(color = textColor))
 }
 
-/**
- * Pemilih avatar bergaya kartu emblem: kisi 5 kolom, ubin gelap membulat, tanda centang dan bingkai aksen
- * pada yang dipilih. Ubin pertama (null) = inisial nama. Di bawahnya nama ikon pilihan.
- */
 @Composable
 internal fun FaceGrid(
     name: String,
@@ -475,7 +462,6 @@ internal fun FaceGrid(
     val options: List<AvatarArt?> = listOf(null) + AVATAR_ARTS
     val selectedArt = avatarArtFor(face)
     val allRows = options.chunked(COLUMNS)
-    // Awalnya satu baris saja; "Lihat semua" membuka seluruh pilihan ikon.
     var showAll by remember { mutableStateOf(false) }
     val gridMotion = MvTheme.motion
     Column(
@@ -490,7 +476,6 @@ internal fun FaceGrid(
                     val selected = if (art == null) face == null else face == art.key
                     val motion = MvTheme.motion
                     val source = remember { MutableInteractionSource() }
-                    // Pilihan berpindah dengan halus: latar + bingkai memudar, ikon "membal" sedikit, centang muncul membesar.
                     val bg by animateColorAsState(
                         if (selected) c.accent.copy(alpha = 0.16f) else c.veil(0.08f),
                         tween(motion.ms(motion.standardMs), easing = motion.standard),
@@ -533,7 +518,6 @@ internal fun FaceGrid(
                         FaceCheckBadge(selected, Modifier.align(Alignment.TopEnd), motion)
                     }
                 }
-                // Baris terakhir yang pendek: sisa kolom diisi kosong supaya ubin tetap selebar baris penuh.
                 repeat(COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
@@ -551,10 +535,6 @@ internal fun FaceGrid(
     }
 }
 
-/**
- * Centang kecil di pojok ubin terpilih. Sengaja fungsi tingkat-atas (di luar lambda Row/Column) supaya
- * AnimatedVisibility tidak terikat ke RowScope/ColumnScope luar -> hindari DSL_SCOPE_VIOLATION.
- */
 @Composable
 private fun FaceCheckBadge(selected: Boolean, modifier: Modifier, motion: MvMotion) {
     val c = MvTheme.colors

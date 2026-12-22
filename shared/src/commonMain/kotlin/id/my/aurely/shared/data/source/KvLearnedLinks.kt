@@ -25,7 +25,6 @@ private class LinkEntry(
     val at: Long,
 )
 
-/** [LearnedLinks] di [KeyValueStore]; kunci = judul + artis huruf kecil (sama dengan cache resolve). Tidak pernah melempar. */
 class KvLearnedLinks(
     private val store: KeyValueStore,
     private val clock: Clock,

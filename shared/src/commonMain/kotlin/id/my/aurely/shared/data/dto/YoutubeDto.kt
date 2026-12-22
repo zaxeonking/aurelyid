@@ -15,15 +15,6 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlin.math.floor
 import kotlin.math.max
 
-/**
- * Satu hasil pencarian YouTube Music / YouTube (padanan `PluginTrackHit` di `plugins/types.ts`). BELUM `Track`:
- * pencocokan hit ke lagu pengguna = Fase 18.
- *
- * @property durationSec detik; `null` bila teks durasi tidak terbaca. Hit YouTube biasa tanpa durasi dibuang
- *   (siaran langsung), hit YouTube Music tanpa durasi tetap ada.
- * @property album `""` untuk hasil YouTube biasa.
- * @property cover URL gambar TERBESAR yang ditawarkan; `""` bila tidak ada.
- */
 data class YoutubeHitDto(
     val id: String,
     val title: String,
@@ -31,22 +22,9 @@ data class YoutubeHitDto(
     val album: String,
     val durationSec: Long?,
     val cover: String,
-    /**
-     * Jenis versi dari YouTube Music (`MUSIC_VIDEO_TYPE_ATV` = rekaman lagu resmi, `OMV` = video klip, `UGC` = unggahan
-     * pengguna); null bila sumber tidak memberi tahu (mis. pencarian video biasa).
-     */
     val videoType: String? = null,
 )
 
-/**
- * Satu stream audio dari `youtubei/v1/player` (padanan `StreamSource`). URL-nya SEMENTARA dan bisa dipakai
- * mengunduh: [toString] sengaja tidak memuatnya (tidak bocor lewat log atau pesan tes).
- *
- * @property bitrate bit/detik; 0 bila tidak diketahui.
- * @property userAgent `User-Agent` klien pemanggil yang diminta server video (legacy: `headers['User-Agent']`).
- * @property expiresAtMs epoch ms dari parameter `expire` di URL; `null` bila tidak ada atau tidak terbaca.
- * @property loudnessDb dB relatif acuan (positif = lebih keras); `null` bila tidak diketahui.
- */
 data class YoutubeStreamDto(
     val url: String,
     val bitrate: Long,
@@ -59,11 +37,6 @@ data class YoutubeStreamDto(
         "YoutubeStreamDto(bitrate=$bitrate, mime=$mime, expiresAtMs=$expiresAtMs, loudnessDb=$loudnessDb)"
 }
 
-/**
- * Satu stream VIDEO dari `youtubei/v1/player` untuk mode Video pemutar (sampul jadi video). Dipakai pemutar video
- * terpisah yang DIBISUKAN (suara tetap dari mesin audio), jadi video-saja (adaptive) maupun gabungan (muxed) sama-sama
- * boleh. [toString] sengaja tidak memuat URL.
- */
 data class YoutubeVideoStreamDto(
     val url: String,
     val width: Int,
@@ -71,24 +44,13 @@ data class YoutubeVideoStreamDto(
     val mime: String,
     val userAgent: String,
     val expiresAtMs: Long?,
-    /**
-     * Resolusi LEBIH KECIL dari video yang sama (tinggi menurun, satu per tinggi), tanpa [lowerSteps] sendiri. Dipakai
-     * penurunan kualitas otomatis pemutar video (dekoder tak kuat / sering menyangga). Kosong = tak ada yang lebih kecil
-     * (mis. berkas offline). Bawaan kosong, jadi pemanggil dan tes lama tetap valid.
-     */
     val lowerSteps: List<YoutubeVideoStreamDto> = emptyList(),
 ) {
     override fun toString(): String = "YoutubeVideoStreamDto(${width}x$height, mime=$mime, expiresAtMs=$expiresAtMs)"
 }
 
-/** Resolusi terkecil yang masih layak dituju penurunan kualitas otomatis; gambar lebih kecil tak sepadan ditampilkan. */
 const val VIDEO_STEP_DOWN_MIN_HEIGHT = 360
 
-/**
- * Salinan stream ini dengan [YoutubeVideoStreamDto.lowerSteps] terisi dari [all] (hasil [parseYoutubePlayerVideoStreams]):
- * hanya yang lebih pendek dari ini dan tidak di bawah [VIDEO_STEP_DOWN_MIN_HEIGHT], tertinggi dahulu, satu per tinggi
- * (avc1 didahulukan pada tinggi sama).
- */
 fun YoutubeVideoStreamDto.withLowerSteps(all: List<YoutubeVideoStreamDto>): YoutubeVideoStreamDto {
     val lower =
         all
@@ -99,19 +61,12 @@ fun YoutubeVideoStreamDto.withLowerSteps(all: List<YoutubeVideoStreamDto>): Yout
     return copy(lowerSteps = lower)
 }
 
-/**
- * Lirik dari tab lirik YouTube Music (padanan `YtMusicLyrics` tanpa metadata video). [synced] = teks LRC
- * `[mm:ss.xx]baris` (sudah dibentuk `parseTimedLyricsToLrc`, BELUM diparse menjadi baris: itu Fase 17);
- * [plain] = lirik biasa. Keduanya `null` = tidak ada lirik.
- */
 data class YoutubeLyricsTextDto(
     val synced: String?,
     val plain: String?,
 )
 
-/** Kode galat stabil untuk [MvError.BadResponse.detail] klien YouTube (tanpa pesan server, M3). */
 object YoutubeParseError {
-    /** Awalan; sisanya status `playabilityStatus.status` (mis. `player_LOGIN_REQUIRED`) atau `player_unknown`. */
     const val PLAYER_PREFIX = "player_"
     const val PLAYER_UNKNOWN = "player_unknown"
 }
@@ -122,17 +77,11 @@ private fun JsonElement?.path(vararg keys: String): JsonElement? {
     return node
 }
 
-/** Padanan `a ?? b` JS: dipakai hanya bila `null`/`undefined`, string kosong dan nilai salah tipe TETAP menang. */
 private fun JsonElement?.orElse(other: () -> JsonElement?): JsonElement? =
     if (this == null || this is JsonNull) other() else this
 
 private fun JsonElement?.at(index: Int): JsonElement? = (this as? JsonArray)?.getOrNull(index)
 
-/**
- * Padanan `Number(x)` JS untuk nilai JSON: tidak ada = NaN (`undefined`), `null` = 0, angka apa adanya,
- * boolean 1/0, string = `Number(string)` (kosong = 0; desimal/eksponen/`Infinity` dikenali, heksadesimal TIDAK),
- * objek/array = NaN (di JS array kecil bisa jadi angka; tidak terjadi pada respons YouTube **[I]**).
- */
 internal fun JsonElement?.jsNumber(): Double {
     if (this == null) return Double.NaN
     if (this is JsonNull) return 0.0
@@ -157,7 +106,6 @@ private fun Double.isFiniteNumber(): Boolean = !isNaN() && !isInfinite()
 
 private val CLOCK = Regex("(?:(\\d+):)?(\\d{1,2}):(\\d{2})")
 
-/** Padanan `parseClock`: `m:ss`, `mm:ss`, atau `h:mm:ss` (setelah `trim()`); selain itu `null`. */
 internal fun parseClockSeconds(text: String): Long? {
     val match = CLOCK.matchEntire(text.trimJs()) ?: return null
     val hoursText = match.groupValues[1]
@@ -167,7 +115,6 @@ internal fun parseClockSeconds(text: String): Long? {
     return hours * 3600 + minutes * 60 + seconds
 }
 
-/** Padanan `collectItems`/`collectVideos`: cari [key] di mana pun; yang "truthy" diambil dan TIDAK ditelusuri lagi. */
 private fun collectRenderers(
     node: JsonElement?,
     key: String,
@@ -189,7 +136,6 @@ private fun collectRenderers(
 
 private const val MAX_HITS = 8
 
-/** Teks semua `runs[].text` digabung (legacy `joinRuns`); `text` bukan string/angka dihitung kosong. */
 private fun joinRuns(runs: JsonElement?): String =
     (runs as? JsonArray).orEmpty().joinToString("") { run -> run.asObjectOrNull()?.get("text").idTextOrNull() ?: "" }
 
@@ -247,19 +193,12 @@ private fun musicHit(renderer: JsonElement): YoutubeHitDto? {
     )
 }
 
-/**
- * Padanan `search` + `toHit` di `plugins/ytmusic.ts` (filter "Songs", WEB_REMIX). Bentuk JSON YouTube berubah-ubah,
- * jadi `musicResponsiveListItemRenderer` dicari di mana pun dan dibaca defensif. Hit tanpa `videoId` string tak
- * kosong atau tanpa judul dibuang; paling banyak 8. Awalan "Song"/"Video" pada baris kedua dibuang; segmen
- * terakhir yang berbentuk jam dibaca sebagai durasi.
- */
 fun parseYoutubeMusicHits(body: JsonElement?): List<YoutubeHitDto> {
     val renderers = mutableListOf<JsonElement>()
     collectRenderers(body, "musicResponsiveListItemRenderer", renderers)
     return renderers.mapNotNull { musicHit(it) }.take(MAX_HITS)
 }
 
-/** Padanan `textOf` di `ytvideo.ts`: `simpleText` string, atau `runs` digabung; selain itu `""`. */
 private fun textOf(node: JsonElement?): String {
     val obj = node.asObjectOrNull() ?: return ""
     obj["simpleText"].stringOrNull()?.let { return it }
@@ -272,7 +211,6 @@ private const val JS_SPACE =
 private val TOPIC_SUFFIX = Regex("$JS_SPACE+-$JS_SPACE+Topic\\z", RegexOption.IGNORE_CASE)
 private val VEVO_SUFFIX = Regex("VEVO\\z", RegexOption.IGNORE_CASE)
 
-/** Padanan `cleanChannel`: buang akhiran " - Topic" lalu "VEVO" (tak peka huruf), lalu `trim()`. */
 private fun cleanChannel(name: String): String =
     name.replace(TOPIC_SUFFIX, "").replace(VEVO_SUFFIX, "").trimJs()
 
@@ -282,7 +220,6 @@ private fun videoHit(renderer: JsonElement): YoutubeHitDto? {
     if (id.isNullOrEmpty()) return null
     val title = textOf(r["title"]).trimJs()
     if (title.isEmpty()) return null
-    // Siaran langsung / premiere tanpa durasi bukan lagu.
     val durationSec = parseClockSeconds(textOf(r["lengthText"])) ?: return null
     val owner = textOf(r["ownerText"]).ifEmpty { textOf(r["shortBylineText"]) }
     return YoutubeHitDto(
@@ -295,11 +232,6 @@ private fun videoHit(renderer: JsonElement): YoutubeHitDto? {
     )
 }
 
-/**
- * Padanan `search` + `toHit` di `plugins/ytvideo.ts` (filter "Videos", klien WEB). `videoRenderer` dicari di mana
- * pun; hit tanpa `videoId`, judul, atau durasi terbaca dibuang; paling banyak 8. Nama kanal dibersihkan dari
- * " - Topic" dan "VEVO".
- */
 fun parseYoutubeVideoHits(body: JsonElement?): List<YoutubeHitDto> {
     val renderers = mutableListOf<JsonElement>()
     collectRenderers(body, "videoRenderer", renderers)
@@ -322,19 +254,6 @@ private fun expireOf(url: String): Long? {
 private val URL_WITH_SCHEME = Regex("^[A-Za-z][A-Za-z0-9+.-]*://")
 private val DIGITS = Regex("[0-9]+")
 
-/**
- * Padanan `playerStreams` (setelah respons diterima) di `plugins/ytmusic.ts`.
- *
- * - `playabilityStatus.status` selain `"OK"` (juga bila hilang) = `BadResponse("player_<STATUS>")`; teks `reason`
- *   dari server sengaja dibuang (bisa memuat data akun/wilayah). Status yang bukan huruf besar/garis bawah
- *   (maks. 40) menjadi `player_unknown`.
- * - Hanya format `audio/...` dengan `url` langsung (tanpa `signatureCipher`); `adaptiveFormats` dahulu, lalu `formats`.
- * - Urutan: MP4/AAC dahulu (seek paling andal), lalu bitrate tertinggi; yang sama tetap berurutan (sort stabil).
- * - `loudnessDb`: `playerConfig.audioConfig.loudnessDb` bila berhingga, kalau tidak `loudnessDb` format itu.
- *
- * Daftar kosong dengan status OK dikembalikan apa adanya (`Ok(emptyList())`): legacy menganggapnya gagal dan
- * beralih ke klien berikutnya; keputusan itu milik orkestrator (Fase 18).
- */
 fun parseYoutubePlayerStreams(
     body: JsonElement?,
     userAgent: String,
@@ -355,7 +274,6 @@ fun parseYoutubePlayerStreams(
             val f = format.asObjectOrNull() ?: return@mapNotNull null
             val mime = f["mimeType"].idTextOrNull() ?: ""
             val url = f["url"].stringOrNull()
-            // Hanya audio dengan URL langsung (tanpa signatureCipher).
             if (!mime.startsWith("audio/") || url == null) return@mapNotNull null
             val formatLoud = f["loudnessDb"].jsNumber()
             val bitrate = f["bitrate"].jsNumber()
@@ -373,7 +291,6 @@ fun parseYoutubePlayerStreams(
                     },
             )
         }
-    // MP4/AAC dulu (seek paling andal di WebView), lalu bitrate tertinggi.
     return Outcome.Ok(
         streams.sortedWith(
             compareByDescending<YoutubeStreamDto> { it.mime.contains("mp4") }.thenByDescending { it.bitrate },
@@ -381,17 +298,8 @@ fun parseYoutubePlayerStreams(
     )
 }
 
-/** Tinggi video maksimum yang dipilih untuk sampul-video (hemat data seluler; tampil di kotak sampul, bukan layar penuh). */
 const val VIDEO_COVER_MAX_HEIGHT = 480
 
-/**
- * Stream video dari respons `player` (parser kembar [parseYoutubePlayerStreams], tetapi mengambil `video/mp4`).
- *
- * - Status selain `OK` = `BadResponse("player_<STATUS>")`, aturan yang sama dengan parser audio.
- * - Hanya `video/mp4` dengan `url` langsung (tanpa `signatureCipher`); `adaptiveFormats` + `formats`.
- * - Urutan: tinggi <= [VIDEO_COVER_MAX_HEIGHT] dahulu (tertinggi di antaranya), baru yang lebih tinggi (terendah dahulu);
- *   codec avc1 didahulukan pada tinggi sama (paling luas didukung dekoder perangkat).
- */
 fun parseYoutubePlayerVideoStreams(
     body: JsonElement?,
     userAgent: String,
@@ -416,7 +324,6 @@ fun parseYoutubePlayerVideoStreams(
             if (width <= 0 || height <= 0) return@mapNotNull null
             YoutubeVideoStreamDto(url, width, height, mime, userAgent, expireOf(url))
         }
-    // Kunci: yang muat batas = -tinggi (tertinggi dahulu); yang lebih tinggi = setelahnya, terendah dahulu.
     val ordered =
         streams.sortedWith(
             compareBy<YoutubeVideoStreamDto> { if (it.height <= VIDEO_COVER_MAX_HEIGHT) -it.height else 100_000 + it.height }
@@ -427,11 +334,6 @@ fun parseYoutubePlayerVideoStreams(
 
 private val STATUS_TEXT = Regex("[A-Z_]{1,40}")
 
-/**
- * Padanan `fetchVisitor` (setelah teks diterima): buang awalan pelindung `)]}'`, parse JSON, ambil `[0][2][0][0][13]`.
- * `null` bila bukan JSON atau nilainya bukan string tak kosong (legacy menelan semuanya: tanpa `visitorData` masih
- * bisa dicoba).
- */
 fun parseYoutubeVisitorData(text: String): String? {
     var body = text
     if (body.startsWith(")]}'")) body = body.substring(4).trimJs()
@@ -445,19 +347,11 @@ fun parseYoutubeVisitorData(text: String): String? {
 
 private val BROWSE_ID = Regex("\"browseId\":\"(MPLYt[^\"]+)\"")
 
-/**
- * Padanan `parseLyricsBrowseId`: `browseId` tab lirik (awalan `MPLYt`) dari respons `next`, dicari lewat teks JSON
- * kompak (sama dengan `JSON.stringify` legacy). `null` = lagu ini tidak punya lirik di YouTube Music.
- */
 fun parseYoutubeLyricsBrowseId(next: JsonElement?): String? =
     next?.let { BROWSE_ID.find(it.toString())?.groupValues?.get(1) }
 
 private const val MAX_DEPTH = 40
 
-/**
- * Padanan `findKey`: nilai pertama [key] di pohon JSON (depth-first, urutan kunci), maksimal kedalaman 40. `null`
- * = tidak ditemukan (`undefined`); nilai JSON `null` TETAP dianggap ditemukan ([JsonNull]), seperti legacy.
- */
 private fun findKey(
     node: JsonElement?,
     key: String,
@@ -480,10 +374,6 @@ private fun findKey(
     return null
 }
 
-/**
- * Padanan `parsePlainLyrics`: `musicDescriptionShelfRenderer.description.runs` digabung; kosong setelah `trim()` =
- * `null`; `\r\n` menjadi `\n`.
- */
 fun parseYoutubePlainLyrics(browse: JsonElement?): String? {
     val shelf = findKey(browse, "musicDescriptionShelfRenderer")
     val runs = shelf.path("description", "runs") as? JsonArray ?: return null
@@ -495,12 +385,6 @@ private const val MANTISSA_BITS = 52
 private const val EXPONENT_BIAS = 1075
 private const val MAX_SHIFT = 62
 
-/**
- * Padanan `Number.prototype.toFixed(2)` untuk 0 <= [x] < 2^10 berhingga. JS membulatkan NILAI BINER PERSIS dari
- * [x] (pada nilai tepat di tengah dipilih yang lebih besar), jadi `floor(x * 100 + 0.5)` SALAH: perkalian itu
- * sendiri membulatkan (48,815 menjadi `48,82` padahal JS menulis `48,81`). Di sini mantisa dan eksponen Double
- * dihitung dengan bilangan bulat; hasil identik dengan Node pada 5.500 baris uji (`09` §4i).
- */
 private fun toFixed2(x: Double): String {
     val bits = x.toRawBits()
     val rawExponent = ((bits ushr MANTISSA_BITS) and 0x7FF).toInt()
@@ -527,13 +411,6 @@ private fun lrcStamp(ms: Double): String {
 
 private const val MIN_TIMED_LINES = 3
 
-/**
- * Padanan `parseTimedLyricsToLrc`: `timedLyricsData` (klien ANDROID_MUSIC) menjadi teks `[mm:ss.xx]baris`. Baris
- * tanpa `lyricLine` string atau tanpa `cueRange.startTimeMilliseconds` berhingga dilewati (string numerik seperti
- * `"1230"` diterima, `null` dihitung 0 seperti `Number(null)`); spasi dalam baris dipadatkan. Kurang dari 3 baris =
- * `null` (satu-dua baris biasanya hanya judul). Menit tidak dibatasi 59 dan detik yang dibulatkan ke 60,00 tidak
- * dikoreksi: sama dengan legacy.
- */
 fun parseYoutubeTimedLyricsToLrc(browse: JsonElement?): String? {
     val data = findKey(browse, "timedLyricsData") as? JsonArray ?: return null
     val rows = mutableListOf<String>()
@@ -547,7 +424,6 @@ fun parseYoutubeTimedLyricsToLrc(browse: JsonElement?): String? {
     return if (rows.size >= MIN_TIMED_LINES) rows.joinToString("\n") else null
 }
 
-/** Satu acara podcast dari pencarian filter "Podcasts" YouTube Music. [browseId] selalu berawalan `MPSP`. */
 data class YoutubePodcastShowDto(
     val browseId: String,
     val title: String,
@@ -555,7 +431,6 @@ data class YoutubePodcastShowDto(
     val cover: String,
 )
 
-/** Satu episode di halaman acara podcast. [videoId] = id video YouTube yang bisa diputar. */
 data class YoutubePodcastEpisodeDto(
     val videoId: String,
     val title: String,
@@ -564,7 +439,6 @@ data class YoutubePodcastEpisodeDto(
 )
 
 private const val MAX_PODCAST_SHOWS = 20
-/** Batas total episode satu acara (semua halaman digabung); acara panjang bisa ratusan episode. */
 private const val MAX_PODCAST_EPISODES = 1500
 
 private fun podcastBrowseId(r: JsonObject): String? =
@@ -607,10 +481,6 @@ private fun podcastShow(renderer: JsonElement): YoutubePodcastShowDto? {
     return YoutubePodcastShowDto(browseId, title, author, rendererCover(r))
 }
 
-/**
- * Hasil pencarian filter "Podcasts" (param sama dengan `SearchFilter.PODCAST` di Metrolist). Baris/kartu dicari di mana
- * pun (YouTube kadang membungkusnya di carousel/itemSection); hanya yang `browseId`-nya `MPSP...` dan berjudul dipakai.
- */
 fun parseYoutubePodcastShows(body: JsonElement?): List<YoutubePodcastShowDto> {
     val renderers = mutableListOf<JsonElement>()
     collectRenderers(body, "musicResponsiveListItemRenderer", renderers)
@@ -630,7 +500,6 @@ private fun firstVideoId(node: JsonElement?): String? =
 
 private val HUMAN_DURATION = Regex("(?:(\\d+)\\s*hr?s?)?\\s*(?:(\\d+)\\s*min?s?)?", RegexOption.IGNORE_CASE)
 
-/** `55 min`, `1 hr 5 min`, `2 hr`; selain itu null. */
 private fun parseHumanDurationSeconds(text: String): Long? {
     val t = text.trimJs()
     if (t.isEmpty() || !t.any { it.isDigit() }) return null
@@ -677,7 +546,6 @@ private fun podcastEpisode(renderer: JsonElement): YoutubePodcastEpisodeDto? {
     return YoutubePodcastEpisodeDto(videoId, title, episodeDuration(r), rendererCover(r))
 }
 
-/** Episode di halaman acara (`browse` `MPSP...`): baris/kartu episode dicari di mana pun, id video dari `watchEndpoint`. */
 fun parseYoutubePodcastEpisodes(body: JsonElement?): List<YoutubePodcastEpisodeDto> {
     val renderers = mutableListOf<JsonElement>()
     collectRenderers(body, "musicMultiRowListItemRenderer", renderers)
@@ -686,18 +554,10 @@ fun parseYoutubePodcastEpisodes(body: JsonElement?): List<YoutubePodcastEpisodeD
     return renderers.mapNotNull { podcastEpisode(it) }.distinctBy { it.videoId }.take(MAX_PODCAST_EPISODES)
 }
 
-/**
- * Token halaman berikutnya (daftar episode acara): `nextContinuationData.continuation` atau `continuationCommand.token`.
- * null = tidak ada halaman lagi.
- */
 fun parseYoutubeContinuationToken(body: JsonElement?): String? =
     findKey(body, "nextContinuationData").path("continuation").stringOrNull()?.takeIf { it.isNotEmpty() }
         ?: findKey(body, "continuationCommand").path("token").stringOrNull()?.takeIf { it.isNotEmpty() }
 
-/**
- * Satu episode dari pencarian filter "Episodes" YouTube Music. [videoId] = id video YouTube yang bisa diputar;
- * [showName] = nama acara dari subtitle (kosong bila tidak terbaca).
- */
 data class YoutubePodcastEpisodeHitDto(
     val videoId: String,
     val title: String,
@@ -708,7 +568,6 @@ data class YoutubePodcastEpisodeHitDto(
 
 private const val MAX_PODCAST_EPISODE_HITS = 20
 
-/** Label jenis yang YouTube taruh di subtitle (bahasa `en`); bukan nama acara. */
 private val EPISODE_SUBTITLE_LABELS = setOf("episode", "episodes", "podcast", "show")
 
 private val EPISODE_DATE =
@@ -718,10 +577,6 @@ private val EPISODE_DATE =
             "\\d{1,2}[/-]\\d{1,2}[/-]\\d{2,4}|\\d{4})$",
     )
 
-/**
- * Id video dari `watchEndpoint` (tombol putar baris); bila tidak ada, `videoId` pertama di mana pun (seperti
- * episode acara).
- */
 private fun episodeVideoId(r: JsonObject): String? =
     findKey(r, "watchEndpoint").path("videoId").stringOrNull()?.takeIf { it.isNotEmpty() } ?: firstVideoId(r)
 
@@ -742,10 +597,6 @@ private fun isEpisodeNoise(text: String): Boolean =
         parseClockSeconds(text) != null ||
         parseHumanDurationSeconds(text) != null
 
-/**
- * Nama acara dari subtitle baris episode: tautan ke halaman acara (`browseId` `MPSP...`) paling dapat dipercaya; bila
- * tidak ada, potongan teks pertama yang bukan label ("Episode"), tanggal, atau durasi. Tidak terbaca = kosong.
- */
 private fun episodeShowName(r: JsonObject): String {
     val runs = episodeSubtitleRuns(r)?.mapNotNull { it.asObjectOrNull() } ?: return ""
     val linked =
@@ -769,10 +620,6 @@ private fun podcastEpisodeHit(renderer: JsonElement): YoutubePodcastEpisodeHitDt
     return YoutubePodcastEpisodeHitDto(videoId, title, episodeDuration(r), rendererCover(r), episodeShowName(r))
 }
 
-/**
- * Hasil pencarian filter "Episodes" (param sama dengan `SearchFilter.EPISODE` di Metrolist). Baris dicari di mana pun
- * (pola sama dengan [parseYoutubePodcastEpisodes]); baris acara (`MPSP...`), tanpa video, atau tanpa judul dilewati.
- */
 fun parseYoutubePodcastEpisodeHits(body: JsonElement?): List<YoutubePodcastEpisodeHitDto> {
     val renderers = mutableListOf<JsonElement>()
     collectRenderers(body, "musicMultiRowListItemRenderer", renderers)
@@ -780,7 +627,6 @@ fun parseYoutubePodcastEpisodeHits(body: JsonElement?): List<YoutubePodcastEpiso
     return renderers.mapNotNull { podcastEpisodeHit(it) }.distinctBy { it.videoId }.take(MAX_PODCAST_EPISODE_HITS)
 }
 
-/** Baris hasil filter Video/Album/Artis: id = videoId (video) atau browseId (album, artis). */
 fun parseYoutubeCatalog(body: JsonElement?, kind: CatalogKind): List<CatalogItem> {
     val renderers = mutableListOf<JsonElement>()
     collectRenderers(body, "musicResponsiveListItemRenderer", renderers)

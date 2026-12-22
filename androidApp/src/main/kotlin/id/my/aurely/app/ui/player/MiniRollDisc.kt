@@ -34,14 +34,6 @@ import id.my.aurely.app.designsystem.MvTheme
 import id.my.aurely.shared.playerui.BUBBLE_SIZE
 import id.my.aurely.shared.playerui.MiniRollDisc
 
-/**
- * Disc pratinjau saat kartu mini menggulir jadi disc (legacy `rollDiscRef`, `applyRoll`). Semua gerak dibaca dari
- * [disc] DI FASE GAMBAR (graphicsLayer / Canvas), jadi 60 fps tanpa rekomposisi. Hanya sampul yang berputar; cincin
- * progres tetap mulai dari jam 12 supaya serah-terima ke [MvMiniBubble] tidak melompat. Ukuran akhir (sampul 58 dp di
- * dalam cincin 3 dp) sama dengan [MvMiniBubble].
- *
- * [startRadiusDp]: sudut sampul kecil di kartu dalam kerangka 72 dp (sudut asli / skala awal).
- */
 @Composable
 internal fun MvMiniRollDisc(
     disc: () -> MiniRollDisc,
@@ -53,8 +45,6 @@ internal fun MvMiniRollDisc(
     error: Boolean = false,
     cover: (@Composable BoxScope.() -> Unit)? = null,
 ) {
-    // `disc()` dipanggil dari ~8 lambda gambar per frame; di-cache sekali per perubahan state supaya tidak menghitung dan
-    // mengalokasi ulang tiap pembaca (jalur panas di tengah gulungan).
     val discNow by rememberUpdatedState(disc)
     val discFrame by remember { derivedStateOf { discNow() } }
     val c = MvTheme.colors
@@ -78,7 +68,6 @@ internal fun MvMiniRollDisc(
                     alpha = d.alpha
                 },
     ) {
-        // Latar piringan: baru terlihat saat sampul sudah membesar jadi lingkaran.
         Box(
             Modifier
                 .fillMaxSize()
@@ -86,7 +75,6 @@ internal fun MvMiniRollDisc(
                 .shadow(10.dp, circle, ambientColor = shadow, spotColor = shadow)
                 .background(c.raised.copy(alpha = 0.95f), circle),
         )
-        // Hanya sampul yang berputar (meroda).
         Box(Modifier.fillMaxSize().graphicsLayer { rotationZ = discFrame.rotationDeg }) {
             Box(
                 Modifier
@@ -98,9 +86,6 @@ internal fun MvMiniRollDisc(
                         val k = ((full - 2f * inset) / full).takeIf { it.isFinite() && it > 0.001f } ?: 1f
                         scaleX = k
                         scaleY = k
-                        // Radius dihitung di kerangka 72 dp lalu dibagi skala, jadi sudut tampak mengalir persegi-bulat -> lingkaran.
-                        // Pengaman: sampul yang belum terukur (lebar 0) membuat startRadiusDp = Infinity, dan Infinity * 0 = NaN
-                        // -> RoundedCornerShape melempar "Corner size in Px can't be negative (NaN)" dan aplikasi crash.
                         val half = discSize.value / 2f
                         val start = startRadiusDp.takeIf { it.isFinite() && it >= 0f } ?: half
                         val grow = d.grow.takeIf { it.isFinite() } ?: 0f
@@ -123,7 +108,6 @@ internal fun MvMiniRollDisc(
                 )
             }
         }
-        // Cincin progres: muncul setelah disc hampir sampai, tergambar sampai posisi lagu sekarang.
         val ringColor = mvAnimatedColor(if (error) c.danger else c.accent).value
         Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = discFrame.ringAlpha }) {
             val stroke = ringStroke.toPx()
@@ -143,7 +127,6 @@ internal fun MvMiniRollDisc(
                 )
             }
         }
-        // Lubang tengah piringan.
         Box(
             Modifier
                 .align(Alignment.Center)

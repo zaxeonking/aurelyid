@@ -10,10 +10,6 @@ import androidx.work.WorkManager
 import id.my.aurely.shared.update.UpdateNotifyPolicy
 import java.util.concurrent.TimeUnit
 
-/**
- * Satu pekerjaan periodik unik untuk cek pembaruan di latar belakang. [apply] idempoten dan dipanggil tiap aplikasi
- * dimulai (pola sama dengan `PodcastUpdateScheduler`), jadi jadwal selamat dari pembaruan aplikasi / pulihkan cadangan.
- */
 class UpdateCheckScheduler(
     context: Context,
 ) {
@@ -38,7 +34,6 @@ class UpdateCheckScheduler(
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_MINUTES, TimeUnit.MINUTES)
                 .build()
         manager.enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.UPDATE, request)
-        // Notifikasi lama yang sudah terpasang versinya dibersihkan sekarang (tanpa menunggu jadwal berikutnya).
         UpdateNotifier(app).clearIfInstalled(ApkUpdater(app).installedVersion())
     }
 

@@ -8,20 +8,15 @@ import id.my.aurely.shared.home.TopArtist
 private const val DAY_MILLIS = 86_400_000L
 private const val HOUR_MILLIS = 3_600_000L
 
-/** Lama putar bila durasi lagu tidak diketahui (3,5 menit, rata-rata lagu pop). */
 private const val DEFAULT_TRACK_SECONDS = 210
 
-/** Jumlah minggu di peta panas (selalu 12 minggu terakhir, tidak ikut periode). */
 const val RECAP_HEATMAP_WEEKS = 12
 
-/** Banyak baris di daftar teratas Rekap. */
 const val RECAP_TOP_COUNT = 5
 
-/** Putaran minimum supaya "tipe pendengar" dan "lagu diulang" berarti; di bawahnya terlalu sedikit data. */
 const val RECAP_MIN_PLAYS_FOR_PERSONA = 10
 const val RECAP_MIN_REPLAYS_IN_A_DAY = 3
 
-/** Rentang yang bisa dipilih di halaman Rekap. [days] null = seluruh riwayat. */
 enum class RecapPeriod(
     val days: Int?,
 ) {
@@ -31,30 +26,19 @@ enum class RecapPeriod(
     All(null),
 }
 
-/** Tipe pendengar, ditentukan dari pola putaran (urutan pemeriksaan = urutan di [classifyPersona]). */
 enum class RecapPersona { Newcomer, Loyalist, NightOwl, EarlyBird, Repeater, Explorer, Balanced }
 
-/** Jumlah putaran pada satu hari lokal ([dayIndex] = hari sejak 1970). [plays] = -1 untuk hari yang belum tiba. */
 data class RecapDay(
     val dayIndex: Long,
     val plays: Int,
 )
 
-/** Lagu yang diputar berulang pada satu hari ([count] kali pada [dayIndex]). */
 data class RecapReplay(
     val track: Track,
     val count: Int,
     val dayIndex: Long,
 )
 
-/**
- * Hasil Rekap untuk satu [period].
- *
- * - [previousPlays] = putaran pada rentang sebelumnya yang sama panjang (null untuk "Semua").
- * - [hourly] 24 nilai (jam lokal 0..23), [weekly] 7 nilai (Senin = 0).
- * - [heatmap] = 12 minggu x 7 hari, urut per minggu lalu per hari (indeks = minggu * 7 + hari-minggu); hari mendatang -1.
- * - [currentStreak] dihitung dari SELURUH riwayat (bukan periode); [longestStreak] di dalam periode.
- */
 data class RecapStats(
     val period: RecapPeriod,
     val plays: Int,
@@ -81,20 +65,13 @@ data class RecapStats(
     val persona: RecapPersona,
 )
 
-/** Hari lokal (sejak 1970) dari [t]; [offsetMs] = selisih zona waktu pada waktu itu. */
 fun recapDayOf(
     t: Long,
     offsetMs: (Long) -> Long,
 ): Long = (t + offsetMs(t)).floorDiv(DAY_MILLIS)
 
-/** Senin = 0 ... Minggu = 6. Hari ke-0 (1 Jan 1970) adalah Kamis. */
 fun recapWeekdayOf(dayIndex: Long): Int = (((dayIndex + 3L) % 7L) + 7L).toInt() % 7
 
-/**
- * Hitung Rekap dari [log] (terbaru di atas). Fungsi murni: waktu sekarang dan zona waktu diberikan pemanggil
- * (sama seperti [groupHistoryByDay]). Entri tanpa waktu (`at <= 0`, data legacy) hanya ikut hitungan total pada
- * periode "Semua"; mereka tidak punya jam/hari sehingga tidak masuk grafik waktu.
- */
 fun computeRecap(
     log: List<PlayLogEntry>,
     period: RecapPeriod,
@@ -160,7 +137,6 @@ fun computeRecap(
         }
     }
 
-    // Penemuan baru: lagu yang pertama kali didengar di dalam periode (riwayat tanpa waktu = tidak dianggap baru).
     val firstHeard = HashMap<String, Long>()
     for (e in log) {
         val key = recentKey(e.track)
@@ -186,7 +162,6 @@ fun computeRecap(
         }
     val newTracks = if (windowStart == null) scopedCounts.size else fresh.size
 
-    // Lagu yang paling sering diulang dalam SATU hari.
     var replay: RecapReplay? = null
     run {
         val perTrackDay = LinkedHashMap<String, RecapReplay>()
@@ -202,7 +177,6 @@ fun computeRecap(
 
     val busiest = perDay.entries.maxByOrNull { it.value }?.let { RecapDay(it.key, it.value) }
 
-    // Peta panas: 12 minggu penuh, kolom pertama dimulai Senin 11 minggu sebelum minggu ini.
     val dayCounts = HashMap<Long, Int>()
     for (e in dated) {
         val d = dayOf(e.at)
@@ -259,11 +233,6 @@ private fun List<Int>.peakIndex(): Int? {
     return if (max <= 0) null else indexOf(max)
 }
 
-/**
- * Tipe pendengar. Urutan: artis dominan (>= 40% putaran) -> larut malam (22.00-04.59 >= 35%) -> pagi (05.00-10.59
- * >= 35%) -> banyak putar ulang (rata-rata >= 3 putaran per lagu) -> penjelajah (>= 15 lagu, >= 80% berbeda) ->
- * seimbang. Kurang dari [RECAP_MIN_PLAYS_FOR_PERSONA] putaran = [RecapPersona.Newcomer].
- */
 fun classifyPersona(
     plays: Int,
     uniqueTracks: Int,

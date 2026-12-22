@@ -31,7 +31,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.put
 
-/** Permintaan jaringan pencarian artis (legacy `artistApi.ts`). Antarmuka kecil supaya pelari bisa dites tanpa jaringan. */
 interface ArtistSearchSource {
     suspend fun searchArtists(query: String): AppResult<List<Artist>>
 
@@ -61,7 +60,6 @@ class DeezerArtistSearchSource(
     ) = deezer.albumTracks(album, artistName)
 }
 
-/** Cache memori berumur (legacy `cacheGet`/`cachePut`): 30 menit, maks. 30 entri, yang paling lama dibuang. */
 internal class TtlCache<T>(
     private val clock: Clock,
     private val ttlMs: Long = 30 * 60_000L,
@@ -93,7 +91,6 @@ internal class TtlCache<T>(
     }
 }
 
-/** Kunci legacy `mv:artistRecent:v1`: bentuk `[{id,name,picture,fans}]`, maks. 8. */
 const val ARTIST_RECENT_KEY = "mv:artistRecent:v1"
 
 class ArtistRecentStore(
@@ -119,7 +116,6 @@ class ArtistRecentStore(
     }
 
     companion object {
-        /** Bukan array = kosong; elemen tanpa `id`/`name` teks dilewati; `picture` bukan teks = kosong; `fans` bukan angka = 0. */
         fun parse(raw: String?): List<Artist> {
             if (raw == null) return emptyList()
             val array =
@@ -143,11 +139,6 @@ class ArtistRecentStore(
     }
 }
 
-/**
- * Pelari pencarian artis (legacy `artistSearchStore`). Aturan status = [reduceArtistSearch]; kelas ini menjalankan
- * permintaan, cache, dan penyimpanan riwayat. Pembatalan (`AbortController`) = `Job.cancel` + penghitung generasi per
- * jenis permintaan, jadi hasil terlambat tidak pernah menimpa. Panggil dari satu thread (UI).
- */
 class ArtistSearchRunner(
     private val scope: CoroutineScope,
     private val source: ArtistSearchSource,
@@ -175,7 +166,6 @@ class ArtistSearchRunner(
 
     private fun dispatch(event: ArtistEvent) = mutable.update { reduceArtistSearch(it, event) }
 
-    /** Baca riwayat tersimpan sekali saat aplikasi mulai (tidak menimpa riwayat yang sudah terbentuk). */
     fun loadRecent() {
         scope.launchGuarded(logger) { dispatch(ArtistEvent.RecentLoaded(recentStore.read())) }
     }
@@ -205,7 +195,6 @@ class ArtistSearchRunner(
 
     private fun isCancel(error: MvError) = error == MvError.Cancelled
 
-    /** Cari daftar artis dari kata kunci. */
     fun search(query: String) {
         abortAll()
         val key = normalizeSearchText(query)
@@ -226,7 +215,6 @@ class ArtistSearchRunner(
             }
     }
 
-    /** Pencarian artis ber-cache untuk blok "Artis" di bawah kolom saring; gagal = daftar kosong. */
     suspend fun cachedSearch(query: String): List<Artist> {
         val key = normalizeSearchText(query)
         searchCache.get(key)?.let { return it }
@@ -235,7 +223,6 @@ class ArtistSearchRunner(
         return found
     }
 
-    /** Buka satu artis dan muat lagunya. [fromRecent]: dibuka dari "Terakhir dibuka" atau dari Beranda/jelajah. */
     fun open(
         artist: Artist,
         fromRecent: Boolean = false,
@@ -265,14 +252,12 @@ class ArtistSearchRunner(
             }
     }
 
-    /** Ulangi pemuatan terakhir yang gagal (tombol "Coba lagi" daftar artis / lagu artis). */
     fun retry() {
         val s = mutable.value
         val selected = s.selected
         if (selected != null) open(selected, s.openedFromRecent) else search(s.submitted)
     }
 
-    /** Pindah tab Lagu/Album; diskografi dimuat saat tab Album pertama dibuka (atau setelah gagal). */
     fun setTab(tab: ArtistTab) {
         dispatch(ArtistEvent.SetTab(tab))
         val phase = mutable.value.albumsPhase
@@ -308,7 +293,6 @@ class ArtistSearchRunner(
             }
     }
 
-    /** Buka satu album di dalam halaman artis dan muat lagunya. Album lokal: saring dari lagu yang sudah dimuat. */
     fun openAlbum(album: Album) {
         val artist = mutable.value.selected ?: return
         albumGen++
@@ -337,7 +321,6 @@ class ArtistSearchRunner(
             }
     }
 
-    /** Ulangi muat lagu album yang gagal. */
     fun retryAlbum() {
         mutable.value.album?.let { openAlbum(it) }
     }
@@ -349,7 +332,6 @@ class ArtistSearchRunner(
         dispatch(ArtistEvent.CloseAlbum)
     }
 
-    /** Dari detail artis kembali ke daftar artis (atau ke riwayat bila dibuka dari sana). */
     fun back() {
         songsGen++
         songsJob?.cancel()
@@ -358,7 +340,6 @@ class ArtistSearchRunner(
         dispatch(ArtistEvent.Back)
     }
 
-    /** Hapus semua hasil artis (mode tetap). */
     fun clear() {
         abortAll()
         dispatch(ArtistEvent.Clear)
@@ -369,7 +350,6 @@ class ArtistSearchRunner(
         persistRecent()
     }
 
-    /** Selalu menulis keadaan TERBARU di bawah kunci, jadi dua penulisan beruntun tidak saling menimpa dengan data lama. */
     private fun persistRecent() {
         scope.launchGuarded(logger) { recentLock.withLock { recentStore.write(mutable.value.recent) } }
     }

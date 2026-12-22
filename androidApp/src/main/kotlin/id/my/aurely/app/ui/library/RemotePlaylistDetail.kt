@@ -53,12 +53,6 @@ import id.my.aurely.shared.sync.RemoteTrack
 import id.my.aurely.shared.sync.formatTotalTime
 import id.my.aurely.shared.sync.summarize
 
-/**
- * Detail playlist/album/artis/podcast remote (Spotify & YouTube Music). Urutan: bilah atas (kembali + layanan), sampul
- * 200 dp sebagai fokus, judul, "N lagu • durasi", sumber, status sinkron (lima keadaan + waktu terakhir), tombol
- * Sync again / Tambah ke Pustaka (+ Ikuti untuk artis), pemeriksaan audio ringkas, lalu daftar lagu.
- * Pemutaran dari layar ini belum ada (daftar untuk dilihat/ditambahkan ke Pustaka); lagu belum punya menu tindakan.
- */
 @Composable
 internal fun RemotePlaylistDetail(
     open: RemoteOpen,
@@ -77,14 +71,10 @@ internal fun RemotePlaylistDetail(
     following: Boolean = false,
     onToggleFollow: () -> Unit = {},
     modifier: Modifier = Modifier,
-    /** True bila pemeriksaan audio menemukan lagu yang tidak ada / belum bisa diperiksa: status jadi "Perlu diperiksa". */
     needsAttention: Boolean = false,
-    /** Mode pilih lagu (kunci = indeks lagu di daftar). */
     selection: SelectionState<Int> = SelectionState(),
     onSelectionChange: (SelectionState<Int>) -> Unit = {},
-    /** Masukkan SEMUA lagu ke playlist yang sudah ada (membuka pemilih playlist). */
     onAddAllToPlaylist: () -> Unit = {},
-    /** Masukkan lagu yang DIPILIH ke playlist yang sudah ada. */
     onAddSelectedToPlaylist: () -> Unit = {},
 ) {
     val c = MvTheme.colors
@@ -159,7 +149,6 @@ internal fun RemotePlaylistDetail(
                 RemoteSyncStatus(state, lastSynced, Modifier.fillMaxWidth().padding(horizontal = gutter).padding(top = 18.dp))
             }
             item(key = "actions") {
-                // Artis: selalu "Tambah ke Pustaka" (membuka pemilih playlist), tidak pernah "Sinkron ulang".
                 val synced = open.inLibrary && !open.isArtist && !open.isAlbum
                 val label =
                     when {
@@ -180,12 +169,10 @@ internal fun RemotePlaylistDetail(
                         modifier = Modifier.weight(1f),
                         leadingIcon = if (synced) LibraryIcons.Refresh else LibraryIcons.Plus,
                     )
-                    // Seperti halaman artis Spotify: tombol Ikuti di baris aksi yang sama.
                     if (open.isArtist && artist != null) ArtistFollowButton(artist, following, onToggleFollow)
                 }
             }
             item(key = "together-suggest") {
-                // Tamu di room Dengar bareng: sarankan seluruh playlist ini ke antrean host (hanya tampil bagi tamu).
                 val remoteTracks = (open.tracks as RemoteLoad.Ready).value.map { it.track }
                 Box(Modifier.padding(horizontal = gutter)) {
                     id.my.aurely.app.ui.together.TogetherSuggestAction(remoteTracks, open.ref.name) {}
@@ -216,7 +203,6 @@ internal fun RemotePlaylistDetail(
                             leadingIcon = LibraryIcons.ListChecks,
                             enabled = !open.adding,
                         )
-                        // Artis & Album: tombol utama di atas sudah membuka pemilih playlist, jadi tidak diulang di sini.
                         if (!open.isArtist && !open.isAlbum) {
                             MvButton(
                                 text = stringResource(R.string.remote_add_to_playlist),
@@ -275,7 +261,6 @@ internal fun RemotePlaylistDetail(
             }
         }
     }
-    // Gaya 8 (progress bar): garis tipis sejauh mana daftar sudah digulir.
     MvScrollProgressBar(
         progress = { listState.mvProgress() },
         color = c.accent,
@@ -284,7 +269,6 @@ internal fun RemotePlaylistDetail(
     }
 }
 
-/** Baris lagu: sampul 48 dp (+ lencana bila sudah ada di Aurely), judul, "artis • durasi", dan nama playlist tempatnya tersimpan. */
 @Composable
 private fun RemoteTrackLine(
     item: RemoteTrack,
@@ -298,8 +282,6 @@ private fun RemoteTrackLine(
     val c = MvTheme.colors
     val t = item.track
     val info = listOfNotNull(t.artistText.takeIf { it.isNotBlank() }, t.durationSeconds?.let { formatDuration(it.toDouble()) }).joinToString(" \u2022 ")
-    // "Sudah ada di <playlist>": lagu yang sudah tersimpan di Playlist saya, Koleksi, Lagu Disukai, atau Unduhan
-    // (pencocokan lewat ID/tautan, cadangannya judul + artis). Nama playlist tetap tampil (satu baris kecil beraksen).
     val savedIn = id.my.aurely.app.ui.rememberSavedAnywhereLabel(t)
     val source = remember { MutableInteractionSource() }
     Row(
@@ -339,7 +321,6 @@ private fun RemoteTrackLine(
     }
 }
 
-/** Bilah mode pilih lagu remote: ✕ keluar, "N dipilih", pilih semua / batal pilih, dan "Tambah ke playlist" (aktif bila ada yang dipilih). */
 @Composable
 private fun RemoteSelectionBar(
     count: Int,

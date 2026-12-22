@@ -32,12 +32,6 @@ import id.my.aurely.app.designsystem.mvFocusRing
 import id.my.aurely.app.designsystem.mvPressScale
 import id.my.aurely.shared.navigation.ShellMetrics
 
-/**
- * Tombol kembali menempel (legacy `.back-glass`, 03 §5/§9.9): pil `bg` 90% TANPA blur (sengaja, demi gulir),
- * panah 16 dp + label. Dipakai halaman dalam (Riwayat, detail playlist, sub-pengaturan) bersama
- * `MvNavController.up()`. Tinggi min. = target sentuh (legacy ±32 px, K1). "Menempel" di atas daftar (sticky) =
- * urusan layar yang memakainya.
- */
 @Composable
 fun MvBackGlass(
     label: String,

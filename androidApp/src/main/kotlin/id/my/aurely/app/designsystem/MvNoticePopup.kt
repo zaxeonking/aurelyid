@@ -20,10 +20,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import id.my.aurely.app.R
 
-/**
- * Popup pemberitahuan satu tombol (OK) untuk hasil tindakan di Pengaturan: masuk, keluar, simpan, cadangan, dll.
- * Pengganti teks/toast sebaris. [ok] true = judul "Berhasil" (aksen), false = judul "Terjadi masalah" (merah).
- */
 @Composable
 fun MvNoticeDialog(
     message: String,
@@ -61,11 +57,6 @@ fun MvNoticeDialog(
     }
 }
 
-/**
- * Menampilkan [MvNoticeDialog] setiap kali [value] berisi pesan baru. Pesan disalin ke state lokal, jadi popup tidak
- * hilang sendiri bila model mengosongkannya (mis. pengatur waktu). [onDismiss] dipanggil saat ditutup (OK, ketuk luar,
- * atau Kembali) supaya model membuang pesan dan popup tidak muncul lagi saat layar dibuka ulang.
- */
 @Composable
 fun <T : Any> MvNoticePopup(
     value: T?,

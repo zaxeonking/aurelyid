@@ -9,10 +9,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 
-/**
- * Fixture SINTETIS (bentuk dari `types/spotify.ts`), bukan payload server asli (G3); status endpoint masih [?].
- * Ekspektasi diambil dari `parsePlaybackResponse` legacy yang dijalankan di Node (harness `verify/cases.ts`).
- */
 class PlaybackDtoTest {
     private val nbsp = "\u00a0"
 
@@ -115,7 +111,6 @@ class PlaybackDtoTest {
             "https://x.test/a.mp3",
             ok("""{"status":true,"data":${data(mp3 = "\"  https://x.test/a.mp3  \"")}}""").data.mp3Url,
         )
-        // NBSP dipangkas oleh trim() JS (dan trimJs), bukan oleh trim() Kotlin.
         assertEquals(
             "https://x.test/a.mp3",
             ok("""{"status":true,"data":${data(mp3 = "\"${nbsp}https://x.test/a.mp3$nbsp\"")}}""").data.mp3Url,
@@ -134,7 +129,6 @@ class PlaybackDtoTest {
         assertEquals(-5, year("-5"))
         assertNull(year("\"2020\""))
         assertNull(year("null"))
-        // D13: legacy mempertahankan 2020.7; Kotlin memotongnya.
         assertEquals(2020, year("2020.7"))
         assertNull(year("1e12"))
     }

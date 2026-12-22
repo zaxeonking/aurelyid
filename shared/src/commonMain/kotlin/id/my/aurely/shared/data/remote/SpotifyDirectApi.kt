@@ -45,19 +45,14 @@ private const val MAX_PAGES = 200
 private const val PATHFINDER_URL = "https://api-partner.spotify.com/pathfinder/v1/query"
 private const val DEFAULT_PLAYLIST_TITLE = "Spotify playlist"
 
-/** Legacy `getText`/`getJson`: 20 dtk; `pathfinderPost`: 30 dtk. */
 internal const val SPOTIFY_GET_TIMEOUT_MS = 20_000L
 internal const val SPOTIFY_POST_TIMEOUT_MS = 30_000L
 
-/** Kode galat stabil untuk [MvError.BadResponse.detail]; padanan `ImporterError` legacy. */
 object SpotifyDirectError {
-    /** Semua jalur menjawab 400/403/404: playlist/lagu tidak ada atau privat. Mengulang percuma. */
     const val NOT_FOUND = "spotify_not_found"
 
-    /** Pencarian sukses tetapi kosong. Mengulang percuma. */
     const val NO_RESULTS = "spotify_no_results"
 
-    /** Kata kunci kosong. Mengulang percuma. */
     const val EMPTY_QUERY = "spotify_empty_query"
 
     const val NO_TOKEN = "spotify_no_token"
@@ -67,7 +62,6 @@ object SpotifyDirectError {
     const val NOT_JSON = "spotify_not_json"
 }
 
-/** Padanan `error.retryable` legacy: hanya tiga kode di atas yang pasti sama bila diulang. */
 fun isSpotifyRetryable(error: MvError): Boolean =
     !(
         error is MvError.BadResponse &&
@@ -78,7 +72,6 @@ fun isSpotifyRetryable(error: MvError): Boolean =
             )
     )
 
-/** Status HTTP dari galat `ApiHttp` (`BadResponse("http_404")`); `null` bila bukan galat HTTP. */
 internal fun httpStatusOf(error: MvError): Int? =
     (error as? MvError.BadResponse)?.detail?.removePrefix("http_")?.takeIf { it != error.detail }?.toIntOrNull()
 
@@ -90,15 +83,6 @@ private class EmbedTarget(
     val id: String,
 )
 
-/**
- * Klien Spotify LANGSUNG (kelas B, tidak resmi; `plugins/spotifyImporter.ts`): token anonim dari halaman embed, API
- * partner (pathfinder), API resmi `api.spotify.com/v1`, dan halaman embed sebagai cadangan. Hasil = DTO yang sudah
- * ada (`SpotifyPlaylistDto`) atau [SpotifyTrackMetaDto]. Tanpa coba-ulang di sini (importer legacy diulang oleh
- * pemanggil; lihat [SpotifySourceApi]). Pembatalan korutin dilempar, bukan `Err`.
- *
- * Perbedaan sadar dari legacy: tidak ada cek `isNativeApp()` (selalu Android); hash persisted-query dari
- * [ApiEndpoints] (D9-4), kosong = jalur partner dilewati TANPA dicatat sebagai kegagalan; pesan galat = kode.
- */
 class SpotifyDirectApi(
     private val http: ApiHttp,
     private val clock: Clock,
@@ -107,7 +91,6 @@ class SpotifyDirectApi(
     private val tokenLock = Mutex()
     private var cachedToken: SpotifyAccessToken? = null
 
-    /** Buang token tersimpan (mis. setelah 401/403). */
     suspend fun invalidateAccessToken() = tokenLock.withLock { cachedToken = null }
 
     private fun nowSeconds(): Double = clock.nowMs() / 1000.0
@@ -116,8 +99,6 @@ class SpotifyDirectApi(
         token: SpotifyAccessToken?,
         nowS: Double,
     ): Boolean = token != null && (token.expiresAtS == null || token.expiresAtS - nowS > TOKEN_MIN_REMAINING_S)
-
-    /* ------------------------------------- jaringan dasar ------------------------------------- */
 
     private suspend fun embedHtml(
         kind: String,
@@ -147,14 +128,11 @@ class SpotifyDirectApi(
                 mapOf("Authorization" to "Bearer $token", "Accept" to "application/json"),
             )
         if (result is Outcome.Err) {
-            // Token ditolak: jangan dipakai lagi pada percobaan berikutnya.
             if (httpStatusOf(result.error) == 401 || httpStatusOf(result.error) == 403) invalidateAccessToken()
             return result
         }
         return parseJson((result as Outcome.Ok).value)
     }
-
-    /* ---------------------------------------- token ---------------------------------------- */
 
     private suspend fun tokenFromEmbed(
         kind: String,
@@ -195,7 +173,6 @@ class SpotifyDirectApi(
         if (target != null) sources.add { tokenFromEmbed(target.kind, target.id) }
         for (seed in SEED_PLAYLISTS) sources.add { tokenFromEmbed("playlist", seed) }
         sources.add { tokenFromAnonymousEndpoint() }
-        // Semua sumber BERSAMAAN; yang pertama memberi token valid dipakai (legacy: Promise balapan).
         val token =
             firstValid(sources) { usable(it, nowS) }
                 ?: return Outcome.Err(MvError.BadResponse(SpotifyDirectError.NO_TOKEN))
@@ -204,8 +181,6 @@ class SpotifyDirectApi(
         tokenLock.withLock { cachedToken = stored }
         return Outcome.Ok(token.token)
     }
-
-    /* ------------------------------------- API resmi ------------------------------------- */
 
     private suspend fun tracksViaApi(
         id: String,
@@ -240,8 +215,6 @@ class SpotifyDirectApi(
             is Outcome.Err -> r
         }
     }
-
-    /* ------------------------------------- API partner ------------------------------------- */
 
     private suspend fun pathfinderPost(
         body: String,
@@ -323,7 +296,6 @@ class SpotifyDirectApi(
         return Outcome.Ok(PartnerResult(tracks, declaredTotal, info))
     }
 
-    /** Kontrak `queryPlaylist` lawas (50 lagu per halaman); dipakai bila `fetchPlaylist` tidak memberi hasil. */
     private suspend fun tracksViaPartnerLegacy(
         hash: String,
         id: String,
@@ -362,14 +334,6 @@ class SpotifyDirectApi(
         return Outcome.Ok(tracks)
     }
 
-    /* ------------------------------------- titik masuk ------------------------------------- */
-
-    /**
-     * `importSpotifyPlaylist` legacy. Urutan: token -> partner (`fetchPlaylist`, lalu `queryPlaylist` bila kosong) ->
-     * API resmi (dilewati bila partner sudah lengkap; yang lebih banyak dipakai) -> info via API bila judul kosong ->
-     * embed sebagai cadangan lagu/judul. Gagal total: `BadResponse(NOT_FOUND)` bila SEMUA jalur 400/403/404, selain
-     * itu `BadResponse(FAILED)`.
-     */
     suspend fun importPlaylist(playlistId: String): AppResult<SpotifyPlaylistDto> {
         val failures = mutableListOf<MvError>()
         var tracks: List<SpotifyTrackDto> = emptyList()
@@ -449,7 +413,6 @@ class SpotifyDirectApi(
         )
     }
 
-    /** `importSpotifyTrack` legacy: API resmi `/v1/tracks/{id}`, lalu halaman embed lagu. */
     suspend fun importTrack(trackId: String): AppResult<SpotifyTrackMetaDto> {
         val failures = mutableListOf<MvError>()
         when (val token = accessToken(EmbedTarget("track", trackId))) {
@@ -492,11 +455,6 @@ class SpotifyDirectApi(
         }
     }
 
-    /**
-     * `searchSpotifyTrack` legacy: hasil teratas dari 5 hasil. Kata kunci kosong = `EMPTY_QUERY`; pencarian sukses
-     * tetapi tak ada lagu terbaca = `NO_RESULTS` (keduanya tidak layak diulang); respons tak dikenal atau galat =
-     * `NOT_FOUND` bila semuanya 400/403/404, selain itu `FAILED`.
-     */
     suspend fun searchTrack(query: String): AppResult<SpotifyTrackMetaDto> {
         val text = query.trimJs()
         if (text.isEmpty()) return Outcome.Err(MvError.BadResponse(SpotifyDirectError.EMPTY_QUERY))
@@ -517,7 +475,6 @@ class SpotifyDirectApi(
         return Outcome.Err(MvError.BadResponse(code))
     }
 
-    /** `searchSpotifyTracks` legacy: banyak lagu mirip ([limit] dijepit 1..10). Kata kunci kosong = daftar kosong. */
     suspend fun searchTracks(
         query: String,
         limit: Int = 10,

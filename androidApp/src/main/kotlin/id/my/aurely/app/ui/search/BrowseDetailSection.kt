@@ -29,12 +29,6 @@ import id.my.aurely.shared.search.BrowseDetailState
 import id.my.aurely.shared.search.buildSearchIndex
 import id.my.aurely.shared.search.filterSearchIndex
 
-/**
- * Isi satu suasana/genre/playlist/album (legacy `BrowseDetail.tsx`). [title] dipakai selama memuat (suasana dari
- * katalog, selain itu petunjuk atau "Jelajah"); sesudah siap judulnya dari [BrowseDetailState.Ready]. Playlist/album
- * dibuka dari Beranda: tombol kembali memakai [SearchEnv.up]; lainnya kembali ke Jelajah.
- *
- */
 fun LazyListScope.browseDetailItems(
     view: SearchView,
     title: String,
@@ -43,13 +37,9 @@ fun LazyListScope.browseDetailItems(
     onOpenArtist: (Artist) -> Unit,
     query: String,
     onQueryChange: (String) -> Unit,
-    /** Id album/playlist yang dibuka; dipakai tombol "Sematkan ke Speed dial" (null = tanpa tombol). */
     pinId: String? = null,
-    /** "Tambah ke playlist" untuk album/playlist yang terbuka; null = tanpa tombol. */
     onAddToLibrary: (() -> Unit)? = null,
-    /** True bila sudah ada di Playlist saya (tombol berlabel "Perbarui playlist"). */
     addedToLibrary: Boolean = false,
-    /** Masuk mode pilih banyak; null = tanpa tombol. */
     onSelect: (() -> Unit)? = null,
 ) {
     item(key = "detail:header") { Box(mvItem()) {
@@ -150,10 +140,6 @@ fun LazyListScope.browseDetailItems(
     }
 }
 
-/**
- * Satu baris aksi album/playlist katalog, gayanya sama dengan halaman playlist: Putar bulat besar, lalu Acak,
- * Simpan, Sematkan, dan Pilih lagu sebagai tombol bulat. Tombol yang tidak berlaku (null) tidak digambar.
- */
 @androidx.compose.runtime.Composable
 internal fun CollectionActionRow(
     tracks: List<id.my.aurely.shared.domain.track.Track>,

@@ -37,15 +37,12 @@ import kotlinx.coroutines.launch
 
 enum class LoginSyncPhase { Idle, Syncing, CheckingBackup, AskRestore, Restoring, Done, Failed }
 
-/** Teks ringkas "apa yang cuma ada di cadangan" untuk dialog + notifikasi pulihkan. */
 data class RestoreAsk(val parts: String, val mixed: Boolean)
 
 data class LoginSyncUi(
     val phase: LoginSyncPhase = LoginSyncPhase.Idle,
-    /** 0..1 untuk seluruh alur (sync 0-0,8; cadangan 0,8-1). */
     val fraction: Float = 0f,
     @StringRes val stepRes: Int = R.string.login_sync_step_read,
-    /** true = pengguna menyembunyikan kartu; yang tampil hanya bar progres tipis di paling atas layar. */
     val minimized: Boolean = false,
     val ask: RestoreAsk? = null,
     @StringRes val doneRes: Int = R.string.login_sync_done_ok,
@@ -54,16 +51,6 @@ data class LoginSyncUi(
     val running: Boolean get() = phase == LoginSyncPhase.Syncing || phase == LoginSyncPhase.CheckingBackup || phase == LoginSyncPhase.Restoring
 }
 
-/**
- * Alur sesudah login: (1) sync ke database (Firestore) dengan progres, (2) periksa cadangan cloud:
- * - belum ada = dibuat otomatis;
- * - sama = lolos;
- * - HP lebih banyak = data HP ditambahkan ke cadangan otomatis;
- * - cadangan lebih banyak (atau campuran) = minta persetujuan "pulihkan?" (kartu di aplikasi + notifikasi Android),
- *   setuju = gabung ke HP lalu sisa data HP ditambahkan ke cadangan.
- * Alur penuh hanya jalan untuk akun yang BELUM selesai diperiksa di HP ini (login baru); start aplikasi biasa tetap
- * memakai sync latar lama. Gagal = tidak ditandai selesai, jadi diulang saat aplikasi dibuka lagi.
- */
 class LoginSyncFlow(
     private val app: AurelyApp,
     private val scope: CoroutineScope,
@@ -77,12 +64,10 @@ class LoginSyncFlow(
     private var decision: CompletableDeferred<Boolean>? = null
     private var lastPercent = -1
 
-    /** Pengguna sudah menjawab tawaran pulihkan di onboarding (pulihkan / nanti): jangan ditanya lagi sesudahnya. */
     fun markRestoreAnswered(uid: String) {
         prefs.edit().putString(KEY_ANSWERED_UID, uid).apply()
     }
 
-    /** true = alur dimulai (pemanggil tidak perlu meminta sync biasa lagi). */
     fun startIfNeeded(uid: String): Boolean {
         if (prefs.getString(KEY_DONE_UID, null) == uid) return false
         if (job?.isActive == true) return true
@@ -100,7 +85,6 @@ class LoginSyncFlow(
         state.update { if (it.running) it.copy(minimized = true) else it }
     }
 
-    /** Tutup kartu (Selesai/Gagal/"Nanti"). Permintaan pulihkan yang masih menunggu dijawab "nanti". */
     fun dismiss() {
         decision?.complete(false)
         if (state.value.phase != LoginSyncPhase.AskRestore) {
@@ -108,7 +92,6 @@ class LoginSyncFlow(
         }
     }
 
-    /** Jawaban kartu/notifikasi "pulihkan?". Proses sempat mati (tidak ada yang menunggu) + setuju = alur diulang dan langsung memulihkan. */
     fun answerRestore(accept: Boolean) {
         val d = decision
         if (d != null && d.isActive) {
@@ -123,7 +106,6 @@ class LoginSyncFlow(
         }
     }
 
-    /** Keluar akun: hentikan alur dan lupakan tanda selesai (login berikutnya diperiksa penuh lagi). */
     fun cancel() {
         job?.cancel()
         decision?.complete(false)
@@ -155,13 +137,11 @@ class LoginSyncFlow(
         uid: String,
         autoAccept: Boolean,
     ) {
-        // 1) Sync ke database.
         when (val r = app.accountCloudSync.syncOnce(::onSync)) {
             is Outcome.Err -> return fail(errorText(r.error))
             is Outcome.Ok -> Unit
         }
 
-        // 2) Cadangan.
         val gateway = app.cloudBackupGateway
         if (!gateway.configured) return complete(uid, R.string.login_sync_done_ok)
         setProgress(0.85f, R.string.login_sync_step_backup, LoginSyncPhase.CheckingBackup)
@@ -176,14 +156,12 @@ class LoginSyncFlow(
             when (val d = gateway.download()) {
                 is CloudDownloadResult.Ok -> d
                 CloudDownloadResult.None -> {
-                    // Belum ada cadangan = dibuat otomatis.
                     setProgress(0.93f, R.string.login_sync_step_backup_upload)
                     return uploadThenComplete(uid, localText, R.string.login_sync_done_created)
                 }
                 CloudDownloadResult.NeedLogin -> return fail("backup_need_login")
                 is CloudDownloadResult.Failed -> return fail("backup_download:" + d.detail.take(100))
             }
-        // Cadangan cloud ada tetapi tidak terbaca: JANGAN ditimpa diam-diam.
         val cloud = (parseBackupFile(remote.text) as? Outcome.Ok)?.value ?: return fail("backup_cloud_invalid")
 
         val cmp = compareBackups(local, cloud)
@@ -205,7 +183,6 @@ class LoginSyncFlow(
         mixed: Boolean,
         autoAccept: Boolean,
     ) {
-        // Sudah dijawab di onboarding. Cadangan cloud tidak ditimpa, sama seperti memilih "Nanti".
         if (!autoAccept && prefs.getString(KEY_ANSWERED_UID, null) == uid) {
             return complete(uid, R.string.login_sync_done_skipped)
         }
@@ -233,7 +210,6 @@ class LoginSyncFlow(
             is Outcome.Err -> return fail(errorText(r.error))
             is Outcome.Ok -> Unit
         }
-        // Isi HP sekarang = gabungan. Bila masih ada yang belum ada di cadangan (data HP sendiri), tambahkan.
         val mergedText = (app.backupExporter.build() as? Outcome.Ok)?.value ?: return complete(uid, R.string.login_sync_done_restored)
         val merged = (parseBackupFile(mergedText) as? Outcome.Ok)?.value
         val rel = merged?.let { compareBackups(it, cloud).relation }
@@ -327,7 +303,6 @@ class LoginSyncFlow(
     }
 }
 
-/** Notifikasi sistem untuk alur login: progres berjalan, hasil, dan permintaan pulihkan (dengan tombol Pulihkan/Nanti). */
 internal class LoginSyncNotifier(context: Context) {
     private val app = context.applicationContext
     private val nm = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -464,7 +439,6 @@ internal class LoginSyncNotifier(context: Context) {
     }
 }
 
-/** Tombol "Pulihkan" / "Nanti" di notifikasi permintaan pulihkan. */
 class LoginSyncActionReceiver : BroadcastReceiver() {
     override fun onReceive(
         context: Context,

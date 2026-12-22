@@ -7,10 +7,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 
-/**
- * Fixture SINTETIS (bentuk dari kontrak `types/spotify.ts`), bukan payload server asli: sampel asli belum ada
- * (G3). Ekspektasi diambil dari `parsePlaylistResponse` legacy yang dijalankan di Node.
- */
 class SpotifyPlaylistDtoTest {
     private fun ok(body: String): SpotifyPlaylistDto {
         val result = parseSpotifyPlaylistResponse(body)
@@ -46,7 +42,6 @@ class SpotifyPlaylistDtoTest {
             SpotifyTrackDto("c1", "T1", "A", "X", "3:05", "https://open.spotify.com/track/abc123"),
             dto.tracks[0],
         )
-        // Field bertipe salah menjadi string kosong, bukan galat (seperti legacy).
         assertEquals(SpotifyTrackDto("", "T3", "", "", "", "u3"), dto.tracks[1])
     }
 

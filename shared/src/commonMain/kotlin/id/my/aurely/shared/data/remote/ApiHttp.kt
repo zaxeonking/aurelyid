@@ -21,19 +21,6 @@ import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 
-/**
- * Lapisan GET tipis di atas Ktor (D9-3 b) untuk semua klien Fase 9. Padanan `requestJson` legacy
- * (`services/spotifyApi.ts`) tanpa teks pesan: galat berupa [MvError], bukan exception.
- *
- * Pemetaan galat (keputusan N1, `docs/migration/09-networking.md`):
- * - batas waktu habis = `Network(timedOut = true)` (legacy: kode `timeout`);
- * - exception apa pun dari pemanggilan HTTP selain pembatalan = `Network(timedOut = false)`. Common code tidak
- *   punya tipe I/O platform, dan legacy juga menganggap semua kegagalan `fetch` non-batal sebagai `network`;
- * - status bukan 2xx = `BadResponse("http_<status>")` (kode tetap, M3; isi body galat sengaja tidak dibaca);
- * - pembatalan korutin SELALU dilempar ulang (bukan galat; legacy: kode `aborted`).
- *
- * URL dan header tidak pernah masuk ke [MvError] atau log di kelas ini.
- */
 class ApiHttp(
     private val client: HttpClient,
 ) {
@@ -50,7 +37,6 @@ class ApiHttp(
             }
         }
 
-    /** GET byte mentah (mis. Range probe signature FLAC); tidak mengubah payload biner menjadi teks. */
     suspend fun getBytes(
         url: String,
         timeoutMs: Long,
@@ -76,11 +62,6 @@ class ApiHttp(
             }
         }
 
-    /**
-     * POST badan JSON ([jsonBody] = teks JSON jadi). Pemetaan galat sama dengan [getText]. Irisan 9.5: pathfinder
-     * Spotify (`pluginFetch` legacy method POST). `Content-Type` dipasang lewat `contentType`, bukan header mentah
-     * (Ktor menolak header itu), jadi jangan menaruhnya di [extraHeaders].
-     */
     suspend fun postJson(
         url: String,
         jsonBody: String,
@@ -97,7 +78,6 @@ class ApiHttp(
             }
         }
 
-    /** PUT JSON untuk endpoint pembaruan resource (mis. Supabase Auth update user). */
     suspend fun putJson(
         url: String,
         jsonBody: String,
@@ -114,11 +94,6 @@ class ApiHttp(
             }
         }
 
-    /**
-     * POST `application/x-www-form-urlencoded` ([form] = pasangan nama-nilai; Ktor yang menyandikan). Dipakai penukaran
-     * token OAuth (Spotify PKCE). Pemetaan galat sama dengan [getText]; isi [form] (kode, token) tidak pernah masuk
-     * ke [MvError] atau log.
-     */
     suspend fun postForm(
         url: String,
         form: Map<String, String>,

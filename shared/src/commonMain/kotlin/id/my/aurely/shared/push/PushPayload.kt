@@ -5,7 +5,6 @@ import id.my.aurely.shared.share.parseShareLink
 import id.my.aurely.shared.together.normalizeRoomCode
 import id.my.aurely.shared.together.parseTogetherLink
 
-/** Jenis push. [wire] = nilai bidang `type` di pesan FCM (data-only). */
 enum class PushType(val wire: String) {
     Announcement("announcement"),
     TogetherInvite("together_invite"),
@@ -23,28 +22,20 @@ enum class PushType(val wire: String) {
     }
 }
 
-/** Isi push yang sudah divalidasi. [uid] != null = hanya untuk akun itu (klien membuang bila akun aktif berbeda). */
 data class PushPayload(
     val type: PushType,
     val title: String,
     val body: String,
     val route: String?,
     val uid: String?,
-    /** Kode room untuk tombol Gabung (ajakan dari teman). */
     val room: String? = null,
 )
 
-/**
- * Pembaca pesan FCM (data-only). Pesan server tidak dipercaya begitu saja: jenis harus dikenal, teks dibatasi, dan
- * [PushPayload.route] hanya diterima bila berupa tautan dalam Aurely (`aurely://...`, tautan bagikan, atau tautan
- * Listen Together). Rute hanya MEMILIH layar; tidak ada push yang memicu aksi (impor, unduh, putar).
- */
 object PushPayloadParser {
     const val MAX_TITLE = 80
     const val MAX_BODY = 240
     const val MAX_UID = 128
 
-    /** Rute ke chat teman: `aurely://friends/<id>`. */
     const val FRIEND_ROUTE = "aurely://friends/"
     private val friendRoute = Regex("^aurely://friends/[0-9a-f]{12}\$")
 

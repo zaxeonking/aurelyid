@@ -24,11 +24,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-/**
- * Penghubung layar Unduhan (Fase 24.2; legacy `DownloadsSection.tsx`). Menggabungkan indeks unduhan, playlist, dan
- * antrean menjadi satu [DownloadsScreenState] (aturan murni: `shared/downloads/DownloadsScreenState.kt`) dan meneruskan
- * aksi tombol ke [DownloadQueueController]. Tidak ada keputusan tampilan di sini.
- */
 private const val DOWNLOADS_UI_MIN_INTERVAL_MS = 150L
 
 class DownloadsModel(
@@ -36,26 +31,20 @@ class DownloadsModel(
     private val downloads: DownloadRepository,
     private val playlists: UserPlaylistRepository,
     private val controller: DownloadQueueController,
-    /** Menghapus unduhan + berkasnya; jumlah terhapus, null bila ditolak (`DownloadEraser.erase`). */
     private val erase: suspend (Set<String>) -> Int?,
-    /** Id playlist buatan yang ditandai podcast (`LibraryModel.podcastIds`): menentukan bagian Playlist atau Podcast. */
     podcastIds: Flow<Set<String>> = flowOf(emptySet()),
 ) {
     val state: Flow<DownloadsScreenState> =
         combine(downloads.downloads(), playlists.playlistsShared, controller.state, podcastIds) { items, lists, queue, pods ->
             DownloadInputs(items, lists, queue, pods)
         }
-            // Kemajuan unduhan mengubah antrean berkali-kali per detik; tiap perubahan menghitung ulang seluruh layar
-            // (`downloadsScreenOf`) dan menyusun ulang daftar. Ambil yang terbaru, maksimal ~7x per detik (nilai pertama langsung).
             .conflate()
             .transform { v ->
                 emit(v)
                 delay(DOWNLOADS_UI_MIN_INTERVAL_MS)
             }.map { i ->
-            // Episode terunduh punya id kunci (bukan `ytpod:`): dikenali lewat identitasnya supaya masuk bagian Podcast.
             downloadsScreenOf(i.items, i.lists, i.queue, i.pods, playlists.episodeIdentities())
         }
-            // Pengelompokan unduhan memindai semua lagu semua playlist; jalan di thread latar, bukan thread utama.
             .flowOn(Dispatchers.Default)
 
     private class DownloadInputs(
@@ -67,7 +56,6 @@ class DownloadsModel(
 
     private val notices = NoticeCenter()
 
-    /** Pesan dari sheet pindah/cari manual (bar di bawah layar, sama dengan Pustaka). */
     val notice: StateFlow<PostedNotice?> get() = notices.notice
 
     fun post(notice: LibraryNotice) = notices.post(notice)
@@ -92,7 +80,6 @@ class DownloadsModel(
 
     fun downloadNow(key: String) = act(QueueAction.DownloadNow(key))
 
-    /** Konfirmasi hapus kelompok disetujui. [onDone] menerima jumlah terhapus (null = gagal). */
     fun confirmRemove(
         confirm: RemoveConfirm,
         onDone: (Int?) -> Unit = {},
@@ -100,7 +87,6 @@ class DownloadsModel(
         scope.launch { onDone(erase(confirm.keys)) }
     }
 
-    /** Tombol hapus di satu baris (legacy `removeDownload(key)`, tanpa konfirmasi). */
     fun removeOne(
         download: Download,
         onDone: (Int?) -> Unit = {},

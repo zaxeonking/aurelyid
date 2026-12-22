@@ -1,21 +1,13 @@
 package id.my.aurely.shared.sync.remote
 
-/** Ukuran sampul baku (px sisi persegi) yang dipakai UI dan penyimpanan offline. */
 object CoverSize {
     const val Thumb = 226
     const val Medium = 544
     const val Large = 1080
 
-    /** Ukuran berkas yang disimpan di penyimpanan offline: satu berkas dipakai semua ukuran tampil. */
     const val Stored = Medium
 }
 
-/**
- * Merapikan alamat sampul dari layanan remote supaya benar-benar tampil dan tidak buram.
- * - YouTube Music memberi gambar kecil (`...=w60-h60-...`) di host `lh3|yt3.googleusercontent.com`: ukurannya dinaikkan.
- * - `i.ytimg.com/.../maxresdefault.jpg` sering 404 (tidak semua video punya): diganti `hqdefault.jpg` yang selalu ada.
- * Selain itu dikembalikan apa adanya; kosong = null. Penyaringan http(s) tetap di UI.
- */
 fun tidyCoverUrl(
     url: String?,
     size: Int = CoverSize.Medium,
@@ -26,11 +18,6 @@ fun tidyCoverUrl(
     return raw
 }
 
-/**
- * Seperti [tidyCoverUrl] tetapi mengenali lebih banyak layanan dan memilih varian sesuai [size]:
- * Google (`=wN-hN` dan `=sN`), Deezer (`/250x250-...`), iTunes (`/100x100bb.jpg`), Spotify (`ab67616d0000...`).
- * URL yang tidak dikenal dikembalikan apa adanya.
- */
 fun resizeCoverUrl(
     url: String?,
     size: Int,
@@ -57,10 +44,6 @@ fun resizeCoverUrl(
     return tidy
 }
 
-/**
- * Kunci stabil sampul TANPA ukuran: varian ukuran berbeda dari gambar yang sama memberi kunci yang sama, jadi
- * penyimpanan offline hanya menyimpan satu berkas per sampul. Teks kunci, bukan hash (hash dibuat di pemanggil).
- */
 fun coverKeyText(url: String): String {
     val raw = url.trim()
     GOOGLE_SIZED.matchEntire(raw)?.let { return it.groupValues[1] }

@@ -56,13 +56,8 @@ import id.my.aurely.shared.sync.SkipReason
 import id.my.aurely.shared.sync.RemotePlaylistRef
 import id.my.aurely.shared.sync.SyncProvider
 
-/** Daftar dengan kurang dari ini tidak menampilkan kolom cari + urut (tidak berguna dan memakan ruang). */
 private const val SEARCH_MIN_ITEMS = 6
 
-/**
- * Halaman `/remote/<layanan>`: daftar playlist di akun Spotify atau YouTube Music. Ketuk playlist = lihat isinya;
- * tombol "Tambah ke Pustaka" (atau "Sinkron ulang" bila playlist sudah ada di Pustaka) ada DI DALAM playlist yang terbuka. Belum masuk = tombol Connect ke layar Akun.
- */
 @Composable
 fun RemoteLibraryScreen(
     provider: SyncProvider,
@@ -80,7 +75,6 @@ fun RemoteLibraryScreen(
     val ui by model.ui.collectAsState()
     LaunchedEffect(provider) { model.show(provider) }
     val open = ui.open
-    // Kembali saat playlist terbuka = tutup playlist dulu (terdaftar setelah BackHandler shell, jadi jalan lebih dulu).
     BackHandler(enabled = open != null) { model.close() }
 
     val c = MvTheme.colors
@@ -88,22 +82,15 @@ fun RemoteLibraryScreen(
     val end = contentPadding.calculateEndPadding(LayoutDirection.Ltr)
     val name = stringResource(id.my.aurely.app.ui.settings.providerNameRes(provider))
 
-    // Playlist terbuka: tampilan sama seperti playlist layar penuh di Pustaka (hero mosaik, tombol bulat, baris lagu).
     if (open != null) {
-        // Cek audio otomatis begitu isi playlist Spotify/YouTube Music termuat, sama seperti playlist yang diimpor lewat
-        // tautan di Cari (PAR-LIB-07). Berjalan di scope aplikasi; membuka lagi playlist yang sama tidak mengulang dari nol.
         val loaded = (open.tracks as? RemoteLoad.Ready)?.value
         val checkTracks = remember(loaded) { loaded.orEmpty().map { it.track } }
         val availability by tools.availability.collectAsState()
-        // libraryNoticeText adalah @Composable: tidak boleh dipanggil dari lambda `post`. Simpan notisnya, ubah jadi teks
-        // saat komposisi.
         var toolNoticeRaw by remember { mutableStateOf<LibraryNotice?>(null) }
         val toolNotice = toolNoticeRaw?.let { libraryNoticeText(it) }
         val postToolNotice = remember { { n: LibraryNotice -> toolNoticeRaw = n } }
         val toolSheets = rememberPlaylistToolSheets(tools, postToolNotice)
-        // Artis: "Tambah ke Pustaka" = pilih playlist yang sudah ada (atau buat baru di dalam pemilih), seperti Spotify.
         val playlistSheets = rememberPlaylistSheets(picker, postToolNotice)
-        // Mode pilih lagu (kunci = indeks lagu). Kembali saat mode menyala = keluar dari mode dulu, bukan menutup playlist.
         var selection by remember(open.ref.id) { mutableStateOf(SelectionState<Int>()) }
         BackHandler(enabled = selection.active) { selection = selection.exit() }
         val artist = if (open.isArtist) model.followTarget(open.ref) else null
@@ -153,8 +140,6 @@ fun RemoteLibraryScreen(
             onConnect = onConnect,
             onRetry = model::retryOpen,
             onAdd = {
-                // Artis & Album: pilih masuk ke playlist (atau buat baru) atau simpan langsung. Album: pilihan selalu ada, juga
-                // setelah tersimpan; "langsung" = ke bagian Album (menambah lagu yang belum ada bila sudah tersimpan).
                 if (open.isArtist || open.isAlbum) {
                     playlistSheets.chooseSave(checkTracks, onSaveDirect = model::addToLibrary, album = open.isAlbum)
                 } else {
@@ -168,9 +153,7 @@ fun RemoteLibraryScreen(
             needsAttention = needsAttention,
             selection = selection,
             onSelectionChange = { selection = it },
-            // Semua lagu playlist ini -> playlist Aurely yang sudah ada (atau buat baru di dalam pemilih).
             onAddAllToPlaylist = { playlistSheets.addTo(checkTracks) },
-            // Hanya lagu yang dicentang; sukses = keluar dari mode pilih. Lagu yang sudah ada di playlist tujuan dilewati.
             onAddSelectedToPlaylist = {
                 val picked = selection.selected.sorted().mapNotNull { loaded?.getOrNull(it)?.track }
                 playlistSheets.addTo(picked) { selection = selection.exit() }
@@ -195,7 +178,6 @@ fun RemoteLibraryScreen(
             RemoteTab.Podcasts -> Triple(ui.podcasts, model::loadPodcasts, R.string.remote_empty_podcasts)
         }
     val ready = (load as? RemoteLoad.Ready)?.value
-    // Cari: kosong lagi tiap pindah kategori. Urut: diingat per layanan.
     var query by remember(provider, ui.tab) { mutableStateOf("") }
     var sort by rememberSaveable(provider) { mutableStateOf(RemoteSort.Default) }
     val nameOrder = remember { localTextComparator() }
@@ -213,18 +195,15 @@ fun RemoteLibraryScreen(
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding =
-            // Tanpa jarak mendatar: baris membentang sampai tepi layar; kepala/pesan/tab memakai [gutter] sendiri.
             PaddingValues(
                 top = contentPadding.calculateTopPadding() + 4.dp,
                 bottom = contentPadding.calculateBottomPadding() + 32.dp,
             ),
     ) {
-        // Tombol kembali menempel di atas saat daftar digulir (tombol yang sama, bukan salinan).
         stickyHeader(key = "top") { RemoteTopBar(title = stringResource(R.string.nav_library), gutter = gutter, onBack = onUp) }
         item(key = "head") {
             Column(Modifier.padding(start = gutter, end = end + 16.dp, top = 4.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    // Identitas layanan: satu titik warna merek di depan judul (hijau Spotify / merah YouTube Music).
                     Box(Modifier.size(10.dp).background(brand, CircleShape))
                     BasicText(name, style = MvTheme.type.settingsTitle.copy(color = c.ink))
                 }
@@ -359,7 +338,6 @@ private fun messageText(
         }
         is RemoteLibraryMessage.Synced -> {
             val head = if (m.added == 0) stringResource(R.string.remote_msg_uptodate) else stringResource(R.string.remote_msg_synced, m.added)
-            // Pada sinkron ulang, "sudah ada di playlist" adalah keadaan normal: tidak perlu diulang tiap kali.
             withSkipDetail(head, skipSummary(m.skippedTracks, provider, hide = setOf(SkipReason.AlreadyInPlaylist)))
         }
         is RemoteLibraryMessage.ArtistsFollowed ->

@@ -21,7 +21,6 @@ private const val FULL_BODY =
         """{"time":5000.5,"text":"Plain line","translation":"Baris biasa","isBackground":true}]}"""
 
 class WordLyricsDtoTest {
-    // ---- LyricsPlus ----
 
     @Test
     fun readsFullLyricsPlusLineWithSyllablesTranslationAndTransliteration() {
@@ -44,7 +43,6 @@ class WordLyricsDtoTest {
         )
         assertEquals("Halo dunia", first.translation)
         assertEquals("haro", first.transliteration)
-        // isBackground tidak dibaca untuk kata romanisasi (legacy `syllabusWords`).
         assertEquals(
             listOf(
                 LyricsPlusSyllableDto(1000.0, 500.0, "ha", false),
@@ -79,7 +77,7 @@ class WordLyricsDtoTest {
 
         assertEquals(1, lines.size)
         assertEquals(2000.0, lines[0].timeMs)
-        assertEquals("", lines[0].text) // `text` bukan string = kosong
+        assertEquals("", lines[0].text)
         assertEquals(listOf("ok", ""), lines[0].syllabus.map { it.text })
         assertEquals(listOf(2000.0, 2200.0), lines[0].syllabus.map { it.timeMs })
     }
@@ -116,8 +114,6 @@ class WordLyricsDtoTest {
         assertNull(parseLyricsPlusLines(json("""{"nothing":1}""")))
     }
 
-    // ---- BetterLyrics ----
-
     @Test
     fun betterLyricsTtmlNeedsStringContainingTag() {
         assertEquals("<tt/>", parseBetterLyricsTtml(json("""{"ttml":"<tt/>"}""")))
@@ -127,8 +123,6 @@ class WordLyricsDtoTest {
         assertNull(parseBetterLyricsTtml(json("[\"<tt/>\"]")))
         assertNull(parseBetterLyricsTtml(null))
     }
-
-    // ---- Binimum ----
 
     @Test
     fun binimumPicksFirstHttpsUrlIgnoringCase() {
@@ -148,8 +142,6 @@ class WordLyricsDtoTest {
         assertNull(firstBinimumLyricsUrl(null))
     }
 
-    // ---- ISRC ----
-
     @Test
     fun normalizeIsrcAcceptsDashesWhitespaceAndLowercase() {
         assertEquals("USRC17607839", normalizeIsrc("USRC17607839"))
@@ -162,10 +154,10 @@ class WordLyricsDtoTest {
     fun normalizeIsrcRejectsInvalidValues() {
         assertNull(normalizeIsrc(null))
         assertNull(normalizeIsrc(""))
-        assertNull(normalizeIsrc("USRC1760783")) // 11 karakter
-        assertNull(normalizeIsrc("USRC176078390")) // 13 karakter
-        assertNull(normalizeIsrc("USRC1760783A")) // huruf di bagian angka
-        assertNull(normalizeIsrc("1SRC17607839")) // kode negara bukan huruf
-        assertNull(normalizeIsrc("USRC1760783٩")) // angka non-ASCII (JS `\d` hanya ASCII)
+        assertNull(normalizeIsrc("USRC1760783"))
+        assertNull(normalizeIsrc("USRC176078390"))
+        assertNull(normalizeIsrc("USRC1760783A"))
+        assertNull(normalizeIsrc("1SRC17607839"))
+        assertNull(normalizeIsrc("USRC1760783٩"))
     }
 }

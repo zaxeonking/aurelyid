@@ -19,7 +19,6 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 
-/** Berkas sementara di memori. [failWrites] = tulis gagal; [onWrite] dipanggil sesudah tiap tulis. */
 class MemoryPartFile(
     initial: ByteArray = ByteArray(0),
     var total: Long = -1L,
@@ -108,7 +107,6 @@ class RangeDownloaderTest {
             val result = downloader(up, part).download()
             assertEquals(RangeDownloadResult.Done(big.size.toLong(), big.size.toLong(), resumed = false), result)
             assertContentEquals(big, part.content())
-            // Setelah potongan pertama total diketahui, potongan terakhir dipotong di total - 1.
             assertEquals(
                 listOf(0L to chunk - 1, chunk to 2 * chunk - 1, 2 * chunk to big.size - 1L),
                 up.calls,
@@ -179,7 +177,6 @@ class RangeDownloaderTest {
             val result = downloader(up, part).download()
             assertIs<RangeDownloadResult.Done>(result)
             assertEquals(3, up.calls.size)
-            // jeda: 500 ms lalu 1000 ms (naik linear)
             assertEquals(1_500L, testScheduler.currentTime)
         }
 
@@ -220,7 +217,6 @@ class RangeDownloaderTest {
     @Test
     fun progressResetsTheFailureCount() =
         runTest {
-            // Tiap percobaan menambah 1000 byte lalu putus: tidak pernah dianggap gagal berturut-turut.
             val up =
                 FakeUpstream(small) { _, from, _ ->
                     if (from + 1_000 < small.size) Behavior.Ok(cutAfter = 1_000) else Behavior.Ok()

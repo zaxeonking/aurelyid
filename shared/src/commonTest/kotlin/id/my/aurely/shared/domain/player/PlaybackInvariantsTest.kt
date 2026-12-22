@@ -7,11 +7,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/**
- * Penjelajahan EKSHAUSTIF (BFS) ruang keadaan dari `Idle`: pada setiap keadaan yang terjangkau, SEMUA jenis event
- * dikirim (versi sah dan versi basi) dan invarian diperiksa. Ini yang membuktikan "semua transisi penting dites tanpa
- * UI": bukan hanya jalur yang terpikirkan penulis tes.
- */
 class PlaybackInvariantsTest {
     private val sample = tracks(3)
 
@@ -77,20 +72,15 @@ class PlaybackInvariantsTest {
         val ctx = "${before.status} --${event}--> ${after.status}"
         val p = after.playback
 
-        // 1. `Playing` hanya lewat laporan mesin (atau tetap Playing).
         if (after.status == PlaybackStatus.Playing && before.status != PlaybackStatus.Playing) {
             assertTrue(event is EngineEvent.Playing, "Playing tanpa konfirmasi mesin: $ctx")
         }
-        // 2. Antrean/indeks/urutan acak konsisten, dan lagu aktif = queue[currentIndex].
         assertTrue(p.hasConsistentQueue(), "antrean tak konsisten: $ctx")
         val idx = p.currentIndex
         if (idx != null) assertEquals(p.queue[idx], p.currentTrack, "currentTrack != queue[index]: $ctx")
-        // 3. Idle = tidak ada lagu; selain Idle = ada lagu aktif.
         if (after.status == PlaybackStatus.Idle) assertTrue(p.currentTrack == null && p.queue.isEmpty(), "Idle berisi lagu: $ctx")
         else assertTrue(p.currentTrack != null && idx != null, "non-Idle tanpa lagu: $ctx")
-        // 4. Galat hanya pada status Error.
         assertEquals(after.status == PlaybackStatus.Error, p.error != null, "galat tak sinkron: $ctx")
-        // 5. Status aktif tanpa niat memutar hanya boleh `Paused`/`Ended`/`Error`/`Idle`.
         if (after.status == PlaybackStatus.Paused || after.status == PlaybackStatus.Idle ||
             after.status == PlaybackStatus.Ended || after.status == PlaybackStatus.Error
         ) {
@@ -99,23 +89,18 @@ class PlaybackInvariantsTest {
         if (after.status == PlaybackStatus.Resolving || after.status.isActive) {
             assertTrue(after.wantsPlaying, "status aktif tanpa niat memutar: $ctx")
         }
-        // 6. Penghitung tidak pernah melewati batas.
         assertTrue(after.trackRetries <= PlaybackPolicy.STREAM_RETRY_PER_TRACK, "trackRetries lewat batas: $ctx")
         assertTrue(after.linkRetries <= PlaybackPolicy.STREAM_RETRY_PER_LINK, "linkRetries lewat batas: $ctx")
         assertTrue(after.mismatchRetries <= PlaybackPolicy.MISMATCH_RETRY_MAX, "mismatchRetries lewat batas: $ctx")
         assertTrue(after.resolveFailures < PlaybackPolicy.RESOLVE_MAX_ATTEMPTS, "resolveFailures lewat batas: $ctx")
-        // 7. Epoch tidak pernah mundur.
         assertTrue(after.epoch >= before.epoch, "epoch mundur: $ctx")
-        // 8. Resolve hanya dikirim dalam status Resolving; Load hanya menghasilkan status Loading.
         if (t.effects.any { it is PlaybackEffect.Resolve }) assertEquals(PlaybackStatus.Resolving, after.status, ctx)
         if (t.effects.any { it is PlaybackEffect.Load }) assertEquals(PlaybackStatus.Loading, after.status, ctx)
-        // 9. Efek `Resolve`/`Load` memakai epoch yang sedang berlaku (jawaban sah bisa dicocokkan).
         for (e in t.effects) {
             if (e is PlaybackEffect.Resolve) assertEquals(after.epoch, e.requestId, ctx)
             if (e is PlaybackEffect.Load) assertEquals(after.epoch, e.loadId, ctx)
             if (e is PlaybackEffect.StartTimer) assertEquals(after.epoch, e.token, "timer salah epoch: $ctx")
         }
-        // 10. Status Error membawa kode, dan tidak ada niat memutar.
         if (after.status == PlaybackStatus.Error) assertTrue(p.error is MvError.Playback, ctx)
     }
 
@@ -129,7 +114,7 @@ class PlaybackInvariantsTest {
         var depth = 0
         while (frontier.isNotEmpty() && depth < 6 && seen.size < 40_000) {
             val next = ArrayList<MachineState>()
-            val now = 1_000_000L + depth * 700_000L // melewati jendela 2,5 dtk dan 10 menit di kedalaman tertentu
+            val now = 1_000_000L + depth * 700_000L
             for (s in frontier) {
                 for (e in eventsFor(s)) {
                     val t = machine.reduce(s, e, now)
@@ -141,7 +126,6 @@ class PlaybackInvariantsTest {
             frontier = next
             depth++
         }
-        // Semua 8 status benar-benar terjangkau (bukan tes kosong).
         assertEquals(PlaybackStatus.entries.toSet(), seen.map { it.status }.toSet())
         assertTrue(transitions > 50_000, "terlalu sedikit transisi diperiksa: $transitions")
     }

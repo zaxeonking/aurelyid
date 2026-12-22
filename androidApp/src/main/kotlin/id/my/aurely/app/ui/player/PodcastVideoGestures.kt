@@ -32,11 +32,6 @@ import id.my.aurely.app.designsystem.MvTheme
 
 private const val SKIP_SECONDS = 10
 
-/**
- * Gestur video podcast, dipakai layar tegak dan miring: ketuk = [onTap], ketuk dua kali kiri/kanan = mundur/maju 10 dtk,
- * tahan lama = 2x selama jari menempel. [enabled] false (bukan podcast) = hanya ketuk biasa.
- * Mengembalikan modifier dan status "sedang 2x" untuk penanda di layar.
- */
 @Composable
 internal fun rememberVideoGestures(
     enabled: Boolean,
@@ -61,7 +56,6 @@ internal fun rememberVideoGestures(
                 },
                 onPress = {
                     tryAwaitRelease()
-                    // Dilepas atau dibatalkan (mis. jadi seretan): kembali ke kecepatan pilihan pengguna.
                     if (fast) {
                         fast = false
                         host.holdFast(false)
@@ -72,7 +66,6 @@ internal fun rememberVideoGestures(
     return modifier to fast
 }
 
-/** Tombol -10 / +10 di tengah video, tampil bersama kontrol lain. */
 @Composable
 internal fun SkipButtons(
     modifier: Modifier = Modifier,

@@ -11,7 +11,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Tulis lalu baca ulang (`encodeLyricsResult` -> `parseStoredLyricsResult`); data legacy: `Lyrics175GoldenTest`. */
 class StoredLyricsResultTest {
     private fun roundTrip(result: LyricsResult): LyricsResult? =
         encodeLyricsResult(result)?.let { parseStoredLyricsResult(Json.parseToJsonElement(it)) }

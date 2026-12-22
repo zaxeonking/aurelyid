@@ -1,10 +1,7 @@
+// Portions ported from Mochy Music (GPL-3.0).
 package id.my.aurely.shared.domain.lyrics
 
-// Diport dari LyricsUtils.kt milik Mochy Music (GPL-3.0): romanisasi Hangul, Sirilik, Devanagari, dan Gurmukhi.
-// Jepang tetap ditangani kuromoji di androidApp (Romaji.kt).
-
 object LyricRomanizer {
-    /** Romanisasi satu baris; `null` bila aksaranya tidak didukung atau tidak berubah. */
     fun romanize(text: String): String? {
         val out =
             when {

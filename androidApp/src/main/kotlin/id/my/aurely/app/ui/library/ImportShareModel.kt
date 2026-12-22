@@ -39,7 +39,6 @@ internal fun MvError.toImportShareError(): ImportShareError =
         }
     }
 
-/** Hasil simpan. [merged] = playlist dengan sumber/nama sama sudah ada, lagu barunya digabung ke sana. */
 data class ImportSaved(
     val playlistId: String,
     val name: String,
@@ -57,34 +56,19 @@ data class ImportShareUi(
     val saved: ImportSaved? = null,
     val saveFailed: Boolean = false,
 ) {
-    /** 3 sampul untuk kipas pratinjau (sama dengan sheet pengirim); sampul unik yang kurang diulang, bukan dikosongkan. */
     val covers: List<String>
         get() = fanCovers(tracks.map { it.coverUrl })
 }
 
-/**
- * Status layar "Impor playlist" (rute `/p/<kode>`). Membuka tautan hanya MENGAMBIL dan menampilkan pratinjau; playlist
- * baru masuk Pustaka setelah pengguna menekan "Simpan ke Pustaka". Menyimpan memakai [saveSourcePlaylist] dengan
- * `sourceId = "share:<kode>"`: tautan yang sama diimpor lagi = hanya menambah lagu baru ke playlist yang sama, dan
- * playlist ber-NAMA sama yang sudah ada menerima lagunya (aturan anti-kembar yang sama dengan jalur impor lain).
- * `refreshSourceOf` menolak sumber `share:` (bukan ID Spotify), jadi tidak ada tombol "Segarkan" yang menyesatkan.
- */
 class ImportShareModel(
     private val scope: CoroutineScope,
     private val service: ShareService,
     private val mine: UserPlaylistRepository,
-    /** Dipanggil (thread scope) sesudah playlist bagikan BERHASIL disimpan ke Pustaka; dipakai untuk langganan push pembaruan. */
     private val onSaved: (code: String) -> Unit = {},
 ) {
     private val state = MutableStateFlow(ImportShareUi())
     val ui: StateFlow<ImportShareUi> = state
 
-    /**
-     * Buka [code]. Model ini hidup selama aplikasi, jadi setiap layar dibuka tautan DIPERIKSA ULANG ke server: tautan yang
-     * dicabut sesudah dibuka pertama kali tidak boleh tetap tampil dari status lama. Kode yang sama dan sudah termuat tetap
-     * ditampilkan selagi diperiksa (tanpa layar memuat); tautan ternyata mati = diganti pesan galat, galat jaringan =
-     * tampilan lama dipertahankan. Pemeriksaan yang masih berjalan untuk kode yang sama tidak diulang.
-     */
     fun load(code: String) {
         val now = state.value
         if (now.code == code && now.loading) return
@@ -94,14 +78,8 @@ class ImportShareModel(
         fetch(code, keepOnSoftError = hasContent)
     }
 
-    /** Kode yang sedang diperiksa ulang di belakang layar (tampilan lama masih ditampilkan). */
     private var checking: String? = null
 
-    /**
-     * Periksa ulang [code] diam-diam (tanpa layar memuat) bila isinya sedang tampil: dipanggil berkala selama layar terbuka
-     * dan saat tautan yang sama diketuk lagi. Dicabut = layar langsung berganti jadi "Tautan tidak berlaku".
-     * Tidak melakukan apa pun bila layar menampilkan kode lain, sedang memuat, galat, atau pemeriksaan masih berjalan.
-     */
     fun recheck(code: String) {
         val now = state.value
         if (now.code != code || now.loading || now.error != null || now.tracks.isEmpty() || checking == code) return
@@ -137,10 +115,8 @@ class ImportShareModel(
                         is Outcome.Err -> {
                             val error = result.error.toImportShareError()
                             when {
-                                // Tautan sudah dicabut/kedaluwarsa: buang isi lama sepenuhnya.
                                 keepOnSoftError && (error == ImportShareError.NotFound || error == ImportShareError.Invalid) ->
                                     ImportShareUi(code = code, error = error)
-                                // Hanya gagal memeriksa (offline, timeout, server sibuk): tampilan lama tetap.
                                 keepOnSoftError -> now.copy(loading = false)
                                 else -> now.copy(loading = false, error = error)
                             }

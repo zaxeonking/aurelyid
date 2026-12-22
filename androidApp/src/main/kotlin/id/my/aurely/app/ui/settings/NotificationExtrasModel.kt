@@ -11,12 +11,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
-/**
- * Pengaturan > Pemutaran > Tombol notifikasi: tombol tambahan (Ulang, Suka) di notifikasi pemutar dan layar kunci,
- * maksimal [id.my.aurely.shared.domain.player.service.MAX_NOTIFICATION_EXTRAS]. Dipakai layar pengaturan DAN
- * `PlaybackService` (satu instans di `AurelyApp`), jadi perubahan langsung terlihat di notifikasi yang sedang tampil.
- * Setelah setiap tulis nilai DIBACA ULANG dari penyimpanan: tulis gagal = saklar kembali.
- */
 class NotificationExtrasModel(
     private val scope: CoroutineScope,
     private val store: KeyValueStore,
@@ -28,7 +22,6 @@ class NotificationExtrasModel(
         scope.launch { state.value = readExtras(store.get(NOTIFICATION_EXTRAS_KEY)) }
     }
 
-    /** False = ditolak karena batas penuh (pemanggil menampilkan petunjuk); true = diterapkan / tidak ada perubahan. */
     fun setExtra(
         extra: NotificationExtra,
         enabled: Boolean,

@@ -1,6 +1,5 @@
 package id.my.aurely.shared.domain.library
 
-/** Tampilan Koleksi (legacy `LibraryView`, nilai tersimpan `grid` / `list`). */
 enum class LibraryView(
     val storedName: String,
 ) {
@@ -8,7 +7,6 @@ enum class LibraryView(
     List("list"),
 }
 
-/** Urutan Koleksi (legacy `LibrarySort`): `recent` = `savedAt` menurun, `name` = locale id, abaikan huruf/aksen. */
 enum class LibrarySort(
     val storedName: String,
 ) {
@@ -16,7 +14,6 @@ enum class LibrarySort(
     Name("name"),
 }
 
-/** Preferensi tampilan Koleksi (`aurely:library-prefs:v1`). Default legacy: grid + recent. */
 data class LibraryPrefs(
     val view: LibraryView = LibraryView.Grid,
     val sort: LibrarySort = LibrarySort.Recent,

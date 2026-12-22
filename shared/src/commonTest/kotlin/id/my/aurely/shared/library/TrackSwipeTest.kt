@@ -50,7 +50,6 @@ class TrackSwipeTest {
     fun swipeRightOnCurrentTrackDoesNotQueue() {
         assertEquals(SwipeAction.None, swipeActionFor(false, SwipeDirection.Right, isCurrent = true))
         assertEquals(SwipeHint.Playing, swipeHintFor(false, SwipeDirection.Right, false, false, false, isCurrent = true))
-        // Arah kiri (suka) dan mode pilih tidak terpengaruh.
         assertEquals(SwipeAction.ToggleLike, swipeActionFor(false, SwipeDirection.Left, isCurrent = true))
         assertEquals(SwipeAction.ToggleSelect, swipeActionFor(true, SwipeDirection.Right, isCurrent = true))
     }

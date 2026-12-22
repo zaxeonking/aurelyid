@@ -17,7 +17,6 @@ internal fun tracks(n: Int) = List(n) { track(it) }
 internal fun audio(source: String? = "plugin:ytmusic") =
     ResolvedAudio("https://stream/x", source?.let { AudioSourceId(it) }, null, null, false, null)
 
-/** Urutan acak tetap untuk tes: kebalikan, dimulai dari indeks awal. */
 internal class ReverseShuffle : ShuffleStrategy {
     override fun order(
         queue: List<Track>,
@@ -25,7 +24,6 @@ internal class ReverseShuffle : ShuffleStrategy {
     ): List<Int> = listOf(startIndex) + (queue.size - 1 downTo 0).filter { it != startIndex }
 }
 
-/** Menjalankan mesin langkah demi langkah dan mengumpulkan efek. */
 internal class Harness(
     restartQueue: Boolean = false,
     initial: MachineState = MachineState(),
@@ -69,7 +67,6 @@ internal class Harness(
         e: (Long) -> EngineEvent,
     ) = send(e(epoch))
 
-    /** Sampai `Playing` lewat jalur sah. */
     fun playing(
         queue: List<Track> = tracks(3),
         index: Int = 0,

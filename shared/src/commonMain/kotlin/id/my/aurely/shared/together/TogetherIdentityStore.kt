@@ -3,11 +3,6 @@ package id.my.aurely.shared.together
 import id.my.aurely.shared.data.storage.KeyValueStore
 import kotlin.random.Random
 
-/**
- * Identitas mode TANPA AKUN (catatan bagian 17.1, T-2). `deviceId` acak dibuat sekali dan disimpan lokal; nama tampil
- * bawaan "Tamu" + 4 karakter acak, bisa diubah pengguna (maks. [TOGETHER_MAX_NAME]). Tahap F menambah sumber identitas akun
- * di luar kelas ini (memberId = uid), tanpa mengubah controller.
- */
 class TogetherIdentityStore(
     private val store: KeyValueStore,
     private val random: Random = Random.Default,
@@ -19,22 +14,16 @@ class TogetherIdentityStore(
         return TogetherIdentity(memberId = deviceId, displayName = name, face = face)
     }
 
-    /**
-     * Simpan profil sebelum masuk room (tahap E butir 8): NAMA DEPAN saja (kata pertama), kosong = nama acak; [face] harus dari
-     * [TOGETHER_FACES], null = inisial. Mengembalikan identitas yang tersimpan.
-     */
     suspend fun setProfile(
         rawName: String,
         face: String?,
     ): TogetherIdentity {
-        // Nama bawaan "Tamu AB12" yang tidak diubah dibiarkan utuh (kalau tidak, semua tamu jadi "Tamu").
         if (rawName.trim() != store.get(KEY_NAME)) setName(firstNameOf(rawName) ?: "")
         val keep = face?.takeIf { it in TOGETHER_FACES }
         if (keep == null) store.remove(KEY_FACE) else store.set(KEY_FACE, keep)
         return current()
     }
 
-    /** Simpan nama tampil baru; kosong = kembali ke nama acak. Mengembalikan nama yang tersimpan. */
     suspend fun setName(raw: String): String {
         val name = cleanMemberName(raw) ?: defaultName()
         store.set(KEY_NAME, name)

@@ -33,15 +33,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.util.concurrent.TimeUnit
 
-/**
- * Cadangan cloud otomatis (6.1.1). Putaran WorkManager periodik (harian/mingguan) saat masuk Google, ada internet, dan
- * baterai tidak lemah. Aturan:
- * - Isi tidak berubah sejak unggahan terakhir (otomatis ATAU manual) = tidak diunggah (hemat kuota B2).
- * - Data perangkat jauh lebih sedikit daripada cadangan cloud (mis. habis instal ulang) = TIDAK menimpa; kirim notifikasi
- *   supaya pengguna memulihkan dulu atau mencadangkan manual.
- * - Worker menyimpan dua slot (terbaru + sebelumnya) dan hanya memutar slot bila cadangan terbaru berumur >= 12 jam.
- * Status disimpan di SharedPreferences sendiri (bukan kunci yang ikut dicadangkan).
- */
 class AutoBackup(context: Context) : AutoBackupControl {
     private val app = context.applicationContext
     private val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -61,7 +52,6 @@ class AutoBackup(context: Context) : AutoBackupControl {
         prefs.edit().putString(KEY_HASH, hash).apply()
     }
 
-    /** Pasang/ganti/batalkan jadwal sesuai pilihan dan status login. Aman dipanggil berulang (UPDATE). */
     fun apply(signedIn: Boolean) {
         val mode = state.value.mode
         if (!signedIn || mode == AutoBackupMode.Off) {
@@ -89,7 +79,6 @@ class AutoBackup(context: Context) : AutoBackupControl {
         data object Retry : RunResult
     }
 
-    /** Satu putaran (dipanggil worker). */
     internal suspend fun runOnce(
         build: suspend () -> id.my.aurely.shared.core.result.AppResult<String>,
         gateway: CloudBackupGateway,
@@ -107,8 +96,6 @@ class AutoBackup(context: Context) : AutoBackupControl {
             is CloudDownloadResult.Ok -> {
                 val local = (parseBackupFile(text) as? Outcome.Ok)?.value
                 val cloud = (parseBackupFile(remote.text) as? Outcome.Ok)?.value
-                // Cadangan cloud ada tapi tidak terbaca = jangan ditimpa. Cadangan punya data yang belum ada di HP
-                // (kurang ATAU campuran) = jangan ditimpa juga; pengguna memulihkan dulu (alur login / layar Cadangan).
                 val cloudHasUnseen =
                     local != null && cloud != null &&
                         compareBackups(local, cloud).relation.let { it == BackupRelation.CloudHasMore || it == BackupRelation.Mixed }
@@ -148,7 +135,6 @@ class AutoBackup(context: Context) : AutoBackupControl {
             lastSkippedSmall = prefs.getBoolean(KEY_SKIPPED, false),
         )
 
-    /** Sidik isi: hanya kunci + nilai, tanpa waktu buat (yang selalu berubah). null = teks bukan cadangan. */
     private fun contentHash(text: String): String? {
         val export = (parseBackupFile(text) as? Outcome.Ok)?.value ?: return null
         val joined = export.items.entries.sortedBy { it.key }.joinToString("\u0001") { it.key + "\u0002" + it.value }
@@ -167,7 +153,6 @@ class AutoBackup(context: Context) : AutoBackupControl {
                 PendingIntent.getActivity(
                     app,
                     0,
-                    // Ketukan membuka Pengaturan > Cadangan (aurely://settings/backup), bukan sekadar membuka app.
                     Intent(app, MainActivity::class.java)
                         .setAction(Intent.ACTION_VIEW)
                         .setData(android.net.Uri.parse("aurely://settings/backup"))

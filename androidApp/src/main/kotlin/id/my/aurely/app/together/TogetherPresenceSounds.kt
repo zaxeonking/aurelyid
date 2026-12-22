@@ -8,14 +8,6 @@ import id.my.aurely.shared.together.TogetherStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-/**
- * Bunyi singkat saat ada anggota yang MASUK (dua nada naik) atau KELUAR (dua nada turun) room, mirip Discord.
- * Dipicu dari perbedaan daftar anggota di [TogetherStatus.InRoom]; diri sendiri tidak dibunyikan, dan state pertama
- * saat kita baru masuk (daftar yang sudah ada) juga tidak. Memakai [SoundPool] dengan usage MEDIA: TIDAK meminta
- * fokus audio, jadi musik tidak terpotong/mengecil, dan mengikuti volume MEDIA (sama dengan musik). Usage sonifikasi
- * sebelumnya mengikuti volume "sistem" yang sering 0 / senyap, sehingga tidak terdengar.
- * Thread utama.
- */
 internal class TogetherPresenceSounds(
     context: Context,
     private val model: TogetherModel,
@@ -26,7 +18,6 @@ internal class TogetherPresenceSounds(
     private var leaveId = 0
     private val ready = HashSet<Int>()
 
-    /** Kode room + id anggota pada state terakhir; null = belum di room (state berikutnya dianggap awal, tanpa bunyi). */
     private var lastCode: String? = null
     private var lastIds: Set<String>? = null
 
@@ -42,13 +33,11 @@ internal class TogetherPresenceSounds(
                 if (previous != null && lastCode == status.code) {
                     val joined = ids.any { it !in previous }
                     val left = previous.any { it !in ids }
-                    // Dua-duanya sekaligus (jarang): bunyi "keluar" saja supaya tidak bertumpuk.
                     if (left) play(leave = true) else if (joined) play(leave = false)
                 }
                 lastCode = status.code
                 lastIds = ids
             }
-            // Menyambung ulang: daftar anggota dipertahankan; setelah tersambung, selisihnya yang dibunyikan.
             is TogetherStatus.Reconnecting -> Unit
             else -> {
                 lastCode = null

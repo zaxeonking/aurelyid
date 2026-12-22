@@ -15,14 +15,6 @@ import id.my.aurely.shared.domain.player.PlaybackStatus
 import id.my.aurely.shared.domain.player.UserAction
 import kotlinx.coroutines.delay
 
-/**
- * Yang dibutuhkan mini player global dari pemutar (satu lagu aktif). Nilai murni, tanpa tipe domain.
- *
- * [positionMs]/[durationMs] SENGAJA dibaca dari [LongState] saat diakses, bukan disalin ke field: posisi berubah tiap 250 ms,
- * dan bila ikut sebagai nilai (data class), seluruh akar aplikasi (shell, halaman, overlay) dikomposisi ulang 4x per detik
- * selama lagu diputar (gulir dan transisi halaman jadi patah-patah). Kini hanya komposable yang benar-benar menampilkan
- * posisi (seek bar mini/penuh/ambient) yang ikut berubah. `equals` mengabaikan posisi/durasi dengan alasan yang sama.
- */
 @Stable
 class ShellPlayerUi(
     val title: String,
@@ -32,9 +24,7 @@ class ShellPlayerUi(
     private val positionState: LongState,
     private val durationState: LongState,
     val coverUrl: String?,
-    /** `Paused`/`Ended`: gelembung menampilkan ikon putar di lubang piringan. */
     val isPaused: Boolean = false,
-    /** `Error`: cincin progres gelembung berwarna bahaya. */
     val isError: Boolean = false,
     val audioFormatBadge: String? = null,
 ) {
@@ -71,18 +61,11 @@ class ShellPlayerActions(
     val onNext: () -> Unit,
     val onSeek: (Long) -> Unit,
     val onPrevious: () -> Unit = {},
-    /** Tutup musik (kartu mini diseret ke bawah): pemutar dikosongkan, sesi dihapus (`UserAction.Stop`). */
     val onStop: () -> Unit = {},
 )
 
-/** Selang pembacaan posisi saat memutar. 250 ms cukup untuk seek bar tanpa memaksa komposisi ulang tiap frame. */
 private const val POSITION_POLL_MS = 250L
 
-/**
- * Menghubungkan [PlaybackHost] ke [ShellPlayerUi]. Snapshot (lagu/status) dari `StateFlow`; posisi dibaca dari
- * `MachineState` (bukan aliran) setiap [POSITION_POLL_MS] HANYA saat status aktif, dan sekali saat berhenti/jeda/ganti
- * lagu. `null` = tidak ada lagu, jadi mini player tidak tampil. Jangan membaca posisi di komposisi: itu bukan state.
- */
 @Composable
 fun rememberShellPlayer(host: PlaybackHost): Pair<ShellPlayerUi?, ShellPlayerActions> {
     val snapshot by host.snapshot.collectAsState()
@@ -110,8 +93,6 @@ fun rememberShellPlayer(host: PlaybackHost): Pair<ShellPlayerUi?, ShellPlayerAct
         remember(host) {
             ShellPlayerActions(
                 onPlayPause = { host.dispatch(UserAction.TogglePlayPause) },
-                // Arah geser sampul saat lagu berganti ([CoverSlide]): dipasang di sini supaya tombol mini player, pemutar penuh,
-                // dan geser sampul semuanya searah. Sebelumnya (<= 3 dtk) benar-benar pindah lagu; sesudahnya hanya mengulang.
                 onNext = {
                     id.my.aurely.app.ui.player.CoverSlide.markNext()
                     host.dispatch(UserAction.Next)

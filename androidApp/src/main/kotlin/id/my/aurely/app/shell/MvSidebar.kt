@@ -48,14 +48,6 @@ import id.my.aurely.shared.navigation.SidebarTarget
 import id.my.aurely.shared.navigation.TopLevelTab
 import id.my.aurely.shared.navigation.sidebarActive
 
-/**
- * Sidebar layar lebar (legacy `Sidebar`, >= `lg`; 03 §9.5): lebar 17 rem, garis kanan, latar `bg`; logo; butir
- * `h-11 gap-4 rounded-md px-3`, aktif = `bg-card` + teks aksen semibold + batang aksen 4 dp di kiri.
- *
- * Isi: empat tab, lalu pintasan (Riwayat, Rekap dengar, Tema, Pengaturan; di HP ada di menu samping `HomeMenuDrawer`).
- * [playlists] = slot daftar "Playlist kamu" (thumbnail 40) yang diisi Fase 22. Tombol "Tutorial" legacy belum ada
- * (tur = fase lain).
- */
 @Composable
 fun MvSidebar(
     tabs: List<TopLevelTab>,
@@ -112,7 +104,6 @@ fun MvSidebar(
     }
 }
 
-/** Logo sementara: ikon not + nama. `LogoMark` legacy (SVG) belum dipindahkan (sumbernya **[?]**, 03 §12). */
 @Composable
 private fun SidebarLogo(onClick: () -> Unit) {
     val source = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }

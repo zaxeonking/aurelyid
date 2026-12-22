@@ -12,7 +12,6 @@ import id.my.aurely.shared.domain.track.Track
 import id.my.aurely.shared.domain.track.extractSpotifyTrackId
 import id.my.aurely.shared.domain.track.parseAppleMusicLink
 
-/** Akses playlist lokal yang dibutuhkan mesin sinkron (adapter: [RepositorySyncLocalStore]). */
 interface SyncLocalStore {
     suspend fun playlist(localId: String): UserPlaylist?
 
@@ -23,16 +22,11 @@ interface SyncLocalStore {
         tracks: List<Track>,
     ): AppResult<Unit>
 
-    /**
-     * Seperti [addTracks] tetapi mengembalikan rincian yang dilewati (sudah ada / playlist penuh). Bawaan: semua dianggap
-     * masuk, tanpa rincian (penyimpanan yang tidak mencatat lewatan).
-     */
     suspend fun addTracksCounted(
         localId: String,
         tracks: List<Track>,
     ): AppResult<BulkAddResult> = addTracks(localId, tracks).map { BulkAddResult(tracks.size, 0) }
 
-    /** [trackIds] = ID lagu di playlist lokal. Nilai = jumlah terhapus. Bawaan: tidak didukung. */
     suspend fun removeTracks(
         localId: String,
         trackIds: List<String>,
@@ -58,9 +52,7 @@ interface SyncLinkStore {
 data class SyncReport(
     val addedToLocal: Int,
     val addedToRemote: Int,
-    /** Lagu lokal yang tidak ketemu di layanan remote (dicoba lagi pada sinkron berikutnya). Bagian dari [skipped]. */
     val unmatched: Int,
-    /** SEMUA lagu yang dilewati beserta alasannya (tidak ketemu, dihapus sebelumnya, kembar, playlist penuh, dst.). */
     val skipped: List<SkippedTrack> = emptyList(),
 )
 
@@ -69,7 +61,6 @@ class PlaylistSyncEngine(
     private val links: SyncLinkStore,
     private val clock: Clock,
 ) {
-    /** Tautkan playlist lokal yang SUDAH ada ke playlist remote yang sudah ada, lalu sinkron pertama. */
     suspend fun linkExisting(
         localId: String,
         remote: RemoteLibraryProvider,
@@ -78,7 +69,6 @@ class PlaylistSyncEngine(
     ): AppResult<SyncReport> =
         sync(SyncLink(localId, remote.provider, ref.id, ref.name, direction, emptySet(), 0L), remote)
 
-    /** Impor playlist remote sebagai playlist lokal baru, lalu tautkan (tarik saja, tanpa mengubah remote). */
     suspend fun importRemote(
         remote: RemoteLibraryProvider,
         ref: RemotePlaylistRef,
@@ -92,7 +82,6 @@ class PlaylistSyncEngine(
         return syncNewLink(SyncLink(localId, remote.provider, ref.id, ref.name, direction, emptySet(), 0L), remote)
     }
 
-    /** Ekspor playlist lokal ke playlist remote BARU, lalu tautkan. */
     suspend fun exportLocal(
         localId: String,
         remote: RemoteLibraryProvider,
@@ -107,11 +96,6 @@ class PlaylistSyncEngine(
         return syncNewLink(SyncLink(localId, remote.provider, ref.id, ref.name, direction, emptySet(), 0L), remote)
     }
 
-    /**
-     * Playlist (lokal atau remote) BARU saja dibuat: tautannya disimpan SEBELUM sinkron pertama. Bila sinkron pertama
-     * gagal, tidak ada playlist yatim tanpa tautan dan percobaan ulang tidak membuat playlist kedua (kini ditolak
-     * [LinkResult.AlreadyLinked]; lanjutkan lewat "Sinkron sekarang").
-     */
     private suspend fun syncNewLink(
         link: SyncLink,
         remote: RemoteLibraryProvider,
@@ -120,7 +104,6 @@ class PlaylistSyncEngine(
         return sync(link, remote)
     }
 
-    /** Sinkron ulang satu tautan yang sudah ada. */
     suspend fun sync(
         link: SyncLink,
         remote: RemoteLibraryProvider,
@@ -134,7 +117,6 @@ class PlaylistSyncEngine(
         val dropped = remote.lastDroppedRows
         val plan = planPlaylistSync(playlist.tracks, remoteTracks, link.baseKeys, link.direction)
         val skipped = ArrayList<SkippedTrack>(plan.skipped)
-        // Baris yang tak terbaca dari layanan: judulnya tidak diketahui, tetapi tetap dilaporkan supaya jumlahnya tidak hilang diam-diam.
         repeat(dropped) { skipped += SkippedTrack("", "", SkipReason.Unreadable) }
 
         var addedLocal = 0
@@ -164,7 +146,6 @@ class PlaylistSyncEngine(
                     is Outcome.Ok -> {
                         searchOk++
                         id = TrackMatcher.best(track, found.value)?.providerId
-                        // Ada hasil tetapi tak ada yang cukup mirip (LowMatch) dibedakan dari hasil kosong (NoSearchResult).
                         if (id == null && found.value.isNotEmpty()) why = SkipReason.LowMatch
                     }
                     is Outcome.Err -> {
@@ -181,12 +162,9 @@ class PlaylistSyncEngine(
             } else if (chosen.add(resolved)) {
                 ids += resolved
             } else {
-                // Dua lagu lokal cocok ke lagu layanan yang sama: dikirim sekali saja, yang kedua dilaporkan kembar.
                 skipped += skippedOf(track, SkipReason.DuplicateInList)
             }
         }
-        // Pencarian GAGAL untuk semua lagu (bukan "tidak ketemu"): jangan melapor berhasil. Galatnya dikembalikan
-        // supaya terlihat di layar; dasar tautan tidak disimpan, jadi sinkron berikutnya mencoba lagi.
         val failedSearch = searchError
         if (ids.isEmpty() && unmatched > 0 && searchOk == 0 && failedSearch != null) return Outcome.Err(failedSearch)
         if (ids.isNotEmpty()) {
@@ -203,7 +181,6 @@ class PlaylistSyncEngine(
         return Outcome.Ok(SyncReport(addedLocal, ids.distinct().size, unmatched, skipped))
     }
 
-    /** Calon lagu lokal hasil salah impor dari remote (hanya membaca; tidak mengubah apa pun). */
     suspend fun staleImports(
         link: SyncLink,
         remote: RemoteLibraryProvider,
@@ -217,11 +194,6 @@ class PlaylistSyncEngine(
         return Outcome.Ok(staleRemoteImports(playlist.tracks, remoteTracks))
     }
 
-    /**
-     * Hapus dari playlist LOKAL lagu [trackIds] yang masih calon ([staleImports] dihitung ulang, jadi ID yang sudah
-     * tidak cocok dilewati). Playlist remote tidak disentuh. Identitas lagu yang dihapus ikut dibuang dari "dasar"
-     * supaya bila ditambahkan lagi kelak tidak dianggap "sengaja dihapus".
-     */
     suspend fun removeStaleImports(
         link: SyncLink,
         remote: RemoteLibraryProvider,
@@ -245,7 +217,6 @@ class PlaylistSyncEngine(
     }
 }
 
-/** ID lagu di layanan [provider] bila [track] sudah membawanya lewat [Track.externalUrl]; selain itu null. */
 internal fun directIdOf(
     provider: SyncProvider,
     track: Track,
@@ -258,7 +229,6 @@ internal fun directIdOf(
     }
 }
 
-/** ID lagu KATALOG Apple Music (angka) dari tautan lagu; tautan pustaka/non-lagu = null (dicari lewat [RemoteLibraryProvider.searchCandidates]). */
 internal fun appleSongIdOf(url: String): String? =
     parseAppleMusicLink(url)?.takeIf { it.kind == AppleKind.Song }?.id?.takeIf { id -> id.isNotEmpty() && id.all { it.isDigit() } }
 

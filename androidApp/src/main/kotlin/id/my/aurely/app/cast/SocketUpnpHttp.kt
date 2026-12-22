@@ -13,20 +13,10 @@ import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Socket
 
-/**
- * HTTP/1.1 polos lewat [Socket] untuk bicara dengan pemutar DLNA. Sengaja BUKAN HttpURLConnection/OkHttp: itu
- * tunduk pada `network_security_config` (cleartext hanya 127.0.0.1), sedangkan pemutar rumah hanya melayani http://.
- * Soket mentah menjaga kebijakan itu tetap ketat untuk semua lalu lintas lain.
- *
- * Penjaga: hanya IPv4 jaringan lokal (10/8, 172.16/12, 192.168/16, 169.254/16) yang boleh dihubungi, jadi alamat dari
- * jaringan tak tepercaya tidak bisa membuat app mengirim permintaan ke internet atau ke loopback ponsel sendiri.
- * Jawaban dibatasi [RawHttp.MAX_RESPONSE_BYTES].
- */
 class SocketUpnpHttp(
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val connectTimeoutMs: Int = 3_000,
     private val readTimeoutMs: Int = 5_000,
-    /** Perintah kendali (SetAVTransportURI/Play) sering baru dijawab TV setelah ia memeriksa URL audio: beri waktu lebih lama. */
     private val controlReadTimeoutMs: Int = 20_000,
 ) : UpnpHttp {
     override suspend fun get(url: String): UpnpHttpResponse? = exchange(url) { RawHttp.buildGet(it) }

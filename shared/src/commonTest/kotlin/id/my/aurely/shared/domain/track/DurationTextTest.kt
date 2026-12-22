@@ -4,7 +4,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** Nilai ekspektasi diambil dengan menjalankan `parseDuration`/`formatTime` legacy (TS asli) di Node. */
 class DurationTextTest {
     @Test
     fun parsesMinutesSecondsAndHours() {
@@ -24,7 +23,6 @@ class DurationTextTest {
 
     @Test
     fun overflowIsNullInsteadOfWrapping() {
-        // Legacy mengembalikan 5999999999940 (Number); domain memakai Int (O3), jadi null.
         assertNull(parseDurationSeconds("99999999999:00"))
     }
 

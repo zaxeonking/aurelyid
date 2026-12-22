@@ -4,11 +4,6 @@ import id.my.aurely.shared.core.text.normalizeSearchText
 import id.my.aurely.shared.domain.track.Track
 import kotlin.math.abs
 
-/**
- * Pencocokan lagu LINTAS layanan. Spotify punya ISRC, YouTube Music tidak, jadi satu lagu punya sampai dua
- * identitas ([ids]): `isrc:<KODE>` dan `t:<judul>|<artis pertama>` (sudah dilipat). Dua lagu dianggap sama bila
- * SALAH SATU identitasnya sama.
- */
 object TrackMatcher {
     private val BRACKETS = Regex("""[(\[{][^)\]}]*[)\]}]""")
     private val FEAT = Regex("""\b(feat|ft|featuring)\b.*$""")
@@ -45,7 +40,6 @@ object TrackMatcher {
         return out
     }
 
-    /** Skor 0..100. >= [MIN_SCORE] = cukup yakin. */
     fun score(
         wanted: Track,
         candidate: Track,

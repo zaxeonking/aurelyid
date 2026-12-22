@@ -10,7 +10,6 @@ import id.my.aurely.shared.domain.lyrics.LyricLine
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 
-/** Satu jalur teks pada respons `player`. [auto] = hasil pengenal suara (`kind: "asr"`). */
 internal data class CaptionTrack(
     val url: String,
     val language: String,
@@ -29,10 +28,6 @@ internal fun parseCaptionTracks(player: JsonElement): List<CaptionTrack> {
     }
 }
 
-/**
- * Jalur yang dipakai. Bahasa teks otomatis = bahasa vokal, jadi subtitle unggahan harus berbahasa sama (kalau tidak,
- * itu terjemahan, bukan lirik). Tanpa teks otomatis, subtitle unggahan pertama dipakai.
- */
 internal fun pickCaptionTrack(
     tracks: List<CaptionTrack>,
     auto: Boolean,
@@ -46,7 +41,6 @@ internal fun pickCaptionTrack(
 
 private val SOUND_TAG = Regex("\\[[^\\]]*]|\\([^)]*(?:music|musik|applause|tepuk)[^)]*\\)", RegexOption.IGNORE_CASE)
 
-/** Format `json3`: `events[{tStartMs, dDurationMs, segs[{utf8}]}]`. Sengaja per baris (tanpa waktu kata). */
 internal fun parseJson3Captions(body: JsonElement): List<LyricLine> {
     val events = body.asObjectOrNull()?.get("events") as? JsonArray ?: return emptyList()
     val lines =
@@ -65,7 +59,6 @@ internal fun parseJson3Captions(body: JsonElement): List<LyricLine> {
             val end = event["dDurationMs"].numberOrNull()?.let { (start + it) / 1000.0 }
             LyricLine(time = start / 1000.0, text = text, end = end)
         }.sortedBy { it.time }
-    // Teks otomatis bergulir: akhir satu baris menimpa awal baris berikutnya.
     return lines.mapIndexed { i, line ->
         val next = lines.getOrNull(i + 1)?.time
         val end = line.end
@@ -73,10 +66,6 @@ internal fun parseJson3Captions(body: JsonElement): List<LyricLine> {
     }
 }
 
-/**
- * Subtitle YouTube lewat `youtubei/v1/player`. API tidak resmi: YouTube bisa sewaktu-waktu meminta PO token untuk
- * alamat teksnya, dan saat itu hasilnya kosong. BELUM diverifikasi terhadap server langsung.
- */
 class YoutubeCaptionsApi(
     private val youtube: YoutubeApi,
     private val http: ApiHttp,

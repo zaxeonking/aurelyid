@@ -10,17 +10,10 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlin.math.abs
 
-/**
- * Isi `data` pada respons `/api/spotifyplay` yang sudah divalidasi (legacy `SpotifyApiPlaybackData`).
- *
- * [mp3Url] adalah URL sementara dari pihak ketiga dan TIDAK dipakai untuk memutar (legacy membuangnya, lihat
- * `PlaybackMetadata`). Ia tetap divalidasi demi paritas, dan [toString] tidak memuatnya.
- */
 data class PlaybackDataDto(
     val title: String,
     val artist: String,
     val album: String,
-    /** Teks "m:ss" apa adanya. */
     val duration: String,
     val year: Int?,
     val cover: String,
@@ -30,16 +23,11 @@ data class PlaybackDataDto(
     override fun toString(): String = "PlaybackDataDto(title=$title, artist=$artist, album=$album, year=$year)"
 }
 
-/** Respons `/api/spotifyplay` yang valid (`status` true dan `mp3_url` http(s)). */
 data class PlaybackResponseDto(
     val author: String?,
     val data: PlaybackDataDto,
 )
 
-/**
- * Kode galat stabil untuk [MvError.BadResponse.detail] (M3: bukan pesan server). Nilai bersama dengan
- * [SpotifyPlaylistParseError] disamakan; [INVALID_AUDIO_URL] khusus endpoint ini.
- */
 object PlaybackParseError {
     const val NOT_OBJECT = "not_object"
     const val MISSING_STATUS = "missing_status"
@@ -49,24 +37,12 @@ object PlaybackParseError {
     const val NOT_JSON = "not_json"
 }
 
-/** `typeof x === 'number' && Number.isFinite(x)` lalu dipotong ke Int; di luar jangkauan Int -> null (D13). */
 private fun JsonElement?.yearOrNull(): Int? {
     val d = numberOrNull() ?: return null
     if (d.isNaN() || d.isInfinite() || abs(d) > Int.MAX_VALUE) return null
     return d.toInt()
 }
 
-/**
- * Padanan `parsePlaybackResponse` (`services/spotifyApi.ts`). Urutan pemeriksaan sama dengan legacy:
- *
- * 1. bukan objek -> `not_object`; `status` bukan boolean sungguhan -> `missing_status`;
- * 2. `status:false` -> `status_false` (pesan server dibuang, M3);
- * 3. `data` bukan objek -> `data_incomplete`;
- * 4. `mp3_url` kosong setelah `trimJs` (atau bukan string) -> [MvError.Playback] `NoAudio` (legacy: `no_audio`);
- * 5. `mp3_url` bukan http(s) -> `invalid_audio_url`.
- *
- * Field lain bertipe salah menjadi "" (judul dkk tidak dipangkas, seperti legacy); `year` hanya angka hingga.
- */
 fun parsePlaybackResponse(body: JsonElement): Outcome<PlaybackResponseDto, MvError> {
     fun bad(code: String) = Outcome.Err(MvError.BadResponse(code))
 
@@ -101,7 +77,6 @@ fun parsePlaybackResponse(body: JsonElement): Outcome<PlaybackResponseDto, MvErr
     )
 }
 
-/** Versi teks: JSON tidak valid -> `not_json`. */
 fun parsePlaybackResponse(body: String): Outcome<PlaybackResponseDto, MvError> {
     val element =
         when (val parsed = parseJsonText(body, PlaybackParseError.NOT_JSON)) {

@@ -1,19 +1,9 @@
 package id.my.aurely.shared.together
 
-/**
- * Selisih posisi di bawah ini TIDAK di-`seek`: diredam halus lewat kecepatan ([DriftNudger]). Dulu 250 ms; terlalu ketat untuk
- * lagu streaming: `seek` kecil memicu buffering, tamu jadi tertinggal, lalu `seek` lagi (terdengar maju-mundur / patah).
- */
 const val SYNC_IGNORE_DRIFT_MS: Long = 750L
 
-/** Jeda minimal antar koreksi `seek` agar tidak "bergetar" (dulu 3 dtk; diberi waktu buffering selesai dulu). */
 const val SYNC_MIN_CORRECTION_GAP_MS: Long = 10_000L
 
-/**
- * Posisi yang SEHARUSNYA didengar tamu sekarang. Bila sedang memutar: posisi host + waktu yang berlalu sejak server
- * memberi stempel. Bila jeda: posisi host apa adanya. Waktu "negatif" (galat jam) dianggap 0; hasil dijepit ke 0..durasi.
- * [serverNowMs] = `TogetherClock.serverNow(...)`.
- */
 fun targetPositionMs(
     state: TogetherState,
     serverNowMs: Long,
@@ -26,30 +16,22 @@ fun targetPositionMs(
     return pos
 }
 
-/** Host mengambil posisi paling lama sekian ms sebelum server menerimanya; lebih dari ini = jam host tidak dipercaya. */
 const val HOST_STAMP_MAX_AGE_MS: Long = 3_000L
 
-/**
- * Waktu (jam server) saat [TogetherState.posMs] benar. Memakai cap host ([TogetherState.hostMs]) bila masuk akal: tidak
- * lebih baru dari cap server dan tidak lebih tua dari [HOST_STAMP_MAX_AGE_MS]. Selain itu cap server (diterima server).
- */
 fun stampOf(state: TogetherState): Long? {
     val received = state.serverMs ?: return null
     val host = state.hostMs ?: return received
     return if (host <= received && received - host <= HOST_STAMP_MAX_AGE_MS) host else received
 }
 
-/** Pesan lama atau kembar dibuang: hanya `seq` yang lebih besar dari yang terakhir diterima yang dipakai. */
 fun acceptSeq(
     lastSeq: Long?,
     newSeq: Long,
 ): Boolean = lastSeq == null || newSeq > lastSeq
 
 sealed interface SyncDecision {
-    /** Selisih kecil: biarkan. */
     data object InSync : SyncDecision
 
-    /** Selisih besar tapi koreksi terakhir baru saja: tunggu. */
     data object Wait : SyncDecision
 
     data class Seek(
@@ -57,10 +39,6 @@ sealed interface SyncDecision {
     ) : SyncDecision
 }
 
-/**
- * Pengambil keputusan koreksi drift. Menyimpan waktu koreksi terakhir. Murni; satu thread.
- * [immediate] = true (host baru saja geser, atau lagu baru dimuat) melewati jeda antar koreksi.
- */
 class DriftCorrector(
     private val ignoreBelowMs: Long = SYNC_IGNORE_DRIFT_MS,
     private val minGapMs: Long = SYNC_MIN_CORRECTION_GAP_MS,
@@ -72,7 +50,6 @@ class DriftCorrector(
         targetMs: Long,
         nowMonoMs: Long,
         immediate: Boolean = false,
-        /** Ambang sementara (mis. pemutar sedang jeda: `seek` murah, boleh lebih rapat). Null = ambang bawaan. */
         thresholdMs: Long? = null,
     ): SyncDecision {
         val drift = localPosMs - targetMs
@@ -89,24 +66,18 @@ class DriftCorrector(
     }
 }
 
-/** Langkah yang harus dilakukan tamu saat `state` baru tiba. Urutan dalam daftar = urutan eksekusi. */
 enum class GuestStep {
-    /** Host tidak punya lagu: hentikan. */
     Stop,
 
-    /** Lagu berbeda: resolve + muat pada posisi target (memuat sudah memuat status play/jeda dari state). */
     LoadTrack,
     Pause,
     Resume,
 
-    /** Cek drift terhadap posisi target, lalu `seek` bila perlu. */
     SeekCheck,
 
-    /** Antrean berubah tanpa mengganti lagu: perbarui daftar saja. */
     UpdateQueue,
 }
 
-/** Menerjemahkan perubahan [prev] -> [next] jadi langkah tamu. [prev] null = state pertama (mis. dari `welcome`). */
 fun guestStepsFor(
     prev: TogetherState?,
     next: TogetherState,
@@ -133,27 +104,16 @@ fun guestStepsFor(
     return steps
 }
 
-/** Koreksi halus (T-4): mulai menyesuaikan kecepatan bila selisih mencapai ini... */
 const val SYNC_NUDGE_START_MS: Long = 50L
 
-/** ...dan berhenti (kecepatan normal lagi) bila selisih turun di bawah ini. Jarak keduanya = histeresis, supaya tidak berganti-ganti. */
 const val SYNC_NUDGE_STOP_MS: Long = 20L
 
-/** Penyesuaian kecepatan terbesar (±1,5%): di bawah ambang terdengar, jadi koreksi besar dipecah jadi waktu yang lebih panjang. */
 const val SYNC_NUDGE_MAX: Float = 0.015f
 
-/** Selisih (ms) yang menghasilkan penyesuaian penuh 1,0; penyesuaian = selisih / ini, dijepit ke [SYNC_NUDGE_MAX]. */
 const val SYNC_NUDGE_GAIN_MS: Float = 15_000f
 
-/** Penyesuaian dibulatkan ke kelipatan ini supaya kecepatan mesin tidak diubah-ubah tiap detik untuk selisih sepele. */
 const val SYNC_NUDGE_QUANT: Float = 0.0025f
 
-/**
- * Koreksi drift halus lewat kecepatan putar (T-4), untuk selisih yang terlalu kecil untuk `seek` (< [SYNC_IGNORE_DRIFT_MS])
- * tetapi masih terdengar. PROPORSIONAL: makin jauh makin kuat, paling banyak [SYNC_NUDGE_MAX]. Tamu di depan = diperlambat;
- * tertinggal = dipercepat. Nada tetap (mesin memakai pitch 1). Murni; satu thread. Mengembalikan FAKTOR terhadap kecepatan
- * pilihan pengguna (1.0 = tidak ada koreksi).
- */
 class DriftNudger(
     private val startMs: Long = SYNC_NUDGE_START_MS,
     private val stopMs: Long = SYNC_NUDGE_STOP_MS,
@@ -161,10 +121,8 @@ class DriftNudger(
 ) {
     private var active = false
 
-    /** [driftMs] = posisi lokal - target (positif = tamu di depan). */
     fun factorFor(driftMs: Long): Float {
         val magnitude = if (driftMs < 0) -driftMs else driftMs
-        // Selisih besar ditangani `seek` (DriftCorrector); jangan menggandakan koreksi.
         if (magnitude >= seekAtMs) {
             active = false
             return 1f
@@ -182,10 +140,6 @@ class DriftNudger(
     }
 }
 
-/**
- * Jeda sebelum sync otomatis tamu: [baseMs] lalu berlipat dua tiap percobaan beruntun (2, 4, 8, 16 dtk), maksimal [maxMs].
- * Mencegah tamu terus ditarik-lepas-ditarik bila penyebab lepasnya masih ada (mis. aplikasi lain merebut fokus audio).
- */
 fun autoResyncDelayMs(
     attempts: Int,
     baseMs: Long,

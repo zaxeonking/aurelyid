@@ -127,9 +127,9 @@ class SyncCoordinatorTest {
                     calls = calls,
                     sync = { if (it.localId == "a") Outcome.Err(MvError.BadResponse("http_401")) else Outcome.Ok(SyncReport(0, 0, 0)) },
                 ).syncAll()
-            assertEquals(listOf("spotify:a", "ytmusic:c"), calls) // "b" dilewati
+            assertEquals(listOf("spotify:a", "ytmusic:c"), calls)
             assertEquals(listOf(SyncProvider.Spotify), summary.needsLogin)
-            assertFalse(summary.shouldRetry) // sesi ditolak BUKAN alasan mencoba lagi
+            assertFalse(summary.shouldRetry)
         }
 
     @Test
@@ -191,7 +191,7 @@ class SyncPrefsTest {
             val store = SyncPrefsStore(InMemoryKeyValueStore())
             store.write(SyncPrefs(periodic = true, intervalHours = 24, wifiOnly = false))
             assertEquals(SyncPrefs(true, 24, false), store.read())
-            store.write(SyncPrefs(periodic = true, intervalHours = 1)) // 1 jam bukan pilihan -> 6
+            store.write(SyncPrefs(periodic = true, intervalHours = 1))
             assertEquals(6, store.read().intervalHours)
             store.write(SyncPrefs(periodic = true, intervalHours = 100))
             assertEquals(24, store.read().intervalHours)
@@ -206,7 +206,7 @@ class SyncPrefsTest {
                 SyncRunSummary(listOf(ProviderSyncResult(SyncProvider.Spotify, s, 1, 0, 0, 0, 0)), 42L)
             status.record(summary(ProviderSyncStatus.NeedsLogin))
             assertTrue(status.needsLogin(SyncProvider.Spotify))
-            status.record(summary(ProviderSyncStatus.NetworkError)) // jaringan tidak menghapus tanda
+            status.record(summary(ProviderSyncStatus.NetworkError))
             assertTrue(status.needsLogin(SyncProvider.Spotify))
             status.record(summary(ProviderSyncStatus.Done))
             assertFalse(status.needsLogin(SyncProvider.Spotify))

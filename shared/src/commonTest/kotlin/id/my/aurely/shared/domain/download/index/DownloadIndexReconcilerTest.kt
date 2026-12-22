@@ -46,7 +46,7 @@ class DownloadIndexReconcilerTest {
             val loaded = listOf(download("sp-a"), download("sp-b"))
             val r = reconcileDownloadIndex(loaded, mapOf("sp-b.mp3" to null), noMeta, now)
             assertEquals(listOf("sp-b"), r.items.map { it.key })
-            assertEquals(loaded[1], r.items.single()) // ukuran tak diketahui: entri tak berubah
+            assertEquals(loaded[1], r.items.single())
             assertTrue(r.changed)
         }
 
@@ -65,9 +65,9 @@ class DownloadIndexReconcilerTest {
             val files = mapOf("sp-a.flac" to big, "sp-a.m4a" to big + 5)
             val r = reconcileDownloadIndex(loaded, files, noMeta, now)
             val item = r.items.single()
-            assertEquals("sp-a.m4a", item.fileName) // m4a mendahului flac pada daftar ekstensi
+            assertEquals("sp-a.m4a", item.fileName)
             assertEquals(big + 5, item.bytes)
-            assertEquals(0, r.recovered) // kunci dikenal: berkas lain dengan kunci sama tidak dipulihkan
+            assertEquals(0, r.recovered)
         }
 
     @Test
@@ -75,7 +75,6 @@ class DownloadIndexReconcilerTest {
         runTest {
             val files = mapOf("sp-a.mp3" to 10L, "sp-a.wav" to big)
             val r = reconcileDownloadIndex(listOf(download("sp-a")), files, noMeta, now)
-            // sp-a.mp3 ada tetapi kecil: entri dibuang TANPA mencari ekstensi lain; kuncinya tetap dikenal
             assertEquals(0, r.recovered)
         }
 
@@ -112,7 +111,6 @@ class DownloadIndexReconcilerTest {
         runTest {
             val files = mapOf("sp-a.mp3" to 10L, "sp-b.part.mp3" to big, "notes.txt" to big, "sp-c.jpg" to big)
             val r = reconcileDownloadIndex(emptyList(), files, noMeta, now)
-            // "sp-b.part.mp3": nama dasar "sp-b.part" mengandung titik -> bukan nama audio polos
             assertEquals(emptyList(), r.items)
             assertFalse(r.changed)
         }

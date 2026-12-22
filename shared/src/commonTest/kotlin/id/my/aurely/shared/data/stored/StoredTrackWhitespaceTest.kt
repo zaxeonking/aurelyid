@@ -6,7 +6,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
-/** "Kosong" untuk judul/URL = `trim()` JavaScript, bukan `isBlank` Kotlin (`08` M5). Ekspektasi dari legacy di Node. */
 class StoredTrackWhitespaceTest {
     private fun parse(
         title: String,

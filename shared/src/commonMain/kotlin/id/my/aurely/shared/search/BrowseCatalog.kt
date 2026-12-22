@@ -8,10 +8,8 @@ import id.my.aurely.shared.navigation.NavFeatures
 import id.my.aurely.shared.navigation.SearchView
 import kotlin.random.Random
 
-/** Ikon pojok ubin pintasan (padanan ikon lucide di `SearchBrowse.tsx`); digambar oleh lapisan Compose. */
 enum class BrowseIcon { Songs, ArtistsAlbums, History, Recap, Playlists, Downloads, Surprise }
 
-/** Ubin pintasan ke isi perangkat (legacy `LOCAL_TILES`): bekerja tanpa jaringan. */
 data class LocalTile(
     val title: String,
     val route: AppRoute,
@@ -30,15 +28,10 @@ private fun tile(
     shape: MoodShape,
 ) = LocalTile(title, route, icon, 0xFF000000L or from, 0xFF000000L or to, shape)
 
-/** Ubin besar "Kejutkan aku": warna `#1ed760` ke `#0a5a2a`, bentuk `rings`. */
 val SURPRISE_TILE_FROM = 0xFF1ED760L
 val SURPRISE_TILE_TO = 0xFF0A5A2AL
 val SURPRISE_TILE_SHAPE = MoodShape.Rings
 
-/**
- * "Di perangkatmu" (legacy `LOCAL_TILES` + ubin Unduhan hanya di aplikasi asli). Unduhan ikut bila
- * [NavFeatures.downloads]; urutan legacy: Semua lagu, Artis & Album, Riwayat, Rekap dengar, Playlist, (Unduhan).
- */
 fun localTiles(features: NavFeatures): List<LocalTile> {
     val base =
         listOf(
@@ -55,7 +48,6 @@ fun localTiles(features: NavFeatures): List<LocalTile> {
     }
 }
 
-/** Acak Fisher-Yates seperti legacy `shuffled` (dari belakang, `j = floor(rand * (i + 1))`). */
 fun <T> shuffledWith(
     list: List<T>,
     random: Random,
@@ -70,8 +62,6 @@ fun <T> shuffledWith(
     return out
 }
 
-/** Suasana acak untuk "Kejutkan aku" (legacy `MOODS[floor(random * length)]`). */
 fun pickSurpriseMood(random: Random): Mood = MOODS[random.nextInt(MOODS.size)]
 
-/** Teks toast sesudah "Kejutkan aku" berhasil (legacy: `Memutar suasana “…”`, kutip tipografis). */
 fun surpriseToast(mood: Mood): String = "Playing mood \u201C${mood.title}\u201D"

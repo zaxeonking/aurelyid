@@ -21,16 +21,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
-/**
- * Proxy HTTP lokal (hanya 127.0.0.1) sebagai CADANGAN mode langsung (Fase 12, irisan 12.3b; D12-4). Padanan
- * `StreamProxy.java` legacy **[K]**: meneruskan permintaan pemutar ke sumber dalam potongan <= 1 MB, baca-depan 4 MB,
- * menunggu jaringan dan menyambung dari byte terakhir. Pasangan terhubung: [proxyUrlFor] = hook
- * `Media3PlaybackEngine.proxyUrlFor`. Dipanggil dari thread utama; soket dilayani di `Dispatchers.IO`.
- *
- * Server dinyalakan malas pada pemakaian pertama. Butuh izin cleartext untuk 127.0.0.1
- * (`network_security_config.xml` di `androidApp`) **[I]**. Tidak dites otomatis (butuh soket/perangkat); logikanya
- * ada di [ProxyRequestHandler] yang dites di `commonTest`.
- */
 class LocalStreamProxy(
     network: NetworkStatus,
     private val logger: Logger? = null,
@@ -47,15 +37,9 @@ class LocalStreamProxy(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var server: ServerSocket? = null
 
-    /** URL lokal untuk [audio], atau null (bukan http/https, atau server gagal menyala). */
     fun proxyUrlFor(audio: ResolvedAudio): String? =
         proxyUrl(audio.handoff?.directUrl ?: audio.streamUrl, audio.handoff?.userAgent)
 
-    /**
-     * URL lokal untuk [url] dengan [userAgent] (bukan http/https atau server gagal menyala = null). Dipakai juga oleh
-     * resolver (18.3) sebelum membaca durasi: pasangan (url, userAgent) yang sama memakai ulang token lama, jadi
-     * proxy mesin pemutar ([proxyUrlFor]) tidak menumpuk token. Aman dari thread mana pun.
-     */
     fun proxyUrl(
         url: String,
         userAgent: String?,
@@ -68,13 +52,6 @@ class LocalStreamProxy(
 
     private var lanServer: ServerSocket? = null
 
-    /**
-     * URL yang bisa dibuka pemutar LAIN di jaringan rumah (TV/speaker DLNA) untuk [audio]: alamat Wi-Fi ponsel + token
-     * acak yang sama dengan proxy lokal. Pemutar DLNA umumnya hanya bisa `http://` biasa (bukan https googlevideo) dan
-     * tidak membawa User-Agent yang diminta sumber, jadi ponsel menjadi perantara. Hanya URL yang didaftarkan lewat
-     * token (tidak bisa ditebak) yang dilayani; server LAN baru menyala saat dipakai dan mati di [close].
-     * Null = bukan http(s), alamat Wi-Fi ponsel tidak ketemu, atau server gagal menyala.
-     */
     fun lanUrlFor(
         audio: ResolvedAudio,
         peerHost: String,
@@ -87,7 +64,6 @@ class LocalStreamProxy(
         return "http://$ip:$port${ProxyHttp.PATH_PREFIX}$token"
     }
 
-    /** Alamat IPv4 ponsel yang satu jaringan dengan [peerHost] (3 oktet pertama sama), cadangan: alamat privat pertama. */
     private fun lanAddressFor(peerHost: String): String? {
         val candidates = ArrayList<String>()
         try {
@@ -109,7 +85,7 @@ class LocalStreamProxy(
     private fun ensureLanStarted(): Int? {
         lanServer?.let { return if (it.isClosed) null else it.localPort }
         return try {
-            val s = ServerSocket(0, BACKLOG) // semua antarmuka; hanya token terdaftar yang dilayani
+            val s = ServerSocket(0, BACKLOG)
             lanServer = s
             val acceptor =
                 Thread({
@@ -157,14 +133,12 @@ class LocalStreamProxy(
         }
     }
 
-    /** Menghentikan server dan semua koneksi aktif. Setelah ini [proxyUrlFor] mengembalikan null. */
     @Synchronized
     fun close() {
         try {
             server?.close()
             lanServer?.close()
         } catch (ignored: IOException) {
-            // sudah tertutup
         }
         scope.cancel()
     }
@@ -187,7 +161,6 @@ class LocalStreamProxy(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            // Pemutar menutup koneksi (seek/ganti lagu) atau sumber menyerah setelah semua percobaan: cukup ditutup.
         }
     }
 

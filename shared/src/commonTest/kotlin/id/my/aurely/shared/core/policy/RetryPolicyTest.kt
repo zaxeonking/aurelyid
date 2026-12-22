@@ -7,7 +7,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class RetryPolicyTest {
-    // Angka contoh = NetWatch.backoff legacy: min(5000, 500 * percobaan).
     private val netWatchLike = RetryPolicy(maxRetries = 3, baseDelayMs = 500, maxDelayMs = 5_000)
 
     @Test
@@ -57,7 +56,6 @@ class RetryPolicyTest {
 
     @Test
     fun exponentialDelayDoublesThenCaps() {
-        // Importer Spotify legacy: min(5000, 800 * 2^percobaan).
         val policy = RetryPolicy(maxRetries = 5, baseDelayMs = 800, maxDelayMs = 5_000, exponential = true)
         assertEquals(listOf(800L, 1_600L, 3_200L, 5_000L, 5_000L), (1..5).map { policy.delayAfterFailureMs(it) })
         assertEquals(5_000L, policy.delayAfterFailureMs(1_000_000))

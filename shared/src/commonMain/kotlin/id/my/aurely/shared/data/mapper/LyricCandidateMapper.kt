@@ -5,7 +5,6 @@ import id.my.aurely.shared.data.dto.LyricsSource
 import id.my.aurely.shared.domain.lyrics.LyricCandidate
 import id.my.aurely.shared.domain.lyrics.LyricOrigin
 
-/** Rekaman mentah sumber lama -> kandidat domain (domain tidak mengimpor DTO, D17-12). */
 fun LyricsRecordDto.toCandidate(): LyricCandidate =
     LyricCandidate(
         trackName = trackName,

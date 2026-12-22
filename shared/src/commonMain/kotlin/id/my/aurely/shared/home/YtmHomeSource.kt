@@ -23,10 +23,6 @@ import kotlinx.serialization.json.JsonElement
 
 private const val GENRE_PREFIX = "ytm-"
 
-/**
- * Rilis baru, playlist chart, genre Jelajah, dan isi playlist/album dari YouTube Music. Sisanya (dan bila YouTube
- * Music gagal atau kosong untuk rilis/chart/genre) tetap dari [fallback] (Deezer).
- */
 class YtmHomeSource(
     private val fallback: HomeDataSource,
     private val feed: YtmFeedApi,
@@ -51,7 +47,6 @@ class YtmHomeSource(
     override suspend fun browseGenres(): AppResult<List<Genre>> {
         val page = (feed.moodsAndGenres() as? Outcome.Ok)?.value ?: return fallback.genres()
         val all = YtmFeedParser.categories(page)
-        // Halaman berisi dua kelompok: mood lebih dulu, genre terakhir.
         val genres = all.filter { it.group == all.last().group }.map { Genre(GENRE_PREFIX + it.params, it.title, null) }
         return if (genres.isEmpty()) fallback.genres() else Outcome.Ok(genres)
     }
@@ -96,7 +91,6 @@ class YtmHomeSource(
         path: String,
     ) = ImportLink.Youtube(kind, id, "$YTM_ORIGIN/$path$id")
 
-    /** Rak pertama yang berisi [kind]; kosong bila permintaan gagal. */
     private fun items(
         page: AppResult<JsonElement>,
         kind: YtmItemKind,

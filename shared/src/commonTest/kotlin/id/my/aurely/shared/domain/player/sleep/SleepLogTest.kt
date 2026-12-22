@@ -68,7 +68,6 @@ class SleepLogTest {
             val store = InMemoryKeyValueStore()
             val log = SleepLog(store)
             log.started(null, track("a"), 10 * hour, expectedEndMs = 10 * hour + 3 * minute)
-            // Dibaca ulang dari penyimpanan: perkiraan ikut tersimpan.
             val pending = SleepLog(store).records().single()
             assertEquals(10 * hour + 3 * minute, pending.expectedEndMs)
             assertEquals(10 * hour + 3 * minute, pending.sleepAtMs)
@@ -122,7 +121,7 @@ class SleepLogTest {
             listOf(
                 night(1, 23, 30, now, a),
                 night(2, 23, 50, now, a),
-                night(3, 0, 20, now, track("b")), // 00.20 = malam sebelumnya
+                night(3, 0, 20, now, track("b")),
                 night(5, 23, 40, now, a),
             )
         val stats = assertNotNull(computeSleepStats(records, now) { 0L })
@@ -151,7 +150,7 @@ class SleepLogTest {
     @Test
     fun timezoneOffsetShiftsLocalClock() {
         val now = 100 * day + 12 * hour
-        val records = (1..3).map { night(it, 16, 0, now, null) } // 16.00 UTC = 23.00 di UTC+7
+        val records = (1..3).map { night(it, 16, 0, now, null) }
         val stats = assertNotNull(computeSleepStats(records, now) { 7 * hour })
         assertEquals(23 * 60, stats.typicalMinute)
         assertEquals("23.00", formatClockMinute(stats.typicalMinute))

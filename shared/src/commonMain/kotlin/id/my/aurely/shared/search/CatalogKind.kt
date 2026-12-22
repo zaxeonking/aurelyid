@@ -1,6 +1,5 @@
 package id.my.aurely.shared.search
 
-/** Bagian hasil di luar lagu; [params] = filter pencarian YouTube Music. */
 enum class CatalogKind(val params: String) {
     Video("EgWKAQIQAWoMEA4QChADEAQQCRAF"),
     Album("EgWKAQIYAWoMEA4QChADEAQQCRAF"),

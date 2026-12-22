@@ -31,7 +31,6 @@ class TasteProfileTest {
 
     @Test
     fun recentTasteBeatsOldTaste() {
-        // Lama: 10 putaran 6 bulan lalu; baru: 6 putaran minggu ini.
         val old = (1..10).map { play("o$it", "Lama", 180) }
         val fresh = (1..6).map { play("n$it", "Baru", 2) }
         val profile = build(old + fresh)
@@ -153,7 +152,7 @@ class TasteProfileTest {
 
     @Test
     fun sampleTitleIsTheMostRecentOneOfTheArtist() {
-        val log = listOf(play("baru", "Tulus", 1), play("lama", "Tulus", 9)) // log terbaru-dulu
+        val log = listOf(play("baru", "Tulus", 1), play("lama", "Tulus", 9))
         assertEquals("Judul baru", sampleTitlesByArtist(log).getValue("tulus"))
     }
 }

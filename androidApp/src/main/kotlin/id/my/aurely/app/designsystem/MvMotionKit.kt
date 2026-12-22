@@ -40,17 +40,6 @@ import kotlin.math.PI
 import kotlin.math.pow
 import kotlin.math.sin
 
-/**
- * Perkakas animasi bersama. Semua helper menghormati kurangi-gerakan ([MvMotion.reduce]): durasi 0 / tanpa transisi.
- * Dipakai supaya setiap perubahan keadaan (item masuk/keluar/pindah, bagian muncul/hilang, warna berganti) bergerak
- * dengan bahasa gerak yang sama (easing standar, sekitar 120–320 ms).
- */
-
-/**
- * Item `LazyColumn`/`LazyRow`: keluar memudar dan bergeser mulus saat urutan berubah. Masuk TANPA memudar (29 Nov 2026):
- * isi halaman yang baru dibuka / baru selesai dimuat langsung tampil, tanpa efek "muncul". [fadeIn] = true hanya untuk
- * pengecualian (banner beranda).
- */
 @Composable
 fun LazyItemScope.mvItem(fadeIn: Boolean = false): Modifier {
     val m = MvTheme.motion
@@ -63,7 +52,6 @@ fun LazyItemScope.mvItem(fadeIn: Boolean = false): Modifier {
     }
 }
 
-/** Seperti [mvItem] tetapi hanya perpindahan posisi (untuk baris yang sudah memakai [mvIn] supaya tidak memudar dua kali). */
 @Composable
 fun LazyItemScope.mvPlace(): Modifier {
     val m = MvTheme.motion
@@ -74,12 +62,10 @@ fun LazyItemScope.mvPlace(): Modifier {
     )
 }
 
-/** Masuk: memudar + membuka tinggi. Keluar: memudar + menutup tinggi. */
 @Composable
 fun mvRevealEnter(): EnterTransition {
     val m = MvTheme.motion
     if (m.reduce) return EnterTransition.None
-    // Acuan Mochy: tinggi membuka dengan pegas (bisa diinterupsi), pudar masuk singkat.
     return fadeIn(tween(m.ms(180), easing = m.standard)) +
         expandVertically(spring(dampingRatio = 0.85f, stiffness = 500f))
 }
@@ -88,12 +74,9 @@ fun mvRevealEnter(): EnterTransition {
 fun mvRevealExit(): ExitTransition {
     val m = MvTheme.motion
     if (m.reduce) return ExitTransition.None
-    // Match the spring-driven enter path: reversing visibility mid-flight should preserve velocity
-    // instead of abruptly switching to a fixed-duration shrink tween.
     return fadeOut(m.effects()) + shrinkVertically(m.spatial())
 }
 
-/** Bagian yang muncul/hilang karena kondisi: memudar sambil membuka/menutup tinggi (daftar di bawahnya ikut turun mulus). */
 @Composable
 fun MvReveal(
     visible: Boolean,
@@ -109,7 +92,6 @@ fun MvReveal(
     )
 }
 
-/** Panel/bilah yang naik dari bawah (bilah pilihan, banner, toast): geser vertikal pendek + memudar. */
 @Composable
 fun MvSlideUp(
     visible: Boolean,
@@ -139,7 +121,6 @@ fun MvSlideUp(
     )
 }
 
-/** Muncul/hilang di tempat (tanpa mengubah tata letak): untuk ikon, tombol hapus, penanda kecil. */
 @Composable
 fun MvFade(
     visible: Boolean,
@@ -156,7 +137,6 @@ fun MvFade(
     )
 }
 
-/** Warna yang berganti halus (terpilih/aktif/error). 0 ms bila kurangi-gerakan. */
 @Composable
 fun mvAnimatedColor(
     target: Color,
@@ -166,7 +146,6 @@ fun mvAnimatedColor(
     return animateColorAsState(target, tween(m.ms(220), easing = m.standard), label = label)
 }
 
-/** Angka pecahan (alpha/skala/progres) yang berganti halus. */
 @Composable
 fun mvAnimatedFloat(
     target: Float,
@@ -177,7 +156,6 @@ fun mvAnimatedFloat(
     return animateFloatAsState(target, tween(m.ms(durationMs), easing = m.standard), label = label)
 }
 
-/** Ukuran/jarak yang berganti halus. */
 @Composable
 fun mvAnimatedDp(
     target: Dp,
@@ -192,10 +170,6 @@ private class LastValue<T> {
     var v: T? = null
 }
 
-/**
- * Nilai yang boleh `null` (toast, banner, pesan) ditampilkan dengan geser + pudar. Saat nilai kembali `null`, isi terakhir
- * tetap digambar selama animasi keluar sehingga tidak menghilang mendadak.
- */
 @Composable
 fun <T : Any> MvPresence(
     value: T?,
@@ -211,7 +185,6 @@ fun <T : Any> MvPresence(
     }
 }
 
-/** Pergantian isi di tempat (AnimatedContent): isi lama memudar cepat, isi baru memudar masuk + naik tipis. */
 @Composable
 fun mvSwap(): ContentTransform {
     val m = MvTheme.motion
@@ -220,7 +193,6 @@ fun mvSwap(): ContentTransform {
         (fadeOut(m.effects()) + slideOutVertically(m.spatial()) { -it / 24 })
 }
 
-/** Seperti [MvReveal] untuk nilai yang boleh `null` (mis. teks galat): isi terakhir tetap tergambar selama animasi keluar. */
 @Composable
 fun <T : Any> MvRevealValue(
     value: T?,
@@ -235,7 +207,6 @@ fun <T : Any> MvRevealValue(
     }
 }
 
-/** Pertukaran ikon (putar <-> jeda, ikon ulang): ikon lama mengecil + pudar, ikon baru membesar + muncul. */
 @Composable
 fun mvIconSwap(): ContentTransform {
     val m = MvTheme.motion
@@ -244,11 +215,6 @@ fun mvIconSwap(): ContentTransform {
         (fadeOut(m.effects()) + scaleOut(m.effects(), targetScale = 0.86f))
 }
 
-/**
- * Memutar elemen terus-menerus selama [spinning] (ikon muat ulang/segarkan). Saat selesai, putaran yang sedang berjalan
- * DITUNTASKAN sampai posisi semula (tidak berhenti miring, tidak melompat). Mode kurangi gerak: tidak berputar sama sekali
- * (durasi 0 akan membuat perulangan tanpa jeda).
- */
 @Composable
 fun Modifier.mvSpin(spinning: Boolean): Modifier {
     val rotation = remember { Animatable(0f) }
@@ -269,26 +235,6 @@ fun Modifier.mvSpin(spinning: Boolean): Modifier {
     return this.graphicsLayer { rotationZ = rotation.value }
 }
 
-/**
- * Gerak khas tiap ikon saat disentuh/dipakai (dipicu lewat [mvIconFx] dengan penghitung `tick`).
- * Kurva cubic-bezier Mochy-inspired dipakai untuk akselerasi cepat dan landing lembut; semua transformasi memakai
- * graphicsLayer agar tidak memicu pengukuran ulang. Tidak ada idle loop yang menguras baterai.
- *  - [Pop]: membesar lalu kembali (putar/jeda).
- *  - [Heartbeat]: denyut ganda (suka/favorit).
- *  - [SearchScan]: lensa bergerak dan memperbesar (cari).
- *  - [Mechanical]: putaran roda gigi dengan overshoot kecil (pengaturan).
- *  - [Sequential]: denyut berurutan (menu titik tiga).
- *  - [Dock]: panah turun dan mendarat (unduh).
- *  - [LyricsWave]: gelombang vertikal (mikrofon/lirik).
- *  - [Stack]: lembar bertumpuk bergeser (playlist/antrian).
- *  - [CheckDraw]: tanda selesai mengunci ke posisi akhir.
- *  - [Wiggle]: bergoyang meredam (jam alarm berdering).
- *  - [SkipBack]/[SkipNext]: meluncur keluar ke arah tombol, memudar, lalu masuk dari sisi seberang.
- *  - [Spin]: satu putaran penuh melambat di ujung (ulang).
- *  - [Wrap]: ikon bergeser searah panahnya, keluar dari tepi, lalu masuk lagi dari tepi seberang (acak). Tidak berputar.
- *  - [Rise]/[Drop]: lompat kecil ke atas / ke bawah (chevron).
- *  - [Tilt]: berputar 180 derajat (pengaturan suara, menu).
- */
 enum class MvIconFx(val ms: Int) {
     None(0), Pop(420), Wiggle(650), SkipBack(420), SkipNext(420), Spin(620), Wrap(560),
     Rise(380), Drop(380), Tilt(520), Back(340),
@@ -297,10 +243,6 @@ enum class MvIconFx(val ms: Int) {
     SpreadVertical(480), SpreadHorizontal(480),
 }
 
-/**
- * Menjalankan [fx] satu kali setiap [tick] berubah (naikkan `tick` di klik). Ditulis sebagai `graphicsLayer`, jadi tidak
- * memicu tata letak ulang. Kurangi-gerakan: tidak bergerak. `tick == 0` (komposisi awal) tidak memicu apa pun.
- */
 @Composable
 fun Modifier.mvIconFx(
     fx: MvIconFx,
@@ -314,14 +256,11 @@ fun Modifier.mvIconFx(
             return@LaunchedEffect
         }
         p.snapTo(0f)
-        // Mochy memakai kurva bezier yang punya akselerasi dan landing lembut; hindari gerak linear yang terasa mekanis.
         p.animateTo(1f, tween(full, easing = CubicBezierEasing(0.22f, 0.68f, 0.18f, 1f)))
         p.snapTo(0f)
     }
     if (fx == MvIconFx.None) return this
     if (fx == MvIconFx.Wrap) {
-        // Tanpa putaran: isi ikon digambar dua kali (satu bergeser keluar, satu menyusul dari sisi seberang) dan dipotong
-        // di batas ikon, jadi panah tampak keluar di kanan lalu muncul lagi dari kiri. Hanya menggambar ulang, tanpa tata letak.
         return this.drawWithContent {
             val t = p.value
             if (t <= 0f || t >= 1f) {
@@ -338,8 +277,6 @@ fun Modifier.mvIconFx(
         }
     }
     if (fx == MvIconFx.SpreadVertical || fx == MvIconFx.SpreadHorizontal) {
-        // Titik/garis tiga: membesar sedikit sambil merenggang lalu rapat lagi. Ikon digambar per sepertiga (satu titik
-        // atau garis tiap bagian), bagian pinggir digeser menjauhi tengah.
         return this.drawWithContent {
             val s = sin(PI.toFloat() * p.value.coerceIn(0f, 1f))
             val scope = this
@@ -406,7 +343,6 @@ fun Modifier.mvIconFx(
                 scaleX = 1f - 0.035f * settle
             }
             MvIconFx.Heartbeat -> {
-                // Dua denyut pendek, jeda, lalu kembali stabil.
                 val pulse = when {
                     t < 0.28f -> sin((t / 0.28f) * pi)
                     t in 0.28f..0.48f -> 0f
@@ -424,14 +360,12 @@ fun Modifier.mvIconFx(
                 scaleY = 1f + 0.12f * scan
             }
             MvIconFx.Mechanical -> {
-                // Putaran berangkat cepat, overshoot kecil, lalu mengunci seperti roda gigi.
                 val angle = 110f * easeOut + 9f * sin(5f * pi * t) * (1f - t)
                 rotationZ = angle
                 scaleX = 1f + 0.035f * settle
                 scaleY = 1f + 0.035f * settle
             }
             MvIconFx.Sequential -> {
-                // Efek bertahap pada satu glyph: tiga ketukan skala dengan jeda yang terasa berurutan.
                 val local = (t * 3f) % 1f
                 val pulse = if (t >= 1f) 0f else sin(pi * local).coerceAtLeast(0f) * 0.9f
                 scaleX = 1f + 0.12f * pulse
@@ -469,10 +403,6 @@ fun Modifier.mvIconFx(
     }
 }
 
-/**
- * Gerak bawaan menurut nama ikon, supaya SEMUA tombol ikon di aplikasi hidup tanpa diatur satu per satu. Tombol yang ingin
- * gerak lain cukup mengisi parameter `fx` sendiri. Ikon tak dikenal = [MvIconFx.Pop].
- */
 fun mvAutoFx(icon: androidx.compose.ui.graphics.vector.ImageVector): MvIconFx {
     val n = icon.name.lowercase()
     return when {

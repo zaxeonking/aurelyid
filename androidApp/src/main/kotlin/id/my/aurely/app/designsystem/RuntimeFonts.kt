@@ -26,28 +26,13 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
-/**
- * Font diunduh runtime (Fase 19, K2). Alur:
- * 1. Peluncuran: baca cache `filesDir/fonts/v1/<berkas>.ttf`; yang ada langsung dipakai (bekerja offline sesudah unduhan
- *    pertama berhasil).
- * 2. Ada bobot yang belum di cache: ambil CSS Google Fonts, unduh berkas yang hilang (hanya dari
- *    `fonts.gstatic.com`, HTTPS), periksa magic TrueType/OpenType, tulis ke berkas sementara lalu `rename`
- *    (berkas setengah jadi tidak pernah dimuat).
- * 3. **Cadangan offline peluncuran pertama = font dibundel** ([BundledFonts]; Bricolage 400/700 dan DM Sans
- *    400/500/600 sudah dibundel, jadi isi tidak lagi jatuh ke font sistem). Percobaan unduh diulang pada
- *    peluncuran/pembukaan layar berikutnya; belum ada pengulangan otomatis saat jaringan kembali.
- *
- * Kegagalan apa pun TIDAK pernah dilempar ke UI: hasil terburuk = font sistem.
- */
 class RuntimeFontStore(
     private val dir: File,
     private val fetch: FontFetch = HttpUrlFontFetch(),
     private val includeHeavyBody: Boolean = false,
     private val logger: Logger? = null,
-    /** Dipakai untuk keluarga yang belum punya satu pun berkas unduhan (biasanya font dibundel). */
     private val fallback: MvFontFamilies = MvFontFamilies.System,
 ) {
-    /** Hasil pembacaan cache: [complete] = semua bobot rencana sudah ada. */
     class Loaded(val fonts: MvFontFamilies, val complete: Boolean)
 
     private val plan: List<Pair<String, Int>> =
@@ -59,14 +44,12 @@ class RuntimeFontStore(
         weight: Int,
     ) = File(dir, MvFontPlan.cacheFileName(family, weight))
 
-    /** Blokir (I/O berkas): panggil dari `Dispatchers.IO`. `null` bila tak ada satu pun berkas sah. */
     fun loadCached(): Loaded? {
         val present = plan.filter { (family, weight) -> isValidCached(file(family, weight)) }
         if (present.isEmpty()) return null
         return Loaded(buildFamilies(present), complete = present.size == plan.size)
     }
 
-    /** Blokir (jaringan + berkas): panggil dari `Dispatchers.IO`. Mengembalikan isi cache terbaru atau `null`. */
     fun downloadMissing(): Loaded? {
         val missing = plan.filterNot { (family, weight) -> isValidCached(file(family, weight)) }
         if (missing.isNotEmpty()) {
@@ -122,8 +105,6 @@ class RuntimeFontStore(
         fun familyOf(name: String): FontFamily {
             val fonts =
                 present.filter { it.first == name }.map { (family, weight) ->
-                    // Berkas bisa berupa font variabel (satu berkas untuk semua bobot): sumbu bobot diset eksplisit.
-                    // Pada API < 26 pengaturan variasi diabaikan **[I]**.
                     Font(
                         file = file(family, weight),
                         weight = FontWeight(weight),
@@ -143,7 +124,6 @@ class RuntimeFontStore(
     }
 }
 
-/** Port jaringan untuk font; memudahkan uji instrumentasi dan penggantian klien (Ktor) nanti. */
 interface FontFetch {
     @Throws(IOException::class)
     fun text(
@@ -151,7 +131,6 @@ interface FontFetch {
         userAgent: String,
     ): String
 
-    /** Melempar [IOException] bila melebihi [maxBytes]. */
     @Throws(IOException::class)
     fun bytes(
         url: String,
@@ -159,7 +138,6 @@ interface FontFetch {
     ): ByteArray
 }
 
-/** `HttpURLConnection` murni (tanpa dependensi baru). Hanya HTTPS. Batas waktu 10 dtk sambung, 20 dtk baca. */
 class HttpUrlFontFetch : FontFetch {
     override fun text(
         url: String,
@@ -204,13 +182,6 @@ class HttpUrlFontFetch : FontFetch {
     }
 }
 
-/**
- * Font dibundel di `res/font` (cadangan offline peluncuran pertama, D19-8 diperbarui). Dibaca lewat nama sumber
- * daya, jadi berkas yang belum ada TIDAK membuat build gagal; keluarga tanpa berkas jatuh ke font sistem.
- * Tersedia: `bricolage_grotesque_regular|bold.ttf` dan `dm_sans_regular|medium|semibold.ttf` (OFL, lisensi di
- * `assets/licenses`). DM Sans diambil dari font variabel Google Fonts, dibekukan di wght 400/500/600 dan opsz 14
- * (bawaan CSS Google Fonts tanpa `opsz`, sama dengan web).
- */
 internal object BundledFonts {
     private val display = listOf("bricolage_grotesque_regular" to 400, "bricolage_grotesque_bold" to 700)
     private val body = listOf("dm_sans_regular" to 400, "dm_sans_medium" to 500, "dm_sans_semibold" to 600)
@@ -231,22 +202,10 @@ internal object BundledFonts {
     }
 }
 
-/**
- * Keluarga font untuk [MvTheme]. Nilai awal = font dibundel/sistem (tanpa kedip kosong); diganti saat cache
- * terbaca atau
- * unduhan selesai. Pakai di akar: `MvTheme(fonts = rememberMvFonts()) { ... }`.
- *
- * [includeHeavyBody] = memuat DM Sans 800 sungguhan (butir K2 yang belum diputuskan; bawaan `false` = legacy).
- *
- * [custom] = font pilihan pengguna (Pengaturan > Tema > Font). Bila ada dan berkasnya terbaca, KEDUA keluarga (judul dan
- * isi) diganti dengannya; berkas hilang/rusak = diam-diam kembali ke font bawaan. Unduhan Bricolage/DM Sans tetap
- * berjalan di latar supaya pilihan "atur ulang" langsung punya font bawaan lengkap.
- */
 @Composable
 fun rememberMvFonts(
     includeHeavyBody: Boolean = false,
     logger: Logger? = null,
-    /** Dipanggil sekali per pemuatan setelah cache terbaca lengkap atau unduhan dicoba (berhasil/gagal). */
     onSettled: () -> Unit = {},
     custom: CustomFontChoice? = null,
 ): MvFontFamilies {
@@ -278,11 +237,6 @@ fun rememberMvFonts(
     }
 }
 
-/**
- * Keluarga dari font kustom. Font variabel: tiap bobot dari parser didaftarkan dengan sumbu `wght` diset (API < 26
- * mengabaikan variasi **[I]**, jadi semua bobot tampil sama). Font statis: satu bobot; bobot lain diminta Compose lewat
- * sintesis tebal. null bila nama tak aman atau berkas tidak ada.
- */
 internal fun customFontFamily(
     dir: File,
     choice: CustomFontChoice,

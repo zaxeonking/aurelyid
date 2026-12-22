@@ -16,9 +16,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
-/**
- * Tes `LyricsLoader` untuk lirik tag berkas lagu lokal. Kotlin belum dikompilasi/dijalankan.
- */
 class EmbeddedLyricsLoaderTest {
     private fun local(url: String? = "local:42") = Track(TrackId("lc-42"), "Hello", "Adele", "25", 200, null, url, null)
 
@@ -172,7 +169,7 @@ class EmbeddedLyricsLoaderTest {
             rig.loader.prefetch(local())
             assertEquals(1, rig.embedded.reads)
             val again = rig.loader.state(local()).toList()
-            assertEquals(1, again.size) // langsung Ready dari cache sesi, tanpa Loading
+            assertEquals(1, again.size)
             assertEquals(1, rig.embedded.reads)
             assertEquals(0, rig.records.calls)
         }

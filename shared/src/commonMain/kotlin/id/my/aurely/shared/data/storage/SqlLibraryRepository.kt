@@ -43,7 +43,6 @@ private data class SavedRow(
     val savedAt: Long,
 )
 
-/** [LibraryRepository] di atas SQLDelight. Semua tulis = satu transaksi; semua akses di dispatcher I/O. */
 class SqlLibraryRepository(
     private val db: AurelyDb,
     private val dispatchers: AppDispatchers,
@@ -83,11 +82,9 @@ class SqlLibraryRepository(
                     val q = db.libraryQueries
                     val now = clock.nowMs()
                     if (q.existsPlaylist(clean.id).executeAsOne() > 0L) {
-                        // Id sama: diganti di tempat (posisi tetap), savedAt = sekarang (`upsertSavedPlaylist`).
                         q.updatePlaylist(clean.url, clean.title, clean.coverUrl, clean.author, now, clean.id)
                         q.deleteTracksOf(clean.id)
                     } else {
-                        // Satu nama = satu playlist di Koleksi (id beda, nama sama = kembar).
                         val key = playlistNameKey(clean.title)
                         if (q.selectPlaylists().executeAsList().any { playlistNameKey(it.title) == key }) {
                             return@transactionWithResult Outcome.Err(MvError.Storage(StorageError.DuplicateName))
@@ -95,7 +92,6 @@ class SqlLibraryRepository(
                         if (q.countPlaylists().executeAsOne() >= MAX_SAVED_PLAYLISTS) {
                             return@transactionWithResult Outcome.Err(MvError.Storage(StorageError.Limit))
                         }
-                        // Baru: di depan daftar (posisi terkecil - 1).
                         q.insertPlaylist(
                             clean.id, q.minPlaylistPosition().executeAsOne() - 1, clean.url, clean.title,
                             clean.coverUrl, clean.author, now,
@@ -149,7 +145,6 @@ class SqlLibraryRepository(
                     val q = db.historyQueries
                     val stored = toStoredTrack(track)
                     val key = recentKey(stored)
-                    // Putar ulang tanpa playlist asal mewarisi playlist asal entri sebelumnya (`addRecentPlay`).
                     val previous = q.selectRecentSource(key) { id, title -> id to title }.executeAsOneOrNull()
                     val playlistId = sourcePlaylistId ?: previous?.first
                     val title = if (sourcePlaylistId != null) sourcePlaylistTitle else previous?.second
@@ -195,10 +190,8 @@ class SqlLibraryRepository(
         }
 }
 
-/** Kunci legacy tetap dipakai supaya nilai hasil impor (`LegacyImporter`, kelas Setting) langsung terbaca. */
 internal const val LIBRARY_PREFS_KEY = "aurely:library-prefs:v1"
 
-/** [PlayLogRepository] di atas SQLDelight. */
 class SqlPlayLogRepository(
     private val db: AurelyDb,
     private val dispatchers: AppDispatchers,

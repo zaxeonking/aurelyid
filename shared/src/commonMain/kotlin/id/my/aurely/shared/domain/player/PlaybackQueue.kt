@@ -3,15 +3,6 @@ package id.my.aurely.shared.domain.player
 import id.my.aurely.shared.domain.track.Track
 import id.my.aurely.shared.domain.track.TrackId
 
-/**
- * Aturan antrean murni (`playerQueue.ts`, `05` §7.4). Tidak ada state, waktu, atau acak di sini: urutan acak
- * dibuat pemanggil (lihat [ShuffleStrategy]).
- */
-
-/**
- * Pembuat urutan acak: permutasi `0 until queue.size` yang MEMULAI dari [startIndex] (aturan `05` §7.4).
- * Menerima [queue] (bukan hanya ukuran) supaya acak cerdas bisa memakai artis/lagu (Fase 15).
- */
 fun interface ShuffleStrategy {
     fun order(
         queue: List<Track>,
@@ -19,7 +10,6 @@ fun interface ShuffleStrategy {
     ): List<Int>
 }
 
-/** Acak biasa: [startIndex] pertama, sisanya diacak oleh [random]. */
 class PlainShuffle(
     private val random: kotlin.random.Random = kotlin.random.Random.Default,
 ) : ShuffleStrategy {
@@ -34,7 +24,6 @@ class PlainShuffle(
     }
 }
 
-/** Indeks lagu berikutnya mengikuti [order] bila bisa dipakai; null di ujung (tidak berputar) `05` §7.4. */
 fun nextIndex(
     size: Int,
     current: Int?,
@@ -47,7 +36,6 @@ fun nextIndex(
     return (current + 1).takeIf { it < size }
 }
 
-/** Indeks lagu sebelumnya, aturan sama dengan [nextIndex]. */
 fun previousIndex(
     size: Int,
     current: Int?,
@@ -60,14 +48,12 @@ fun previousIndex(
     return (current - 1).takeIf { it >= 0 }
 }
 
-/** Antrean + posisi aktif + urutan acak sebagai satu kesatuan yang diedit bersama (`05` §7.4). */
 data class QueueSnapshot(
     val queue: List<Track>,
     val index: Int?,
     val shuffleOrder: List<Int>?,
 )
 
-/** Hasil penyuntingan antrean. */
 data class QueueEdit(
     val queue: List<Track>,
     val index: Int?,
@@ -75,10 +61,6 @@ data class QueueEdit(
     val result: QueueAddResult? = null,
 )
 
-/**
- * Data lama bisa memberi lagu berbeda id yang sama (`0-track`), sehingga dikira "sedang diputar"/duplikat dan ditolak
- * masuk antrean. Id umum seperti itu diberi pembeda dari judul+artis, kecuali lagu yang sama memang sudah di antrean.
- */
 private fun withUniqueId(
     track: Track,
     queue: List<Track>,
@@ -89,13 +71,8 @@ private fun withUniqueId(
     return track.copy(id = TrackId("${track.id.value}-$hash"))
 }
 
-/** Letak penyisipan "Berikutnya": tepat setelah lagu aktif, atau di akhir. */
 enum class QueuePosition { Next, End }
 
-/**
- * Menyusun ulang antrean sesuai [QueueSnapshot.shuffleOrder] (bila bisa dipakai) supaya urutan tampil = urutan
- * array; urutan acak lalu menjadi `0..n-1` (urutan yang diatur pengguna dihormati, `05` §7.4).
- */
 internal fun materialize(s: QueueSnapshot): QueueSnapshot {
     val order = s.shuffleOrder
     val idx = s.index
@@ -104,13 +81,6 @@ internal fun materialize(s: QueueSnapshot): QueueSnapshot {
     return QueueSnapshot(q, order.indexOf(idx), List(q.size) { it })
 }
 
-/**
- * `addToQueue`: semua lagu boleh ditambahkan, tanpa penolakan (lagu aktif, lagu yang sudah antre, dari playlist, maupun
- * campuran musik dan podcast). Lagu yang sudah ada disisipkan lagi sebagai entri terpisah (D15-1).
- *
- * - antrean kosong: [QueueAddResult.Started] (antrean = lagu ini; pemanggil memutarnya);
- * - selain itu: [QueueAddResult.Added], tepat setelah lagu aktif (`Next`) atau di akhir (`End`).
- */
 fun addToQueue(
     snapshot: QueueSnapshot,
     incoming: Track,
@@ -129,7 +99,6 @@ fun addToQueue(
     return QueueEdit(q, cur, m.shuffleOrder?.let { List(q.size) { i -> i } }, QueueAddResult.Added)
 }
 
-/** Memindah satu lagu di daftar "Berikutnya" (indeks relatif ke daftar itu). Di luar rentang = null (diabaikan). */
 fun moveUpcoming(
     snapshot: QueueSnapshot,
     from: Int,
@@ -146,7 +115,6 @@ fun moveUpcoming(
     return QueueEdit(q, cur, m.shuffleOrder?.let { List(q.size) { i -> i } })
 }
 
-/** Menghapus satu lagu dari "Berikutnya". Lagu aktif tidak bisa dihapus; di luar rentang = null. */
 fun removeUpcoming(
     snapshot: QueueSnapshot,
     at: Int,

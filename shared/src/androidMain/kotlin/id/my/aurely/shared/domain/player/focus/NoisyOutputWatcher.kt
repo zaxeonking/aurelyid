@@ -6,16 +6,6 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioManager
 
-/**
- * Pengawas "output audio menjadi berisik" (headset dicabut, Bluetooth putus), Fase 12, 12.4. Menggantikan
- * `setHandleAudioBecomingNoisy(true)` ExoPlayer legacy (mesin sekarang `false`, D12-2). [onNoisy] harus mengirim
- * `SystemEvent.BecameNoisy`: mesin Fase 11 menjeda dan TIDAK lanjut otomatis **[K]**.
- *
- * Dipasang saat layanan hidup ([start]) dan dilepas saat berhenti ([stop]); mesin mengabaikan `BecameNoisy`
- * bila tidak sedang memutar, jadi tidak perlu dipasang-lepas mengikuti status. Receiver terdaftar lewat konteks
- * aplikasi; broadcast ini dilindungi sistem sehingga flag ekspor tidak dipakai **[I]** (belum diuji di Android 14+).
- * Receiver dipanggil di thread utama = dispatcher pemilik coordinator (D12-5).
- */
 class NoisyOutputWatcher(
     context: Context,
     private val onNoisy: () -> Unit,
@@ -46,7 +36,6 @@ class NoisyOutputWatcher(
         try {
             appContext.unregisterReceiver(r)
         } catch (e: IllegalArgumentException) {
-            // sudah terlepas
         }
     }
 }

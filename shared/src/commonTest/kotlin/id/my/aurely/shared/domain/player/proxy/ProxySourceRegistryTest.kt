@@ -38,7 +38,7 @@ class ProxySourceRegistryTest {
         val old2 = r.register("u2", null)
         now = 5_000
         val fresh = r.register("u3", null)
-        val newest = r.register("u4", null) // penuh: u1, u2 basi dibuang
+        val newest = r.register("u4", null)
         assertNull(r.find(old1))
         assertNull(r.find(old2))
         assertNotNull(r.find(fresh))

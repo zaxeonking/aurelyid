@@ -5,7 +5,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Angka dari `utils/wordSync.ts` legacy (`17-1-golden.mjs`), dicocokkan di `17-1-lyrics-mirror.py`. */
 class WordSyncTest {
     private val delta = 1e-9
 
@@ -27,7 +26,6 @@ class WordSyncTest {
         assertEquals(10.668181818181818, timed.words[0].end, delta)
         assertEquals(11.47, timed.words[1].end, delta)
         assertEquals(12.940000000000001, timed.words.last().end, delta)
-        // Monoton: akhir kata = awal kata berikutnya.
         timed.words.zipWithNext().forEach { (a, b) -> assertEquals(a.end, b.time, delta) }
     }
 
@@ -36,9 +34,7 @@ class WordSyncTest {
         listOf(null, 10.0).forEach {
             assertEquals(12.94, wordsFor(LyricLine(10.0, "Halo dunia kita semua"), it).words.last().end, delta)
         }
-        // Jarak ke baris berikutnya 1 dtk membatasi rentang.
         assertEquals(11.0, wordsFor(LyricLine(10.0, "Halo dunia kita semua"), 11.0).words.last().end, delta)
-        // Satu kata, jarak 20 dtk: rentang minimum 2 dtk.
         assertEquals(5.0, wordsFor(LyricLine(3.0, "satu"), 20.0).words.single().end, delta)
     }
 

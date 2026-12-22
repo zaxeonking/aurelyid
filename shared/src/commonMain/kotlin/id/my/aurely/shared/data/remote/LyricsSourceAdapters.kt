@@ -17,10 +17,6 @@ import id.my.aurely.shared.domain.lyrics.WordQuery
 import id.my.aurely.shared.domain.lyrics.matchesTrack
 import id.my.aurely.shared.domain.track.Track
 
-/**
- * Penyambung [LyricsApi] (9.4) ke port domain (17.4). Pencocokan judul/artis NetEase memakai [matchesTrack] dengan
- * artis utama, seperti `neteaseRecords` legacy.
- */
 class LyricsApiRecordSource(
     private val api: LyricsApi,
 ) : LyricRecordSource {
@@ -47,14 +43,9 @@ private fun LyricsLookup.toQuery(): LyricsQuery =
         durationSeconds = durationSeconds,
     )
 
-/**
- * Penyambung [WordLyricsApi] (9.5b) ke port domain: LyricsPlus dipetakan ke baris di sini; TTML diparse orkestrator.
- */
 class WordLyricsApiRemote(
     private val api: WordLyricsApi,
-    /** Provider dari daftar Mochy (SimpMusic, Kugou); `null` = tidak tersedia (hasil `Ok(null)`). */
     private val mochy: MochyLyricsApi? = null,
-    /** Unison dan QQ Music; `null` = tidak tersedia. */
     private val extra: ExtraLyricsApi? = null,
     private val lrcRedApi: LrcRedApi? = null,
     private val captions: YoutubeCaptionsApi? = null,
@@ -96,11 +87,6 @@ private fun WordQuery.toApi(): WordLyricsQuery =
         durationSeconds = durationSeconds,
     )
 
-/**
- * ISRC milik lagu bila valid (`resolveIsrc` bagian pertama). Pencarian lewat Deezer untuk lagu tanpa ISRC (`dz-<id>`,
- * `findDeezerTrackId` + `pickDeezerTrackId`) belum dibawa: itu Fase 18 (butuh `deezerMatch.ts`). Sementara, Binimum
- * hanya dicari per metadata bila ISRC tidak ada.
- */
 class TrackIsrcResolver : IsrcResolver {
     override suspend fun resolve(track: Track): String? = normalizeIsrc(track.isrc)
 }

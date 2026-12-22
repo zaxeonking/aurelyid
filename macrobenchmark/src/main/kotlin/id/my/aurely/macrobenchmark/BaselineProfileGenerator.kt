@@ -6,10 +6,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * Membuat Baseline Profile hasil ukur. Syarat: aplikasi preview SUDAH dipasang dan Selamat Datang + izin sudah diselesaikan
- * sekali (data aplikasi tidak dihapus). Cara jalan dan menyalin hasilnya: lihat macrobenchmark/README.md.
- */
 @RunWith(AndroidJUnit4::class)
 class BaselineProfileGenerator {
     @get:Rule

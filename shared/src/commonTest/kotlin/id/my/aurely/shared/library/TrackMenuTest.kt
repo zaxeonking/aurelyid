@@ -66,9 +66,7 @@ class TrackMenuTest {
         val e = trackMenuEntries(libTrack(1), ctx, inSource = false)
         assertTrue(e.first { it.item == TrackMenuItem.PlayNext }.enabled)
         assertFalse(TrackMenuItem.AddToQueue in items(e))
-        // Juga di menu hasil cari / menu pemutar (fromSearch = true).
         assertFalse(TrackMenuItem.AddToQueue in items(trackMenuEntries(libTrack(1), ctx, inSource = false, fromSearch = true)))
-        // Lagu lain tetap bisa ditambahkan.
         assertTrue(TrackMenuItem.AddToQueue in items(trackMenuEntries(libTrack(2), ctx, inSource = false)))
     }
 
@@ -104,7 +102,6 @@ class TrackMenuTest {
         assertFalse(TrackMenuItem.ReleasePin in plain)
         val both = items(trackMenuEntries(libTrack(1), none, inSource = true, hasPin = true))
         assertTrue(TrackMenuItem.ReleasePin in both)
-        // Urutan legacy: ... Hapus dari playlist, Lepas pilihan manual, Radio.
         assertTrue(both.indexOf(TrackMenuItem.RemoveFromPlaylist) < both.indexOf(TrackMenuItem.ReleasePin))
         assertTrue(both.indexOf(TrackMenuItem.ReleasePin) < both.indexOf(TrackMenuItem.StartRadio))
     }

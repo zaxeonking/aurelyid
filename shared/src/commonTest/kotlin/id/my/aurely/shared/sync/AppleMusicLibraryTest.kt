@@ -35,7 +35,6 @@ private class AppleSessions(var value: String? = "media-user-token=USERTOKEN") :
     }
 }
 
-// JWT dengan payload {"iss":"AMPWebPlay","exp":4102444800} (header/tanda tangan dummy), sama dengan AnimatedCoverTest.
 private const val APPLE_JWT = "eyJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJBTVBXZWJQbGF5IiwiZXhwIjo0MTAyNDQ0ODAwfQ.c2ln"
 
 private fun libraryTrackJson(
@@ -80,7 +79,6 @@ class AppleMusicLibraryTest {
         assertNull(AppleMusicAuth.userToken("a=1; b=2"))
         assertNull(AppleMusicAuth.userToken("media-user-token="))
         assertNull(AppleMusicAuth.userToken(null))
-        // Yang disimpan hanya cookie token, bukan seluruh cookie Apple.
         assertEquals("media-user-token=abc", AppleMusicAuth.sessionOf("a=1; media-user-token=abc; b=2"))
     }
 
@@ -136,7 +134,6 @@ class AppleMusicLibraryTest {
                         Reply("""{"data":[{"id":"p.1","attributes":{"name":"Satu"}}],"next":"/v1/me/library/playlists?limit=100&offset=100"}""")
                     }
                 }
-            // Daftar sebagian akan membuat sinkron menambahkan lagu yang sebenarnya sudah ada (Apple tidak membuang duplikat).
             assertTrue(p.playlistTracks("p.1") is Outcome.Err)
             assertTrue(p.listPlaylists() is Outcome.Err)
         }
@@ -150,7 +147,6 @@ class AppleMusicLibraryTest {
             val error = (result as Outcome.Err).error
             assertTrue(error.isAuthFailure())
             assertEquals("http_403", p.lastErrorDetail)
-            // Token pengembang diambil ulang SEKALI (2 permintaan daftar), tidak berulang tanpa batas.
             assertEquals(2, requests.count { it.contains("/v1/me/library/playlists") })
         }
 
@@ -183,14 +179,12 @@ class AppleMusicLibraryTest {
     @Test
     fun emptyAddBodyIsSuccess() =
         runTest {
-            // Apple menjawab 204 tanpa isi; tidak boleh dianggap galat.
             val p = provider { Reply("") }
             assertTrue(p.addTracks("p.1", listOf("1", "2", "i.3")) is Outcome.Ok)
         }
 
     @Test
     fun sameSongOnAppleAndSpotifyIsNotAddedTwiceBySyncPlan() {
-        // Aturan lintas layanan yang sama dengan Spotify/YouTube Music: judul + artis pertama dicocokkan (TrackMatcher).
         val local = listOf(t("Lagu Satu", "Penyanyi", isrc = "IDA000000001"))
         val appleRow = Json.parseToJsonElement(libraryTrackJson("i.x", "55", "Lagu Satu", "Penyanyi"))
         val remote = listOf(AppleMusicLibraryProvider.parseTrackRow(appleRow)!!)

@@ -53,11 +53,8 @@ class ShellLayoutTest {
         val card = MiniPlayerPresentation.Card
         assertEquals(96f + 72f + 24f, ShellMetrics.contentBottomPaddingDp(ShellLayout.BottomBar, none, false, 24f))
         assertEquals(160f + 72f, ShellMetrics.contentBottomPaddingDp(ShellLayout.BottomBar, card, false, 0f))
-        // Keyboard terbuka: dok hilang.
         assertEquals(96f, ShellMetrics.contentBottomPaddingDp(ShellLayout.BottomBar, none, true, 24f))
-        // Layar lebar: tanpa dok.
         assertEquals(160f, ShellMetrics.contentBottomPaddingDp(ShellLayout.Sidebar, card, false, 24f))
-        // Tablet (rail): juga tanpa dok.
         assertEquals(160f, ShellMetrics.contentBottomPaddingDp(ShellLayout.Rail, card, false, 24f))
         assertEquals(24f, ShellMetrics.contentGutterDp(ShellLayout.Rail))
         assertEquals(96f, ShellMetrics.contentBottomPaddingDp(ShellLayout.Sidebar, MiniPlayerPresentation.Bubble, false, 0f))

@@ -1,6 +1,5 @@
+// Portions ported from Mochy Music (GPL-3.0).
 package id.my.aurely.shared.domain.lyrics
-
-// Diport dari LyricsUtils.kt milik Mochy Music (GPL-3.0): perbaikan teks/waktu kata dari sumber lirik.
 
 private val UNSPACED = setOf(LyricScript.Script.HAN, LyricScript.Script.KANA, LyricScript.Script.THAI)
 private const val NO_SPACE_BEFORE = ",.!?;:)]}…"
@@ -20,7 +19,6 @@ private fun decodeEntity(text: String): String =
             "amp" -> "&"
             else -> {
                 val code = if (key.startsWith("#x")) key.drop(2).toIntOrNull(16) else key.drop(1).toIntOrNull()
-                // Hanya BMP; di luar itu dibiarkan apa adanya.
                 if (code != null && code in 1..0xFFFF) code.toChar().toString() else m.value
             }
         }
@@ -31,11 +29,9 @@ private fun spacedScript(text: String): Boolean =
 
 private fun unspacedChar(c: Char): Boolean = LyricScript.dominantScript(c.toString()) in UNSPACED
 
-/** Beberapa baris berstempel sama dan tanpa waktu kata = lirik polos yang dibungkus LRC. */
 fun isUnsyncedLines(lines: List<LyricLine>): Boolean =
     lines.size >= 2 && lines.all { it.words.isEmpty() && it.time == lines.first().time }
 
-/** Waktu kata yang sebenarnya potongan suku kata (tampil kacau kata per kata). */
 fun isSyllableSplit(lines: List<LyricLine>): Boolean {
     if (lines.size < 4) return false
     var checked = 0
@@ -52,7 +48,6 @@ fun isSyllableSplit(lines: List<LyricLine>): Boolean {
     return checked >= 4 && flagged >= checked * 0.65
 }
 
-/** Sumber membuang semua spasi: minimal 3 baris berkata banyak dan 4/5-nya menempel. */
 private fun spacesDropped(lines: List<LyricLine>): Boolean {
     val timed = lines.filter { l -> l.words.count { it.text.isNotBlank() } >= 2 && spacedScript(l.text) }
     if (timed.size < 3) return false
@@ -71,7 +66,6 @@ private fun addSpaces(words: List<LyricWord>): List<LyricWord> {
     }
 }
 
-/** Potongan tanpa spasi di antaranya digabung jadi satu kata: mulai dari yang pertama, selesai di yang terakhir. */
 private fun mergePieces(words: List<LyricWord>): List<LyricWord> {
     val out = ArrayList<LyricWord>(words.size)
     for (word in words) {
@@ -105,7 +99,6 @@ fun repairLines(lines: List<LyricLine>): List<LyricLine> {
     }
 }
 
-/** Dipakai pada setiap hasil lirik. Aman dipanggil berulang. */
 fun repairLyrics(result: LyricsResult): LyricsResult =
     when {
         result !is LyricsResult.Synced -> result

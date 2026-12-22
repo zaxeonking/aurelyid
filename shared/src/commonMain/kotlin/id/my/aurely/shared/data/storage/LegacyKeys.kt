@@ -1,9 +1,5 @@
 package id.my.aurely.shared.data.storage
 
-/**
- * Kunci `localStorage` aplikasi lama yang punya pembaca terstruktur (Fase 8). Sumber: `01-current-state.md` §6.2
- * dan `05-domain-contracts.md` §8. Semua nilai = teks JSON.
- */
 object LegacyKeys {
     const val LIBRARY = "aurely:library:v1"
     const val RECENT = "aurely:recent:v1"
@@ -13,35 +9,25 @@ object LegacyKeys {
     const val PLAYER_POSITION = "aurely.player.position.v1"
     const val PLAYER_PREFS = "aurely.player.prefs.v1"
 
-    /** Indeks unduhan: diturunkan dari isi perangkat, tidak ikut cadangan legacy (rekonsiliasi = Fase 16). */
     const val DOWNLOADS = "aurely:downloads:v1"
     const val DOWNLOAD_QUEUE = "aurely:download-queue:v1"
 
-    /** Log diagnosis maks. 200 baris. */
     const val PLAYBACK_LOG = "aurely:playback-log:v1"
 }
 
-/** Nasib sebuah kunci legacy saat impor (keputusan S1, `10-storage.md` §4). */
 enum class LegacyKeyClass {
-    /** Punya pembaca di `data/stored`; diubah menjadi tipe domain. */
     Structured,
 
-    /** Pengaturan/preferensi tanpa pembaca (belum ada tipe domain): teks mentah dibawa apa adanya. */
     Setting,
 
-    /** Penanda sekali-tampil (tutorial, banner, izin): dibawa mentah supaya tidak muncul ulang. */
     Flag,
 
-    /** Diturunkan dari berkas di perangkat (indeks/antrean unduhan): dibawa mentah untuk Fase 16. */
     Derived,
 
-    /** Cache yang bisa dibangun ulang (Beranda, Jelajah, ketersediaan, visitor data): dibuang. */
     Cache,
 
-    /** Log diagnosis: dibuang. */
     Diagnostic,
 
-    /** Bukan kunci Aurely (mis. milik pustaka lain di `localStorage`): dibuang. */
     Foreign,
 }
 
@@ -74,10 +60,6 @@ private const val FLAG_PREFIX = "mv:tour:"
 
 private val OWN_PREFIXES = listOf("aurely:", "aurely.", "mv:")
 
-/**
- * Mengklasifikasi kunci legacy. Kunci yang tidak dikenal tetapi berawalan `aurely:`, `aurely.`, atau `mv:`
- * dianggap [LegacyKeyClass.Setting] (aman dibawa; lebih baik membawa daripada menghilangkan data pengguna).
- */
 fun classifyLegacyKey(key: String): LegacyKeyClass =
     when {
         key in STRUCTURED_KEYS -> LegacyKeyClass.Structured

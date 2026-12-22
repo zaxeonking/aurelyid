@@ -50,15 +50,6 @@ import id.my.aurely.app.shell.ShellIcons
 import id.my.aurely.app.ui.search.BackPill
 import id.my.aurely.shared.sync.SyncProvider
 
-/**
- * Alur akun satu penyedia (Spotify atau YouTube Music), sama untuk keduanya:
- * belum masuk -> layar **Connect** (tanda, tiga keterangan, tombol Connect) -> halaman login ([WebLoginScreen]) ->
- * layar **Connected** (tanda, baris akun dengan centang, Disconnect + konfirmasi).
- *
- * Status [row] datang dari model (hidup di scope aplikasi), jadi begitu login selesai layar ini otomatis berganti ke
- * Connected. "Sesi habis" (needsLogin) ditampilkan di layar Connected dengan tombol "Sign in again".
- * Pengaturan sinkron (Sync now, otomatis) tetap di Pengaturan > Akun & sinkron.
- */
 @Composable
 fun ProviderAccountFlow(
     provider: SyncProvider,
@@ -67,7 +58,6 @@ fun ProviderAccountFlow(
     contentPadding: PaddingValues,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
-    /** Buka Pustaka > Spotify / YouTube Music (daftar playlist akun); null = tombol Manage tidak tampil. */
     onManage: ((SyncProvider) -> Unit)? = null,
 ) {
     var login by remember(provider) { mutableStateOf(false) }
@@ -99,7 +89,6 @@ fun ProviderAccountFlow(
         )
         return
     }
-    // Baris null = status akun belum selesai dibaca: tunggu, jangan tampilkan layar Connect dulu.
     if (row == null) {
         AccountLoadingScreen(provider = provider, contentPadding = contentPadding, onUp = onClose, modifier = modifier)
         return
@@ -129,7 +118,6 @@ fun ProviderAccountFlow(
     }
 }
 
-/** Layar tunggu selagi status akun dibaca. */
 @Composable
 private fun AccountLoadingScreen(
     provider: SyncProvider,
@@ -159,7 +147,6 @@ private fun AccountLoadingScreen(
     }
 }
 
-/** Layar Connect: tanda besar, judul, satu kalimat, tiga keterangan, tombol Connect, catatan privasi. */
 @Composable
 private fun AccountIntroScreen(
     provider: SyncProvider,
@@ -231,7 +218,6 @@ private fun Feature(
     }
 }
 
-/** Layar Connected: tanda, nama, baris akun dengan centang hijau, tombol Disconnect (konfirmasi), catatan privasi. */
 @Composable
 private fun AccountConnectedScreen(
     provider: SyncProvider,
@@ -330,7 +316,6 @@ private fun AccountConnectedScreen(
     }
 }
 
-/** Tombol lebar gelap dengan teks merah (tindakan merusak tapi bukan tombol utama). */
 @Composable
 private fun DisconnectButton(
     text: String,

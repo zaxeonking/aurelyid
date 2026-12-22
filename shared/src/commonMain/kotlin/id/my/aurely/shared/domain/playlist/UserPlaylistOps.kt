@@ -7,17 +7,11 @@ import id.my.aurely.shared.domain.track.TrackId
 import id.my.aurely.shared.domain.track.extractSpotifyTrackId
 import id.my.aurely.shared.domain.track.toStoredTrack
 
-/** Satu lagu yang dilewati saat tambah banyak: [overLimit] true = playlist penuh (batas 1.000), false = sudah ada di playlist itu. */
 data class BulkSkip(
     val track: Track,
     val overLimit: Boolean,
 )
 
-/**
- * Hasil tambah banyak lagu (legacy `BulkAddResult`): [skipped] = sudah ada di playlist itu atau melewati batas.
- * [items] = rincian per lagu yang dilewati beserta alasannya (kosong bila pembuat hasil tidak mencatatnya);
- * [overLimit] = berapa dari [skipped] yang karena playlist penuh, sisanya karena sudah ada.
- */
 data class BulkAddResult(
     val added: Int,
     val skipped: Int,
@@ -28,35 +22,22 @@ data class BulkAddResult(
 
 enum class TransferMode { Copy, Move }
 
-/** Hasil salin/pindah (legacy `TransferResult`). */
 data class TransferResult(
-    /** Lagu yang benar-benar ditambahkan ke playlist tujuan. */
     val added: Int,
-    /** Lagu yang sudah ada di tujuan (tidak ditambah dua kali). */
     val duplicates: Int,
-    /** Lagu yang tak muat karena tujuan penuh; tetap di playlist asal. */
     val kept: Int,
 )
 
-/** Kedua playlist sesudah [transferUserTracks] beserta ringkasannya. */
 data class TransferOutcome(
     val from: UserPlaylist,
     val to: UserPlaylist,
     val result: TransferResult,
 )
 
-/**
- * Pengubah murni "Playlist saya": port `myPlaylistStorage.ts` (fungsi pengubah di bawah baris "Pengubah murni"),
- * dengan satu playlist sebagai masukan (bukan seluruh daftar). Tidak menyentuh penyimpanan; ID baru dari [newId]
- * (satu panggilan per lagu yang disalin, seperti `uid()` legacy). Galat memakai [StorageError] seperti `05` §6.
- */
 private fun copyForPlaylist(
     track: Track,
     newId: () -> String,
 ): Track {
-    // Episode podcast tetap berid `ytpod:<videoId>`: id itu satu-satunya petunjuk sumber audio/video-nya. Id acak membuat
-    // episode di playlist tak ketemu sumbernya saat diputar/diunduh. Aman: playlist sudah membuang episode kembar
-    // (identitas sama), jadi id ini tetap unik di dalam satu playlist.
     if (isPodcastEpisodeTrack(track)) return toStoredTrack(track)
     val spotifyId = track.externalUrl?.let { extractSpotifyTrackId(it) } ?: "track"
     return toStoredTrack(track).copy(id = TrackId("${newId()}-$spotifyId"))
@@ -72,7 +53,6 @@ fun renameUserPlaylist(
     return Outcome.Ok(playlist.copy(name = name, updatedAt = now))
 }
 
-/** Tidak mengubah `updatedAt`. "Lagu Disukai" tidak bisa disematkan. */
 fun pinUserPlaylist(
     playlist: UserPlaylist,
     pinned: Boolean,
@@ -81,7 +61,6 @@ fun pinUserPlaylist(
     return Outcome.Ok(playlist.copy(pinned = pinned))
 }
 
-/** Menambah salinan lagu di AKHIR. Lagu sama ([trackIdentity]) = `Duplicate`; penuh (1.000) = `Limit`. */
 fun addTrackToUserPlaylist(
     playlist: UserPlaylist,
     track: Track,
@@ -93,7 +72,6 @@ fun addTrackToUserPlaylist(
     return Outcome.Ok(playlist.copy(tracks = playlist.tracks + copyForPlaylist(track, newId), updatedAt = now))
 }
 
-/** Tambah banyak: yang sudah ada atau melewati batas dilewati (bukan galat). Tanpa yang baru, playlist tak berubah. */
 fun addTracksToUserPlaylist(
     playlist: UserPlaylist,
     tracks: List<Track>,
@@ -119,7 +97,6 @@ fun addTracksToUserPlaylist(
     return if (added == 0) playlist to result else playlist.copy(tracks = next, updatedAt = now) to result
 }
 
-/** Hapus banyak lagu (ID lagu di playlist). Tidak ada yang terhapus = `Missing`. Nilai = jumlah terhapus. */
 fun removeTracksFromUserPlaylist(
     playlist: UserPlaylist,
     trackIds: Set<String>,
@@ -131,7 +108,6 @@ fun removeTracksFromUserPlaylist(
     return Outcome.Ok(playlist.copy(tracks = kept, updatedAt = now) to removed)
 }
 
-/** Pindah lagu dari indeks [from] ke [to] (0-based). Indeks di luar rentang = `Invalid`; sama = tak berubah. */
 fun moveTrackInUserPlaylist(
     playlist: UserPlaylist,
     from: Int,
@@ -146,11 +122,6 @@ fun moveTrackInUserPlaylist(
     return Outcome.Ok(playlist.copy(tracks = tracks, updatedAt = now))
 }
 
-/**
- * Suka/batal suka di playlist "Lagu Disukai" ([liked]). Sudah ada ([trackIdentity]) = dihapus; belum = salinan
- * ditaruh di PALING ATAS (legacy: "seperti Spotify"), `Limit` bila sudah 1.000. `updatedAt` = [now] di kedua arah.
- * Nilai = `true` bila sekarang disukai.
- */
 fun toggleLikeInUserPlaylist(
     liked: UserPlaylist,
     track: Track,
@@ -162,7 +133,6 @@ fun toggleLikeInUserPlaylist(
     if (!exists && liked.tracks.size >= MAX_USER_PLAYLIST_TRACKS) return Outcome.Err(StorageError.Limit)
     val tracks =
         if (exists) {
-            // Batal suka membuang SEMUA salinan lagu yang sama (juga versi layanan lain), bukan hanya satu.
             liked.tracks.filter { !probe.contains(it) }
         } else {
             listOf(copyForPlaylist(track, newId)) + liked.tracks
@@ -170,11 +140,6 @@ fun toggleLikeInUserPlaylist(
     return Outcome.Ok(liked.copy(tracks = tracks, updatedAt = now) to !exists)
 }
 
-/**
- * Salin/pindah lagu antar playlist dalam SATU perubahan. [trackIds] = ID lagu di playlist asal; null = semua.
- * Sama persis dengan `transferTracks` legacy: lagu yang sudah ada di tujuan dihitung duplikat (pada Move ikut
- * dihapus dari asal); lagu yang tak muat tetap di asal; tujuan hanya berubah bila `added > 0`.
- */
 fun transferUserTracks(
     from: UserPlaylist,
     to: UserPlaylist,

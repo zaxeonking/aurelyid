@@ -53,14 +53,6 @@ private val Thumb = 12.dp
 private val TrackHeight = 4.dp
 private val TimeWidth = 40.dp
 
-/**
- * Seek bar (03 §9.6): label waktu `text-sm` lebar 40 di kiri/kanan, trek kustom, jempol 12 dp putih. Tampilan trek
- * (tinggi, warna isi) **[?]** karena legacy tidak terbaca: trek 4 dp, isi aksen, sisa veil 15%.
- *
- * [onSeek] dipanggil SEKALI saat jari diangkat atau trek diketuk (bukan tiap geseran), supaya mesin audio tidak
- * dibanjiri lompatan. Selama digeser, label kiri menampilkan posisi geseran. Aksesibilitas: `progressBarRangeInfo` +
- * `setProgress` (TalkBack bisa menaikkan/menurunkan).
- */
 @Composable
 fun MvSeekBar(
     positionMs: Long,
@@ -68,11 +60,8 @@ fun MvSeekBar(
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    /** true = gaya pemutar penuh: trek 4 dp, jempol titik 10 dp, label waktu kecil di bawah trek. */
     fullPlayer: Boolean = false,
-    /** Warna jempol; bawaan putih (pemutar penuh). Mini player memberi `ink` supaya terbaca di tema terang. */
     thumbColor: Color = if (MvTheme.colors.isDark) Color.White else MvTheme.colors.ink,
-    /** Tinggi area sentuh trek; bawaan `dims.touch`. Mini player memadatkannya. */
     touchHeight: Dp? = null,
 ) {
     val c = MvTheme.colors
@@ -86,15 +75,12 @@ fun MvSeekBar(
         dragFraction ?: if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
     val motion = MvTheme.motion
     val dragging = dragFraction != null
-    // Posisi pemutar datang bertahap (beberapa kali per detik): dilunakkan linear supaya isi mengalir, bukan melompat.
-    // Saat digeser jari, ikuti jari langsung (tanpa tertinggal).
     val smooth by animateFloatAsState(
         targetValue = rawFraction,
         animationSpec = if (dragging || motion.reduce) tween(0) else tween(durationMillis = motion.ms(90), easing = LinearEasing),
         label = "seekFraction",
     )
     val fraction = if (dragging) rawFraction else smooth
-    // Jempol dan trek membesar saat disentuh/digeser (umpan balik tekan), mengecil kembali dengan pegas.
     val thumbSize by animateDpAsState(
         targetValue = if (dragging) thumb * 1.5f else thumb,
         animationSpec = if (motion.reduce) tween(0) else spring(dampingRatio = 0.88f, stiffness = Spring.StiffnessMedium),
@@ -166,7 +152,6 @@ fun MvSeekBar(
             contentAlignment = Alignment.CenterStart,
         ) {
             val shape = MvTheme.shapes.control
-            // Tidak aktif (mis. tamu Dengar bareng): trek diredupkan, tanpa jempol; tetap menampilkan kemajuan.
             val trackAlpha = if (enabled) 1f else 0.45f
             Box(Modifier.fillMaxWidth().height(trackNow).clip(shape).alpha(trackAlpha).background(c.veil(0.15f)))
             Box(Modifier.fillMaxWidth(fraction).height(trackNow).clip(shape).alpha(trackAlpha).background(c.accent))
@@ -176,7 +161,6 @@ fun MvSeekBar(
                 val restPx = with(density) { thumb.toPx() }
                 Box(
                     Modifier
-                        // Pusat jempol mengikuti posisi dasar (12 dp) walau ukurannya membesar, jadi tidak bergeser dari isi.
                         .offset { IntOffset(((widthPx - restPx) * fraction - (thumbPx - restPx) / 2f).roundToInt(), 0) }
                         .size(thumbSize)
                         .clip(shape)

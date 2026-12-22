@@ -49,12 +49,6 @@ import id.my.aurely.shared.library.transferPickerRows
 import id.my.aurely.shared.library.transferWanted
 import id.my.aurely.shared.search.PODCAST_TRACK_PREFIX
 
-/**
- * Pintu masuk sheet pilih-playlist (Fase 22.4). Satu objek per halaman pemanggil; hasil sukses diteruskan ke
- * [onNotice] (pesan halaman), galat tampil di dalam sheet. Tombol Kembali dan scrim menutup sheet (`MvOverlayHost`).
- * Legacy memakai komponen terpisah (`AddToPlaylistSheet`, `TrackTransferSheet`, `PlaylistTransferPanel`,
- * `MoveDownloadSheet`); di sini tiga di antaranya berbagi isi karena aturannya sama (D22-11 **[?]**).
- */
 class PlaylistSheets internal constructor(
     private val overlays: MvOverlayController,
     private val picker: PlaylistPickerModel,
@@ -68,10 +62,8 @@ class PlaylistSheets internal constructor(
         val save: String,
     )
 
-    /** "Tambah ke playlist" untuk [tracks] (satu atau banyak), dengan formulir "Playlist baru". */
     fun addTo(
         tracks: List<Track>,
-        /** Dipanggil hanya setelah lagu BERHASIL masuk (bukan saat sheet ditutup begitu saja), mis. keluar dari mode pilih. */
         onDone: () -> Unit = {},
     ) {
         if (tracks.isEmpty()) return
@@ -89,10 +81,6 @@ class PlaylistSheets internal constructor(
         }
     }
 
-    /**
-     * Pilihan simpan artis/album dari Spotify/YouTube Music: masukkan ke playlist yang sudah ada (atau buat baru di
-     * pemilih), atau [onSaveDirect] = simpan langsung sebagai playlist sendiri.
-     */
     fun chooseSave(
         tracks: List<Track>,
         onSaveDirect: () -> Unit,
@@ -127,10 +115,6 @@ class PlaylistSheets internal constructor(
         }
     }
 
-    /**
-     * Salin/pindah dari [from]: [trackIds] null = seluruh playlist (`PlaylistTransferPanel`), selain itu lagu terpilih
-     * (`TrackTransferSheet`). [onTransferred] dipanggil setelah sukses (mis. keluar dari mode pilih).
-     */
     fun transfer(
         from: UserPlaylist,
         trackIds: Set<String>?,
@@ -148,10 +132,6 @@ class PlaylistSheets internal constructor(
         }
     }
 
-    /**
-     * `MoveDownloadSheet` (PAR-DL-04, "Pindahkan <judul> ke playlist"). Dianggap sama dengan menambah lagu unduhan ke
-     * playlist; berkas unduhan tidak dipindah atau diubah (D22-12 **[?]**: legacy belum dibaca).
-     */
     fun moveDownload(download: Download) {
         overlays.showSheet(titles.moveDownload) { dismiss ->
             AddToPlaylistContent(
@@ -166,7 +146,6 @@ class PlaylistSheets internal constructor(
     }
 }
 
-/** Judul sheet bila mode sudah dipilih (tombol Salin / Pindahkan terpisah, legacy `TrackTransferSheet`); null = pilih di dalam sheet. */
 @Composable
 private fun transferHeading(
     mode: TransferMode?,
@@ -254,10 +233,6 @@ private fun PickerRows(
     }
 }
 
-/**
- * Isi "Tambah ke playlist": daftar Playlist saya (baris yang tak bisa dipilih diberi petunjuk) + formulir playlist baru
- * yang langsung diisi [tracks]. Isi sheet dikumpulkan dari repositori supaya playlist baru langsung muncul.
- */
 @Composable
 internal fun AddToPlaylistContent(
     picker: PlaylistPickerModel,
@@ -291,10 +266,6 @@ internal fun AddToPlaylistContent(
     }
 }
 
-/**
- * "Tambah ke ..." yang sadar podcast: bila SEMUA [tracks] episode podcast (id `ytpod:` atau sudah ada di salah satu podcast),
- * yang ditawarkan podcast (dan "Podcast baru"), bukan playlist biasa. Tautan di bawahnya membuka playlist biasa bila perlu.
- */
 @Composable
 internal fun AddToAutoContent(
     picker: PlaylistPickerModel,
@@ -339,7 +310,6 @@ internal fun AddToAutoContent(
     }
 }
 
-/** Isi salin/pindah: pilih Salin atau Pindahkan, lalu playlist tujuan (playlist asal tidak ditawarkan). */
 @Composable
 internal fun TransferContent(
     picker: PlaylistPickerModel,
@@ -350,10 +320,8 @@ internal fun TransferContent(
     onTransferred: () -> Unit,
     dismiss: () -> Unit,
     fixedMode: TransferMode? = null,
-    /** Judul bila asalnya podcast. */
     podHeading: String = heading,
 ) {
-    // Podcast dan playlist dipisah: dari podcast hanya podcast lain yang jadi tujuan, dari playlist hanya playlist biasa.
     val data by picker.withPodcastIds.collectAsStateCached("sheets.withPodcastIds.2", emptyList<UserPlaylist>() to emptySet<String>())
     val (everything, podcastIds) = data
     val isPod = remember(from, podcastIds) { isPodcastPlaylist(from, podcastIds) }
@@ -408,10 +376,6 @@ internal fun TransferContent(
     }
 }
 
-/**
- * Formulir buat playlist (legacy `NewPlaylistForm`, PAR-MYPL-01): kolom "Nama playlist" (maks. 60) + "Buat". Tombol
- * tetap aktif untuk nama kosong: penolakan datang dari repositori sebagai "Nama atau data tidak valid" (parity legacy).
- */
 @Composable
 fun NewPlaylistForm(
     onSubmit: (String) -> Unit,

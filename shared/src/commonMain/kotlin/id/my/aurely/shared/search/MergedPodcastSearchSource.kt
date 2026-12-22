@@ -14,30 +14,17 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlin.math.abs
 
-/** Awalan id acara yang hanya ada di Apple Podcasts (acara yang ada di YouTube tetap memakai id YouTube-nya). */
 const val APPLE_SHOW_ID_PREFIX = "apple:"
 
-/** Selisih durasi (detik) terbesar agar dua episode berjudul mirip dianggap episode yang sama. */
 private const val SAME_EPISODE_MAX_GAP_S = 90
 
-/** Judul mirip (saling memuat) baru dianggap sama bila cukup panjang, supaya "Eps 1" tidak mengambil "Eps 10". */
 private const val SAME_EPISODE_MIN_LEN = 12
 
-/**
- * Satu daftar podcast dari dua katalog yang saling melengkapi: YouTube Music ([primary]) + Apple Podcasts (iTunes).
- * Tidak ada data kembar: acara/episode yang sama (judul sama) digabung jadi SATU entri dengan identitas YouTube
- * (id acara `MPSP...`, episode `ytpod:<videoId>`, jadi mode Video, pin, unduhan tidak berubah); Apple hanya
- * MENGISI yang kosong (sampul, pembuat, durasi) dan MENAMBAH acara/episode yang tidak ada di YouTube
- * (id `apple:<id>` / `ytpod:apple.<id>`; audionya dicari resolver lewat judul, cadangan: [id.my.aurely.shared.data.source.ApplePodcastSourcePlugin]).
- *
- * Satu katalog gagal = hasil katalog yang lain tetap tampil; keduanya gagal = galat YouTube.
- */
 class MergedPodcastSearchSource(
     private val primary: PodcastSearchSource,
     private val apple: ItunesApi,
     private val storefronts: List<String> = listOf("us", "id"),
 ) : PodcastSearchSource {
-    // judul acara (dinormalkan) -> collectionId Apple; diisi searchShows, dipakai episodes().
     private val appleShowIds = MutableStateFlow<Map<String, String>>(emptyMap())
 
     override suspend fun searchShows(query: String): AppResult<List<PodcastShow>> =
@@ -99,7 +86,6 @@ class MergedPodcastSearchSource(
             }
         }
 
-    /** Minta ke semua storefront bersamaan; sukses bila ada satu yang berhasil (baris digabung), selain itu galat pertama. */
     private suspend fun appleRows(call: suspend (country: String) -> AppResult<List<ItunesRowDto>>): AppResult<List<ItunesRowDto>> =
         coroutineScope {
             val results = storefronts.map { async { call(it) } }.map { it.await() }
@@ -113,14 +99,9 @@ private fun AppResult<*>?.isCancelled(): Boolean = this is Outcome.Err && this.e
 
 internal class MergedShows(
     val shows: List<PodcastShow>,
-    /** judul dinormalkan -> collectionId Apple, untuk semua acara yang punya padanan di Apple. */
     val appleIds: Map<String, String>,
 )
 
-/**
- * Gabung acara: acara YouTube tetap (urutan dipertahankan); bila judulnya sama dengan acara Apple, sampul/pembuat yang
- * kosong diisi dari Apple. Acara Apple tanpa padanan ditambahkan di belakang. Kembar di sisi Apple dibuang.
- */
 internal fun mergeShows(
     youtube: List<PodcastShow>,
     appleRows: List<ItunesRowDto>,
@@ -164,7 +145,6 @@ internal fun mergeShows(
     return MergedShows(shows, ids)
 }
 
-/** Baris episode iTunes -> lagu `ytpod:apple.<id>`; tanpa id/judul/audio penuh = null. [show] mengisi nama acara/sampul yang kosong. */
 internal fun ItunesRowDto.toAppleEpisode(show: PodcastShow?): Track? {
     val id = trackId?.takeIf { it.isNotBlank() } ?: return null
     val title = trackName?.takeIf { it.isNotBlank() } ?: return null
@@ -191,7 +171,6 @@ internal fun sameEpisode(
     if (ka.isEmpty() || kb.isEmpty()) return false
     val showA = normalizeSearchText(a.artistText)
     val showB = normalizeSearchText(b.artistText)
-    // Acara berbeda = episode berbeda (hanya dibandingkan bila kedua nama acara diketahui).
     if (showA.isNotEmpty() && showB.isNotEmpty() && !(showA == showB || showA.contains(showB) || showB.contains(showA))) return false
     val da = a.durationSeconds
     val db = b.durationSeconds
@@ -200,10 +179,6 @@ internal fun sameEpisode(
     return durationClose && minOf(ka.length, kb.length) >= SAME_EPISODE_MIN_LEN && (ka.contains(kb) || kb.contains(ka))
 }
 
-/**
- * Gabung episode: YouTube didahulukan dan menang (id video, mode Video, pin); sampul/durasi yang kosong diisi dari
- * episode Apple yang sama. Episode Apple tanpa padanan ditambahkan di belakang; kembar di dalam satu sisi dibuang.
- */
 internal fun mergeEpisodes(
     youtube: List<Track>,
     apple: List<Track>,

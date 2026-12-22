@@ -8,24 +8,14 @@ import id.my.aurely.shared.domain.playlist.isPodcastEpisodeTrack
 import id.my.aurely.shared.domain.playlist.trackIdentity
 import id.my.aurely.shared.domain.track.Track
 
-/**
- * Logika murni sheet pilih-playlist (Fase 22.4; PAR-MYPL-12): "Tambah ke playlist", salin/pindah, pindahkan unduhan.
- * Tidak tahu tampilan. Aturan "lagu sama" = [trackIdentity] (O2). Teks petunjuk per baris ada di `strings.xml`.
- * Legacy (`AddToPlaylistSheet`, `TrackTransferSheet`, `PlaylistTransferPanel`, `MoveDownloadSheet`) belum dibaca:
- * pemblokiran baris di bawah adalah keputusan D22-9/D22-10 **[?]**.
- */
 enum class PickerBlock {
-    /** Baris bisa dipilih. */
     None,
 
-    /** Semua lagu yang akan ditambahkan sudah ada di playlist itu (tambah = `Duplicate`). */
     AlreadyHas,
 
-    /** Playlist sudah 1.000 lagu dan tidak ada lagu yang bisa menumpang. */
     Full,
 }
 
-/** Satu baris pilihan. [present] = jumlah lagu (berbeda) yang sudah ada di [playlist]; [wanted] = jumlah lagu berbeda yang diminta. */
 data class PickerRow(
     val playlist: UserPlaylist,
     val present: Int,
@@ -35,7 +25,6 @@ data class PickerRow(
     val enabled: Boolean get() = block == PickerBlock.None
 }
 
-/** "Liked Podcasts" hanya ditawarkan bila SEMUA [tracks] episode podcast; untuk lagu biasa ia disembunyikan. */
 private fun List<UserPlaylist>.offeredFor(tracks: List<Track>): List<UserPlaylist> {
     val onlyEpisodes = tracks.isNotEmpty() && tracks.all { isPodcastEpisodeTrack(it) }
     return if (onlyEpisodes) this else filter { it.id != LIKED_PODCASTS_ID }
@@ -51,12 +40,6 @@ private fun presentCount(
     return identities.count { it in known }
 }
 
-/**
- * Baris "Tambah ke playlist" untuk [tracks] (D22-9): urutan tampil sama dengan Pustaka (Lagu Disukai, sematan, sisanya).
- * [PickerBlock.AlreadyHas] bila semua lagu sudah ada; [PickerBlock.Full] bila penuh (dan masih ada yang belum ada).
- * Sebagian sudah ada tetap bisa dipilih (yang sudah ada dilewati, `BulkAddResult.skipped`). [tracks] kosong: tidak ada baris
- * `AlreadyHas`; pemanggil tidak membuka sheet tanpa lagu.
- */
 fun addPickerRows(
     playlists: List<UserPlaylist>,
     tracks: List<Track>,
@@ -74,11 +57,6 @@ fun addPickerRows(
     }
 }
 
-/**
- * Baris tujuan salin/pindah (D22-10): playlist asal [fromId] dibuang dari daftar. [PickerBlock.Full] hanya bila tujuan
- * penuh DAN tak ada satu pun lagu [wanted] yang sudah ada di sana (tidak ada yang bisa terjadi). Bila tujuan penuh tetapi
- * sebagian lagu sudah ada, tetap bisa dipilih: yang sudah ada dihitung duplikat (dan pada Pindah ikut keluar dari asal).
- */
 fun transferPickerRows(
     playlists: List<UserPlaylist>,
     fromId: String,
@@ -92,21 +70,16 @@ fun transferPickerRows(
     }
 }
 
-/** Lagu yang dimaksud salin/pindah: [trackIds] null = seluruh playlist; selain itu hanya yang ID-nya ada. */
 fun transferWanted(
     from: UserPlaylist,
     trackIds: Set<String>?,
 ): List<Track> = if (trackIds == null) from.tracks else from.tracks.filter { it.id.value in trackIds }
 
-/** Nada pesan salin/pindah (menentukan kalimat di UI). */
 enum class TransferTone {
-    /** Ada yang ditambahkan. */
     Done,
 
-    /** Tidak ada yang ditambahkan karena tujuan penuh (lagu tetap di asal). */
     NoRoom,
 
-    /** Tidak ada yang ditambahkan karena semuanya sudah ada di tujuan. */
     AllDuplicates,
 }
 

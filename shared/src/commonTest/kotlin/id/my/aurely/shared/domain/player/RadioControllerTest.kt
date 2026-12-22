@@ -57,7 +57,7 @@ class RadioControllerTest {
     fun longQueueDoesNothing() =
         runTest {
             val rig = Rig(this, log)
-            rig.controller.onSnapshot(snap(tracks(20))) // 19 tersisa > 12
+            rig.controller.onSnapshot(snap(tracks(20)))
             advanceUntilIdle()
             assertTrue(rig.events.isEmpty())
         }
@@ -71,10 +71,10 @@ class RadioControllerTest {
             rig.controller.onSnapshot(snap(q))
             advanceUntilIdle()
             assertEquals(1, rig.nothingFound)
-            rig.controller.onSnapshot(snap(q, status = PlaybackStatus.Paused)) // bukan masukan efek
+            rig.controller.onSnapshot(snap(q, status = PlaybackStatus.Paused))
             advanceUntilIdle()
             assertEquals(1, rig.nothingFound)
-            rig.controller.onSnapshot(snap(q, repeat = RepeatMode.Once)) // masukan berubah: coba lagi
+            rig.controller.onSnapshot(snap(q, repeat = RepeatMode.Once))
             advanceUntilIdle()
             assertEquals(2, rig.nothingFound)
         }
@@ -102,7 +102,6 @@ class RadioControllerTest {
             rig.controller.onSnapshot(snap(q))
             advanceUntilIdle()
             assertEquals(RadioPolicy.BATCH, added(rig).size)
-            // pengguna pindah ke lagu di luar radio
             rig.controller.onSnapshot(snap(listOf(track(77)), 0))
             assertEquals(false, rig.controller.isRadioActive)
         }
@@ -125,8 +124,8 @@ class RadioControllerTest {
         runTest {
             val rig = Rig(this, log)
             rig.controller.onSnapshot(snap(tracks(3)))
-            rig.controller.onSnapshot(snap(tracks(40), index = 0)) // sebelum pencarian pertama sempat jalan
+            rig.controller.onSnapshot(snap(tracks(40), index = 0))
             advanceUntilIdle()
-            assertTrue(rig.events.isEmpty()) // pencarian lama dibatalkan; yang baru tak perlu isi ulang
+            assertTrue(rig.events.isEmpty())
         }
 }

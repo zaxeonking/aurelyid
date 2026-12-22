@@ -21,7 +21,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
-/** Fixture SINTETIS: bentuk `downloads:v1`, `download-queue:v1`, `download-settings:v1` (pembaca Fase 8/16.1). */
 class LegacyDownloadImporterTest {
     private val dupKey = downloadKeyOf("Dup", "D", "")
 
@@ -71,12 +70,11 @@ class LegacyDownloadImporterTest {
             assertEquals(listOf("sp-a", "tt-x", dupKey), repo.downloads().first().map { it.key })
 
             val queue = repo.loadQueue()
-            // "Dup" sudah diunduh, jadi dibuang dari antrean oleh restoreDownloadQueue.
             assertEquals(listOf("q1"), queue.queue.map { it.id.value })
             assertEquals(listOf("Gagal"), queue.failed.map { it.track.title })
             assertEquals(listOf("Sinyal"), queue.failed.map { it.message })
             assertNotNull(store.get(DOWNLOAD_IMPORT_MARKER_KEY))
-            assertNotNull(store.get(LegacyKeys.DOWNLOADS)) // kunci mentah tidak dihapus
+            assertNotNull(store.get(LegacyKeys.DOWNLOADS))
         }
 
     @Test
@@ -147,7 +145,6 @@ class LegacyDownloadImporterTest {
             assertNotNull(store.get(DOWNLOAD_IMPORT_MARKER_KEY))
         }
 
-    /** Gagal saat menambah indeks; selebihnya memori. */
     private class FailingIndexRepository(
         private val inner: DownloadRepository = InMemoryDownloadRepository(),
     ) : DownloadRepository by inner {

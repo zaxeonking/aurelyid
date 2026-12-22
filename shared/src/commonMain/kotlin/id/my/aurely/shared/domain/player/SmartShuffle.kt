@@ -6,10 +6,8 @@ import id.my.aurely.shared.domain.history.recentKey
 import id.my.aurely.shared.domain.track.Track
 import kotlin.random.Random
 
-/** Log Riwayat yang dihitung untuk acak cerdas (`readPlayLog`: maksimal 1.500 putaran terakhir) **[K]**. */
 const val SMART_SHUFFLE_LOG_LIMIT: Int = 1_500
 
-/** Jumlah putar tiap lagu (kunci [recentKey]) dari log, terbaru di atas. */
 fun playCountsOf(entries: List<PlayLogEntry>): Map<String, Int> {
     val counts = HashMap<String, Int>()
     for (entry in entries.take(SMART_SHUFFLE_LOG_LIMIT)) {
@@ -18,18 +16,8 @@ fun playCountsOf(entries: List<PlayLogEntry>): Map<String, Int> {
     return counts
 }
 
-/** Artis pertama (huruf kecil); kosong = tidak diketahui. Dipakai agar artis sama tidak berturut-turut. */
 internal fun leadArtist(track: Track): String = track.artistText.split(',').first().trimJs().lowercase()
 
-/**
- * Acak cerdas (`createSmartShuffleOrder` legacy **[K]**; Pengaturan > Pemutaran, bawaan MATI). Tetap permutasi seperti
- * [PlainShuffle], tetapi:
- *  - lagu yang jarang diputar cenderung lebih awal (bobot `1 / (1 + jumlah putar)`); favorit tidak dibuang, hanya
- *    lebih belakang;
- *  - artis yang sama tidak berturut-turut selama masih ada lagu dari artis lain; bila satu artis menguasai lebih dari
- *    separuh sisa, ia didahulukan (kalau tidak, sisanya terpaksa berderet).
- * Antrean < 3 lagu memakai acak biasa **[K]**. [counts] dibaca tiap kali urutan dibuat (jumlah putar bisa berubah).
- */
 class SmartShuffle(
     private val counts: () -> Map<String, Int>,
     private val random: Random = Random.Default,
@@ -78,7 +66,6 @@ class SmartShuffle(
     }
 }
 
-/** Memilih acak cerdas atau biasa saat urutan dibuat, menurut saklar (setelan dibaca ulang tiap kali). */
 class SwitchableShuffle(
     private val smartEnabled: () -> Boolean,
     private val smart: ShuffleStrategy,

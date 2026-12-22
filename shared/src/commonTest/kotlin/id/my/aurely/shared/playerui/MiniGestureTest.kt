@@ -12,7 +12,6 @@ import kotlin.test.assertTrue
 class MiniGestureTest {
     private fun card(dockWidth: Float = 360f, travel: Float = 600f) = MiniCardGesture(dockWidth, travel)
 
-    /** Seret lurus dari (100,500) dengan langkah dan jeda waktu tetap; mengembalikan keputusan lepas. */
     private fun MiniCardGesture.drag(
         dx: Float,
         dy: Float,
@@ -29,7 +28,6 @@ class MiniGestureTest {
         return up(100f + dx, 500f + dy, t + holdBeforeUpMs, cancelled = false)
     }
 
-    // ---- PAR-MINI-01: tutup ----
     @Test
     fun closeNeedsDistanceOrFastFlick() {
         assertFalse(shouldCloseMini(96f, 0f))
@@ -52,13 +50,11 @@ class MiniGestureTest {
 
     @Test
     fun fastFlickDownClosesEvenWhenShort() {
-        // 60 px dalam 4 langkah x 8 ms = ~1,9 px/ms.
         assertEquals(MiniRelease.CloseMusic, card().drag(0f, 60f, steps = 4, stepMs = 8))
     }
 
     @Test
     fun staleVelocityIsIgnoredWhenFingerRestedBeforeRelease() {
-        // Lemparan cepat tetapi jari diam 200 ms sebelum dilepas: tanpa momentum, jarak 60 < 96 = kembali.
         assertEquals(MiniRelease.SpringBack, card().drag(0f, 60f, steps = 4, stepMs = 8, holdBeforeUpMs = 200))
     }
 
@@ -94,11 +90,9 @@ class MiniGestureTest {
         val frames = (1..14).map { g.move(100f, 500f + it * 10f, it * 16L) }
         val hapticAt = frames.mapIndexedNotNull { i, f -> if (f is MiniFrame.Close && f.haptic) i else null }
         assertEquals(1, hapticAt.size)
-        // dy = (i+1)*10 > 96 mulai di langkah ke-10 (indeks 9).
         assertEquals(9, hapticAt.single())
     }
 
-    // ---- PAR-MINI-02: geser samping -> disc ----
     @Test
     fun rollDistanceIs40PercentClampedTo130And240() {
         assertEquals(130f, miniRollDistance(200f))
@@ -110,7 +104,6 @@ class MiniGestureTest {
 
     @Test
     fun rollCommitsAt042Progress() {
-        // lebar 360 -> jarak 144 -> 0,42 = 60,48 px.
         assertEquals(MiniRelease.CancelRoll, card().drag(60f, 0f, stepMs = 100))
         assertEquals(MiniRelease.CommitRoll(1), card().drag(62f, 0f, stepMs = 100))
         assertEquals(MiniRelease.CommitRoll(-1), card().drag(-62f, 0f, stepMs = 100))
@@ -118,11 +111,8 @@ class MiniGestureTest {
 
     @Test
     fun rollFlickCommitsWhenFastAndLongEnoughInSameDirection() {
-        // 30 px dalam 3 x 8 ms = 1,25 px/ms: jarak 30 > 28 dan di bawah 60.
         assertEquals(MiniRelease.CommitRoll(1), card().drag(30f, 0f, steps = 3, stepMs = 8))
-        // 20 px: terlalu pendek untuk lemparan.
         assertEquals(MiniRelease.CancelRoll, card().drag(20f, 0f, steps = 2, stepMs = 4))
-        // Lemparan berlawanan arah dari arah awal tidak menolong.
         assertFalse(shouldCommitRoll(0.2f, 30f, -1f, 1))
         assertTrue(shouldCommitRoll(0.2f, 30f, 0.6f, 1))
         assertFalse(shouldCommitRoll(0.2f, 30f, 0.5f, 1))
@@ -137,7 +127,6 @@ class MiniGestureTest {
         val g = card()
         g.down(0f, 0f, 0)
         assertIs<MiniFrame.Roll>(g.move(20f, 3f, 10))
-        // Setelah terkunci horizontal, gerak vertikal besar tetap gulungan.
         assertIs<MiniFrame.Roll>(g.move(25f, 300f, 20))
     }
 
@@ -159,7 +148,6 @@ class MiniGestureTest {
         assertEquals(listOf(false, false, true, false, false, true), haptics)
     }
 
-    // ---- PAR-MINI-03: seret ke atas -> pemutar penuh ----
     @Test
     fun sheetProgressFollowsFingerOneToOne() {
         val g = card(travel = 600f)
@@ -176,14 +164,12 @@ class MiniGestureTest {
     fun openProjectionBoundaryIs02() {
         assertTrue(projectSheet(0.2001f, 0f) > MINI_OPEN_PROJECTION)
         assertFalse(projectSheet(0.2f, 0f) > MINI_OPEN_PROJECTION)
-        // Momentum: 0,1 + 0,6/dtk * 0,18 = 0,208
         assertTrue(projectSheet(0.1f, 0.6f / 0.18f * 0.18f) > 0.2f || projectSheet(0.1f, 0.6f) < 0.2f)
         assertEquals(0.1f + 1f * 0.18f, projectSheet(0.1f, 1f), 0.0001f)
     }
 
     @Test
     fun slowShortDragUpDoesNotOpenButLongOneDoes() {
-        // travel 600: butuh progres > 0,2 = 120 px (+8 slop) pada lepas pelan.
         val slow = card().drag(0f, -100f, stepMs = 100, holdBeforeUpMs = 200)
         assertIs<MiniRelease.CancelSheet>(slow)
         assertNull(slow.then)
@@ -194,7 +180,6 @@ class MiniGestureTest {
 
     @Test
     fun lightFlickUpOpensEvenWhenShort() {
-        // 60 px ke atas dalam 4 x 8 ms (1,9 px/ms): progres 0,087 + momentum 0,18*3,1 > 0,2.
         val r = card().drag(0f, -60f, steps = 4, stepMs = 8)
         assertIs<MiniRelease.OpenSheet>(r)
         assertTrue(r.velocity > 0f)
@@ -219,7 +204,6 @@ class MiniGestureTest {
         assertTrue(back.sheetReset)
         assertEquals(20f, back.drag.translateY)
         assertEquals(0f, g.sheetProgress)
-        // Lepas jauh di bawah titik awal: lapisan menutup lalu musik ditutup.
         val r = g.up(0f, 640f, 5000, cancelled = false)
         assertEquals(MiniRelease.CancelSheet(0f, MiniRelease.CloseMusic), r)
     }
@@ -270,13 +254,10 @@ class MiniGestureTest {
             last = s
         }
         assertTrue(settledAt in 0.2f..0.6f, "mengendap ~350 ms: $settledAt")
-        // Kecepatan awal ke target mempercepat awal gerak.
         assertTrue(sheetSpring(0f, 1f, 3f, 0.05f).position > sheetSpring(0f, 1f, 0f, 0.05f).position)
-        // Batas aman 1,6 dtk memaksa selesai.
         assertTrue(sheetSpringSettled(SpringSample(0.5f, 5f), 1f, 1.6f))
     }
 
-    // ---- ketuk ----
     @Test
     fun tapWithoutMovementIsNotADrag() {
         val g = card()
@@ -286,14 +267,12 @@ class MiniGestureTest {
         assertFalse(g.isActive)
     }
 
-    // ---- PAR-MINI-04: gelembung ----
     @Test
     fun bubbleTapWithinToleranceExpands() {
         val b = BubbleGesture(MiniSide.Right, 360f)
         b.down(300f, 600f)
         assertFalse(b.move(304f, 605f))
         assertEquals(BubbleOutcome.Expand, b.up(304f, 605f, cancelled = false))
-        // tepat di toleransi (8 px) = sudah bergeser
         b.down(0f, 0f)
         assertTrue(b.move(8f, 0f))
     }
@@ -323,10 +302,8 @@ class MiniGestureTest {
         val b = BubbleGesture(MiniSide.Right, 360f)
         b.down(300f, 600f); b.move(300f, 560f)
         assertEquals(BubbleOutcome.Expand, b.up(300f, 540f, cancelled = false))
-        // tepat 48 px bukan "lebih dari 48"
         b.down(300f, 600f); b.move(300f, 552f)
         assertEquals(BubbleOutcome.Settle, b.up(300f, 552f, cancelled = false))
-        // diagonal didominasi horizontal tidak membuka
         b.down(300f, 600f); b.move(200f, 540f)
         assertEquals(BubbleOutcome.ChangeSide(MiniSide.Left), b.up(100f, 540f, cancelled = false))
     }
@@ -336,10 +313,8 @@ class MiniGestureTest {
         assertEquals(BUBBLE_SIZE, bubbleBaseX(MiniSide.Left, 360f) + BUBBLE_SIZE)
         assertEquals(360f - BUBBLE_SIZE, bubbleBaseX(MiniSide.Right, 360f))
         assertEquals(0f, bubbleBaseX(MiniSide.Right, 50f))
-        // dari kanan: pusat = 324 + dx; < 180 jika dx < -144
         assertEquals(MiniSide.Left, bubbleTargetSide(MiniSide.Right, -145f, 360f))
         assertEquals(MiniSide.Right, bubbleTargetSide(MiniSide.Right, -144f, 360f))
-        // dari kiri: pusat = 36 + dx; >= 180 jika dx >= 144
         assertEquals(MiniSide.Left, bubbleTargetSide(MiniSide.Left, 143f, 360f))
         assertEquals(MiniSide.Right, bubbleTargetSide(MiniSide.Left, 144f, 360f))
     }
@@ -372,24 +347,20 @@ class MiniGestureTest {
         assertEquals(BubbleOutcome.Expand, bubbleKeyOutcome(BubbleKey.Up))
     }
 
-    // ---- disc karena gulir ----
     @Test
     fun scrollDiscStaysUntilNearTop() {
         val near = 100f
         var disc = false
         var off = 0f
-        // gulir turun jauh: jadi disc dan tetap walau berhenti
         off = nextPageOffset(off, -300f, 0f)
         disc = scrollDiscNext(disc, off, near, moved = true)
         assertTrue(disc)
         disc = scrollDiscNext(disc, off, near, moved = false)
         assertTrue(disc)
-        // pengguna membuka kartu sendiri (disc=false), gulir lagi -> disc lagi
         disc = false
         off = nextPageOffset(off, 20f, 0f)
         disc = scrollDiscNext(disc, off, near, moved = true)
         assertTrue(disc)
-        // naik sampai hampir atas: kembali kartu
         off = nextPageOffset(off, 200f, 0f)
         assertEquals(80f, off)
         assertFalse(scrollDiscNext(disc, off, near, moved = true))
@@ -402,7 +373,6 @@ class MiniGestureTest {
         assertEquals(150f, nextPageOffset(100f, -50f, 0f))
     }
 
-    // ---- mode tersimpan ----
     @Test
     fun parseModeMatchesLegacyLoad() {
         assertEquals(MiniMode(), parseMiniMode(null))

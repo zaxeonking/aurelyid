@@ -4,7 +4,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class NumberFormatTest {
-    /** Ekspektasi dari `new Intl.NumberFormat('id-ID').format(n)` di Node 22. */
     @Test
     fun idNumberFormatMatchesIntl() {
         val cases =

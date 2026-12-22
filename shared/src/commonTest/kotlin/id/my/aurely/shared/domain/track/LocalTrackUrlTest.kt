@@ -6,7 +6,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Ekspektasi dari `localIdOf`/`isLocalTrackUrl` legacy (`utils/localTrack.ts`) yang dijalankan di Node [V]. */
 class LocalTrackUrlTest {
     @Test
     fun extractsValidIds() {

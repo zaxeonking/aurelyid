@@ -5,7 +5,6 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.content.TextContent
 
-/** Satu permintaan yang dicatat [fakeYoutubeHttp]: metode, URL, semua header (nama persis), dan badan teks. */
 internal class YtReq(
     val method: String,
     val url: String,
@@ -13,7 +12,6 @@ internal class YtReq(
     val body: String?,
 )
 
-/** `ApiHttp` di atas `MockEngine` yang mencatat metode, URL, header, dan badan (`Reply`: `ProviderTestSupport`). */
 internal fun fakeYoutubeHttp(
     requests: MutableList<YtReq> = mutableListOf(),
     handler: (YtReq) -> Reply,

@@ -3,20 +3,12 @@ package id.my.aurely.shared.search
 import id.my.aurely.shared.core.text.normalizeSearchText
 import id.my.aurely.shared.domain.track.Track
 
-/**
- * Lagu + posisi aslinya di daftar + teks pencarian yang sudah dinormalisasi (legacy `SearchableTrack`,
- * `utils/trackSearch.ts`). [index] aman dipakai sebagai indeks antrean walau daftar sedang disaring.
- */
 data class IndexedTrack(
     val track: Track,
     val index: Int,
     val haystack: String,
 )
 
-/**
- * `buildSearchIndex`: teks pencarian = judul + artis + album; [includeAlbum] = false hanya judul + artis (halaman Cari
- * dan "Semua lagu" mematikannya).
- */
 fun buildSearchIndex(
     tracks: List<Track>,
     includeAlbum: Boolean = true,
@@ -31,7 +23,6 @@ fun buildSearchIndex(
         IndexedTrack(track, index, normalizeSearchText(text))
     }
 
-/** `filterSearchIndex`: SETIAP kata kunci harus ditemukan (urutan bebas); urutan dan [IndexedTrack.index] asli tetap. */
 fun filterSearchIndex(
     entries: List<IndexedTrack>,
     query: String,

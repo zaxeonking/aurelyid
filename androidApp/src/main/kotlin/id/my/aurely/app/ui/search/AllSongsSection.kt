@@ -25,13 +25,6 @@ import id.my.aurely.shared.navigation.AppRoute
 import id.my.aurely.shared.search.buildSearchIndex
 import id.my.aurely.shared.search.filterSearchIndex
 
-/**
- * "Semua lagu" (legacy `AllSongsView.tsx`): satu daftar dari lagu yang benar-benar ada di perangkat (playlist aktif +
- * Koleksi + riwayat putar; digabung `collectAllSongs` oleh pemanggil) dengan kolom saring judul/artis. Memutar
- * mengantre SELURUH daftar dari indeks aslinya, walau sedang disaring.
-
- * Blok "Artis" ([artistMatches], maks. 3) tampil di atas daftar; ketuk membuka halaman artis.
- */
 fun LazyListScope.allSongsItems(
     songs: List<Track>,
     query: String,

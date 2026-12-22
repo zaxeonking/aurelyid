@@ -88,15 +88,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
-/**
- * Jembatan menu titik tiga ("Lyrics source") -> pill sumber di layar lirik.
- * Menu cukup memanggil [requestOpen]; pill yang membuka dropdown-nya (dan layar lirik dibuka dulu bila masih sampul).
- */
 object LyricsSourceUi {
     var pending by mutableStateOf(false)
         internal set
 
-    /** Diisi FullPlayer: membuka layar lirik bila belum terbuka. */
     internal var showLyrics: (() -> Unit)? = null
 
     fun requestOpen() {
@@ -105,17 +100,12 @@ object LyricsSourceUi {
     }
 }
 
-// ---- Ukuran / warna: ubah di sini saja ----
-/** Tinggi pill (dan baris header dropdown). */
 internal val SOURCE_PILL_HEIGHT = 46.dp
 
-/** Tinggi tombol Close di bawah pil. */
 private val SOURCE_CLOSE_HEIGHT = 32.dp
 
-/** Jarak yang disisihkan di atas daftar lirik saat pil tampil (pil + tombol Close), supaya lirik tidak tertutup. */
 internal val SOURCE_PILL_RESERVE = 100.dp
 
-/** Tinggi maksimum seluruh kotak (pill + daftar) = pecahan tinggi layar. 0.5 = setengah halaman. */
 private const val SOURCE_BOX_MAX_SCREEN_FRACTION = 0.5f
 
 private val SOURCE_ROW_HEIGHT = 48.dp
@@ -147,10 +137,8 @@ internal fun LyricsSourcePicker(
 
     val allOptions = sourceOptions()
     val options = allOptions.filter { it.id != LyricSourceId.Word || selectedPin == LyricSourceId.Word }
-    // Belum ada di map = masih dicek; null = gagal.
     val checks = remember(track.id) { mutableStateMapOf<LyricSourceId, LyricsResult?>() }
 
-    // Permintaan dari menu titik tiga: tunggu layar lirik selesai muncul, lalu buka dropdown.
     val born = remember { SystemClock.uptimeMillis() }
     LaunchedEffect(LyricsSourceUi.pending) {
         if (LyricsSourceUi.pending) {
@@ -163,7 +151,6 @@ internal fun LyricsSourcePicker(
     }
     DisposableEffect(Unit) { onDispose { LyricsSourceUi.pending = false } }
 
-    // Cek semua sumber saat dropdown dibuka, maksimal 4 sekaligus.
     LaunchedEffect(expanded, track.id) {
         if (!expanded) return@LaunchedEffect
         val gate = Semaphore(4)
@@ -213,18 +200,15 @@ internal fun LyricsSourcePicker(
         }
     val headLoading = state == LyricsState.Loading || state == LyricsState.Idle
 
-    // Disembunyikan ikut mode imersif (kontrol pemutar hilang), kecuali dropdown sedang terbuka.
     val hide = !shown || (LocalLyricsImmersive.current && !expanded)
     LaunchedEffect(shown) { if (!shown) expanded = false }
 
     Box(modifier.fillMaxSize()) {
-        // Scrim: meredupkan lirik + ketuk di luar untuk menutup.
         val scrim by animateFloatAsState(
             if (expanded) SCRIM_ALPHA else 0f,
             tween(if (reduce) 0 else 280, easing = EaseInOutSoft),
             label = "sourceScrim",
         )
-        // Beri tahu pemutar supaya tidak memotong scrim (lihat LocalLyricsScrimActive).
         val scrimHolder = LocalLyricsScrimActive.current
         val scrimVisible = scrim > 0.001f
         LaunchedEffect(scrimVisible) { scrimHolder?.value = scrimVisible }
@@ -233,8 +217,6 @@ internal fun LyricsSourcePicker(
             Box(
                 Modifier
                     .fillMaxSize()
-                    // Digambar melewati batas kotak layar lirik (atas, kiri, kanan, bawah) supaya redupnya menyatu
-                    // dengan tepi layar, bukan berbentuk kotak dengan tepi atas yang terlihat.
                     .drawBehind {
                         val bleed = 4000f
                         drawRect(
@@ -291,7 +273,6 @@ internal fun LyricsSourcePicker(
                     .background(c.card.copy(alpha = SOURCE_BOX_ALPHA))
                     .border(1.dp, c.veil(0.10f), shape),
             ) {
-                // Header = pill. Satu wadah dengan daftar, jadi daftar "tumbuh" dari pill.
                 val rotation by animateFloatAsState(
                     if (expanded) 180f else 0f,
                     spring(dampingRatio = 0.72f, stiffness = 420f),
@@ -333,7 +314,6 @@ internal fun LyricsSourcePicker(
                     }
                 }
 
-                // Daftar sumber: tumbuh dengan pegas, baris masuk berurutan, scroll tanpa progress bar.
                 AnimatedVisibility(
                     visible = expanded,
                     enter =
@@ -401,7 +381,6 @@ internal fun LyricsSourcePicker(
                                 )
                             }
                         }
-                        // Pudar tepi: petunjuk masih bisa digulir (pengganti progress bar).
                         Box(
                             Modifier
                                 .align(Alignment.TopCenter)
@@ -421,7 +400,6 @@ internal fun LyricsSourcePicker(
                     }
                 }
             }
-            // Tombol tutup di bawah pil saat dropdown belum dibuka: menyembunyikan pil sama sekali.
             AnimatedVisibility(
                 visible = !expanded,
                 enter = fadeIn(tween(if (reduce) 0 else 220, delayMillis = 60)) + expandVertically(tween(if (reduce) 0 else 260, easing = EaseOutExpo)),
@@ -499,7 +477,6 @@ private fun SourceRow(
 ) {
     val c = MvTheme.colors
 
-    // Masuk berurutan: geser naik sedikit + pudar, jeda bertambah per baris (dibatasi).
     val reveal = remember { Animatable(if (reduce) 1f else 0f) }
     LaunchedEffect(Unit) {
         if (!reduce) {

@@ -20,7 +20,6 @@ class PlaylistSyncPlanTest {
     @Test
     fun laguDihapusLokalTidakDihidupkanKembaliDanTidakDihapusDiRemote() {
         val base = TrackMatcher.ids(a) + TrackMatcher.ids(b)
-        // A sudah dihapus pengguna di lokal; remote masih memegangnya.
         val plan = planPlaylistSync(listOf(b), listOf(r("ra", a), r("rb", b)), base)
         assertTrue(plan.addToLocal.isEmpty())
         assertTrue(plan.addToRemote.isEmpty())

@@ -3,13 +3,6 @@ package id.my.aurely.shared.core.network
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 
-/**
- * Menunggu sampai [NetworkStatus.isOnline] bernilai `true`, paling lama [timeoutMs] (legacy: maks 10 menit,
- * angkanya dimiliki fase pemakai). Mengembalikan `false` bila waktu habis. Memeriksa tiap [pollIntervalMs].
- *
- * Versi berbasis polling: cukup untuk antarmuka sinkron yang ada. Versi reaktif (`Flow`) menunggu
- * implementasi Android di Fase 9.
- */
 suspend fun NetworkStatus.waitForOnline(
     timeoutMs: Long,
     pollIntervalMs: Long,

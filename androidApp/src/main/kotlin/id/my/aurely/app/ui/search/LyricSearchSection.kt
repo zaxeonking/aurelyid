@@ -18,11 +18,6 @@ import id.my.aurely.app.designsystem.mvItem
 import id.my.aurely.shared.domain.lyrics.LyricHit
 import id.my.aurely.shared.domain.track.formatDuration
 
-/**
- * "Dari lirik": lagu yang potongan liriknya cocok dengan kata kunci (fitur baru). Hanya mencari lirik yang pernah
- * dibuka di perangkat ini atau sudah diisi otomatis saat mengisi daya. Ketuk = putar lagunya, mulai sedikit sebelum
- * baris yang cocok (lirik bertanda waktu); lirik biasa tanpa waktu = putar dari awal. Kosong = tidak ada bagian sama sekali.
- */
 fun LazyListScope.lyricHitItems(
     hits: List<LyricHit>,
     env: SearchEnv,

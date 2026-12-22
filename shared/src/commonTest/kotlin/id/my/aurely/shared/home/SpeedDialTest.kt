@@ -47,7 +47,6 @@ class SpeedDialTest {
         val items = tracks("a", "b")
         val previous = radioTrackKey(items[0])
         repeat(30) { assertEquals("b", pickSurprise(items, Random(it), previous)?.id?.value) }
-        // Hanya satu lagu: tetap dikembalikan walau sama dengan sebelumnya.
         assertEquals("a", pickSurprise(listOf(items[0]), Random(1), previous)?.id?.value)
     }
 
@@ -66,7 +65,6 @@ class SpeedDialTest {
             val t = homeTrack("x").copy(coverUrl = "https://img/x.jpg", durationSeconds = null, isrc = "ID123")
             assertEquals(PinResult.Pinned, pins.toggle(t))
             assertTrue(pins.isPinned(t))
-            // Proses baru membaca ulang dari KV, semua bidang utuh.
             val reloaded = SpeedDialPins(store).read()
             assertEquals(listOf(t), reloaded)
             assertEquals(PinResult.Unpinned, pins.toggle(t))
@@ -80,7 +78,6 @@ class SpeedDialTest {
             (1..SPEED_DIAL_MAX_PINS).forEach { assertEquals(PinResult.Pinned, pins.toggle(homeTrack("t$it", artist = "A$it"))) }
             assertEquals(PinResult.Full, pins.toggle(homeTrack("extra", artist = "Z")))
             assertEquals(SPEED_DIAL_MAX_PINS, pins.read().size)
-            // Melepas tetap boleh saat penuh.
             assertEquals(PinResult.Unpinned, pins.toggle(homeTrack("t1", artist = "A1")))
         }
 
@@ -139,8 +136,8 @@ class SpeedDialTest {
             listOf("a", "b", "c").forEach { pins.toggle(homeTrack(it, artist = it)) }
             assertTrue(pins.moveToFront(homeTrack("c", artist = "c")))
             assertEquals(listOf("c", "a", "b"), SpeedDialPins(store).read().map { it.id.value })
-            assertFalse(pins.moveToFront(homeTrack("c", artist = "c"))) // sudah pertama
-            assertFalse(pins.moveToFront(homeTrack("zzz", artist = "zzz"))) // tidak tersemat
+            assertFalse(pins.moveToFront(homeTrack("c", artist = "c")))
+            assertFalse(pins.moveToFront(homeTrack("zzz", artist = "zzz")))
         }
 
     @Test
@@ -189,7 +186,6 @@ class SpeedDialLinksTest {
     fun linksStopAtTheLimitAndBlankInputIsRejected() =
         runTest {
             val links = SpeedDialLinks(InMemoryKeyValueStore())
-            // Satu batas bersama dengan lagu: tautan sendirian bisa memenuhi semua [SPEED_DIAL_MAX_PINS] sematan.
             (1..SPEED_DIAL_MAX_PINS).forEach { assertEquals(PinResult.Pinned, links.toggle(PinnedLink(LinkKind.Album, "$it", "A$it"))) }
             assertEquals(PinResult.Full, links.toggle(PinnedLink(LinkKind.Album, "x", "X")))
             assertEquals(PinResult.Full, SpeedDialLinks(InMemoryKeyValueStore()).toggle(PinnedLink(LinkKind.Album, " ", "X")))

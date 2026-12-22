@@ -5,7 +5,6 @@ import id.my.aurely.shared.domain.track.TrackId
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Ekspektasi diambil dari `recentKey` legacy yang dijalankan di Node. */
 class RecentKeyTest {
     private fun key(
         url: String?,

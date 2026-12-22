@@ -70,12 +70,6 @@ import id.my.aurely.app.designsystem.MvTheme
 import id.my.aurely.app.designsystem.mvSurface
 import id.my.aurely.app.shell.MvLogoMark
 
-/**
- * Layar masuk PENUH (menutupi seluruh aplikasi, tanpa bilah bawah): Google lewat Credential Manager + Firebase Auth.
- * Google sendiri yang menampilkan lembar izin ("Aurely ingin melihat nama, email, dan foto profilmu"); setelah
- * berhasil [onClose] dipanggil dan pengguna kembali ke halaman Akun untuk mengedit profilnya.
- * Latar Bumi memakai warna tema aktif.
- */
 @Composable
 fun AccountGoogleLoginScreen(
     model: AccountAuthModel,
@@ -83,7 +77,6 @@ fun AccountGoogleLoginScreen(
     modifier: Modifier = Modifier,
     onSuccess: () -> Unit = {},
 ) {
-    // Selalu gelap seperti angkasa, apa pun tema (aksen tetap ikut tema).
     id.my.aurely.app.designsystem.MvDarkScope { LoginBody(model, onClose, onSuccess, modifier) }
 }
 
@@ -97,13 +90,10 @@ private fun LoginBody(
     val c = MvTheme.colors
     val context = LocalContext.current
     val ui by model.ui.collectAsState()
-    // Saat proses masuk berjalan, tombol kembali sistem tidak menutup layar.
     BackHandler(enabled = !ui.busy, onBack = onClose)
-    // Header aplikasi (logo + gear) disembunyikan; bilah atas layar ini (X + judul) menggantikannya.
     MvHideShellHeader()
 
     Box(modifier.fillMaxSize().background(c.bg)) {
-        // Bumi naik pelan dari bawah + memudar masuk saat layar dibuka.
         val reduce = MvTheme.motion.reduce
         val rise = remember { Animatable(if (reduce) 1f else 0f) }
         LaunchedEffect(Unit) { if (!reduce) rise.animateTo(1f, tween(900, easing = FastOutSlowInEasing)) }
@@ -126,7 +116,6 @@ private fun LoginBody(
             AccountTopBar(icon = MvIcons.Close, iconDescription = stringResource(R.string.acct_close), enabled = !ui.busy, onClick = onClose, bleed = 22.dp - EDGE_INSET)
 
             Spacer(Modifier.height(56.dp))
-            // Logo: muncul "pop", lalu melayang naik-turun pelan dengan cincin aksen yang berdenyut.
             val idle = rememberInfiniteTransition(label = "loginLogo")
             val float by idle.animateFloat(
                 0f,
@@ -168,7 +157,6 @@ private fun LoginBody(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // Tanda "G" dibuat netral supaya tombol mengikuti setiap tema Aurely. Isi berganti memudar saat menghubungkan.
                 val swapMs = MvTheme.motion.ms(200)
                 AnimatedContent(
                     targetState = ui.busy,
@@ -202,8 +190,6 @@ private fun LoginBody(
                 style = loginCaption(),
                 modifier = Modifier.padding(top = 10.dp, start = 8.dp, end = 8.dp).mvIn(5),
             )
-            // Tombol "Explore" dinaikkan tepat di bawah teks syarat (bukan menempel di dasar layar) supaya tidak
-            // bertabrakan dengan tombol Home melayang di pojok kiri-bawah.
             Spacer(Modifier.height(22.dp))
             val exploreSource = remember { MutableInteractionSource() }
             Box(
@@ -211,7 +197,6 @@ private fun LoginBody(
                     .fillMaxWidth()
                     .mvIn(6)
                     .mvPressScale(exploreSource)
-                    // Posisi barunya dekat pendar tepi Bumi yang terang: lapisan gelap tipis menjaga teks tetap terbaca.
                     .clip(MvTheme.shapes.control)
                     .background(Color.Black.copy(alpha = 0.5f))
                     .mvLiquidGlass(MvTheme.shapes.control)
@@ -225,10 +210,6 @@ private fun LoginBody(
     }
 }
 
-/**
- * Bilah atas layar Akun (menggantikan header aplikasi): tombol bulat liquid glass di kiri + judul "Aurely Account"
- * berukuran sama dengan nama "Aurely" di header. Tingginya sama dengan header aplikasi.
- */
 @Composable
 internal fun AccountTopBar(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
@@ -236,7 +217,6 @@ internal fun AccountTopBar(
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    /** Padding horizontal induk yang "dibuang" supaya tombol menempel di pojok kiri layar (sisa jarak = [EDGE_INSET]). */
     bleed: androidx.compose.ui.unit.Dp = 0.dp,
 ) {
     val c = MvTheme.colors
@@ -253,7 +233,6 @@ internal fun AccountTopBar(
             .padding(horizontal = EDGE_INSET),
     ) {
         val source = remember { MutableInteractionSource() }
-        // Tombol kembali/tutup: pojok kiri.
         Box(
             Modifier
                 .align(Alignment.CenterStart)
@@ -265,7 +244,6 @@ internal fun AccountTopBar(
         ) {
             MvIcon(icon, contentDescription = iconDescription, tint = c.ink)
         }
-        // Judul: tepat di tengah layar, tidak tergantung lebar tombol.
         BasicText(
             buildAnnotatedString {
                 withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("Aurely") }
@@ -273,19 +251,13 @@ internal fun AccountTopBar(
             },
             style = MvTheme.type.sectionTitle.copy(fontSize = 19.sp, lineHeight = 1.em, color = c.ink, letterSpacing = (-0.3).sp, textAlign = TextAlign.Center),
             maxLines = 1,
-            // Sisakan ruang selebar tombol + jarak di kiri-kanan supaya judul tidak pernah menempel ke tombol.
             modifier = Modifier.align(Alignment.Center).padding(horizontal = 56.dp),
         )
     }
 }
 
-/** Jarak tombol kembali/tutup dari tepi kiri layar. */
 internal val EDGE_INSET = 12.dp
 
-/**
- * Teks kecil layar masuk (izin Google + Terms). Duduk di dekat cakrawala Bumi yang terang, jadi dibuat lebih terang
- * dari inkMuted dan diberi bayangan gelap lembut supaya tetap terbaca di atas pendar emas.
- */
 @Composable
 private fun loginCaption(): androidx.compose.ui.text.TextStyle {
     val c = MvTheme.colors

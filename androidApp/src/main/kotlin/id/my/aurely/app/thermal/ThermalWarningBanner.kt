@@ -31,14 +31,8 @@ import id.my.aurely.app.designsystem.MvTheme
 import id.my.aurely.app.designsystem.mvSurface
 import kotlinx.coroutines.delay
 
-/** Peringatan hilang sendiri setelah ini; ketuk untuk menutup lebih cepat. */
 private const val AUTO_HIDE_MS = 10_000L
 
-/**
- * Pil peringatan di atas layar saat HP panas: "mungkin sedikit lag". Muncul sekali per kejadian panas: sesudah
- * ditutup (ketuk / otomatis) tidak muncul lagi sampai HP dingin dulu lalu panas lagi. Tidak menangkap sentuhan
- * di luar pil.
- */
 @Composable
 fun ThermalWarningBanner(
     hot: Boolean,

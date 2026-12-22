@@ -12,7 +12,6 @@ export const AllCards = () => {
   );
 };
 
-// satu kartu bergantian, 3 detik per title
 export const OneCard = () => {
   const {fps} = useVideoConfig();
   const frame = useCurrentFrame();

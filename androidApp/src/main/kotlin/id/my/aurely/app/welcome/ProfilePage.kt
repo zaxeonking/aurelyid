@@ -49,10 +49,6 @@ import id.my.aurely.app.ui.image.rememberDisplayProfile
 import id.my.aurely.shared.together.TOGETHER_MAX_NAME
 import kotlinx.coroutines.launch
 
-/**
- * Layar "Make It Yours". Guest mengisi nama (wajib) dan foto (opsional, tanpa foto = inisial).
- * Akun hanya melihat profil yang sudah ada; mengubahnya tetap lewat Pengaturan.
- */
 @Composable
 internal fun ProfilePage(
     app: AurelyApp,
@@ -80,11 +76,9 @@ internal fun ProfilePage(
                 AvatarImportResult.Failed -> R.string.acct_avatar_failed
             }
     }
-    // Dipakai akun Google maupun Guest.
     val avatarId = account?.userId ?: GUEST_AVATAR_ID
     suspend fun done(result: AvatarImportResult) {
         report(result)
-        // Akun: tandai berubah lalu unggah, sama seperti di halaman Akun.
         if (account != null && result is AvatarImportResult.Ok) {
             store.markChanged(account.userId)
             val cloud = app.profileAvatarCloud
@@ -127,13 +121,11 @@ internal fun ProfilePage(
         return
     }
 
-    // Memuat nama dan foto Guest yang sudah tersimpan (mis. kembali ke layar ini).
     val saved = rememberDisplayProfile()
     LaunchedEffect(saved?.name) {
         val stored = saved?.name
         if (name.isEmpty() && stored != null) onName(stored)
     }
-    // Sebelum nama disimpan belum ada profil Guest, jadi foto dibaca langsung dari penyimpanannya.
     val avatars by store.avatars.collectAsState()
     val photo = avatars[GUEST_AVATAR_ID]
     LaunchedEffect(Unit) { store.load(GUEST_AVATAR_ID) }

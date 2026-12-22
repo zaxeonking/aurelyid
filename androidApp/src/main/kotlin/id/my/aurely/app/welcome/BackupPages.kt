@@ -32,16 +32,11 @@ private sealed interface BackupCheck {
 
     data object Failed : BackupCheck
 
-    /** [atMs] 0 = cadangan ada tetapi waktunya tidak terbaca. */
     data class Found(
         val atMs: Long,
     ) : BackupCheck
 }
 
-/**
- * Cek cadangan sesudah login, lalu "Welcome Back" hanya bila cadangannya terbukti ada.
- * Tidak ada cadangan = [onNone] tanpa tampil apa-apa.
- */
 @Composable
 internal fun WelcomeBackPage(
     app: AurelyApp,
@@ -59,7 +54,6 @@ internal fun WelcomeBackPage(
             none()
             return@LaunchedEffect
         }
-        // null = gagal cek; latestAtMs null = belum ada cadangan.
         val info = gateway.info()
         val latest = info?.latestAtMs
         when {
@@ -74,7 +68,6 @@ internal fun WelcomeBackPage(
             id.my.aurely.app.designsystem.MvLoadingDots()
             Body(stringResource(R.string.ob_check_body))
             Spacer(Modifier.height(24.dp))
-            // Jaringan bisa sangat lambat: pengguna tidak boleh tertahan.
             SecondaryButton(R.string.ob_continue, onLater = none)
         }
         BackupCheck.Failed -> {

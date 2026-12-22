@@ -77,29 +77,11 @@ import kotlinx.coroutines.launch
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-// Semua warna kartu diambil dari tema aktif (mode terang/gelap, gaya permukaan, aksen), tidak ada warna tetap.
-
-/** Ukuran awal pil (pecahan dari ukuran akhir) saat kartu baru "keluar" dari atas layar. */
 private const val START_WIDTH = 0.30f
 private const val START_HEIGHT = 0.42f
 
-/**
- * Jarak kartu dari tepi bawah bar status. Kartu kini dipasang di lapisan atas `AppRoot` (di luar shell/halaman, supaya tidak
- * tertutup judul kecil halaman); inset bar status ditambahkan di sana lewat `statusBarsPadding()`, jadi TIDAK ditambah lagi
- * di sini (jangan dihitung dua kali). 8 dp = sejajar baris "Good evening" di Beranda; ubah untuk menggeser.
- */
 private val TOP_GAP = 8.dp
 
-/**
- * Kartu pembaruan bergaya notifikasi heads-up: pil kaca keluar dari tengah-atas layar (kecil, kosong), melebar sampai
- * penuh, isinya (ikon + teks) menyusul memudar masuk dari buram ke tajam, lalu dua tombol pil naik dari bawah kartu.
- * Tepinya bercahaya dengan gradasi yang terus berputar pelan. Tarik ke atas untuk menutup ("Nanti").
- *
- * Satu pola untuk semua tahap: ikon + baris kecil "Aurely versi", judul tahap, satu-dua baris penjelasan, lalu
- * tindakan. Saat mengunduh tampil batang progres tipis + persen di dalam kartu (tanpa tombol); selain itu tombol
- * "Nanti" (menutup sampai aplikasi dibuka lagi) dan tombol utama (Perbarui / Pasang / Coba lagi).
- * Taruh di tengah-atas ([Alignment.TopCenter]) di atas isi halaman; jarak ke bar status diurus oleh area halaman (lihat [TOP_GAP]).
- */
 @Composable
 fun UpdateBanner(
     state: UpdateUiState,
@@ -109,7 +91,6 @@ fun UpdateBanner(
     val show = state.bannerVisible && state.release != null
     val motion = MvTheme.motion
 
-    // Isi terakhir tetap tergambar selama animasi keluar (state sudah menyembunyikan banner).
     val holder = remember { arrayOfNulls<UpdateUiState>(1) }
     if (show) holder[0] = state
     val shown = holder[0] ?: state
@@ -128,15 +109,11 @@ fun UpdateBanner(
                 actions.snapTo(1f)
             } else {
                 coroutineScope {
-                    // Pil melebar dari tengah-atas.
-                    // Pegas kritis (tanpa pantulan): kecepatan berlanjut mulus, tidak ada "patah" di akhir seperti tween.
                     launch { grow.animateTo(1f, spring(dampingRatio = 1f, stiffness = 170f)) }
-                    // Ikon + teks memudar masuk tumpang-tindih dengan pelebaran pil (tanpa jeda mati).
                     launch {
                         delay(240)
                         content.animateTo(1f, tween(420, easing = motion.standard))
                     }
-                    // Tombol naik (pegas lembut, sedikit memantul) begitu kartu hampir penuh.
                     launch {
                         delay(520)
                         actions.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = 260f))
@@ -180,7 +157,6 @@ private fun UpdateBannerCard(
     val ready = phase == UpdatePhase.Ready || phase == UpdatePhase.NeedPermission
     val failed = phase == UpdatePhase.Failed
     val percent = state.progress?.let { (it * 100).roundToInt() }
-    // Aksen pekat di mode terang (aksen biasa terlalu pucat di atas kartu terang), aksen biasa di mode gelap.
     val tone = if (failed) c.danger else if (c.isDark) c.accent else c.accentDeep
 
     val title =
@@ -200,7 +176,6 @@ private fun UpdateBannerCard(
             UpdatePhase.NeedPermission -> stringResource(R.string.update_banner_need_permission)
             else -> releaseHighlight(release.notes) ?: stringResource(R.string.update_banner_available_body)
         }
-    // "0.5.1 -> 0.5.2" bila versi terpasang diketahui; selain itu hanya versi baru.
     val versions = state.installed?.takeIf { it != release.version }?.let { "$it → ${release.version}" } ?: release.version
     val actionIcon: ImageVector =
         when {
@@ -218,7 +193,6 @@ private fun UpdateBannerCard(
         )
     val regionLabel = stringResource(R.string.update_banner_region)
 
-    // Cincin menyala: sudut sapuan gradasi berputar tanpa henti (satu putaran 5 dtk), cahaya sedikit "bernapas".
     val infinite = rememberInfiniteTransition(label = "update-glow")
     val angle = infinite.animateFloat(
         initialValue = 0f,
@@ -233,16 +207,12 @@ private fun UpdateBannerCard(
         label = "update-glow-breathe",
     )
 
-    // Cincin menyala mengikuti tema: aksen -> aksen lembut -> coral -> aksen dalam -> kembali ke aksen (mulus).
     val glowColors = remember(c.accent, c.accentSoft, c.coral, c.accentDeep) { listOf(c.accent, c.accentSoft, c.coral, c.accentDeep, c.accent) }
-    // Melayang di atas halaman: kaca diblur bila didukung, selain itu nyaris pekat; gaya Garis dipaksa solid supaya
-    // tulisan halaman di belakangnya tidak tembus.
     val solidSurface = c.surface == SurfaceStyle.Outline
     val shape = RoundedCornerShape(28.dp)
     val density = androidx.compose.ui.platform.LocalDensity.current
     val dismissDistance = with(density) { 40.dp.toPx() }
     val rise = with(density) { 14.dp.toPx() }
-    // Kartu mengikuti jari saat ditarik ke atas, dan memantul kembali (pegas) bila tidak cukup jauh.
     var dragY by remember { mutableFloatStateOf(0f) }
     val scope = rememberCoroutineScope()
 
@@ -254,7 +224,6 @@ private fun UpdateBannerCard(
                 .fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // Kartu: ukuran digambar dari pil kecil ke penuh; glow + kaca ikut ukuran yang sedang tampil.
         Box(
             Modifier
                 .growSize { grow.value }
@@ -281,7 +250,6 @@ private fun UpdateBannerCard(
                         },
                         onVerticalDrag = { change, dy ->
                             change.consume()
-                            // Ke atas mengikuti jari; ke bawah ditahan (karet) supaya kartu tidak ikut turun jauh.
                             dragY = if (dy > 0f && dragY >= 0f) (dragY + dy * 0.2f).coerceAtMost(with(density) { 12.dp.toPx() }) else (dragY + dy).coerceAtMost(with(density) { 12.dp.toPx() })
                         },
                     )
@@ -291,7 +259,6 @@ private fun UpdateBannerCard(
                 Modifier
                     .fillMaxWidth()
                     .graphicsLayer {
-                        // Tanpa blur animasi (mahal, penyebab patah-patah): cukup memudar + naik tipis.
                         val t = content.value.coerceIn(0f, 1f)
                         alpha = t
                         translationY = (1f - t) * rise * 0.5f
@@ -329,7 +296,6 @@ private fun UpdateBannerCard(
             }
         }
 
-        // Tombol pil: naik dari balik kartu (tinggi, alpha, dan skala mengikuti [actions]); tidak ada saat mengunduh.
         if (!busy) {
             Row(
                 Modifier
@@ -369,7 +335,6 @@ private fun UpdateBannerCard(
     }
 }
 
-/** Ikon aplikasi (kotak membulat gelap berisi logo), padanan ikon aplikasi di notifikasi sistem. */
 @Composable
 internal fun AppBadge() {
     Box(
@@ -380,7 +345,6 @@ internal fun AppBadge() {
             .border(1.dp, MvTheme.colors.accent.copy(alpha = 0.35f), RoundedCornerShape(12.dp)),
         contentAlignment = Alignment.Center,
     ) {
-        // Bloub (mood Notify: titik kabar) menggantikan logo di lencana; tidak menangkap ketukan karena banner bisa diketuk.
         id.my.aurely.app.designsystem.Bloub(id.my.aurely.app.designsystem.BloubMood.Notify, size = 32.dp, body = MvTheme.colors.accent, eye = MvTheme.colors.bg, playful = true, tappable = false)
     }
 }
@@ -415,7 +379,6 @@ internal fun PillAction(
     }
 }
 
-/** Ukuran digambar [START_WIDTH]/[START_HEIGHT] dari ukuran akhir sampai penuh; isi diukur penuh lalu dipotong di tengah. */
 internal fun Modifier.growSize(progress: () -> Float): Modifier =
     layout { measurable, constraints ->
         val placeable = measurable.measure(constraints)
@@ -425,7 +388,6 @@ internal fun Modifier.growSize(progress: () -> Float): Modifier =
         layout(w, h) { placeable.place((w - placeable.width) / 2, 0) }
     }
 
-/** Tinggi tumbuh dari 0 ke penuh supaya tombol tidak mendorong tata letak sekaligus. */
 internal fun Modifier.growHeight(progress: () -> Float): Modifier =
     layout { measurable, constraints ->
         val placeable = measurable.measure(constraints)
@@ -434,18 +396,12 @@ internal fun Modifier.growHeight(progress: () -> Float): Modifier =
         layout(placeable.width, h) { placeable.place(0, 0) }
     }
 
-/**
- * Tepi bercahaya: gradasi sapuan ([colors], dari tema) diputar sebesar [angle] derajat, digambar sebagai garis tipis terang
- * di atas beberapa garis lebih lebar dan transparan (kesan cahaya tanpa blur). Digambar di luar klip kartu.
- */
 internal fun Modifier.glowBorder(
     colors: List<Color>,
     angle: () -> Float,
     breathe: () -> Float,
     isDark: Boolean = true,
 ): Modifier =
-    // drawWithCache: shader, matriks, dan lebar garis dibuat SEKALI per ukuran (bukan tiap frame); per frame hanya
-    // memutar matriks shader dan menggambar. Mengurangi alokasi/GC yang membuat animasi terasa patah.
     drawWithCache {
         val cx = size.width / 2f
         val cy = size.height / 2f
@@ -453,7 +409,7 @@ internal fun Modifier.glowBorder(
         val matrix = android.graphics.Matrix()
         val brush = ShaderBrush(shader)
         val corner = CornerRadius(min(28.dp.toPx(), size.minDimension / 2f))
-        val k = if (isDark) 1f else 0.7f // mode terang: cahaya luar lebih tipis supaya tidak "kotor" di atas latar terang
+        val k = if (isDark) 1f else 0.7f
         val layers = listOf(12.dp.toPx() to 0.10f * k, 7.dp.toPx() to 0.18f * k, 3.5.dp.toPx() to 0.38f * k, 1.8.dp.toPx() to 0.95f)
         onDrawWithContent {
             drawContent()
@@ -473,7 +429,6 @@ internal fun Modifier.glowBorder(
         }
     }
 
-/** Batang progres tipis + keterangan "Menyiapkan…"/persen di dalam kartu kaca. [progress] null = ukuran belum diketahui. */
 @Composable
 private fun ProgressBlock(
     progress: Float?,

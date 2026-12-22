@@ -1,6 +1,5 @@
 package id.my.aurely.shared.cast
 
-/** Detail lagu untuk DIDL-Lite (yang ditampilkan TV/speaker). Semua teks di-escape saat disusun. */
 data class UpnpTrackMeta(
     val title: String,
     val artist: String? = null,
@@ -8,7 +7,6 @@ data class UpnpTrackMeta(
     val coverUrl: String? = null,
 )
 
-/** Posisi dan durasi dari `GetPositionInfo`; null = perangkat tidak melaporkan. */
 data class UpnpPosition(
     val positionSeconds: Double?,
     val durationSeconds: Double?,
@@ -16,7 +14,6 @@ data class UpnpPosition(
 
 enum class UpnpTransportState { Playing, Paused, Stopped, Transitioning, NoMedia, Unknown }
 
-/** Penyusun dan pembaca pesan SOAP layanan AVTransport. Murni. */
 object UpnpSoap {
     fun soapActionHeader(
         serviceType: String,
@@ -67,7 +64,6 @@ object UpnpSoap {
 
     fun getTransportInfo(serviceType: String): String = envelope(serviceType, "GetTransportInfo", listOf("InstanceID" to "0"))
 
-    /** DIDL-Lite satu butir lagu; dikirim sebagai `CurrentURIMetaData` (di-escape lagi oleh [envelope]). */
     fun didl(
         uri: String,
         meta: UpnpTrackMeta?,
@@ -94,7 +90,6 @@ object UpnpSoap {
         }
     }
 
-    /** `H:MM:SS` untuk `REL_TIME`; detik negatif/NaN menjadi 0:00:00, pecahan dibuang. */
     fun formatTime(seconds: Double): String {
         val total = if (seconds.isNaN() || seconds < 0.0) 0L else seconds.toLong()
         val h = total / 3600
@@ -103,7 +98,6 @@ object UpnpSoap {
         return "$h:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}"
     }
 
-    /** Urai `H:MM:SS` atau `H:MM:SS.fff`; null untuk `NOT_IMPLEMENTED`, kosong, negatif, atau rusak. */
     fun parseTime(text: String?): Double? {
         val t = text?.trim().orEmpty()
         if (t.isEmpty() || t.startsWith("-")) return null
@@ -132,7 +126,6 @@ object UpnpSoap {
             else -> UpnpTransportState.Unknown
         }
 
-    /** Tipe MIME untuk `protocolInfo`: dari parameter `mime=` (URL YouTube) atau ekstensi; bawaan `audio/mpeg`. */
     fun guessMime(url: String): String {
         val query = url.substringAfter('?', "")
         val fromQuery =

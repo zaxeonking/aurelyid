@@ -27,10 +27,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.math.floor
 
-/** Lirik yang sudah dicari (termasuk "tidak ditemukan") dipakai ulang selama sesi, sebanyak ini (`CACHE_LIMIT`). */
 const val SESSION_LYRICS_CACHE_LIMIT = 40
 
-/** Keadaan lirik untuk UI (`LyricsState`). [Error.offline] true = pesan "sedang offline" (bukan galat sumber). */
 sealed interface LyricsState {
     data object Idle : LyricsState
 
@@ -46,10 +44,6 @@ sealed interface LyricsState {
     ) : LyricsState
 }
 
-/**
- * Lirik tersimpan untuk lagu unduhan (`native/offlineLyrics.ts`). Implementasi = Fase 16/18 (butuh indeks unduhan dan
- * berkas); [save] tidak melakukan apa pun untuk lagu yang belum diunduh. Tidak boleh melempar kecuali pembatalan.
- */
 interface OfflineLyricsStore {
     suspend fun read(track: Track): LyricsResult?
 
@@ -59,7 +53,6 @@ interface OfflineLyricsStore {
     )
 }
 
-/** Tanpa lirik offline (bawaan sampai Fase 16/18). */
 object NoOfflineLyrics : OfflineLyricsStore {
     override suspend fun read(track: Track): LyricsResult? = null
 
@@ -69,19 +62,6 @@ object NoOfflineLyrics : OfflineLyricsStore {
     ) = Unit
 }
 
-/**
- * Pemuat lirik untuk UI (`hooks/useLyrics.ts`): urutan sumber = cache sesi, lirik offline lagu unduhan (kecuali sumber
- * baru diganti), cache persisten, lalu pencarian ([LyricsFetcher]). Hasil pencarian disimpan ke cache sesi, persisten,
- * dan offline; "tidak ditemukan" hanya masuk cache sesi. Kunci cache memuat pilihan sumber per lagu, jadi lirik dari
- * sumber berbeda tidak saling menimpa. `fetchLyrics` yang gagal tidak menyimpan apa pun.
- *
- * Lagu LOKAL (`local:<id>`) membaca lirik dari tag berkasnya dulu ([embedded]): tersedia offline dan paling tepat untuk
- * berkas itu. Dilewati bila pengguna memilih sumber untuk lagu itu (pin), dan hasilnya tidak masuk cache persisten atau
- * berkas offline supaya tag yang diedit pengguna langsung terbaca.
- *
- * Beda disengaja dari legacy: (D17-21) pembatalan = `Flow` dibatalkan (`flatMapLatest`), bukan `AbortController`;
- * penyimpanan setelah hasil tampil dijalankan `NonCancellable` agar tidak terputus di tengah saat lagu diganti.
- */
 class LyricsLoader(
     private val fetcher: LyricsFetcher,
     private val settings: LyricSettings,
@@ -89,12 +69,9 @@ class LyricsLoader(
     private val clock: Clock,
     private val persisted: LyricsCacheStore = NoLyricsCache,
     private val offline: OfflineLyricsStore = NoOfflineLyrics,
-    /** Indeks pencarian lirik (fitur baru); bawaan mati. Dicatat tiap hasil lirik yang tampil/diprefetch. */
     private val index: LyricIndexSink = NoLyricIndex,
-    /** Pembaca tag berkas lagu lokal; bawaan mati. */
     private val embedded: EmbeddedLyricsSource = NoEmbeddedLyrics,
 ) {
-    /** Lirik tag berkas untuk lagu lokal tanpa pin sumber; `null` = tak ada, lanjut ke sumber lain. */
     private suspend fun embeddedFor(track: Track): LyricsResult? {
         if (!isLocalTrackUrl(track.externalUrl)) return null
         if (settings.sourcePin(track) != null) return null
@@ -124,7 +101,6 @@ class LyricsLoader(
     private val prefetching = HashSet<String>()
     private val bypassStored = HashSet<String>()
 
-    /** `cacheKey`: judul, artis, album, durasi (dibulatkan) dan sumber pilihan, huruf kecil. */
     suspend fun cacheKey(track: Track): String {
         val pin = settings.sourcePin(track)
         val duration = floor((track.durationSeconds ?: 0).toDouble() + 0.5).toLong()
@@ -140,24 +116,17 @@ class LyricsLoader(
         session[key] = result
     }
 
-    /** Mengosongkan cache sesi (preferensi provider berubah: hasil lama, mis. tanpa kata, tidak boleh dipakai lagi). */
     suspend fun clearSession() = lock.withLock { session.clear() }
 
-    /** Dipanggil menu Sumber lirik sebelum ganti sumber: salinan offline dilewati SEKALI supaya diganti yang baru. */
     suspend fun markSourceChange(track: Track) {
         val key = lyricPinKey(track.title, track.artistText)
         lock.withLock { bypassStored.add(key) }
     }
 
-    /** Dijalankan selama aplikasi hidup: setiap preferensi provider disimpan, cache sesi dikosongkan. */
     suspend fun watchSettings() {
         settings.changes.filter { it == LyricSettingsChange.Prefs }.collect { clearSession() }
     }
 
-    /**
-     * Keadaan lirik [track]. `Idle` bila [track] kosong atau [enabled] false. Mengganti pilihan sumber lagu ini mencari
-     * ulang; [retry] mencari ulang setelah galat. Mengganti lagu = kumpulkan flow baru (yang lama dibatalkan).
-     */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun state(
         track: Track?,
@@ -230,10 +199,6 @@ class LyricsLoader(
         if (saveOffline) offline.save(track, result)
     }
 
-    /**
-     * `prefetchLyrics`: cari lirik lebih awal (lagu yang baru diputar dan berikutnya) tanpa menunggu panel dibuka.
-     * Hasil masuk cache yang sama dengan [state]. Gagal = diam-diam (UI akan mencoba lagi dan menampilkan galat).
-     */
     suspend fun prefetch(track: Track) {
         val key = cacheKey(track)
         val start =

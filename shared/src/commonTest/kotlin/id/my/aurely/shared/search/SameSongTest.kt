@@ -5,7 +5,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Ekspektasi dari salinan harfiah `isSameSong`/`makeSongMatcher`/`stripArtistPrefix` legacy di Node (`21-5-golden.mjs`). */
 class SameSongTest {
     private fun both(
         a: SongRef,

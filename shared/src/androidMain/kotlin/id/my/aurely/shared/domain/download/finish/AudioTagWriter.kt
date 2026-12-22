@@ -8,7 +8,6 @@ import java.io.OutputStream
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 
-/** Ganti nama menimpa tujuan (`moveReplace`): `renameTo` atomik di folder yang sama, cadangan hapus lalu ganti nama. */
 internal fun moveReplace(
     from: File,
     to: File,
@@ -18,13 +17,7 @@ internal fun moveReplace(
     if (!from.renameTo(to)) throw IOException("cannot rename ${from.name}")
 }
 
-/**
- * Penyemat tag (`AudioFinalizer.tag`): judul, artis, album, sampul ke MP4/M4A (`moov/udta/meta/ilst`) dan MP3
- * (ID3v2.4). Wadah lain dibiarkan (false). Berkas ditulis ke `<berkas>.tagging` lalu diganti atomik, jadi berkas asal
- * selalu sah. Murni `java.io`, tanpa API Android, supaya bisa dites di JVM (`androidHostTest`).
- */
 internal object AudioTagWriter {
-    /** true = berkas ditulis ulang dengan tag; false = tidak ada tag untuk ditulis / wadah tak didukung / tak aman. */
     fun tag(
         file: File,
         container: AudioContainer,
@@ -47,8 +40,6 @@ internal object AudioTagWriter {
         }
     }
 
-    /* ----------------------------------------------------------- MP3 */
-
     private fun synchsafe(v: Int): ByteArray =
         byteArrayOf(
             ((v shr 21) and 0x7F).toByte(),
@@ -63,7 +54,7 @@ internal object AudioTagWriter {
     ): ByteArray {
         val f = ByteArrayOutputStream()
         f.write(id.toByteArray(Charsets.ISO_8859_1))
-        f.write(synchsafe(body.size)) // ID3v2.4: ukuran frame synchsafe
+        f.write(synchsafe(body.size))
         f.write(0)
         f.write(0)
         f.write(body)
@@ -75,12 +66,11 @@ internal object AudioTagWriter {
         value: String,
     ): ByteArray {
         val b = ByteArrayOutputStream()
-        b.write(3) // UTF-8
+        b.write(3)
         b.write(value.toByteArray(Charsets.UTF_8))
         return id3Frame(id, b.toByteArray())
     }
 
-    /** Isi tag ID3v2.4 tanpa header 10 byte, atau null bila tidak ada frame. Dipisah supaya bisa dites. */
     internal fun id3Frames(t: AudioTags): ByteArray? {
         val frames = ByteArrayOutputStream()
         if (t.title.isNotEmpty()) frames.write(id3Text("TIT2", t.title))
@@ -90,11 +80,11 @@ internal object AudioTagWriter {
         val mime = sniffImageMime(cover)
         if (cover != null && mime != null) {
             val b = ByteArrayOutputStream()
-            b.write(0) // ISO-8859-1 untuk MIME + deskripsi
+            b.write(0)
             b.write(mime.toByteArray(Charsets.ISO_8859_1))
             b.write(0)
-            b.write(3) // sampul depan
-            b.write(0) // deskripsi kosong
+            b.write(3)
+            b.write(0)
             b.write(cover)
             frames.write(id3Frame("APIC", b.toByteArray()))
         }
@@ -109,7 +99,6 @@ internal object AudioTagWriter {
         val frames = id3Frames(t) ?: return false
         RandomAccessFile(src, "r").use { input ->
             FileOutputStream(dst).use { out ->
-                // Lewati tag ID3v2 lama (diganti).
                 var audioStart = 0L
                 val head = ByteArray(10)
                 if (input.length() >= 10) {
@@ -136,8 +125,6 @@ internal object AudioTagWriter {
         }
         return true
     }
-
-    /* ----------------------------------------------------------- MP4 */
 
     private class Box(
         val type: String,
@@ -195,15 +182,14 @@ internal object AudioTagWriter {
         payload: ByteArray,
     ): ByteArray {
         val d = ByteArrayOutputStream()
-        d.write(ByteBuffer.allocate(4).putInt(dataType).array()) // versi/flag: 0,0,0,<jenis>
-        d.write(ByteArray(4)) // locale
+        d.write(ByteBuffer.allocate(4).putInt(dataType).array())
+        d.write(ByteArray(4))
         d.write(payload)
         return box(String(name4, Charsets.ISO_8859_1), box("data", d.toByteArray()))
     }
 
     private fun b(vararg v: Int): ByteArray = ByteArray(v.size) { v[it].toByte() }
 
-    /** Kotak `udta` berisi `meta/hdlr/ilst`. Dipisah supaya bisa dites. */
     internal fun buildUdta(t: AudioTags): ByteArray {
         val ilst = ByteArrayOutputStream()
         if (t.title.isNotEmpty()) {
@@ -223,19 +209,18 @@ internal object AudioTagWriter {
             ilst.write(mp4Item(b('c'.code, 'o'.code, 'v'.code, 'r'.code), if (mime == "image/png") 14 else 13, cover))
         }
         val hdlrBody = ByteArrayOutputStream()
-        hdlrBody.write(ByteArray(4)) // versi/flag
-        hdlrBody.write(ByteArray(4)) // pre_defined
+        hdlrBody.write(ByteArray(4))
+        hdlrBody.write(ByteArray(4))
         hdlrBody.write("mdir".toByteArray(Charsets.ISO_8859_1))
-        hdlrBody.write(ByteArray(13)) // reserved (12) + nama kosong (1)
+        hdlrBody.write(ByteArray(13))
         val hdlr = box("hdlr", hdlrBody.toByteArray())
         val metaBody = ByteArrayOutputStream()
-        metaBody.write(ByteArray(4)) // meta adalah full box
+        metaBody.write(ByteArray(4))
         metaBody.write(hdlr)
         metaBody.write(box("ilst", ilst.toByteArray()))
         return box("udta", box("meta", metaBody.toByteArray()))
     }
 
-    /** Geser semua offset chunk (stco/co64) di dalam moov yang menunjuk ke sesudah [threshold]. */
     internal fun shiftChunkOffsets(
         moov: ByteArray,
         from: Int,
@@ -273,7 +258,6 @@ internal object AudioTagWriter {
         }
     }
 
-    /** True bila ada `tfhd` dengan base-data-offset absolut: offset itu ikut bergeser, jadi tag tidak aman ditulis. */
     private fun hasAbsoluteFragmentOffsets(
         f: RandomAccessFile,
         top: List<Box>,
@@ -327,7 +311,6 @@ internal object AudioTagWriter {
             if (moov == null || sidxBeforeMoov) return false
             if (hasAbsoluteFragmentOffsets(input, top)) return false
 
-            // moov baru = isi lama tanpa udta lama + udta baru.
             val body = ByteArrayOutputStream()
             for (k in readBoxes(input, moov.start + moov.header, moov.end())) {
                 if (k.type == "udta") continue
@@ -344,7 +327,6 @@ internal object AudioTagWriter {
             FileOutputStream(dst).use { out ->
                 copyRange(input, out, 0L, moov.start)
                 out.write(newMoov)
-                // `mfra` (indeks akses acak di ujung) memuat offset absolut moof yang ikut bergeser: dibuang.
                 var restEnd = input.length()
                 for (item in top) {
                     if (item.type == "mfra" && item.start >= moov.end()) restEnd = minOf(restEnd, item.start)

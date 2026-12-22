@@ -7,10 +7,6 @@ enum class LogLevel {
     Error,
 }
 
-/**
- * Tujuan akhir log (Logcat, berkas, dst.). Hanya menerima String yang SUDAH diredaksi oleh [Logger]:
- * sink tidak pernah melihat `Throwable` atau pesan mentah, sehingga sink baru tidak bisa membocorkan rahasia.
- */
 fun interface LogSink {
     fun write(
         level: LogLevel,
@@ -27,10 +23,6 @@ object NoOpLogSink : LogSink {
     ) = Unit
 }
 
-/**
- * Logger dengan redaksi wajib. Semua jalur (pesan dan stack trace) lewat [Redactor] sebelum ke [LogSink].
- * Kegagalan sink tidak pernah merambat ke pemanggil: logging tidak boleh menjatuhkan aplikasi.
- */
 class Logger(
     private val tag: String,
     private val sink: LogSink,
@@ -60,7 +52,6 @@ class Logger(
         try {
             sink.write(level, tag, Redactor.redact(text))
         } catch (ignored: Exception) {
-            // Sengaja ditelan: tidak ada tempat aman untuk melaporkan kegagalan logging.
         }
     }
 }

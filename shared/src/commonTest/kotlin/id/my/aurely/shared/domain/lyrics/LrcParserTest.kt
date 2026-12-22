@@ -14,14 +14,12 @@ private fun assertNear(
     assertTrue(actual != null && kotlin.math.abs(expected - actual) < EPS, "$expected != $actual")
 }
 
-/** Angka dari kode LEGACY (`utils/lrc.ts`) lewat `17-1-golden.mjs`; algoritmanya dicocokkan di `17-1-lyrics-mirror.py` (170 kasus). */
 class LrcParserTest {
     @Test
     fun plainLrcSortsRepeatsAndSkipsMetadata() {
         val lines = parseLrc("[ar:X]\n[00:12.50]Halo dunia\n[00:10.00]Awal\n[00:20.00]\n[01:05.5][01:30.25]Ulang")
         assertEquals(listOf("Awal", "Halo dunia", "", "Ulang", "Ulang"), lines.map { it.text })
         assertEquals(listOf(10.0, 12.5, 20.0, 65.5, 90.25), lines.map { it.time })
-        // Teks kosong (jeda instrumental) tetap ada; baris terakhir tidak punya akhir.
         assertEquals(listOf<Double?>(12.5, 20.0, 65.5, 90.25, null), lines.map { it.end })
         assertTrue(lines.all { it.words.isEmpty() && it.agent == null })
     }

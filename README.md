@@ -1,242 +1,69 @@
-# Aurely Native
+# Aurely
 
-> **Aurely Native** is the planned cross-platform, native-first
-> evolution of Aurely, built around Kotlin Multiplatform and Compose
-> Multiplatform.
+Aplikasi musik Android yang dibuat dengan Kotlin dan Jetpack Compose, lengkap dengan dengar bareng dan chat.
 
--   **Status:** Migration planning
--   **Legacy baseline:** Aurely `0.5.54.7`
--   **Primary target:** Android
--   **Additional targets:** iOS, Windows, Linux
+Situs: [aurely.my.id](https://aurely.my.id)
 
-## Project vision
+## Fitur
 
-Build a maintainable, high-performance application with shared Kotlin
-code wherever practical, while retaining platform-native integrations
-where the operating system requires them.
+- Pencarian lagu, album, artis, dan podcast
+- Pustaka, playlist, unduhan untuk diputar offline, dan musik lokal di HP
+- Lirik tersinkron, termasuk per kata, dengan romanisasi dan terjemahan
+- Listen Together: room bareng, undangan lewat kode, tautan, atau QR
+- Teman, chat pribadi, dan playlist bareng
+- Sinkron akun antar perangkat, cadangan, riwayat, dan Listening Recap
+- Impor playlist dari layanan lain, equalizer, tema, dan cast ke perangkat lain
 
-The migration will progressively replace the existing React, TypeScript,
-Vite, and Capacitor application layer. It is not a one-shot rewrite. The
-long-term goal is to remove the legacy web runtime from shipped native
-applications only after feature parity, reliability, and platform
-validation.
+## Struktur
 
-## Target platforms
+| Folder | Isi |
+| --- | --- |
+| `androidApp/` | Aplikasi Android (UI Compose, layanan pemutar, notifikasi) |
+| `shared/` | Logika bersama Kotlin Multiplatform dan tesnya |
+| `cloudflare/together/` | Server dengar bareng, chat, teman, tautan, dan cadangan |
+| `macrobenchmark/` | Baseline Profile dan uji performa |
+| `remotion/` | Sumber animasi lencana judul |
+| `.github/workflows/` | Build APK lewat GitHub Actions |
 
-  -----------------------------------------------------------------------
-  Platform                Planned technology      Notes
-  ----------------------- ----------------------- -----------------------
-  Android                 Kotlin, Compose         Primary platform and
-                          Multiplatform, Android  first validation target
-                          APIs                    
+## Build
 
-  iOS                     Kotlin Multiplatform,   Full builds, signing,
-                          Compose Multiplatform,  and release require
-                          iOS APIs                macOS and Xcode
+Kebutuhan: JDK 21, Android SDK (compileSdk 37, minSdk 26), dan Gradle dengan versi yang tertulis di `gradle/wrapper/gradle-wrapper.properties`.
 
-  Windows                 Compose Multiplatform   Validate packaging and
-                          Desktop                 desktop integration
-
-  Linux                   Compose Multiplatform   Validate packaging per
-                          Desktop                 distribution
-  -----------------------------------------------------------------------
-
-### Shared code and platform-specific code
-
-Prefer sharing: - Domain models, business rules, application state, and
-use cases - Networking and API clients - Persistence abstractions and
-repositories - Playback queue and playlist logic - UI components and
-design tokens where supported
-
-Keep platform-specific implementations when required: - Audio output,
-background playback, media sessions, and audio focus - Notifications and
-system media controls - File access, permissions, and downloads - OS
-lifecycle, widgets, and platform integrations - Desktop packaging and
-window behavior
-
-Do not force a shared implementation where platform APIs or user
-experience require native code.
-
-## Repository layout
-
-The exact structure may evolve during the architecture phase. Create
-modules only when the chosen Kotlin Multiplatform template and
-architecture call for them.
-
-``` text
-Aurely-Native/
-├── README.md
-├── ROADMAP.md
-├── docs/
-│   ├── catatan/              (semua catatan, termasuk AURELY_PROGRESS.md)
-│   ├── architecture/
-│   ├── decisions/
-│   └── checkpoints/
-├── composeApp/
-├── shared/
-├── androidApp/
-├── iosApp/
-├── desktopApp/
-└── gradle/
+```bash
+gradle :androidApp:assembleDebug
 ```
 
-## Migration principles
+### Konfigurasi untuk fork
 
-1.  **Preserve the legacy project.** Treat Aurely `0.5.54.7` as the
-    behavioral reference until replacements are verified.
-2.  **Migrate incrementally.** Work in small, reviewable phases from
-    `ROADMAP.md`.
-3.  **Understand before changing.** Audit existing behavior,
-    dependencies, APIs, data formats, and platform-specific code first.
-4.  **Prevent regressions.** Record existing behavior and acceptance
-    criteria before replacing a feature.
-5.  **Build and test continuously.** Every phase must include explicit
-    validation results.
-6.  **Keep platform boundaries clear.** Shared code must not depend
-    directly on Android-only APIs.
-7.  **Do not start with broad UI migration.** Establish architecture,
-    data contracts, and critical playback foundations first.
-8.  **Do not delete legacy code early.** Remove React, TypeScript, Vite,
-    or Capacitor components only after replacements are validated and
-    cutover is approved.
-9.  **Document decisions.** Record important architecture choices and
-    trade-offs in `docs/decisions/`.
-10. **Protect credentials.** Never commit API keys, tokens, signing
-    keys, private certificates, or personal data.
+Nilai bawaan di repo ini mengarah ke layanan milik Aurely. Kalau kamu membuat versi sendiri, ganti dulu:
 
-## Development workflow
+- `androidApp/google-services.json` dan `google-services-dev.json`: proyek Firebase kamu
+- `gradle.properties`: `TOGETHER_API_URL`, `BACKUP_API_URL`, dan alamat penyedia lain
+- `firestore.rules`: deploy ke proyek Firebase kamu
 
-### Branch strategy
+### Rilis lewat GitHub Actions
 
--   `main`: stable, reviewed project state.
--   `development`: integration branch for completed work.
--   `phase-XX-short-name`: isolated work for a roadmap phase or bounded
-    task.
+Workflow `apk.yml` membaca `VERSION` dan `RELEASE_NOTES.md`. Isi secret berikut di repo:
+`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
 
-Example:
+## Server
 
-``` bash
-git switch development
-git pull
-git switch -c phase-01-project-audit
+```bash
+cd cloudflare/together
+node --test test/*.test.js
 ```
 
-Merge completed and tested phase branches into `development`; promote
-tested milestones to `main`. Do not let multiple AI sessions edit the
-same branch concurrently. For a handoff, push the current branch first
-and identify the exact commit to continue from.
+Konfigurasi VPS ada di `node/deploy/` (contoh env di `together.env.example`), konfigurasi Cloudflare Workers di `wrangler.toml`.
 
-### Commit guidance
+## Kredit
 
-Use small, descriptive commits:
+- Sebagian kode lirik, gerak, dan navigasi diport dari **Mochy Music** (GPL-3.0).
+- Lisensi font ada di `androidApp/src/main/assets/licenses/`.
 
-``` text
-docs: add native migration roadmap
-chore: establish Kotlin Multiplatform project structure
-feat(playback): add shared queue model
-test(playback): cover queue transition rules
-fix(android): handle audio focus loss
-```
+## Penafian
 
-Do not commit generated build output, local IDE state, secrets, or
-machine-specific configuration.
+Aurely tidak berafiliasi dengan YouTube, Spotify, Apple, Deezer, atau penyedia lain yang disebut di kode. Kamu bertanggung jawab mematuhi ketentuan layanan dan hak cipta yang berlaku.
 
-## AI-assisted development handoff
+## Lisensi
 
-Every AI coding session must:
-
-1.  Read `README.md`, `ROADMAP.md`, and `docs/catatan/AURELY_PROGRESS.md` before
-    changing code.
-2.  Inspect the current Git branch and working tree.
-3.  Read the relevant existing implementation before replacing it.
-4.  Work only on the assigned phase and agreed scope.
-5.  Avoid silently skipping requirements or changing unrelated features.
-6.  Run relevant tests and builds; report commands and actual results.
-7.  Update `docs/catatan/AURELY_PROGRESS.md` with completed work, changed files,
-    test results, known issues, and exact next steps.
-8.  Commit and push only when repository access is configured and the
-    user has authorized it.
-9.  If interrupted by a usage limit, save work, update the checkpoint,
-    and report uncommitted changes. Never claim work was pushed if it
-    was not.
-
-### Required checkpoint contents
-
-`docs/catatan/AURELY_PROGRESS.md` should record: - Current roadmap phase and
-subtask - Current branch and latest known commit - Completed items -
-Files created, modified, or deleted - Tests/builds run and their actual
-outcomes - Known bugs, blockers, and unfinished work - Exact next action
-for the next session - Decisions requiring user approval
-
-A new AI session must inspect the repository and checkpoint before
-continuing. A checkpoint is guidance, not proof that code works.
-
-## Quality gates
-
-A phase is complete only when its acceptance criteria are met. Depending
-on the phase, this may include: - Project configuration and dependency
-verification - Successful compilation for relevant targets - Unit and
-integration tests - Playback and lifecycle tests on real devices where
-needed - UI behavior and accessibility checks - Performance and memory
-checks - Documentation and checkpoint updates
-
-Do not report a platform as supported merely because shared code
-compiles. Validate the actual target build and required platform
-integrations.
-
-## Build environment
-
-Requirements depend on the selected Kotlin Multiplatform toolchain: - A
-JDK compatible with the project's Gradle and Kotlin versions - The
-committed Gradle wrapper - Android SDK for Android builds - macOS and
-Xcode for iOS builds, signing, and release validation - Supported
-desktop toolchain and packaging dependencies for Windows and Linux
-
-Use versions pinned by the project. Do not upgrade Kotlin, Gradle,
-Compose, or major dependencies without checking compatibility and
-documenting the change.
-
-## Security
-
--   Keep secrets out of Git history.
--   Use ignored local configuration or an appropriate secret-management
-    mechanism.
--   Revoke and rotate any credential accidentally committed.
--   Do not include user account data, private API responses, or personal
-    files in test fixtures.
--   Review permissions and network behavior before release.
-
-## Documentation map
-
-  -----------------------------------------------------------------------
-  File or folder                      Purpose
-  ----------------------------------- -----------------------------------
-  `README.md`                         Project overview and working
-                                      agreements
-
-  `ROADMAP.md`                        Multi-phase migration plan and
-                                      acceptance criteria
-
-  `docs/catatan/AURELY_PROGRESS.md`  Current phase status and handoff
-                                      checkpoint
-
-  `docs/architecture/`                Architecture diagrams and module
-                                      boundaries
-
-  `docs/decisions/`                   Architecture Decision Records
-
-  `docs/checkpoints/`                 Optional archived phase reports
-  -----------------------------------------------------------------------
-
-## Current status
-
-Aurely is in the planning and preparation stage for a gradual
-migration from the existing codebase to Kotlin Multiplatform and Compose
-Multiplatform. No migration phase is complete until its implementation,
-tests, and acceptance criteria have been verified in the repository.
-
-## License
-
-Choose and add the project's license before public distribution. Until a
-license is selected, do not assume third parties have permission to
-reuse or redistribute this code.
+[GPL-3.0](LICENSE)

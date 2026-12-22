@@ -7,11 +7,6 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import id.my.aurely.shared.domain.player.sleep.ShakeDetector
 
-/**
- * Pendengar goyangan untuk sleep timer. Akselerometer HANYA didaftarkan selama timer menit berjalan ([setActive]),
- * jadi tidak ada biaya baterai saat timer mati. Tanpa izin khusus; tanpa sensor = tidak melakukan apa pun.
- * Dipanggil dari thread utama (coroutine host), callback sensor datang di thread utama juga (handler bawaan).
- */
 class SleepShakeListener(
     context: Context,
     private val nowMs: () -> Long,

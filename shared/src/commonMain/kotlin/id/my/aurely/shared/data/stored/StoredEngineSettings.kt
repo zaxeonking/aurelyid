@@ -7,14 +7,8 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-/** Kunci legacy `engineSettings.ts`: teks JSON `{direct, autoResume}`; diimpor apa adanya sebagai pengaturan mentah. */
 const val ENGINE_SETTINGS_KEY: String = "aurely:engine:v1"
 
-/**
- * Padanan `getAutoResume()` legacy: "Putar otomatis setelah gangguan", bawaan MENYALA. Hanya JSON `false` (bukan
- * string "false", angka 0, atau null) yang mematikan (`autoResume !== false`). Teks kosong, rusak, atau bukan objek
- * = bawaan. Pengaturan bertipe + antarmuka = Fase 19 (PAR-SET-02).
- */
 fun readAutoResume(raw: String?): Boolean {
     if (raw == null) return true
     val parsed = (parseJsonText(raw) as? Outcome.Ok)?.value ?: return true
@@ -22,10 +16,6 @@ fun readAutoResume(raw: String?): Boolean {
     return value.isString || value.content != "false"
 }
 
-/**
- * Padanan `setAutoResume()` legacy: `settings = { ...settings, autoResume }`. Bidang lain di objek lama (mis. `direct`)
- * dipertahankan; teks kosong/rusak/bukan objek dimulai dari bawaan legacy `{direct:false}`.
- */
 fun engineSettingsWithAutoResume(
     raw: String?,
     enabled: Boolean,

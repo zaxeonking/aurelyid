@@ -29,14 +29,6 @@ import id.my.aurely.shared.domain.download.LocalTrack
 import id.my.aurely.shared.domain.download.toTrack
 import id.my.aurely.shared.domain.track.Track
 
-/**
- * Menu tahan-lama baris layar Unduhan (Fase 24.4; PAR-DL-04). Tahan lama membuka menu ini; mengetuk baris tetap memutar.
- *
- * Unduhan: Putar sekarang · Pindahkan ke playlist (memakai ulang `PlaylistSheets.moveDownload`, 22.4) · Cari sumber
- * manual (memakai ulang `PlaylistToolSheets.manualSearch`, 22.5) · Hapus unduhan (merah). Lagu lokal hanya-baca:
- * Putar sekarang · Simpan ke playlist saya (`PlaylistSheets.addTo`); tidak ada hapus, berkasnya bukan milik aplikasi.
- * Urutan dan isi menu legacy belum dibaca **[?]**; yang pasti dari parity: pindah ke playlist dan hapus unduhan.
- */
 class DownloadRowMenu internal constructor(
     private val overlays: MvOverlayController,
     private val sheets: PlaylistSheets,
@@ -123,7 +115,6 @@ private fun DownloadMenuContent(
                 icon = action.icon,
                 danger = action.danger,
                 onClick = {
-                    // Tutup dulu: sheet pilih-playlist/cari manual membuka lapisan baru di atas host yang sama.
                     dismiss()
                     action.run()
                 },

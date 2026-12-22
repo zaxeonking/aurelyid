@@ -6,7 +6,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ShareCardLayoutTest {
-    /** 10 px per huruf. */
     private val m = TextMeasure { it.length * 10f }
 
     @Test

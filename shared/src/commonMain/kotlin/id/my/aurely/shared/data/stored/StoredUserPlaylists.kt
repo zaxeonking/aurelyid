@@ -15,16 +15,6 @@ import id.my.aurely.shared.domain.track.Track
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 
-/**
- * PEMBACA data "Playlist saya" legacy (`aurely:my-playlists:v1`, `utils/myPlaylistStorage.ts`). Seperti
- * [readSavedPlaylists]: hanya membaca, memakai nilai JSON yang sudah diparse (kunci/berkas = Fase 10), entri rusak
- * dibuang tanpa memblokir. Format tulis menunggu mesin penyimpanan Fase 10.
- */
-
-/**
- * Padanan `parseMyPlaylist`. Null bila ID tidak berawalan `my-`, nama kosong setelah dirapikan, atau `tracks` bukan
- * array. Lagu rusak dan ID lagu ganda dibuang (yang pertama dipertahankan); paling banyak 1000 lagu pertama.
- */
 fun parseUserPlaylist(raw: JsonElement): UserPlaylist? {
     val obj = raw.asObjectOrNull() ?: return null
     val id = obj["id"].stringOrNull()
@@ -54,12 +44,6 @@ fun parseUserPlaylist(raw: JsonElement): UserPlaylist? {
     )
 }
 
-/**
- * Padanan `readMyPlaylists` untuk nilai JSON yang SUDAH diparse. Pembungkus tidak valid (bukan objek, versi bukan 1,
- * `playlists` bukan array) -> kosong + Recovered. ID ganda: yang PERTAMA menang (beda dengan Koleksi, yang memilih
- * `savedAt` terbaru). Maksimum 100; health Ok hanya bila jumlah hasil sama dengan jumlah entri mentah.
- * Tidak menambahkan "Lagu Disukai": itu tugas [id.my.aurely.shared.domain.playlist.ensureLiked] di pemanggil.
- */
 fun readUserPlaylists(value: JsonElement): StoredRead<UserPlaylist> {
     val obj = value.asObjectOrNull()
     val entries = obj?.get("playlists") as? JsonArray

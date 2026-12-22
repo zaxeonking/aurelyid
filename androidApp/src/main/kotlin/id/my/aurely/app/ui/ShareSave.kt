@@ -11,17 +11,8 @@ import android.provider.MediaStore
 import androidx.core.content.ContextCompat
 import java.io.File
 
-/** Nama folder di Galeri (Pictures/Aurely) tempat gambar yang dibagikan ikut disimpan. */
 private const val GALLERY_DIR = "Aurely"
 
-/**
- * Salin gambar PNG yang baru dibuat untuk dibagikan ([source], berkas cache) ke Galeri perangkat, supaya tiap bagikan
- * (kartu lagu, rekap) otomatis tersimpan juga. Mengembalikan true bila tersimpan. TIDAK pernah melempar galat: gagal
- * menyimpan tidak boleh menggagalkan bagikan.
- *
- * Android 10+ lewat MediaStore (tanpa izin). Android 6-9 menulis langsung ke Pictures/Aurely dan hanya bila izin
- * penyimpanan sudah diberikan (tidak meminta izin sendiri); bila belum, dilewati diam-diam.
- */
 fun saveImageToGallery(
     context: Context,
     source: File,
@@ -43,7 +34,7 @@ fun saveImageToGallery(
                 resolver.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
                 true
             } catch (e: Exception) {
-                resolver.delete(uri, null, null) // buang entri setengah jadi
+                resolver.delete(uri, null, null)
                 false
             }
         } else {
@@ -58,11 +49,6 @@ fun saveImageToGallery(
         }
     }.getOrDefault(false)
 
-/**
- * Simpan [bitmap] (mis. poster yang sudah tampil di layar) ke Galeri sebagai PNG. Berkas sementara di cache dibuang setelahnya.
- * Sama seperti [saveImageToGallery]: tidak melempar galat; Android 6-9 butuh izin penyimpanan yang sudah diberikan.
- * Jalankan di luar thread utama (kompresi PNG + tulis berkas).
- */
 fun saveBitmapToGallery(
     context: Context,
     bitmap: android.graphics.Bitmap,

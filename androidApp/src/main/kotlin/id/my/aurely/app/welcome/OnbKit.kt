@@ -30,7 +30,6 @@ import id.my.aurely.shared.designsystem.SurfaceStyle
 
 internal val OnbCardShape = RoundedCornerShape(24.dp)
 
-/** Palet onboarding: selalu gelap netral; aksen tetap milik tema pengguna. */
 @Composable
 internal fun OnbTheme(content: @Composable () -> Unit) {
     val base = MvTheme.colors
@@ -60,7 +59,6 @@ internal fun OnbTheme(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalMvColors provides colors, content = content)
 }
 
-/** Kartu pilihan tegak: ikon besar di atas judul. Seluruh kartu bisa diketuk dan memantul. */
 @Composable
 internal fun OnbOption(
     icon: ImageVector,

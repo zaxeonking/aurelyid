@@ -6,7 +6,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** Fixture buatan tangan menurut format `json3` yang umum dikenal, BUKAN rekaman respons asli. */
 class YoutubeCaptionsTest {
     @Test
     fun json3BecomesTimedLinesWithoutSoundTagsOrOverlap() {

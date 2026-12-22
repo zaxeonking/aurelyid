@@ -16,7 +16,6 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Kata kunci, anggaran waktu, pembulatan durasi, dan peringkat kandidat vs kode LEGACY (`18-1-golden.mjs`). */
 class Selection182GoldenTest {
     private val root: JsonObject by lazy { Json.parseToJsonElement(Match181GoldenData.json).jsonObject }
 

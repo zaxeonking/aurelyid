@@ -1,7 +1,3 @@
--- Unduhan (Fase 16.3). Tiga hal terpisah, seperti legacy: indeks lagu yang SUDAH diunduh (`aurely:downloads:v1`),
--- antrean + daftar gagal (`aurely:download-queue:v1`), dan setelan (`aurely:download-settings:v1`).
--- Kunci unduhan TIDAK unik di indeks: legacy tidak membuang kunci ganda saat membaca (`loadIndex`), jadi tabel berkunci
--- `position` dan `item_key` hanya diindeks. ID lagu pada unduhan selalu sama dengan kuncinya, jadi tidak disimpan.
 CREATE TABLE download_item (
     position INTEGER NOT NULL PRIMARY KEY,
     item_key TEXT NOT NULL,
@@ -20,7 +16,6 @@ CREATE TABLE download_item (
 
 CREATE INDEX download_item_key ON download_item (item_key);
 
--- Lagu menunggu, urutan jalan (yang sedang berjalan ikut, paling depan): `queue` di `download-queue:v1`.
 CREATE TABLE download_queue_track (
     position INTEGER NOT NULL PRIMARY KEY,
     track_id TEXT NOT NULL,
@@ -33,7 +28,6 @@ CREATE TABLE download_queue_track (
     isrc TEXT
 );
 
--- Unduhan gagal yang bisa dicoba lagi: `failed` di `download-queue:v1`.
 CREATE TABLE download_failed (
     position INTEGER NOT NULL PRIMARY KEY,
     track_id TEXT NOT NULL,

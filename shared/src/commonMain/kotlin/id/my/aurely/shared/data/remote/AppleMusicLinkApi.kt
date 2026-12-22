@@ -18,7 +18,6 @@ import id.my.aurely.shared.sync.remote.parseJsonOrNull
 import id.my.aurely.shared.sync.remote.str
 import kotlinx.serialization.json.JsonElement
 
-/** Kode galat: tautan benar tetapi isinya tak bisa dibuka (pribadi, dihapus, tak ada di negara itu). */
 const val LINK_UNAVAILABLE = "link_unavailable"
 
 private const val API_BASE = "https://amp-api.music.apple.com"
@@ -30,12 +29,6 @@ private const val MAX_ARTIST_TRACKS = 200
 private const val MAX_PAGES = 40
 private const val COVER_SIZE = 600
 
-/**
- * Impor lewat tautan Apple Music (playlist, album, artis, lagu) dari katalog publik `amp-api.music.apple.com`,
- * dengan token pengembang pemutar web (lihat [AppleTokenProvider]; tanpa akun, tanpa login). Jalur tidak resmi:
- * bila Apple mengubah halamannya, hasilnya galat dan fitur lain tidak terpengaruh. Artis = lagu teratas
- * (`view/top-songs`, maks. [MAX_ARTIST_TRACKS]). **[?] Belum diuji terhadap respons langsung**; hanya parser murni.
- */
 class AppleMusicLinkApi(
     private val http: ApiHttp,
     private val tokens: AppleTokenProvider,
@@ -139,7 +132,6 @@ class AppleMusicLinkApi(
                     is Outcome.Ok -> r.value
                     is Outcome.Err -> {
                         last = r
-                        // Token ditolak: ambil ulang SEKALI; galat lain langsung dikembalikan.
                         val status = httpStatusOf(r.error)
                         if (status in setOf(401, 403) && attempt == 0) continue
                         return if (status in setOf(400, 404)) Outcome.Err(MvError.BadResponse(LINK_UNAVAILABLE)) else r
@@ -151,7 +143,6 @@ class AppleMusicLinkApi(
     }
 
     internal companion object {
-        /** Templat sampul Apple (`.../{w}x{h}bb.jpg`, `{c}`, `{f}`) -> URL nyata; null bila kosong. */
         fun artworkUrl(artwork: JsonElement?): String? {
             val template = artwork.at("url").str()?.takeIf { it.isNotBlank() } ?: return null
             return template
@@ -161,7 +152,6 @@ class AppleMusicLinkApi(
                 .replace("{f}", "jpg")
         }
 
-        /** Satu baris katalog (`songs` / `music-videos`) -> [Track]; null bila tanpa ID atau nama. */
         fun parseTrack(row: JsonElement): Track? {
             val id = row.at("id").str()?.takeIf { it.isNotBlank() } ?: return null
             val attrs = row.at("attributes") ?: return null
@@ -173,7 +163,6 @@ class AppleMusicLinkApi(
                 album = attrs.at("albumName").str()?.trim().orEmpty(),
                 durationSeconds = attrs.at("durationInMillis").int()?.let { it / 1000 },
                 coverUrl = artworkUrl(attrs.at("artwork")),
-                // Koleksi/unduhan butuh externalUrl tidak kosong: bila katalog tak memberi `url`, bentuk tautan lagu standar.
                 externalUrl = attrs.at("url").str()?.takeIf { it.startsWith("https://") } ?: "https://music.apple.com/us/song/$id",
                 isrc = attrs.at("isrc").str()?.takeIf { it.isNotBlank() },
             )

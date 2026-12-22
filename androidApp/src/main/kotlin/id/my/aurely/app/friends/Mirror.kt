@@ -21,11 +21,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
-/**
- * Menyamakan playlist bareng (`collabs/{id}`) dengan salinannya di Library, dua arah.
- * Lagu dicocokkan lewat judul + artis, karena salinan di Library mendapat ID baru.
- * "Dasar" = lagu yang ada di kedua sisi pada sinkron terakhir: hanya lagu itu yang boleh dianggap "dihapus".
- */
 object Mirror {
     private const val TAG = "MvMirror"
     private const val UNLINKED = "-"
@@ -54,7 +49,28 @@ object Mirror {
         }
     }
 
-    /** Berbagi bareng dari Library: buka playlist bareng yang sudah tertaut, atau buat baru. Lagunya diunggah oleh [sync]. */
+    fun linked(app: AurelyApp, lists: List<CollabList>, playlistId: String): CollabList? {
+        val mine = Friends.me.value ?: return null
+        val prefs = links(app, mine)
+        return lists.firstOrNull { prefs.getString(it.id, null) == playlistId }
+    }
+
+    fun ensure(app: AurelyApp, playlistId: String, name: String): String? {
+        val mine = Friends.me.value ?: return null
+        linked(app, Collabs.lists.value, playlistId)?.let { return it.id }
+        var made: String? = null
+        Collabs.create(
+            name,
+            openAfter = false,
+            onId = {
+                made = it
+                links(app, mine).edit().putString(it, playlistId).apply()
+            },
+            onSaved = { poke.value++ },
+        )
+        return made
+    }
+
     fun share(app: AurelyApp, playlistId: String, name: String) {
         val mine = Friends.me.value ?: return
         val prefs = links(app, mine)
@@ -73,7 +89,6 @@ object Mirror {
         val repo = app.userPlaylistRepository
         val all = repo.playlists().first()
         var playlist: UserPlaylist? = all.firstOrNull { it.id == localId }
-        // Salinan di Library dihapus pengguna: putuskan tautan, playlist bareng tidak disentuh.
         if (localId != null && playlist == null) {
             prefs.edit().putString(list.id, UNLINKED).remove("base_${list.id}").apply()
             return
@@ -89,7 +104,6 @@ object Mirror {
             }.toMap()
 
         if (playlist == null) {
-            // Nama sama DAN ada lagu yang sama = salinan yang sudah dibawa sinkron akun; selain itu buat baru.
             val taken = prefs.all.values.toSet()
             playlist = all.firstOrNull { p ->
                 p.name == list.name && p.id !in taken && !isLikedPlaylistId(p.id) && p.tracks.any { key(it) in remote }
@@ -133,7 +147,6 @@ object Mirror {
                 batch.update(doc, "keys", FieldValue.arrayRemove(id))
                 runCatching { batch.commit().await() }.onFailure { next += k }
             } else {
-                // Lagu milik anggota lain tidak bisa dihapus dari sini: dikembalikan.
                 toLibrary += track
             }
         }

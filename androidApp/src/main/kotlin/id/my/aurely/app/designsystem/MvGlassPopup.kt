@@ -20,16 +20,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
-/**
- * true = popup (konfirmasi / pemberitahuan) tampil sebagai liquid glass bertema, bukan kartu solid. Dinyalakan untuk
- * semua halaman Pengaturan di `AppRoot`; halaman lain tetap memakai kartu biasa.
- */
 val LocalMvGlassPopups = staticCompositionLocalOf { false }
 
-/**
- * Permukaan kartu popup. Mode kaca: dasar warna latar tema (pekat, supaya teks tetap terbaca di atas scrim dialog)
- * + [mvLiquidGlass] (tint aksen, kilau, tepi bergradasi). Mode biasa: kartu melayang seperti sebelumnya.
- */
 @Composable
 fun Modifier.mvPopupSurface(shape: Shape): Modifier =
     if (LocalMvGlassPopups.current) {
@@ -44,10 +36,6 @@ fun Modifier.mvPopupSurface(shape: Shape): Modifier =
         this.mvSurface(MvSurfaceRole.Card, shape, floating = true)
     }
 
-/**
- * Tombol di popup. Mode kaca: kapsul liquid glass (Primary = teks aksen tebal + tint lebih kuat, Danger = teks merah,
- * Secondary = teks ink). Mode biasa: [MvButton] seperti sebelumnya.
- */
 @Composable
 fun MvPopupButton(
     text: String,

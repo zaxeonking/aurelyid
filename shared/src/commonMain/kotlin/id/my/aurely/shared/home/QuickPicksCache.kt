@@ -11,22 +11,12 @@ import kotlinx.serialization.json.longOrNull
 
 private const val QUICK_CACHE_KEY = "mv2:quickpicks:v1"
 
-/** Umur cache hasil Quick picks: cukup pendek agar selera baru terasa, cukup panjang agar Beranda tidak menembak Deezer terus. */
 const val QUICK_PICKS_TTL_MS = 30L * 60L * 1000L
 
-/**
- * Cache hasil Quick picks bersuara ([loadQuickPicks]) supaya Beranda yang dibuka berulang tidak mengulang belasan
- * permintaan Deezer. Berlaku hanya bila [fingerprint] (benih + daftar "tidak suka") sama dan umurnya < [ttlMs];
- * benih/selera berubah = otomatis dihitung ulang. Hanya hasil bersuara yang disimpan, bukan cadangan lokal.
- */
 class QuickPicksCache(
     private val store: KeyValueStore,
     private val ttlMs: Long = QUICK_PICKS_TTL_MS,
 ) {
-    /**
-     * Hasil terakhir TANPA memeriksa benih/umur: dipakai sebagai tampilan sementara (stale-while-revalidate) selagi
-     * Quick picks baru dihitung, supaya Speed dial langsung terisi, bukan menunggu belasan permintaan jaringan.
-     */
     suspend fun readAny(): List<Track>? {
         val obj =
             try {
@@ -73,7 +63,6 @@ class QuickPicksCache(
     }
 }
 
-/** Sidik jari ringkas (FNV-1a 64-bit) dari kunci benih + kunci terblokir; cukup untuk mendeteksi perubahan. */
 fun quickPicksFingerprint(
     seedKeys: List<String>,
     blockedKeys: Set<String>,

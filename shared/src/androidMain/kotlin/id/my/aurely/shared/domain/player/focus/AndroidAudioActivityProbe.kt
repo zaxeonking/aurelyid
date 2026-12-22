@@ -7,14 +7,6 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 
-/**
- * [AudioActivityProbe] Android (Fase 12, 12.4): padanan `InterruptionResumer.quiet` dan
- * `registerCallback` legacy **[K]**. Sepi = mode audio normal (bukan panggilan), `isMusicActive` false, dan
- * (API 26+) tidak ada konfigurasi pemutaran aktif. Gagal membaca = sepi. Callback (API 26+) berbasis peristiwa;
- * di bawah API 26 hanya pengecekan berkala [InterruptionResumer] yang berjalan.
- *
- * Tidak ada tes otomatis (butuh `AudioManager` nyata); lihat `12-android-playback-engine.md` §12 untuk uji manual.
- */
 class AndroidAudioActivityProbe(
     context: Context,
     private val handler: Handler = Handler(Looper.getMainLooper()),
@@ -66,7 +58,6 @@ class AndroidAudioActivityProbe(
         try {
             audioManager?.unregisterAudioPlaybackCallback(cb)
         } catch (e: RuntimeException) {
-            // sudah terlepas
         }
     }
 }

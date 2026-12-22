@@ -20,13 +20,6 @@ import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.SocketTimeoutException
 
-/**
- * Mencari pemutar DLNA/UPnP di jaringan: kirim M-SEARCH SSDP ke 239.255.255.250:1900, kumpulkan balasan unicast,
- * lalu ambil dokumen deskripsi tiap balasan lewat [http]. Butuh izin `CHANGE_WIFI_MULTICAST_STATE` (otomatis diberikan);
- * `MulticastLock` ditahan hanya selama pencarian karena menguras baterai.
- *
- * Belum ada: memilih jaringan Wi-Fi secara eksplisit saat data seluler juga aktif **[I]**.
- */
 class UpnpScanner(
     context: Context,
     private val http: UpnpHttp,
@@ -74,7 +67,6 @@ class UpnpScanner(
                         ensureActive()
                         val now = SystemClock.elapsedRealtime()
                         if (now >= nextSend) {
-                            // UDP bisa hilang: kirim ulang tiap RESEND_MS selama pencarian.
                             for (target in Ssdp.SEARCH_TARGETS) {
                                 val bytes = Ssdp.mSearch(target).toByteArray(Charsets.US_ASCII)
                                 socket.send(DatagramPacket(bytes, bytes.size, group, Ssdp.PORT))
@@ -93,7 +85,6 @@ class UpnpScanner(
                     }
                 }
             } catch (e: IOException) {
-                // Tanpa Wi-Fi atau soket gagal: kembalikan yang sudah terkumpul (mungkin kosong).
             } finally {
                 lock?.let { if (it.isHeld) it.release() }
             }

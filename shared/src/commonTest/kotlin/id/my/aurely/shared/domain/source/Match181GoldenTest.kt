@@ -16,11 +16,6 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/**
- * Mencocokkan Kotlin dengan nilai acuan yang dijalankan di kode LEGACY (`18-1-golden.mjs`): skor kecocokan lagu,
- * artis terverifikasi, beda aksara, ejaan, penanda versi, ketidakcocokan metadata, urutan stream menurut kualitas.
- * Data di [Match181GoldenData] (dihasilkan, jangan disunting tangan).
- */
 class Match181GoldenTest {
     private val root: JsonObject by lazy { Json.parseToJsonElement(Match181GoldenData.json).jsonObject }
 

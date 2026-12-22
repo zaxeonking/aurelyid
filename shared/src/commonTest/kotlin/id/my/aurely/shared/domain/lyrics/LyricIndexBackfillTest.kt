@@ -63,7 +63,6 @@ class LyricIndexBackfillTest {
             assertEquals(2, first.attempted)
             assertEquals(1, first.indexed)
             assertEquals(0, first.remaining)
-            // putaran kedua: yang gagal tidak dicoba lagi sebelum masa tunggu habis
             val second = backfill.run(listOf(withLyrics, without))
             assertEquals(0, second.attempted)
             assertEquals(1, index.search("halo dunia").size)

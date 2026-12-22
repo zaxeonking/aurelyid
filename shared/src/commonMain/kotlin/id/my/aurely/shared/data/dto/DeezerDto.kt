@@ -2,12 +2,7 @@ package id.my.aurely.shared.data.dto
 
 import kotlinx.serialization.json.JsonElement
 
-/**
- * DTO Deezer (`artistApi.ts`). Semua field opsional: tipe salah menjadi null/kosong, bukan galat (M1). Elemen daftar
- * yang bukan objek dilewati (legacy: `null` di dalam daftar melempar TypeError, angka/string dilewati; lihat `08` D9).
- */
 data class DeezerArtistDto(
-    /** ID bila "truthy" (angka != 0 atau string tak kosong); null = tak bisa dipakai. */
     val id: String?,
     val name: String?,
     val pictureMedium: String?,
@@ -24,10 +19,8 @@ data class DeezerAlbumDto(
 )
 
 data class DeezerTrackDto(
-    /** Angka (termasuk 0) atau string apa adanya: legacy memakai `??`, bukan `||`. */
     val id: String?,
     val title: String?,
-    /** Detik (bisa pecahan). */
     val duration: Double?,
     val link: String?,
     val artistName: String?,
@@ -92,7 +85,6 @@ fun parseDeezerGenres(rows: List<JsonElement>): List<DeezerGenreDto> =
         )
     }
 
-/** Padanan `searchTrackArtist`: artis dari baris PERTAMA hasil pencarian lagu (`rows[0]?.artist`). */
 fun parseFirstTrackArtist(rows: List<JsonElement>): DeezerArtistDto? {
     val first = rows.firstOrNull().asObjectOrNull() ?: return null
     return parseDeezerArtist(first["artist"])

@@ -12,7 +12,6 @@ class RecapViewTest {
     private val day = 86_400_000L
     private val hour = 3_600_000L
 
-    // Hari ke-100 sejak 1970, pukul 12.00 UTC; zona waktu UTC.
     private val today = 100L
     private val now = today * day + 12 * hour
     private val utc: (Long) -> Long = { 0L }
@@ -38,9 +37,9 @@ class RecapViewTest {
 
     @Test
     fun weekdayOfEpochIsThursday() {
-        assertEquals(3, recapWeekdayOf(0)) // Senin = 0, Kamis = 3
-        assertEquals(0, recapWeekdayOf(4)) // 5 Jan 1970 = Senin
-        assertEquals(6, recapWeekdayOf(3)) // 4 Jan 1970 = Minggu
+        assertEquals(3, recapWeekdayOf(0))
+        assertEquals(0, recapWeekdayOf(4))
+        assertEquals(6, recapWeekdayOf(3))
     }
 
     @Test
@@ -49,10 +48,10 @@ class RecapViewTest {
             listOf(
                 entry("a", 0),
                 entry("b", 3),
-                entry("c", 6), // masih di 7 hari terakhir
-                entry("d", 7), // periode sebelumnya
-                entry("e", 13), // periode sebelumnya
-                entry("f", 14), // di luar kedua rentang
+                entry("c", 6),
+                entry("d", 7),
+                entry("e", 13),
+                entry("f", 14),
             )
         val r = computeRecap(log, RecapPeriod.Week, now, utc)
         assertEquals(3, r.plays)
@@ -69,7 +68,7 @@ class RecapViewTest {
         assertNull(r.previousPlays)
         assertEquals(2, r.plays)
         assertEquals(1, r.activeDays)
-        assertEquals(2, r.newTracks) // semua lagu dihitung baru di "Semua"
+        assertEquals(2, r.newTracks)
     }
 
     @Test
@@ -98,7 +97,6 @@ class RecapViewTest {
 
     @Test
     fun timezoneOffsetShiftsHourAndDay() {
-        // 23.30 UTC dengan zona +2 jam = 01.30 hari berikutnya.
         val t = today * day + 23 * hour + 30 * 60_000L
         val log = listOf(PlayLogEntry(track("a"), t, false))
         val r = computeRecap(log, RecapPeriod.All, now + 2 * hour, { 2 * hour })
@@ -108,7 +106,6 @@ class RecapViewTest {
 
     @Test
     fun streaksCurrentAndLongest() {
-        // Kemarin, 2 hari lalu, 3 hari lalu (tanpa hari ini) -> streak berjalan 3; lalu celah; lalu 5 & 6 hari lalu? beda.
         val log =
             listOf(entry("a", 1), entry("b", 2), entry("c", 3), entry("d", 10), entry("e", 11), entry("f", 12), entry("g", 13), entry("h", 14))
         val r = computeRecap(log, RecapPeriod.Year, now, utc)
@@ -128,7 +125,7 @@ class RecapViewTest {
             listOf(
                 entry("new", 1),
                 entry("new", 2),
-                entry("old", 1), // juga diputar 20 hari lalu -> bukan penemuan baru
+                entry("old", 1),
                 entry("old", 20),
             )
         val r = computeRecap(log, RecapPeriod.Week, now, utc)

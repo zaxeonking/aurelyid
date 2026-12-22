@@ -1,5 +1,3 @@
--- Koleksi (`aurely:library:v1`, maks. 30). Lagu disimpan per playlist (salinan, seperti legacy): ID lagu
--- legacy bukan ID global (O1), jadi tidak ada tabel lagu bersama.
 CREATE TABLE saved_playlist (
     id TEXT NOT NULL PRIMARY KEY,
     position INTEGER NOT NULL,

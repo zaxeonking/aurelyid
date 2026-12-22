@@ -18,7 +18,6 @@ private const val CDN = "https://canvaz.scdn.co/upload/a.mp4"
 private fun data(canvas: String) = Json.parseToJsonElement("""{"trackUnion":{"canvas":$canvas}}""") as JsonObject
 
 class DirectCanvasTest {
-    // ---- parser jawaban `canvas` ----
 
     @Test
     fun parsesPlainMp4FromSpotifyCdn() {
@@ -34,8 +33,6 @@ class DirectCanvasTest {
         assertNull(parseCanvasAnswer(data("""{"type":"VIDEO","url":"http://canvaz.scdn.co/a.mp4"}""")))
         assertNull(parseCanvasAnswer(Json.parseToJsonElement("""{"other":1}""") as JsonObject))
     }
-
-    // ---- urutan: langsung dulu, pihak ketiga sebagai cadangan ----
 
     private val thirdParty = """{"canvasesList":[{"trackUri":"spotify:track:$ID","canvasUrl":"https://canvaz.scdn.co/upload/third.mp4"}]}"""
 

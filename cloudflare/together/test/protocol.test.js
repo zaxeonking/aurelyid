@@ -31,7 +31,6 @@ test('kode baru: panjang, alfabet, dan merata', () => {
   assert.equal(code.length, ROOM_CODE_LENGTH);
   for (const ch of code) assert.ok(ROOM_CODE_ALPHABET.includes(ch));
   assert.equal(normalizeRoomCode(code), code);
-  // byte >= 248 (256 - 256 % 31) dibuang, bukan dilipat
   const onlyHigh = [255, 250, 249, 248, 0, 1, 2, 3, 4, 5, 6, 7];
   let calls = 0;
   const feed = () => (calls++ === 0 ? Uint8Array.from(onlyHigh) : Uint8Array.from([8, 9, 10, 11]));
@@ -76,17 +75,17 @@ test('state valid tanpa s; negatif dijepit', () => {
   const r = ok({ t: 'state', seq: 3, track: tr(), playing: true, posMs: -10, s: 999, repeat: 'all', shuffle: false });
   assert.equal(r.ok, true);
   assert.equal(r.msg.state.posMs, 0);
-  assert.equal('s' in r.msg.state, false); // stempel server tidak diteruskan dari klien
+  assert.equal('s' in r.msg.state, false);
   assert.equal(r.msg.state.repeat, 'all');
   assert.equal(r.msg.state.shuffle, false);
 });
 
 test('state: bagian wajib', () => {
-  assert.equal(ok({ t: 'state', track: null, playing: true, posMs: 1 }).ok, false); // tanpa seq
-  assert.equal(ok({ t: 'state', seq: 1, track: null, posMs: 1 }).ok, false); // tanpa playing
-  assert.equal(ok({ t: 'state', seq: 1, track: null, playing: true }).ok, false); // tanpa posMs
+  assert.equal(ok({ t: 'state', track: null, playing: true, posMs: 1 }).ok, false);
+  assert.equal(ok({ t: 'state', seq: 1, track: null, posMs: 1 }).ok, false);
+  assert.equal(ok({ t: 'state', seq: 1, track: null, playing: true }).ok, false);
   assert.equal(ok({ t: 'state', seq: -1, track: null, playing: true, posMs: 1 }).ok, false);
-  assert.equal(ok({ t: 'state', seq: 1, playing: false, posMs: 0 }).ok, true); // track absen = tidak ada lagu
+  assert.equal(ok({ t: 'state', seq: 1, playing: false, posMs: 0 }).ok, true);
 });
 
 test('state: lagu rusak menolak seluruh pesan', () => {
@@ -115,7 +114,7 @@ test('lagu lokal ditandai dan field asing dibuang', () => {
   const r = parseState({ seq: 1, playing: true, posMs: 0, track: { id: 'a', title: 'x', local: true, url: 'https://x/stream.mp3', audio: 'https://x/a.mp3' } });
   assert.equal(r.track.local, true);
   assert.equal('url' in r.track, false);
-  assert.equal('audio' in r.track, false); // tidak pernah meneruskan URL audio
+  assert.equal('audio' in r.track, false);
 });
 
 test('suggest satu lagu: tanpa tracks/label, seperti sebelumnya', () => {
@@ -177,7 +176,7 @@ test('state: vol hanya bilangan bulat 0-100', () => {
   assert.equal(st(-1).msg.state.vol, undefined);
   assert.equal(st(50.5).msg.state.vol, undefined);
   assert.equal(st('9').msg.state.vol, undefined);
-  assert.equal(st(101).ok, true); // state tetap sah
+  assert.equal(st(101).ok, true);
 });
 
 test('settings: nama room dan isPublic diterima; nama dirapikan dan dipotong', () => {
@@ -189,7 +188,6 @@ test('settings: nama room dan isPublic diterima; nama dirapikan dan dipotong', (
   assert.equal(cleanRoomTitle('   '), '');
   assert.equal(parseClientMessage(JSON.stringify({ t: 'settings', isPublic: 'ya' })).ok, false);
   assert.equal(parseClientMessage(JSON.stringify({ t: 'settings', title: 5 })).ok, false);
-  // nama kosong sah (kembali ke bawaan)
   assert.deepEqual(parseClientMessage(JSON.stringify({ t: 'settings', title: '' })).msg, { t: 'settings', title: '' });
 });
 

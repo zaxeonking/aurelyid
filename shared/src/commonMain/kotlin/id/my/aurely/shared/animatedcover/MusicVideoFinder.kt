@@ -6,7 +6,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.math.abs
 
-/** Selisih durasi terbesar antara lagu dan video klipnya; lebih jauh = kemungkinan versi/penyuntingan lain. */
 private const val MAX_DURATION_DIFF_SEC = 8L
 
 private val OFFICIAL_MARKERS =
@@ -14,7 +13,6 @@ private val OFFICIAL_MARKERS =
 
 private val FILLER_WORDS = listOf("hd", "4k", "uhd", "hq", "1080p", "60fps", "remastered", "remaster", "official", "video", "clip", "explicit")
 
-/** Kata yang menandakan BUKAN klip resmi lagu itu (lirik, live, remix, dst.). Dilewati bila judul lagunya sendiri memuatnya. */
 private val BANNED_WORDS =
     listOf(
         "lyric", "lyrics", "audio", "live", "cover", "remix", "reaction", "karaoke", "instrumental", "slowed",
@@ -25,13 +23,6 @@ private val BANNED_WORDS =
 private fun words(text: String): String =
     " " + text.lowercase().replace(Regex("""[^\p{L}\p{N}]+"""), " ").trim() + " "
 
-/**
- * Pilih ID video klip resmi untuk lagu dari [hits] (hasil pencarian video YouTube), atau null bila tidak yakin.
- * Sengaja KETAT (lebih baik tanpa video daripada video yang salah): judul SAMA dengan judul lagu (setelah nama artis dan
- * penanda dibuang), ada nama artis (di
- * judul atau kanal), ada penanda "official video"/"music video" (atau, tanpa penanda, videonya dari kanal artisnya sendiri), tidak ada penanda lirik/live/remix/dst., dan durasi
- * dalam [MAX_DURATION_DIFF_SEC] detik dari lagunya bila keduanya diketahui.
- */
 internal fun pickMusicVideo(
     hits: List<YoutubeHitDto>,
     title: String,
@@ -55,7 +46,6 @@ internal fun pickMusicVideo(
         hits.mapNotNull { hit ->
             val raw = words(hit.title)
             val cleaned = " ${normalizeForMatch(hit.title)} "
-            // Judul harus SAMA setelah nama artis dan penanda "official video" dibuang ("Lagu Baru" bukan "Lagu").
             var rest = cleaned
             for (a in artists) rest = rest.replace(" $a ", " ")
             for (m in OFFICIAL_MARKERS + FILLER_WORDS) rest = rest.replace(" $m ", " ")
@@ -64,8 +54,6 @@ internal fun pickMusicVideo(
             val marked = OFFICIAL_MARKERS.any { " $it " in raw }
             val channel = normalizeForMatch(hit.artist)
             val channelMatch = channel.isNotEmpty() && artists.any { it == channel || channel.contains(it) || it.contains(channel) }
-            // Tanpa penanda "official video" hanya diterima dari kanal artisnya sendiri (judul klip resmi sering polos:
-            // "Artis - Lagu"). Kanal "Artis - Topic" = audio otomatis YouTube (gambar diam), bukan klip.
             if (!marked && (!channelMatch || channel.endsWith(" topic"))) return@mapNotNull null
             val inTitle = artists.any { " $it " in cleaned }
             if (!channelMatch && !inTitle) return@mapNotNull null
@@ -77,15 +65,9 @@ internal fun pickMusicVideo(
     return candidates.sortedWith(compareByDescending<Candidate> { it.marked }.thenByDescending { it.channelMatch }.thenBy { it.diff }).firstOrNull()?.hit?.id
 }
 
-/**
- * Pencari video klip resmi untuk lagu biasa (bukan podcast: episode podcast sudah membawa ID videonya). [search] =
- * pencarian video YouTube; null = gagal sementara (TIDAK di-memo supaya dicoba lagi). Hasil "ada" dan "tidak ada"
- * di-memo selama proses hidup (maks. [memoSize] lagu) supaya lagu yang sama tidak mencari ulang.
- */
 class MusicVideoFinder(
     private val search: suspend (query: String) -> List<YoutubeHitDto>?,
     private val memoSize: Int = 300,
-    /** Jejak diagnosis (Logcat). */
     private val trace: (String) -> Unit = {},
 ) {
     private val lock = Mutex()
@@ -94,7 +76,6 @@ class MusicVideoFinder(
             override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String?>) = size > memoSize
         }
 
-    /** ID video klip resmi, atau null (tidak ada/tidak yakin/gagal). */
     suspend fun find(
         title: String,
         artist: String,

@@ -28,11 +28,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
-/**
- * Fase 22.10: "data bertahan setelah restart" dan perilaku lagu ganda, di atas berkas SQLite sungguhan.
- * Restart = driver ditutup lalu basis data yang sama dibuka lagi dengan repositori baru.
- * TIDAK dijalankan di sesi penulisan (sandbox tanpa kompiler Kotlin/Gradle).
- */
 class PlaylistPersistenceTest {
     private val files = mutableListOf<File>()
     private val drivers = mutableListOf<JdbcSqliteDriver>()
@@ -60,7 +55,6 @@ class PlaylistPersistenceTest {
             files += it
         }
 
-    /** Membuka berkas; skema dibuat hanya bila berkas belum ada (seperti pembukaan pertama aplikasi). */
     private fun open(file: File): AurelyDb {
         val fresh = !file.exists()
         val driver = JdbcSqliteDriver("jdbc:sqlite:${file.absolutePath}")
@@ -114,14 +108,12 @@ class PlaylistPersistenceTest {
             assertEquals(3, after.tracks.size)
         }
 
-    /** Bug: "Lagu Disukai" tampil di sheet "Tambah ke playlist" sebelum pernah disimpan, lalu menambah ke sana gagal `Missing`. */
     @Test
     fun addingToNeverStoredLikedPlaylistWorks() =
         runBlocking {
             val file = newFile()
             val repo = playlists(open(file))
 
-            // Belum ada baris di database; daftar tetap menampilkannya (kosong).
             assertEquals(0, repo.playlists().first().first { it.id == LIKED_ID }.tracks.size)
 
             repo.addTrack(LIKED_ID, track(1)).ok()
@@ -309,7 +301,6 @@ class PlaylistPersistenceTest {
             assertEquals(listOf("Episode 1"), reopened.first { it.id == LIKED_PODCASTS_ID }.tracks.map { it.title })
             assertEquals(listOf("Lagu 1"), reopened.first { it.id == LIKED_ID }.tracks.map { it.title })
 
-            // Ketuk lagi = batal suka, hanya di daftar yang sesuai.
             val again = playlists(restart(file))
             assertEquals(false, again.toggleLike(episode(1)).ok())
             val after = again.playlists().first()
@@ -317,7 +308,6 @@ class PlaylistPersistenceTest {
             assertEquals(1, after.first { it.id == LIKED_ID }.tracks.size)
         }
 
-    /** Episode yang sudah diunduh: id-nya berganti jadi kunci unduhan (bukan `ytpod:` lagi), URL sama. */
     private fun downloadedEpisode(n: Int) =
         Track(TrackId("tt-ep$n"), "Episode $n", "Acara", "Acara", null, null, "https://www.youtube.com/watch?v=vid$n", null)
 
@@ -326,7 +316,6 @@ class PlaylistPersistenceTest {
         runBlocking {
             val file = newFile()
             val repo = playlists(open(file))
-            // Diantre unduh saat masih `ytpod:`; setelah selesai id-nya berganti.
             repo.markEpisodes(listOf(episode(1))).ok()
 
             assertEquals(true, repo.toggleLike(downloadedEpisode(1)).ok())
@@ -334,7 +323,6 @@ class PlaylistPersistenceTest {
             assertEquals(1, after.first { it.id == LIKED_PODCASTS_ID }.tracks.size)
             assertTrue(after.first { it.id == LIKED_ID }.tracks.isEmpty())
 
-            // Ketuk lagi membatalkan di Liked Podcasts.
             assertEquals(false, repo.toggleLike(downloadedEpisode(1)).ok())
             assertTrue(repo.playlists().first().first { it.id == LIKED_PODCASTS_ID }.tracks.isEmpty())
         }
@@ -343,8 +331,8 @@ class PlaylistPersistenceTest {
     fun unlikedDownloadedEpisodeStillGoesToLikedPodcastsNextTime() =
         runBlocking {
             val repo = playlists(open(newFile()))
-            repo.toggleLike(episode(1)).ok() // suka (tercatat sebagai episode)
-            repo.toggleLike(episode(1)).ok() // batal suka: tidak ada lagi di Liked Podcasts
+            repo.toggleLike(episode(1)).ok()
+            repo.toggleLike(episode(1)).ok()
             assertEquals(true, repo.toggleLike(downloadedEpisode(1)).ok())
             val list = repo.playlists().first()
             assertEquals(1, list.first { it.id == LIKED_PODCASTS_ID }.tracks.size)
@@ -356,7 +344,6 @@ class PlaylistPersistenceTest {
         runBlocking {
             val file = newFile()
             val repo = playlists(open(file))
-            // Like lama: episode tersimpan di Liked Songs berbaur dengan lagu.
             repo.addTrack(LIKED_ID, downloadedEpisode(1)).ok()
             repo.addTrack(LIKED_ID, track(1)).ok()
             repo.addTrack(LIKED_ID, downloadedEpisode(2)).ok()
@@ -366,7 +353,6 @@ class PlaylistPersistenceTest {
             val moved = playlists(restart(file)).playlists().first()
             assertEquals(listOf("Lagu 1"), moved.first { it.id == LIKED_ID }.tracks.map { it.title })
             assertEquals(listOf("Episode 1", "Episode 2"), moved.first { it.id == LIKED_PODCASTS_ID }.tracks.map { it.title })
-            // Idempoten.
             assertEquals(0, repo.moveLikedEpisodes().ok())
         }
 
@@ -391,7 +377,6 @@ class PlaylistPersistenceTest {
             assertStorageError(StorageError.DuplicateName, repo.create("  santai "))
             val b = repo.create("Kerja").ok()
             assertStorageError(StorageError.DuplicateName, repo.rename(b.id, "SANTAI"))
-            // Ganti nama jadi dirinya sendiri (beda huruf) tetap boleh.
             repo.rename(a.id, "santai").ok()
             val removed = repo.delete(listOf(a.id)).ok().single()
             repo.create("Santai").ok()
@@ -409,8 +394,8 @@ class PlaylistPersistenceTest {
             val unknown = ytm.copy(id = TrackId("ytm-z"), durationSeconds = null, externalUrl = "https://music.youtube.com/watch?v=qqqqqqqqqqq")
             repo.addTrack(id, spotify).ok()
             assertStorageError(StorageError.Duplicate, repo.addTrack(id, ytm))
-            repo.addTrack(id, live).ok() // durasi jauh beda = versi lain
-            repo.addTrack(id, unknown).ok() // durasi tak diketahui: tidak menebak
+            repo.addTrack(id, live).ok()
+            repo.addTrack(id, unknown).ok()
             assertEquals(3, repo.playlists().first().first { it.id == id }.tracks.size)
         }
 
@@ -419,9 +404,7 @@ class PlaylistPersistenceTest {
         runBlocking {
             val repo = library(open(newFile()))
             repo.upsert(remote("aaa")).ok()
-            // Id sama: diperbarui di tempat.
             repo.upsert(remote("aaa").copy(title = "Judul aaa")).ok()
-            // Id beda, nama sama (huruf/tanda baca beda): ditolak.
             assertStorageError(StorageError.DuplicateName, repo.upsert(remote("bbb").copy(title = " judul AAA! ")))
             assertEquals(1, repo.savedPlaylists().first().size)
         }

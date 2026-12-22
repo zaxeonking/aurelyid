@@ -4,7 +4,6 @@ import id.my.aurely.app.push.PushRegistrar
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-/** Saklar notifikasi dorongan (FCM) di Pengaturan. Mati = token dihapus dan semua langganan topik dilepas; hidup = didaftarkan lagi. */
 class PushSettingsModel(
     private val registrar: PushRegistrar,
 ) {

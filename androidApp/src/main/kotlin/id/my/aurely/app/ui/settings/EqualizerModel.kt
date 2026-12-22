@@ -34,7 +34,6 @@ enum class EqSaveError { Empty, BuiltIn, Full }
 
 data class EqUiState(
     val enabled: Boolean = false,
-    /** Nama preset aktif atau "Custom" (sama dengan `EqState.preset` legacy). */
     val preset: String = "Flat",
     val gains: List<Double> = EQ_FLAT,
     val userPresets: List<EqPreset> = emptyList(),
@@ -46,11 +45,6 @@ data class EqUiState(
     val userPresetSelected: Boolean get() = userPresets.any { it.name == preset }
 }
 
-/**
- * Pengaturan > Equalizer (padanan `services/equalizer.ts`). Layar berubah SEGERA saat slider digeser dan efek audio
- * dipasang saat itu juga; tulis ke penyimpanan ditunda 300 ms dan digabung. Efek dipasang ulang bila sesi audio
- * berganti ([changes] = snapshot pemutar) dan dilepas saat EQ mati.
- */
 class EqualizerModel(
     private val scope: CoroutineScope,
     private val store: KeyValueStore,
@@ -63,7 +57,6 @@ class EqualizerModel(
     private var started = false
     private var persistJob: Job? = null
 
-    /** Idempoten. Dipanggil sekali dari AppRoot supaya EQ yang menyala berlaku sejak lagu pertama. */
     fun start() {
         if (started) return
         started = true
@@ -78,13 +71,11 @@ class EqualizerModel(
 
     fun setEnabled(on: Boolean) = update { it.copy(enabled = on) }
 
-    /** `setEqPreset`: nama tak dikenal diabaikan. */
     fun applyPreset(name: String) {
         val p = (EQ_BUILT_IN + state.value.userPresets).firstOrNull { it.name == name } ?: return
         update { it.copy(preset = name, gains = p.gains) }
     }
 
-    /** `setEqGain`: jepit + bulatkan 0,5; preset jadi nama preset BAWAAN yang persis sama atau "Custom". */
     fun setGain(
         band: Int,
         db: Double,
@@ -108,7 +99,6 @@ class EqualizerModel(
         }
     }
 
-    /** `deleteUserPreset`: bila sedang dipakai, pengaturan tetap tetapi namanya jadi "Custom". */
     fun deletePreset(name: String) {
         val s = state.value
         state.value =

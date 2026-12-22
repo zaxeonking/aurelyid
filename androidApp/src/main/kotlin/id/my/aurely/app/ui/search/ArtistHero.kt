@@ -57,16 +57,10 @@ import id.my.aurely.shared.search.ArtistTab
 import id.my.aurely.shared.search.shuffledWith
 import kotlin.random.Random
 
-/**
- * Hero artis: foto diburamkan jadi latar (kabut warna), foto bulat besar dengan cincin aksen di tengah,
- * nama besar, dan pil jumlah penggemar. Blur hanya aktif di Android 12+; di bawah itu latar tampil tajam
- * tetapi tertutup gradasi sehingga tetap enak dilihat.
- */
 @Composable
 internal fun ArtistHero(
     artist: Artist,
     modifier: Modifier = Modifier,
-    /** Status Ikuti; [onToggleFollow] null = tombol Ikuti tidak ditampilkan. */
     following: Boolean = false,
     onToggleFollow: (() -> Unit)? = null,
 ) {
@@ -104,7 +98,6 @@ internal fun ArtistHero(
     }
 }
 
-/** Tab Lagu | Album berbentuk kapsul dengan penanda geser (menggantikan dua chip polos). */
 @Composable
 internal fun ArtistTabs(
     tab: ArtistTab,
@@ -143,7 +136,6 @@ internal fun ArtistTabs(
     }
 }
 
-/** Tombol utama besar "Putar semua" + tombol bundar Acak. */
 @Composable
 internal fun ArtistActions(
     tracks: List<Track>,
@@ -184,7 +176,6 @@ internal fun ArtistActions(
     }
 }
 
-/** Pengurutan sebagai teks kecil ("Urut: Populer · A–Z"), bukan chip besar yang memakan baris sendiri. */
 @Composable
 internal fun ArtistSortToggle(
     sort: ArtistSort,

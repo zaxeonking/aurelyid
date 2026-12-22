@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.dp
 import id.my.aurely.app.designsystem.MvTheme
 import kotlin.math.sin
 
-/** Detik berjalan untuk efek; diam bila "kurangi gerak". Baca hanya di fase gambar. */
 @Composable
 internal fun rememberFxTime(): State<Float> {
     val time = remember { mutableStateOf(0.6f) }
@@ -46,7 +45,6 @@ internal fun rememberFxTime(): State<Float> {
     return time
 }
 
-/** Bentuk plat nama: kiri bulat, kanan runcing. */
 val TitlePlateShape = GenericShape { s, _ ->
     val r = s.height / 2
     moveTo(r, 0f)
@@ -58,19 +56,16 @@ val TitlePlateShape = GenericShape { s, _ ->
     close()
 }
 
-/** Plat gelar (bentuk tetap) + hiasan yang menumpuk per tingkat; padanan remotion/src/platefx.js. */
 @Composable
 fun Modifier.titlePlate(title: ListenerTitle): Modifier {
     val time = rememberFxTime()
     val tint = title.tint()
     val i = title.ordinal
-    // ruang untuk ekor/sayap supaya tidak terpotong induknya
     return this.padding(start = if (i >= 8) 14.dp else 0.dp, end = if (i >= 1) 18.dp else 0.dp).drawWithContent {
         val t = time.value
         val u = size.height / 52f
         val w = size.width / u
         val outline = TitlePlateShape.createOutline(size, layoutDirection, this) as? Outline.Generic
-        // lapisan belakang
         scale(u, u, Offset.Zero) { plateBack(i, tint, t, w) }
         if (outline != null) {
             drawPath(outline.path, Color(0xFF0C0A18))
@@ -140,7 +135,6 @@ private fun DrawScope.plateFront(i: Int, c: Color, t: Float, w: Float) {
     }
 }
 
-/** Progres ke gelar berikutnya: isi bergradasi, kilau berjalan, dan kepala bercahaya. */
 @Composable
 fun TitleProgressBar(fraction: Float, from: Color, to: Color, modifier: Modifier = Modifier) {
     val time = rememberFxTime()

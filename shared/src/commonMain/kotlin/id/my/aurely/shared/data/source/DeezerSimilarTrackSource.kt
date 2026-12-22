@@ -19,30 +19,18 @@ import kotlin.random.Random
 
 private const val ARTIST_RADIO_LIMIT = 60
 
-/** Paling banyak album yang dicek genrenya dan lagu yang dicek temponya (menjaga jumlah permintaan ke Deezer). */
 private const val MAX_GENRE_ALBUMS = 28
 private const val MAX_TEMPO_TRACKS = 16
 
-/** Selisih tempo (BPM) yang masih dianggap suasananya sama. */
 private const val TEMPO_NEAR = 15.0
 private const val CONCURRENCY = 5
 private const val GENRE_SCORE = 2.0
 
-/** Genre yang jarang di antara calon lebih membedakan daripada genre umum (mis. Pop): bonus sampai sekian. */
 private const val GENRE_RARITY_BONUS = 0.9
 
-/** Tiap genre bersama tambahan (maks. 2) menambah sekian. */
 private const val GENRE_EXTRA_BONUS = 0.3
 private const val TEMPO_SCORE = 1.0
 
-/**
- * Radio lewat jaringan (`onlineSimilar` + `rankByVibe` di `services/radio.ts` legacy): cari artis utama lagu di Deezer,
- * ambil "radio artis" (60 lagu), lalu urutkan menurut kecocokan dengan lagu acuan: genre album sama dulu (+2, ditambah
- * bonus genre langka), lalu tempo berdekatan (sampai +1, makin dekat makin tinggi, hanya untuk 16 calon teratas). Bagian yang gagal dilewati; pengacak dulu supaya nilai yang
- * sama tidak selalu berurutan sama. Galat apa pun = daftar kosong (pemanggil jatuh ke Riwayat); pembatalan merambat.
- *
- * Beda dari legacy (disengaja): tanpa cache genre/tempo sesi (N20).
- */
 class DeezerSimilarTrackSource(
     private val api: DeezerApi,
     private val random: Random = Random.Default,
@@ -70,7 +58,6 @@ class DeezerSimilarTrackSource(
         return ranked.map { it.track }
     }
 
-    /** `findDeezerSeed`: judul+artis sama dulu, lalu artis saja. Gagal/tidak ketemu = null (tanpa data genre/tempo). */
     private suspend fun findSeed(
         title: String,
         artist: String,
@@ -101,8 +88,6 @@ class DeezerSimilarTrackSource(
         val shuffled = candidates.shuffled(random)
         val score = DoubleArray(shuffled.size)
 
-        // 1) Genre: genre album sama dengan lagu acuan (+2); makin langka genre itu di antara calon makin tinggi,
-        //    dan genre bersama yang lebih dari satu menambah sedikit.
         val seedGenres = seedAlbumId?.let { genresOf(it) }.orEmpty()
         if (seedGenres.isNotEmpty()) {
             val albumIds = shuffled.mapNotNull { it.albumId }.distinct().take(MAX_GENRE_ALBUMS)
@@ -118,8 +103,6 @@ class DeezerSimilarTrackSource(
             }
         }
 
-        // 2) Suasana lewat tempo, hanya untuk calon teratas. Makin dekat BPM-nya makin tinggi; separuh/dua kali
-        //    tempo dianggap sama iramanya (70 dan 140 BPM terasa sama).
         val seedTempo = seedTrackId?.let { tempoOf(it) } ?: 0.0
         if (seedTempo > 0.0) {
             val top =
@@ -135,7 +118,7 @@ class DeezerSimilarTrackSource(
                 if (gap <= TEMPO_NEAR) score[i] += TEMPO_SCORE * (1.0 - gap / TEMPO_NEAR)
             }
         }
-        return shuffled.indices.sortedByDescending { score[it] }.map { shuffled[it] } // sort stabil
+        return shuffled.indices.sortedByDescending { score[it] }.map { shuffled[it] }
     }
 
     private suspend fun genresOf(albumId: String): List<Long> =
@@ -143,7 +126,6 @@ class DeezerSimilarTrackSource(
 
     private suspend fun tempoOf(trackId: String): Double = (api.trackTempo(trackId) as? Outcome.Ok)?.value ?: 0.0
 
-    /** `mapLimited`: paling banyak [CONCURRENCY] sekaligus (hasil tetap berurutan seperti masukan). */
     private suspend fun <T, R> limited(
         items: List<T>,
         fn: suspend (T) -> R,

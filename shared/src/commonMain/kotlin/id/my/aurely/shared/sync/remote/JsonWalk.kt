@@ -22,7 +22,6 @@ internal fun JsonElement?.str(): String? = (this as? JsonPrimitive)?.takeIf { it
 
 internal fun JsonElement?.int(): Int? = (this as? JsonPrimitive)?.intOrNull
 
-/** Telusuri jalur: String = kunci objek, Int = indeks larik. Null bila ada yang tidak cocok. */
 internal fun JsonElement?.at(vararg path: Any): JsonElement? {
     var cur: JsonElement? = this
     for (step in path) {
@@ -37,7 +36,6 @@ internal fun JsonElement?.at(vararg path: Any): JsonElement? {
     return cur
 }
 
-/** Semua nilai bernama [key] di seluruh pohon (urutan dokumen). Dipakai untuk respons `youtubei` yang bersarang dalam. */
 internal fun JsonElement.collect(
     key: String,
     out: MutableList<JsonElement> = ArrayList(),

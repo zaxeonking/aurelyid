@@ -42,7 +42,6 @@ private class FakeDetailSource : BrowseDetailSource {
     }
 }
 
-/** Ekspektasi dari membaca `BrowseDetail.tsx` (BELUM dibandingkan lewat eksekusi). */
 class BrowseDetailTest {
     private val source = FakeDetailSource()
     private val hints = BrowseHints()

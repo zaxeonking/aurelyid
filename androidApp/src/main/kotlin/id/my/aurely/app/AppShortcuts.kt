@@ -12,16 +12,6 @@ import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
 
-/**
- * Menu tahan-lama pada ikon aplikasi di peluncur (App Shortcuts): "Library" dan "Search".
- *
- * Dinamis (bukan `shortcuts.xml` statis) karena shortcut statis butuh `targetPackage` literal, sedangkan build debug/dev memakai
- * `applicationIdSuffix = ".dev"`; di sini paket diambil dari [Context] jadi selalu cocok. Dipublikasikan ulang tiap proses mulai,
- * supaya label ikut bahasa terbaru. Tujuan = tautan dalam `aurely://...` yang sudah ditangani `MainActivity.linkFrom`
- * (singleTask: app yang sudah berjalan menerimanya lewat `onNewIntent`). Rute hanya memilih layar.
- *
- * Warna ikon = tema AMOLED seperti ikon aplikasi bawaan: latar hitam, glif putih. Bitmap adaptif, jadi bentuk (bulat/squircle) mengikuti peluncur.
- */
 internal object AppShortcuts {
     private const val ID_LIBRARY = "mv_library"
     private const val ID_SEARCH = "mv_search"
@@ -30,7 +20,6 @@ internal object AppShortcuts {
         runCatching {
             val library = build(context, ID_LIBRARY, context.getString(R.string.shortcut_library), "aurely://library", R.drawable.ic_shortcut_library)
             val search = build(context, ID_SEARCH, context.getString(R.string.shortcut_search), "aurely://search", R.drawable.ic_shortcut_search)
-            // Urutan di menu: rank kecil = paling dekat ikon. Batas sistem >= 4, jadi 2 aman.
             ShortcutManagerCompat.setDynamicShortcuts(context, listOf(library, search))
         }
     }
@@ -54,19 +43,18 @@ internal object AppShortcuts {
             .build()
     }
 
-    /** Latar penuh (108 dp) + glif di zona aman tengah, diwarnai seperti ikon aplikasi. */
     private fun adaptiveIcon(
         context: Context,
         glyph: Int,
     ): IconCompat {
-        val size = 432 // 108 dp pada 4x
+        val size = 432
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.drawColor(AppearancePrefs.AMOLED_BG)
         val drawable = ContextCompat.getDrawable(context, glyph)?.mutate()
         if (drawable != null) {
             DrawableCompat.setTint(drawable, AppearancePrefs.notificationColor(context))
-            val half = size * 30 / 108 // glif 60 dp di tengah (zona aman 66 dp)
+            val half = size * 30 / 108
             drawable.setBounds(size / 2 - half, size / 2 - half, size / 2 + half, size / 2 + half)
             drawable.draw(canvas)
         }

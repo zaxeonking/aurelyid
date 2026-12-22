@@ -26,7 +26,6 @@ import kotlinx.serialization.json.floatOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 
-/** Pengaturan scrobbling, disimpan di [KeyValueStore] (kunci baru, bukan impor legacy). */
 data class ScrobbleConfig(
     val lastFmEnabled: Boolean = false,
     val lastFmApiKey: String = "",
@@ -109,7 +108,6 @@ class ScrobbleConfigStore(
     }
 }
 
-/** Klien siap pakai dari [config]; hanya layanan yang menyala dan lengkap kredensialnya. */
 fun buildScrobbleClients(
     config: ScrobbleConfig,
     http: ApiHttp,
@@ -123,12 +121,6 @@ fun buildScrobbleClients(
         }
     }
 
-/**
- * Perekat: baca pemutar -> [ScrobbleTracker] -> kirim "sedang diputar" -> antrekan scrobble -> kirim dengan
- * percobaan ulang. Scrobble SELALU masuk antrean dulu (tahan offline/restart), baru dicoba kirim.
- *
- * [config] dan [clients] dibaca tiap kali dipakai, jadi pengaturan baru berlaku tanpa memulai ulang.
- */
 class ScrobbleService(
     private val scope: CoroutineScope,
     private val queue: PendingScrobbleQueue,
@@ -141,12 +133,10 @@ class ScrobbleService(
     private val sendLock = Mutex()
     private val authFailed = MutableStateFlow<Set<ScrobbleProvider>>(emptySet())
 
-    /** Layanan yang menolak kredensial dan butuh masuk ulang (untuk banner di pengaturan). */
     val needsLogin: StateFlow<Set<ScrobbleProvider>> get() = authFailed
 
     private var loop: Job? = null
 
-    /** Sinkron; panggil dari satu thread. Bisa dipanggil tiap detik dan tiap snapshot berubah. */
     fun onPlayer(
         track: Track?,
         playing: Boolean,
@@ -154,7 +144,6 @@ class ScrobbleService(
     ) {
         val active = clients()
         if (active.isEmpty()) {
-            // Tetap lacak supaya menyalakan layanan di tengah lagu tidak mengirim scrobble basi.
             tracker.update(track, playing, monotonicMs(), clock.nowMs(), durationSecondsOverride)
             return
         }
@@ -173,10 +162,6 @@ class ScrobbleService(
         onPlayer(snapshot.state.currentTrack, snapshot.state.status == PlaybackStatus.Playing, durationSecondsOverride)
     }
 
-    /**
-     * Mulai pengulangan: denyut tiap 1 dtk dari [latest] dan kirim ulang antrean tiap 30 dtk. [engineDurationSeconds]
-     * = durasi dari mesin untuk lagu yang `durationSeconds`-nya kosong.
-     */
     fun start(
         engineDurationSeconds: () -> Int? = { null },
         latest: () -> PlayerSnapshot,
@@ -196,7 +181,6 @@ class ScrobbleService(
                     } catch (cancel: CancellationException) {
                         throw cancel
                     } catch (_: Exception) {
-                        // satu denyut gagal tidak boleh menghentikan scrobbling
                     }
                     delay(1_000)
                 }
@@ -208,7 +192,6 @@ class ScrobbleService(
         loop = null
     }
 
-    /** Kirim ulang entri antrean yang sudah jatuh tempo. Berhenti per layanan di kegagalan sementara pertama. */
     suspend fun flush() {
         sendLock.withLock {
             val byProvider = clients().associateBy { it.provider }
@@ -281,7 +264,6 @@ class ScrobbleService(
             }
             FailureKind.Permanent -> queue.remove(entry.id)
             FailureKind.Auth -> {
-                // Buang yang ini (percuma dicoba ulang dengan kredensial sama) dan hentikan layanan ini dulu.
                 queue.remove(entry.id)
                 markAuthFailed(client.provider)
                 blocked += client.provider

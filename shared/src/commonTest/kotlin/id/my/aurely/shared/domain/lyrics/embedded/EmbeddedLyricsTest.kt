@@ -8,12 +8,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/**
- * Tes pembaca lirik tag berkas. Berkas dibangun byte demi byte di sini (bukan berkas nyata), mengikuti spesifikasi
- * ID3v2.3/2.4, FLAC, Ogg (RFC 3533 / Opus) dan ISO-BMFF. Kotlin belum dikompilasi/dijalankan.
- */
 class EmbeddedLyricsTest {
-    // ---- pembangun byte ------------------------------------------------------------------------
 
     private fun ascii(text: String) = ByteArray(text.length) { text[it].code.toByte() }
 
@@ -64,7 +59,6 @@ class EmbeddedLyricsTest {
         return ascii("ID3") + byteArrayOf(major.toByte(), 0, (flags or if (unsync) 0x80 else 0).toByte()) + syncsafe(payload.size) + payload
     }
 
-    /** USLT: pengkodean, bahasa "eng", deskripsi kosong, teks. */
     private fun uslt(
         encoding: Int,
         text: ByteArray,
@@ -73,9 +67,8 @@ class EmbeddedLyricsTest {
         return byteArrayOf(encoding.toByte()) + ascii("eng") + terminator + text
     }
 
-    /** SYLT berwaktu milidetik, UTF-8; tiap entri = teks, null, 4 byte waktu. */
     private fun sylt(entries: List<Pair<Int, String>>): ByteArray {
-        var body = byteArrayOf(3) + ascii("eng") + byteArrayOf(2, 1) + byteArrayOf(0) // format ms, jenis lirik, deskripsi kosong
+        var body = byteArrayOf(3) + ascii("eng") + byteArrayOf(2, 1) + byteArrayOf(0)
         for ((ms, text) in entries) body += text.encodeToByteArray() + byteArrayOf(0) + be32(ms)
         return body
     }
@@ -111,7 +104,6 @@ class EmbeddedLyricsTest {
         ascii("OggS") + byteArrayOf(0, if (continued) 1 else 0) + ByteArray(8) + ByteArray(4) + ByteArray(4) + ByteArray(4) +
             byteArrayOf(segments.size.toByte()) + ByteArray(segments.size) { segments[it].toByte() } + body
 
-    /** Ogg Opus: halaman 1 = OpusHead, paket komentar dipecah ke dua halaman (seperti tag bersampul besar). */
     private fun opusFile(vararg comments: String): ByteArray {
         val head = ascii("OpusHead") + ByteArray(11)
         val tags = ascii("OpusTags") + vorbisBlock(*comments)
@@ -133,13 +125,11 @@ class EmbeddedLyricsTest {
         val data = box("data", be32(1) + ByteArray(4) + text.orEmpty().encodeToByteArray())
         val lyr = box("\u00A9lyr", data)
         val ilst = box("ilst", if (text == null) ByteArray(0) else lyr)
-        val meta = box("meta", ByteArray(4) + ilst) // kotak penuh: versi + flag
+        val meta = box("meta", ByteArray(4) + ilst)
         return ftyp + box("moov", box("udta", meta))
     }
 
     private fun find(bytes: ByteArray) = EmbeddedLyrics.find(EmbeddedLyrics.sourceOf(bytes))
-
-    // ---- ID3 -----------------------------------------------------------------------------------
 
     @Test
     fun id3v24Utf8PlainLyrics() {
@@ -161,7 +151,6 @@ class EmbeddedLyricsTest {
 
     @Test
     fun syltEntriesWithLineBreaksAreJoinedIntoLines() {
-        // gaya per kata: baris baru ditandai awalan \n pada entri pertama baris
         val tag = id3Tag(4, listOf(id3Frame(4, "SYLT", sylt(listOf(1000 to "Hel", 1200 to "lo", 2000 to "\nBye")))))
         assertEquals("[00:01.00]Hello\n[00:02.00]Bye", find(tag))
     }
@@ -196,7 +185,6 @@ class EmbeddedLyricsTest {
 
     @Test
     fun unsynchronisedV23TagIsRestoredBeforeItsFramesAreRead() {
-        // Latin-1 "aÿb": byte 0xFF ditulis 0xFF 0x00 oleh unsinkronisasi
         val tag = id3Tag(3, listOf(id3Frame(3, "USLT", uslt(0, byteArrayOf(0x61, 0xFF.toByte(), 0x62)))), unsync = true)
         assertEquals("a\u00FFb", find(tag))
     }
@@ -212,8 +200,6 @@ class EmbeddedLyricsTest {
         val tag = id3Tag(4, listOf(id3Frame(4, "TIT2", byteArrayOf(3) + "Judul".encodeToByteArray())))
         assertNull(find(tag))
     }
-
-    // ---- FLAC ----------------------------------------------------------------------------------
 
     @Test
     fun flacVorbisLyricsComment() {
@@ -236,8 +222,6 @@ class EmbeddedLyricsTest {
         assertNull(find(flacFile("TITLE=Lagu", "ARTIST=Aku")))
     }
 
-    // ---- Ogg -----------------------------------------------------------------------------------
-
     @Test
     fun opusCommentPacketSpanningPagesIsAssembled() {
         val long = "baris panjang ".repeat(60).trim()
@@ -252,8 +236,6 @@ class EmbeddedLyricsTest {
         assertEquals("nyanyian", find(file))
     }
 
-    // ---- MP4 -----------------------------------------------------------------------------------
-
     @Test
     fun m4aLyricAtom() {
         assertEquals("[00:03.00]dari m4a", find(m4a("[00:03.00]dari m4a")))
@@ -263,8 +245,6 @@ class EmbeddedLyricsTest {
     fun m4aWithoutLyricAtomIsNull() {
         assertNull(find(m4a(null)))
     }
-
-    // ---- berkas rusak / bukan audio --------------------------------------------------------------
 
     @Test
     fun unknownOrEmptyFilesAreNull() {
@@ -276,7 +256,7 @@ class EmbeddedLyricsTest {
     @Test
     fun truncatedTagsNeverThrow() {
         val whole = id3Tag(4, listOf(id3Frame(4, "USLT", uslt(3, "terpotong".encodeToByteArray()))))
-        for (cut in 0 until whole.size) find(whole.copyOfRange(0, cut)) // tidak boleh melempar
+        for (cut in 0 until whole.size) find(whole.copyOfRange(0, cut))
         val flac = flacFile("LYRICS=terpotong")
         for (cut in 0 until flac.size) find(flac.copyOfRange(0, cut))
         val opus = opusFile("LYRICS=terpotong")
@@ -292,8 +272,6 @@ class EmbeddedLyricsTest {
         val negative = ascii("fLaC") + flacBlock(4, le32(-5) + ByteArray(8), last = true)
         assertNull(find(negative))
     }
-
-    // ---- teks -> LyricsResult ------------------------------------------------------------------
 
     @Test
     fun lrcTextBecomesSyncedWithEmbeddedOrigin() {

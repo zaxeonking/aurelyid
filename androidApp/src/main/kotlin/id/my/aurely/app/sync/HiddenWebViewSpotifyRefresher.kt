@@ -22,21 +22,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
-/**
- * Penyegar token Spotify jalur web (TIDAK RESMI): memuat `open.spotify.com` di [WebView] yang tidak pernah
- * ditampilkan. Cookie sesi masih ada di WebView (sengaja tidak dihapus setelah login jalur web), jadi web player
- * meminta token baru ke `/api/token` dan kait JS yang sama dengan layar login ([TOKEN_HOOK_JS]) menangkapnya.
- *
- * - Cookie `sp_dc` dicek dulu: tanpa itu tidak ada yang dimuat dan hasilnya langsung [WebRefreshOutcome.SessionGone].
- * - Dialihkan ke `accounts.spotify.com` (halaman login) = cookie tidak berlaku = [WebRefreshOutcome.SessionGone].
- * - Hanya sesi anonim yang terlihat sampai [timeoutMs] = [WebRefreshOutcome.SessionGone]; tidak ada token sama sekali
- *   = [WebRefreshOutcome.Unavailable] (bukan tanda sesi mati).
- * - WebView selalu dibongkar di `finally` (juga saat dibatalkan). Hanya `https` yang dimuat. Token tidak dicatat.
- *
- * Berjalan di utas utama dan butuh beberapa detik. Paling mulus saat aplikasi terbuka; dari Worker latar belakang
- * Android boleh membekukan proses atau menunda JavaScript, jadi di sana kegagalan = [WebRefreshOutcome.Unavailable]
- * (Worker mengulang paling banyak sesuai aturannya, tidak menandai "Masuk lagi").
- */
 class HiddenWebViewSpotifyRefresher(
     context: Context,
     private val timeoutMs: Long = DEFAULT_TIMEOUT_MS,
@@ -59,13 +44,13 @@ class HiddenWebViewSpotifyRefresher(
         var sawAnonymous = false
         val webView = WebView(appContext)
         try {
-            webView.settings.javaScriptEnabled = true // web player tidak jalan tanpa JS
+            webView.settings.javaScriptEnabled = true
             webView.settings.domStorageEnabled = true
             webView.settings.allowFileAccess = false
             webView.settings.allowContentAccess = false
             webView.settings.setSupportMultipleWindows(false)
             webView.settings.saveFormData = false
-            webView.settings.userAgentString = MOBILE_CHROME_UA // sama dengan layar login (tanpa penanda "; wv")
+            webView.settings.userAgentString = MOBILE_CHROME_UA
             webView.webChromeClient =
                 object : android.webkit.WebChromeClient() {
                     override fun onPermissionRequest(request: android.webkit.PermissionRequest) {
@@ -91,13 +76,12 @@ class HiddenWebViewSpotifyRefresher(
                     ): Boolean {
                         val url = request.url.toString()
                         if (url.startsWith(LOGIN_ORIGIN)) {
-                            result.complete(WebRefreshOutcome.SessionGone) // diminta login ulang: cookie tidak berlaku
+                            result.complete(WebRefreshOutcome.SessionGone)
                             return true
                         }
-                        return request.url.scheme != "https" // skema lain diblokir, tidak diteruskan ke sistem
+                        return request.url.scheme != "https"
                     }
 
-                    // Utas latar: tangkap /api/token langsung, tanpa bergantung waktu suntikan JS. CompletableDeferred aman lintas utas.
                     override fun shouldInterceptRequest(
                         view: WebView,
                         request: WebResourceRequest,
@@ -118,7 +102,6 @@ class HiddenWebViewSpotifyRefresher(
                     ) {
                         if (url == null || !url.startsWith(PLAYER_ORIGIN) || result.isCompleted) return
                         view.evaluateJavascript(TOKEN_HOOK_JS, null)
-                        // Seperti layar login: bila token belum tertangkap, muat ulang SEKALI (suntikan pasti mendahului skrip halaman).
                         if (!reloaded) {
                             reloaded = true
                             view.postDelayed({ if (!result.isCompleted) view.reload() }, RELOAD_AFTER_MS)

@@ -104,7 +104,7 @@ class SpotifyWebTokenTest {
         assertNull(SpotifyWebSession.parseTokenPayload(payload(token = "pendek"), 1L))
         assertNull(SpotifyWebSession.parseTokenPayload(payload(token = "ada spasi di dalam token-nya ya"), 1L))
         assertNull(SpotifyWebSession.parseTokenPayload(payload(expires = 500L), nowMs = 1_000L))
-        assertNull(SpotifyWebSession.parseTokenPayload(payload(expires = 1_030L), nowMs = 1_000L)) // < selisih aman
+        assertNull(SpotifyWebSession.parseTokenPayload(payload(expires = 1_030L), nowMs = 1_000L))
         assertNull(SpotifyWebSession.parseTokenPayload("x".repeat(20_000), 1L))
     }
 
@@ -154,7 +154,6 @@ class SpotifyWebTokenTest {
 
     private fun newPayload() = payload(token = NEW_TOKEN, expires = 9_000_000L)
 
-    /** Sesi web yang sudah habis pada jam 4_000_000. */
     private suspend fun expiredSession(): Pair<WebSessions, WebClock> {
         val sessions = WebSessions()
         SpotifyWebSession.save(sessions, SpotifyWebSession.parseTokenPayload(payload(), 1_000L)!!)
@@ -189,7 +188,7 @@ class SpotifyWebTokenTest {
             assertEquals(Outcome.Ok(NEW_TOKEN), source.accessToken())
             assertEquals(1, refresher.calls)
             assertEquals(0, official.calls)
-            assertFalse(SpotifyWebSession.isExpiredWeb(sessions.value!!, clock.now)) // tersimpan: panggilan berikut tanpa penyegar
+            assertFalse(SpotifyWebSession.isExpiredWeb(sessions.value!!, clock.now))
             assertEquals(Outcome.Ok(NEW_TOKEN), source.accessToken())
             assertEquals(1, refresher.calls)
         }
@@ -202,8 +201,8 @@ class SpotifyWebTokenTest {
             SpotifyWebSession.save(sessions, SpotifyWebSession.parseTokenPayload(payload(), 1_000L)!!)
             val refresher = FakeRefresher(WebRefreshOutcome.Token(newPayload()))
             val source = SpotifyAutoTokenSource(FakeOfficial(Outcome.Ok("resmi")), sessions, clock, refresher)
-            assertEquals(Outcome.Ok(TOKEN), source.accessToken()) // jam lokal: masih hidup
-            source.rejected(TOKEN) // tetapi layanan menolaknya (401)
+            assertEquals(Outcome.Ok(TOKEN), source.accessToken())
+            source.rejected(TOKEN)
             assertEquals(Outcome.Ok(NEW_TOKEN), source.accessToken())
             assertEquals(1, refresher.calls)
         }
@@ -216,7 +215,7 @@ class SpotifyWebTokenTest {
             SpotifyWebSession.save(sessions, SpotifyWebSession.parseTokenPayload(payload(token = NEW_TOKEN, expires = 9_000_000L), 1_000L)!!)
             val refresher = FakeRefresher(WebRefreshOutcome.Token(newPayload()))
             val source = SpotifyAutoTokenSource(FakeOfficial(Outcome.Ok("resmi")), sessions, clock, refresher)
-            source.rejected(TOKEN) // laporan terlambat soal token lama: yang baru tidak boleh dibuang
+            source.rejected(TOKEN)
             assertEquals(Outcome.Ok(NEW_TOKEN), source.accessToken())
             assertEquals(0, refresher.calls)
         }

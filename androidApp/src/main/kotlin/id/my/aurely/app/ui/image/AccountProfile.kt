@@ -10,22 +10,15 @@ import id.my.aurely.app.AurelyApp
 import id.my.aurely.app.ui.settings.AccountAuthUi
 import kotlinx.coroutines.flow.MutableStateFlow
 
-/** Profil akun yang sedang masuk, siap tampil di Beranda dan Pengaturan. */
 data class AccountProfileUi(
     val userId: String,
     val name: String,
     val email: String?,
     val photoUrl: String?,
-    /** `file://` foto kustom pilihan pengguna (bisa bergerak); menggantikan [photoUrl] bila ada. */
     val localAvatar: String?,
-    /** true selama nama dari server belum selesai dimuat: tampilkan penampung, bukan nama sementara. */
     val loading: Boolean = false,
 )
 
-/**
- * Profil akun Firebase yang sedang masuk (null = belum masuk, atau dipanggil tanpa [AurelyApp] seperti di
- * pratinjau). Nama: displayName, lalu bagian depan email, lalu "Aurely User". Foto kustom dimuat sekali per akun.
- */
 @Composable
 fun rememberAccountProfile(): AccountProfileUi? {
     val context = LocalContext.current
@@ -47,10 +40,6 @@ fun rememberAccountProfile(): AccountProfileUi? {
     return AccountProfileUi(session.userId, name, session.email, session.photoUrl, avatars[session.userId], loading = auth.profileLoading)
 }
 
-/**
- * Profil untuk Beranda dan laci menu: akun bila sudah masuk, kalau tidak profil Guest, kalau tidak ada juga null.
- * Kartu Pengaturan juga memakainya; untuk Guest kartunya tetap menyebut bisa disambungkan ke Google.
- */
 @Composable
 fun rememberDisplayProfile(): AccountProfileUi? {
     val account = rememberAccountProfile()
@@ -60,7 +49,6 @@ fun rememberDisplayProfile(): AccountProfileUi? {
     val avatarFlow = remember(app) { app?.profileAvatarStore?.avatars ?: MutableStateFlow(emptyMap()) }
     val guestName by nameFlow.collectAsState()
     val avatars by avatarFlow.collectAsState()
-    // Dibaca ulang tiap kali muncul: nama bisa diubah lewat Dengar Bareng.
     LaunchedEffect(app, account == null) {
         if (account == null) {
             app?.guestProfileStore?.load()

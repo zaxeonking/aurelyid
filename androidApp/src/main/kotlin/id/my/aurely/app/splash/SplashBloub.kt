@@ -15,23 +15,13 @@ import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
 
-/**
- * Pembuka splash ala lampu Pixar, dengan Bloub: melompat masuk dari kanan (tiga lompatan makin kecil, gepeng saat
- * mendarat) -> berdiri bingung (mata celingak-celinguk, kepala miring, tanda tanya) -> meluncur ke ATAS keluar layar ->
- * logo merek terbentuk -> Bloub jatuh dari atas dan mendarat di atas logo (memantul dua kali, lalu duduk di sana
- * sampai penutup).
- *
- * Angka waktu (ms, jam `clock` splash) semua tebakan dari video referensi; sesuaikan di perangkat.
- */
 internal object BloubIntro {
     const val HOP_MS = 850f
     const val CONFUSED_MS = 800f
     const val LAUNCH_MS = 500f
 
-    /** Bloub sudah di luar layar (atas) sampai [FALL_START_MS]. */
     const val GONE_MS = HOP_MS + CONFUSED_MS + LAUNCH_MS
 
-    /** Jatuh dimulai setelah logo terisi penuh (ComboSpec.LOGO_START_MS + FILL_START_MS + FILL_MS ~ 3370 - sedikit tumpang tindih). */
     const val FALL_START_MS = 3000f
     const val FALL_MS = 450f
     const val LAND_MS = FALL_START_MS + FALL_MS
@@ -39,7 +29,6 @@ internal object BloubIntro {
     private val HOP_START = floatArrayOf(0f, 300f, 560f)
     private val HOP_DUR = floatArrayOf(300f, 260f, 290f)
 
-    // Tinggi lompatan sebagai pecahan ukuran badan.
     private val HOP_H = floatArrayOf(0.95f, 0.6f, 0.35f)
 
     private fun easeOutBack(x: Float): Float {
@@ -51,10 +40,6 @@ internal object BloubIntro {
 
     private fun seg(c: Float, from: Float, to: Float): Float = ((c - from) / (to - from)).coerceIn(0f, 1f)
 
-    /**
-     * Gambar Bloub pada jam [t] (ms). [bodyPx] = lebar badan. [restX]/[restGround] = titik duduk di atas logo (pusat x,
-     * tepi atas logo); bila tidak diketahui (NaN) fase jatuh dilewati. Tidak menggambar saat di luar layar.
-     */
     fun draw(
         scope: DrawScope,
         t: Float,
@@ -69,14 +54,14 @@ internal object BloubIntro {
         val w = size.width
         val h = size.height
         val cx0 = w / 2f
-        var groundY = h / 2f + bodyPx * 0.5f // dasar badan saat berdiri
+        var groundY = h / 2f + bodyPx * 0.5f
 
         var x = cx0
-        var lift = 0f // naik (px, positif = ke atas)
+        var lift = 0f
         var sx = 1f
         var sy = 1f
         var rot = 0f
-        var look = 0f // -1 kiri .. 1 kanan
+        var look = 0f
         var open = 1f
         var question = 0f
         var shadow = 1f
@@ -100,7 +85,6 @@ internal object BloubIntro {
             }
             t < BloubIntro.HOP_MS + CONFUSED_MS -> {
                 val c = t - BloubIntro.HOP_MS
-                // Sisa pegas pendaratan.
                 val settle = (1f - seg(c, 0f, 140f))
                 sy = 1f - 0.12f * settle
                 sx = 1f + 0.08f * settle
@@ -117,7 +101,6 @@ internal object BloubIntro {
             }
             t < GONE_MS -> {
                 val s = (t - BloubIntro.HOP_MS - CONFUSED_MS) / LAUNCH_MS
-                // Jongkok sebentar (antisipasi), lalu meluncur ke ATAS makin cepat sambil memanjang.
                 val crouch = seg(s, 0f, 0.22f)
                 val p = seg(s, 0.22f, 1f)
                 val travel = groundY + bodyPx * 0.3f
@@ -129,7 +112,6 @@ internal object BloubIntro {
                 look = 0f
             }
             t < LAND_MS -> {
-                // Jatuh dari atas layar ke tepi atas logo, makin cepat (gravitasi) sambil memanjang.
                 val u = ((t - FALL_START_MS) / FALL_MS).coerceIn(0f, 1f)
                 x = restX
                 val startBottom = -bodyPx * 0.3f
@@ -140,7 +122,6 @@ internal object BloubIntro {
                 shadow = 0f
             }
             else -> {
-                // Mendarat: pantul 0,28 tinggi badan (300 ms), pantul kecil (220 ms), lalu duduk bernapas + kedip.
                 x = restX
                 groundY = restGround
                 shadow = 0f
@@ -166,14 +147,12 @@ internal object BloubIntro {
                         sy = 1f + 0.02f * breath
                         sx = 1f - 0.014f * breath
                         look = 0f
-                        // Kedip sekali setelah ~0,5 dtk.
                         if (r in 500f..580f) open = 1f - 0.9f * sin(PI.toFloat() * (r - 500f) / 80f)
                     }
                 }
             }
         }
 
-        // Bayangan alas (hanya selama di lantai / melompat).
         if (shadow > 0.01f) {
             val sw = bodyPx * 0.78f * shadow
             drawOval(
@@ -198,7 +177,6 @@ internal object BloubIntro {
         }
 
         if (question > 0.01f) {
-            // Tanda tanya di kanan-atas kepala: busur + batang + titik.
             val r = 0.085f * bodyPx * question
             val qx = x + 0.40f * bodyPx
             val qy = top - 0.10f * bodyPx

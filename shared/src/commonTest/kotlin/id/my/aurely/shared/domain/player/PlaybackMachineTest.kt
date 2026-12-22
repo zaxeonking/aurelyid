@@ -9,18 +9,11 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/**
- * Transisi state machine tanpa UI dan tanpa perangkat. Angka waktu dan batas = [PlaybackPolicy]. Ekspektasi berasal
- * dari aturan legacy yang dicatat di `01-current-state.md` §8 dan `05` §7.4, BUKAN dari menjalankan kode legacy:
- * tidak ada tes ini yang sudah dibandingkan dengan `useAudioPlayerController.ts` [I].
- */
 class PlaybackMachineTest {
     private fun timer(
         kind: TimerKind,
         h: Harness,
     ) = TimerFired(kind, h.epoch)
-
-    // ---------------------------------------------------------------- memulai
 
     @Test
     fun playQueueStartsResolvingAndNeverPlaying() {
@@ -40,7 +33,7 @@ class PlaybackMachineTest {
         assertEquals(PlaybackStatus.Idle, h.status)
         h.send(UserAction.PlayQueue(tracks(2), 2))
         h.send(UserAction.PlayQueue(tracks(2), -1))
-        h.send(UserAction.PlayQueueItem(0)) // belum ada antrean
+        h.send(UserAction.PlayQueueItem(0))
         assertEquals(PlaybackStatus.Idle, h.status)
         assertTrue(h.effects.isEmpty())
     }
@@ -133,8 +126,6 @@ class PlaybackMachineTest {
         assertEquals(2, h.s.playback.currentIndex)
     }
 
-    // ---------------------------------------------------------------- resolve gagal
-
     @Test
     fun resolveRetriesWithGrowingDelayThenErrors() {
         val h = Harness().play()
@@ -208,7 +199,6 @@ class PlaybackMachineTest {
         repeat(PlaybackPolicy.MISMATCH_RETRY_MAX) { n ->
             h.send(ResolverEvent.Rejected(h.epoch, AudioSourceId("plugin:s$n"), PlayerErrorCode.ClipOnly))
             assertEquals(PlaybackStatus.Resolving, h.status)
-            // Legacy menunggu 1,5 dtk sebelum meminta ulang; Resolve baru keluar saat timer berbunyi.
             val wait = h.effectsOf<PlaybackEffect.StartTimer>().single()
             assertEquals(PlaybackPolicy.MISMATCH_RETRY_DELAY_MS, wait.delayMs)
             assertTrue(h.effectsOf<PlaybackEffect.Resolve>().isEmpty())
@@ -221,8 +211,6 @@ class PlaybackMachineTest {
         assertEquals(PlaybackStatus.Error, h.status)
         assertEquals(PlayerErrorCode.ClipOnly, h.errorCode())
     }
-
-    // ---------------------------------------------------------------- gagal saat dimuat / diputar
 
     @Test
     fun loadTimeoutRetriesFromPositionThenNewLinkThenError() {
@@ -248,7 +236,6 @@ class PlaybackMachineTest {
         }
         assertEquals(PlaybackStatus.Error, h.status)
         assertEquals(PlayerErrorCode.Timeout, h.errorCode())
-        // 6 kegagalan per lagu, tiap muat ulang meminta tautan baru; yang ke-7 menyerah.
         assertEquals(6, resolves)
     }
 
@@ -260,7 +247,7 @@ class PlaybackMachineTest {
             h.engine { EngineEvent.Failed(it, PlayerErrorCode.Decode) }
             delays += h.effectsOf<PlaybackEffect.StartTimer>().single().delayMs
             h.send(TimerFired(TimerKind.StreamRetry, h.epoch))
-            h.resolve() // tiap muat ulang meminta tautan baru; jatah per tautan tidak direset
+            h.resolve()
         }
         assertEquals(listOf(1_500L, 3_000L, 4_500L), delays)
     }
@@ -280,11 +267,11 @@ class PlaybackMachineTest {
         assertEquals(42.0, load.startAtSeconds)
         assertTrue(load.loadId > oldLoad)
         assertEquals(PlaybackStatus.Loading, h.status)
-        h.send(EngineEvent.Playing(oldLoad)) // laporan muatan lama tidak dihitung
+        h.send(EngineEvent.Playing(oldLoad))
         assertEquals(PlaybackStatus.Loading, h.status)
         h.engine { EngineEvent.Playing(it) }
         assertEquals(PlaybackStatus.Playing, h.status)
-        assertEquals(0, h.s.linkRetries) // berhasil: jatah per tautan direset
+        assertEquals(0, h.s.linkRetries)
     }
 
     @Test
@@ -308,7 +295,7 @@ class PlaybackMachineTest {
     fun networkErrorNearEndCountsAsEnded() {
         val h = Harness().playing().time(190.0, 200.0)
         h.engine { EngineEvent.Failed(it, PlayerErrorCode.Network) }
-        assertEquals(PlaybackStatus.Resolving, h.status) // lanjut ke lagu berikutnya
+        assertEquals(PlaybackStatus.Resolving, h.status)
         assertEquals(1, h.s.playback.currentIndex)
     }
 
@@ -350,7 +337,7 @@ class PlaybackMachineTest {
         assertEquals(PlaybackStatus.Buffering, h.status)
         assertEquals(0, h.s.trackRetries)
         h.send(SystemEvent.NetworkChanged(true))
-        assertEquals(1, h.effectsOf<PlaybackEffect.Resolve>().size) // tautan baru, bukan URL lama
+        assertEquals(1, h.effectsOf<PlaybackEffect.Resolve>().size)
         assertEquals(PlaybackStatus.Resolving, h.status)
         assertEquals(80.0, h.s.startAtSeconds)
         h.resolve()
@@ -387,8 +374,6 @@ class PlaybackMachineTest {
         assertEquals(before, h.s)
     }
 
-    // ---------------------------------------------------------------- buffering
-
     @Test
     fun waitingBecomesBufferingOnlyAfterGrace() {
         val h = Harness().playing()
@@ -409,8 +394,6 @@ class PlaybackMachineTest {
         assertEquals(PlaybackStatus.Playing, h.status)
     }
 
-    // ---------------------------------------------------------------- jeda / lanjut
-
     @Test
     fun pauseThenResumeWithinTenMinutesReusesAudio() {
         val h = Harness().playing()
@@ -418,7 +401,7 @@ class PlaybackMachineTest {
         assertEquals(PlaybackStatus.Paused, h.status)
         assertTrue(h.effects.contains(PlaybackEffect.EnginePause))
         h.advance(PlaybackPolicy.STALE_PAUSE_MS - 1).send(UserAction.Resume)
-        assertEquals(PlaybackStatus.Loading, h.status) // belum Playing sampai mesin mengonfirmasi
+        assertEquals(PlaybackStatus.Loading, h.status)
         assertTrue(h.effects.contains(PlaybackEffect.EnginePlay))
         h.engine { EngineEvent.Playing(it) }
         assertEquals(PlaybackStatus.Playing, h.status)
@@ -481,8 +464,6 @@ class PlaybackMachineTest {
         assertEquals(before, err.s)
     }
 
-    // ---------------------------------------------------------------- selesai / ulang / berhenti
-
     @Test
     fun endedAdvancesToNextTrack() {
         val h = Harness().playing()
@@ -496,14 +477,12 @@ class PlaybackMachineTest {
     fun doubleEndedWithinWindowIsIgnored() {
         val h = Harness().playing()
         h.engine { EngineEvent.Ended(it) }
-        // `ended` kedua untuk muatan yang sama dalam 2,5 dtk: muatan sudah berganti, jadi tidak boleh melompat dua lagu.
         val loadOfFirst = h.epoch
         h.resolve().engine { EngineEvent.Playing(it) }
         h.send(EngineEvent.Ended(h.epoch), h.now + 100)
         assertEquals(1, h.s.playback.currentIndex)
         assertEquals(PlaybackStatus.Playing, h.status)
         assertTrue(loadOfFirst > 0)
-        // setelah jendela lewat, ended sah
         h.send(EngineEvent.Ended(h.epoch), h.now + PlaybackPolicy.DOUBLE_ENDED_WINDOW_MS + 1)
         assertEquals(2, h.s.playback.currentIndex)
     }
@@ -575,7 +554,7 @@ class PlaybackMachineTest {
         assertFalse(h.s.stopAfterTrack)
         h.send(UserAction.Resume).resolve().engine { EngineEvent.Playing(it) }
         h.send(EngineEvent.Ended(h.epoch), h.now + 10_000)
-        assertEquals(PlaybackStatus.Resolving, h.status) // tidak berhenti lagi
+        assertEquals(PlaybackStatus.Resolving, h.status)
         assertEquals(1, h.s.playback.currentIndex)
     }
 
@@ -585,8 +564,6 @@ class PlaybackMachineTest {
         h.send(UserAction.SetStopAfterTrack(true)).engine { EngineEvent.Ended(it) }
         assertEquals(PlaybackStatus.Ended, h.status)
     }
-
-    // ---------------------------------------------------------------- next / previous / seek
 
     @Test
     fun nextAtEndOfQueueIsNoOp() {
@@ -665,11 +642,9 @@ class PlaybackMachineTest {
         h.send(UserAction.Seek(90.0))
         assertEquals(90.0, h.s.startAtSeconds)
         assertTrue(h.effects.isEmpty())
-        h.send(UserAction.Seek(9_999.0)) // dibatasi durasi lagu (200)
+        h.send(UserAction.Seek(9_999.0))
         assertEquals(200.0, h.s.startAtSeconds)
     }
-
-    // ---------------------------------------------------------------- acak / mode
 
     @Test
     fun shuffleToggleBuildsOrderStartingAtCurrentAndNextFollowsIt() {
@@ -686,7 +661,7 @@ class PlaybackMachineTest {
 
     @Test
     fun playQueueWithShuffleEnabledStartsOrderAtChosenIndex() {
-        val h = Harness().send(UserAction.ToggleShuffle) // tanpa antrean: hanya penanda
+        val h = Harness().send(UserAction.ToggleShuffle)
         assertTrue(h.s.shuffleEnabled)
         assertNull(h.s.playback.shuffleOrder)
         h.send(UserAction.PlayQueue(tracks(4), 2))
@@ -697,7 +672,6 @@ class PlaybackMachineTest {
     @Test
     fun hasPreviousAndHasNextFollowShuffleOrder() {
         val h = Harness().playing(queue = tracks(3), index = 2).send(UserAction.ToggleShuffle)
-        // order = 2,1,0 -> dari 2 ada berikutnya (1), tidak ada sebelumnya
         assertTrue(h.s.queueState().hasNext)
         assertFalse(h.s.queueState().hasPrevious)
     }
@@ -711,8 +685,6 @@ class PlaybackMachineTest {
         assertEquals(0, h.s.queueState().crossfadeSeconds)
         assertEquals(PlayerPrefs(false, RepeatMode.Off, 0), h.s.toPrefs())
     }
-
-    // ---------------------------------------------------------------- antrean lewat mesin
 
     @Test
     fun addToQueueWhenIdleStartsPlayback() {
@@ -760,8 +732,6 @@ class PlaybackMachineTest {
         assertTrue(h.effects.isEmpty())
     }
 
-    // ---------------------------------------------------------------- preload
-
     @Test
     fun preloadRequestedOnceNearEndOnlyWhenThereIsANext() {
         val h = Harness().playing()
@@ -775,8 +745,6 @@ class PlaybackMachineTest {
         assertTrue(last.effectsOf<PlaybackEffect.Preload>().isEmpty())
     }
 
-    // ---------------------------------------------------------------- gangguan, fokus audio, output
-
     @Test
     fun transientFocusLossPausesAndFocusGainResumes() {
         val h = Harness().playing().time(20.0)
@@ -785,7 +753,7 @@ class PlaybackMachineTest {
         assertTrue(h.effects.contains(PlaybackEffect.EnginePause))
         assertEquals(true, h.s.interruption?.resumeWanted)
         h.advance(60_000).send(SystemEvent.AudioFocusGained)
-        assertEquals(PlaybackStatus.Loading, h.status) // masih menunggu konfirmasi mesin
+        assertEquals(PlaybackStatus.Loading, h.status)
         assertTrue(h.effects.contains(PlaybackEffect.EnginePlay))
         assertNull(h.s.interruption)
         h.engine { EngineEvent.Playing(it) }
@@ -798,7 +766,7 @@ class PlaybackMachineTest {
         h.send(SystemEvent.AudioFocusLost(transient = false))
         assertEquals(PlaybackStatus.Paused, h.status)
         h.send(SystemEvent.AudioFocusGained)
-        assertEquals(PlaybackStatus.Loading, h.status) // menunggu konfirmasi mesin, bukan langsung Playing
+        assertEquals(PlaybackStatus.Loading, h.status)
         assertTrue(h.effects.contains(PlaybackEffect.EnginePlay))
         assertNull(h.s.interruption)
     }
@@ -807,7 +775,7 @@ class PlaybackMachineTest {
     fun focusGainDoesNothingIfUserPausedMeanwhile() {
         val h = Harness().playing()
         h.send(SystemEvent.AudioFocusLost(true))
-        h.send(UserAction.Resume).send(UserAction.Pause) // pengguna memutuskan sendiri
+        h.send(UserAction.Resume).send(UserAction.Pause)
         h.send(SystemEvent.AudioFocusGained)
         assertEquals(PlaybackStatus.Paused, h.status)
     }
@@ -836,7 +804,7 @@ class PlaybackMachineTest {
         h.send(SystemEvent.AudioFocusLost(true))
         assertNull(h.s.interruption)
         h.send(SystemEvent.AudioFocusGained)
-        assertEquals(PlaybackStatus.Paused, h.status) // jeda pengguna tidak dibatalkan sistem
+        assertEquals(PlaybackStatus.Paused, h.status)
     }
 
     @Test
@@ -846,7 +814,7 @@ class PlaybackMachineTest {
         h.send(SystemEvent.AudioFocusLost(true))
         assertEquals(PlaybackStatus.Paused, h.status)
         h.send(ResolverEvent.Resolved(req, audio()))
-        assertEquals(PlaybackStatus.Paused, h.status) // tidak menyala di tengah panggilan
+        assertEquals(PlaybackStatus.Paused, h.status)
         h.send(SystemEvent.AudioFocusGained)
         assertEquals(PlaybackStatus.Resolving, h.status)
     }
@@ -891,8 +859,6 @@ class PlaybackMachineTest {
         b.send(SystemEvent.BecameNoisy)
         assertEquals(PlaybackStatus.Paused, b.status)
     }
-
-    // ---------------------------------------------------------------- siklus hidup app
 
     @Test
     fun backgroundingDoesNotPausePlaybackButPersists() {

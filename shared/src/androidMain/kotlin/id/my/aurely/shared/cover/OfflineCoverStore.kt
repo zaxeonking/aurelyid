@@ -4,11 +4,6 @@ import id.my.aurely.shared.sync.remote.coverKeyText
 import java.io.File
 import java.security.MessageDigest
 
-/**
- * Penyimpanan sampul offline (padanan `OfflineArtworkStore` Auralys): satu berkas per sampul di `filesDir/covers`
- * (bukan cacheDir, jadi tidak ikut terhapus saat "bersihkan cache"). Kunci = hash alamat TANPA ukuran
- * ([coverKeyText]); berkas dipakai ulang lintas ukuran. Pemangkasan LRU lewat `lastModified`.
- */
 class OfflineCoverStore(
     private val dir: File,
     private val maxBytes: Long = 200L * 1024 * 1024,
@@ -17,7 +12,6 @@ class OfflineCoverStore(
 
     fun fileFor(url: String): File = File(dir, sha1Hex(coverKeyText(url)) + ".img")
 
-    /** Berkas tersimpan (dan dianggap "baru dipakai"), atau null. */
     fun get(url: String): File? {
         val f = fileFor(url)
         if (!f.isFile || f.length() < MIN_BYTES) return null
@@ -25,7 +19,6 @@ class OfflineCoverStore(
         return f
     }
 
-    /** Simpan bila belum ada. Tulis ke berkas sementara lalu pindah, supaya tidak ada berkas setengah jadi. */
     @Synchronized
     fun saveIfMissing(
         url: String,
@@ -49,7 +42,6 @@ class OfflineCoverStore(
         return saved
     }
 
-    /** Hapus berkas paling lama dipakai sampai total <= [maxBytes]. */
     @Synchronized
     fun trim() {
         savesSinceTrim = 0

@@ -1,9 +1,7 @@
+// Portions ported from Mochy Music (GPL-3.0).
 package id.my.aurely.shared.domain.lyrics
 
-// Diport dari LyricsUtils.kt milik Mochy Music (GPL-3.0): deteksi aksara dan bahasa lirik.
-
 object LyricScript {
-    // writing systems we tell apart when deciding whether a provider gave the song or a translation of it
     enum class Script { LATIN, HAN, KANA, HANGUL, CYRILLIC, ARABIC, DEVANAGARI, THAI, GREEK, HEBREW, UNKNOWN }
 
     private fun scriptOf(ch: Char): Script? {
@@ -23,7 +21,6 @@ object LyricScript {
         }
     }
 
-    // the script most of the text is written in, kana wins over han whenever any kana is there or a japanese song gets called chinese and sent to the pinyin romanizer
     fun dominantScript(text: String): Script {
         val counts = HashMap<Script, Int>()
         var total = 0
@@ -38,7 +35,6 @@ object LyricScript {
         return counts.maxByOrNull { it.value }?.key ?: Script.UNKNOWN
     }
 
-    // which language latin script lyrics are in, told by how often each language's commonest small words show up, null for another script, too few words or no clear winner
     fun latinLanguage(rawLyrics: String): String? {
         if (dominantScript(rawLyrics.replace(MarkupRegex, " ")) != Script.LATIN) return null
         val tokens = rawLyrics
@@ -53,15 +49,12 @@ object LyricScript {
             .sortedByDescending { it.second }
         val (best, hits) = ranked.first()
         val runnerUp = ranked.getOrNull(1)?.second ?: 0
-        // a tenth of all words, and half again as many as the next language
         return best.takeIf { hits * 10 >= tokens.size && hits * 2 >= runnerUp * 3 }
     }
 
-    // everything in a payload that isn't the words, every closing bracket and brace is escaped because android's regex rejects a bare brace and it crashed every lyrics screen on opening
     private val MarkupRegex = Regex("""\[[^\]]*\]|<[^>]*>|\{[^}]*\}""")
     private val NonWordRegex = Regex("""[^\p{L}'’]+""")
 
-    // small words that mark a language, chosen to be told apart, words shared by several languages are left out since they'd count for all of them
     private val LanguageMarkers: Map<String, Set<String>> = mapOf(
         "en" to setOf(
             "the", "and", "you", "i", "i'm", "my", "it's", "don't", "your", "that", "what", "with",

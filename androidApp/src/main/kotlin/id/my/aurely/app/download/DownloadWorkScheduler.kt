@@ -10,11 +10,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
-/**
- * Menjaga SATU Worker unik hidup selama antrean aktif. Mendaftar ulang saat antrean aktif dan Worker lama sudah
- * selesai (menutup celah: antrean aktif lagi tepat ketika Worker sedang berakhir). Expedited supaya boleh menjadi
- * foreground dari latar belakang (Android 12+); kuota habis = berjalan biasa.
- */
 class DownloadWorkScheduler(
     context: Context,
     private val controller: DownloadQueueController,

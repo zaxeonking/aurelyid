@@ -19,10 +19,8 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** Jawaban mentah Worker R2 (`/v1/backup`). */
 internal class RawResponse(val code: Int, val body: String, val etag: String?)
 
-/** Klien HTTP tipis untuk Worker R2. Token Firebase dikirim sebagai Bearer; uid/path ditentukan server. */
 internal class CloudBackupClient(private val baseUrl: String) {
     val configured: Boolean get() = baseUrl.isNotBlank()
 
@@ -60,7 +58,6 @@ internal class CloudBackupClient(private val baseUrl: String) {
         previous: Boolean = false,
     ) = call("GET", idToken, path = if (previous) "/v1/backup?slot=previous" else "/v1/backup")
 
-    /** Waktu + ukuran dua slot (`latest`, `previous`). */
     suspend fun info(idToken: String) = call("GET", idToken, path = "/v1/backup/info")
 
     suspend fun post(
@@ -71,11 +68,6 @@ internal class CloudBackupClient(private val baseUrl: String) {
     suspend fun delete(idToken: String) = call("DELETE", idToken)
 }
 
-/**
- * Menyambung layar Cadangan ke Worker R2. HANYA untuk pengguna yang sudah masuk (token Firebase diperlukan; Worker menolak tanpa token).
- * - Cadangkan = GANTI: satu cadangan per akun (`backups/{uid}/latest.json`), cadangan lama otomatis tertimpa oleh yang baru.
- * - Pulihkan dari cloud = GABUNG lewat jalur pulihkan yang sama dengan berkas (tidak menimpa/menghapus data lokal).
- */
 internal class FirebaseCloudBackupGateway(
     private val client: CloudBackupClient,
     private val auth: FirebaseAuth,
@@ -83,7 +75,6 @@ internal class FirebaseCloudBackupGateway(
 ) : CloudBackupGateway {
     override val configured: Boolean get() = client.configured
 
-    /** ID token akun yang sedang masuk, atau null bila belum masuk. */
     private suspend fun currentToken(): String? = auth.currentUser?.getIdToken(false)?.await()?.token
 
     private fun isEmptyMarker(text: String): Boolean =

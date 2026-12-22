@@ -56,10 +56,6 @@ private fun ListenerTitle.shade(): Color = Color(
     )[ordinal],
 )
 
-/**
- * Badge gelar, digambar per lapisan (sama dengan remotion/src/badge.js, ruang 200x200).
- * Ukuran >= 40 dp bergerak; ukuran kecil dan "kurangi gerak" diam. [framed] dipertahankan untuk pemanggil lama.
- */
 @Composable
 fun TierIcon(title: ListenerTitle, size: Dp, modifier: Modifier = Modifier, framed: Boolean = false, animated: Boolean = true) {
     val animate = animated && size >= 40.dp && !MvTheme.motion.reduce
@@ -73,7 +69,6 @@ fun TierIcon(title: ListenerTitle, size: Dp, modifier: Modifier = Modifier, fram
     }
     val light = title.tint()
     val dark = title.shade()
-    // time hanya dibaca saat menggambar, jadi tidak memicu rekomposisi.
     Canvas(modifier.size(size)) {
         scale(this.size.minDimension / 200f, this.size.minDimension / 200f, Offset.Zero) {
             drawBadge(title, time.value, light, dark)
@@ -126,7 +121,6 @@ private fun DrawScope.drawBadge(title: ListenerTitle, t: Float, a: Color, b: Col
         }
     }
 
-    // Garis orbit: sweep 1 = separuh belakang (di balik piringan), 0 = separuh depan.
     fun orbit(rx: Int, ry: Int, rot: Float, sweep: Int, w: Float, speed: Float) {
         translate(100f, 100f) {
             rotate(rot + sin(t * 1.3f) * 3f, Offset.Zero) {

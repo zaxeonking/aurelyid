@@ -19,17 +19,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import id.my.aurely.app.designsystem.MvTheme
 
-/** Kekakuan pegas geser sampul (omega 18, sama dengan Mochy). */
 internal const val COVER_STIFFNESS = 324f
 
-/** Berapa lama tanda "mundur" berlaku sejak tombol Sebelumnya ditekan (lagu baru biasanya tiba < 1 dtk kemudian). */
 private const val BACK_WINDOW_MS = 1_500L
 
-/**
- * Arah geser sampul saat lagu berganti, dipakai SEMUA tempat sampul (mini player, pemutar penuh, thumbnail lirik) supaya
- * serempak dan searah. Maju (Berikutnya, lanjut otomatis, pilih dari antrean) = sampul baru masuk dari kanan; mundur
- * (Sebelumnya yang benar-benar pindah lagu) = dari kiri. Cukup tanda waktu: tidak perlu direset.
- */
 object CoverSlide {
     @Volatile
     private var backUntil = 0L
@@ -42,20 +35,9 @@ object CoverSlide {
         backUntil = 0L
     }
 
-    /** 1 = maju (sampul baru dari kanan), -1 = mundur (dari kiri). */
     fun dir(): Int = if (SystemClock.uptimeMillis() < backUntil) -1 else 1
 }
 
-/**
- * Pergantian sampul saat lagu berganti, gaya Mochy `SongCarousel`: sampul lama dan baru berderet selebar penuh dan
- * bergeser bersama (pegas teredam kritis, tanpa pudar/skala). Isi ([content]) boleh memuat sampul diam + video/Canvas:
- * Canvas lama ikut keluar sambil tetap bergerak, Canvas baru masuk bersama sampulnya.
- *
- * [key] = identitas lagu; [dragX] = geseran jari yang diikuti kedua sampul (pemutar penuh). Lambda isi tiap kunci
- * disimpan supaya sampul lama tetap tergambar selagi keluar. Isi sebuah kunci yang berubah belakangan (mis. Canvas baru
- * ketemu setelah lagu tampil) diteruskan lewat state per kunci, jadi sampul yang sudah tampil ikut diperbarui tanpa
- * menyentuh sampul yang sedang keluar. Kurangi-gerakan: ganti langsung.
- */
 @Composable
 internal fun CoverSwap(
     key: String,
@@ -78,7 +60,6 @@ internal fun CoverSwap(
         }
     }
     val slot = slots.getOrPut(key) { mutableStateOf(content) }
-    // Dibandingkan lewat peta biasa (bukan membaca state) supaya komposisi ini tidak berlangganan ke state yang ia tulis sendiri.
     if (latest[key] !== content) {
         latest[key] = content
         slot.value = content

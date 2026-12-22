@@ -9,10 +9,6 @@ import id.my.aurely.shared.domain.track.TrackId
 import id.my.aurely.shared.domain.track.extractSpotifyTrackId
 import id.my.aurely.shared.domain.track.parseDurationSeconds
 
-/**
- * ID lagu playlist legacy: `${index}-${spotifyTrackId|'track'}` (keputusan O1). Unik di dalam satu playlist,
- * bukan ID global. [index] = posisi pada daftar yang SUDAH disaring lagu tidak valid (sama dengan legacy).
- */
 fun playlistTrackId(
     index: Int,
     url: String,
@@ -32,10 +28,6 @@ fun SpotifyTrackDto.toTrack(id: TrackId): Track =
         isrc = null,
     )
 
-/**
- * Padanan akhir `fetchPlaylist`. [playlistId] dan [normalizedUrl] berasal dari `validateSpotifyPlaylistUrl`
- * (pemanggil), bukan dari respons.
- */
 fun SpotifyPlaylistDto.toRemotePlaylist(
     playlistId: String,
     normalizedUrl: String,

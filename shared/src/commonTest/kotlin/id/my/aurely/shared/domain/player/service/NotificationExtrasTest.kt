@@ -41,7 +41,6 @@ class NotificationExtrasTest {
 
     @Test
     fun enablingBeyondLimitIsRejected() {
-        // Hanya ada dua jenis tombol, jadi batas diuji lewat daftar yang sudah penuh + jenis yang sama diaktifkan lagi.
         assertEquals(both, toggledExtras(both, NotificationExtra.Repeat, true))
         assertEquals(both, normalizeExtras(both + both))
     }
@@ -100,7 +99,6 @@ class NotificationExtrasTest {
         val shuffleAndLike = listOf(NotificationExtra.Shuffle, NotificationExtra.Like)
         assertEquals(shuffleAndLike, readExtras(extrasText(shuffleAndLike)))
         assertEquals("{\"extras\":[\"shuffle\"]}", extrasText(listOf(NotificationExtra.Shuffle)))
-        // Sudah penuh (2): menyalakan Acak ditolak; ukuran tidak pernah lewat batas.
         assertEquals(null, toggledExtras(both, NotificationExtra.Shuffle, true))
         assertEquals(MAX_NOTIFICATION_EXTRAS, normalizeExtras(both + NotificationExtra.Shuffle).size)
     }

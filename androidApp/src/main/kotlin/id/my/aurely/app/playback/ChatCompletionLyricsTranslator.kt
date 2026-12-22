@@ -15,15 +15,8 @@ import java.net.URL
 import java.security.MessageDigest
 import java.util.Locale
 
-/** Gagal dari mesin AI dengan pesan yang layak ditampilkan di sheet. */
 class LyricsTranslationException(message: String) : Exception(message)
 
-/**
- * Penerjemah lirik lewat endpoint chat-completions yang kompatibel dengan OpenAI (OpenRouter atau server sendiri).
- * Baris dikirim berkelompok sebagai larik JSON dan harus kembali sebagai larik JSON berpanjang sama, sehingga waktu
- * dan urutan baris tidak berubah. Hasil disimpan di SharedPreferences privat supaya pemakaian ulang tidak
- * memakai token lagi.
- */
 internal class ChatCompletionLyricsTranslator(context: Context) {
     private val cache = context.applicationContext.getSharedPreferences("lyrics_ai_translation_cache", Context.MODE_PRIVATE)
 
@@ -84,7 +77,6 @@ internal class ChatCompletionLyricsTranslator(context: Context) {
             completed += chunk.size
             onProgress(completed.coerceAtMost(eligible.size), eligible.size)
         }
-        // Semua kelompok gagal: lempar galat agar sheet menampilkan alasannya, bukan hasil kosong yang diam-diam.
         if (!anyGood) throw LyricsTranslationException(firstError ?: "no response")
         output
     }
@@ -165,7 +157,6 @@ internal class ChatCompletionLyricsTranslator(context: Context) {
             return "ai_" + digest.joinToString("") { "%02x".format(it) }
         }
 
-        /** Mengambil larik JSON dari balasan (model kadang membungkusnya dengan teks atau kode). */
         fun parseArray(content: String, expected: Int): List<String>? {
             val start = content.indexOf('[')
             val end = content.lastIndexOf(']')

@@ -2,21 +2,15 @@ package id.my.aurely.shared.sync
 
 import id.my.aurely.shared.data.storage.KeyValueStore
 
-/** Pilihan jeda sinkron periodik (jam). WorkManager menolak < 15 menit; pilihan ini sengaja jauh di atasnya. */
 val SyncIntervalChoicesHours: List<Int> = listOf(6, 12, 24)
 
 const val DEFAULT_SYNC_INTERVAL_HOURS = 24
 
-/**
- * Pengaturan sinkron periodik. Bawaan MENYALA (jeda 24 jam): sinkron otomatis menyentuh akun pihak ketiga di latar belakang;
- * pengguna bisa mematikannya di Pengaturan. [wifiOnly] bawaan menyala (hemat kuota).
- */
 data class SyncPrefs(
     val periodic: Boolean = true,
     val intervalHours: Int = DEFAULT_SYNC_INTERVAL_HOURS,
     val wifiOnly: Boolean = true,
 ) {
-    /** Nilai di luar [SyncIntervalChoicesHours] (data rusak/versi lain) dirapikan ke pilihan terdekat yang sah. */
     fun normalized(): SyncPrefs =
         copy(intervalHours = SyncIntervalChoicesHours.minByOrNull { kotlin.math.abs(it - intervalHours) } ?: DEFAULT_SYNC_INTERVAL_HOURS)
 }
@@ -45,7 +39,6 @@ class SyncPrefsStore(
     }
 }
 
-/** Jejak putaran terakhir untuk layar (waktu + layanan yang butuh masuk ulang). Tanpa data lagu/akun. */
 class SyncStatusStore(
     private val store: KeyValueStore,
 ) {

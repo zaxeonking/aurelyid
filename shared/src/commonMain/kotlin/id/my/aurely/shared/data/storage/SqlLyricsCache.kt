@@ -14,11 +14,6 @@ import id.my.aurely.shared.domain.lyrics.lacksRequiredCredit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 
-/**
- * [LyricsCacheStore] di atas tabel `lyrics_cache` SQLDelight. Semua akses di dispatcher I/O dan best-effort: galat
- * penyimpanan = tidak ada cache (legacy: `try { } catch { return null }`); pembatalan korutin tetap dilempar.
- * Entri yang isinya tak terbaca TIDAK dihapus (sama dengan legacy: dibuang LRU belakangan).
- */
 class SqlLyricsCache(
     private val db: AurelyDb,
     private val dispatchers: AppDispatchers,

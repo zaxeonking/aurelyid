@@ -2,12 +2,6 @@ package id.my.aurely.app.shell
 
 import id.my.aurely.app.designsystem.mvStrokeIcon
 
-/**
- * Ikon kerangka (Fase 20). Padanan lucide yang dipakai legacy (`Home`, `Compass`, `Library`, `HardDriveDownload`,
- * `Settings`, `History`, `BarChart3`, `Palette`, `ArrowLeft`, `ListMusic`), digambar ulang sebagai jalur 24x24
- * bergaya garis (D19-6). Home/Compass/Library/Download/Settings mengikuti geometri lucide (dari ingatan, **belum
- * dilihat di perangkat**); gerigi roda Pengaturan dan palet paling mungkin perlu dirapikan.
- */
 object ShellIcons {
     val Home =
         mvStrokeIcon(
@@ -24,13 +18,11 @@ object ShellIcons {
     val Download =
         mvStrokeIcon(
             "Download",
-            // Lucide hard-drive-download: panah turun + nampan dengan dua titik.
             "M12 2 V10 M16 6 L12 10 L8 6 M4 14 H20 A2 2 0 0 1 22 16 V20 A2 2 0 0 1 20 22 H4 A2 2 0 0 1 2 20 V16 A2 2 0 0 1 4 14 Z M6 18 H6.01 M10 18 H10.01",
         )
     val Settings =
         mvStrokeIcon(
             "Settings",
-            // Lucide settings: roda gerigi bergelombang + lingkaran tengah.
             "M12.22 2 H11.78 A2 2 0 0 0 9.78 4 V4.18 A2 2 0 0 1 8.78 5.91 L8.35 6.16 A2 2 0 0 1 6.35 6.16 L6.2 6.08 " +
                 "A2 2 0 0 0 3.47 6.81 L3.25 7.19 A2 2 0 0 0 3.98 9.92 L4.13 10.02 A2 2 0 0 1 5.13 11.74 V12.25 " +
                 "A2 2 0 0 1 4.13 13.99 L3.98 14.08 A2 2 0 0 0 3.25 16.81 L3.47 17.19 A2 2 0 0 0 6.2 17.92 L6.35 17.84 " +

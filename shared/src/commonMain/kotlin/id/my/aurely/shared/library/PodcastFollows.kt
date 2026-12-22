@@ -21,22 +21,12 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 
-/**
- * Kunci daftar podcast yang DIIKUTI (diperbarui otomatis). Berawalan `mv:` supaya ikut Cadangan/Pulihkan.
- * Disimpan di `kv`, jadi tanpa migrasi skema.
- */
 const val PODCAST_FOLLOWS_KEY = "mv:podcastFollows:v1"
 
 const val MAX_PODCAST_FOLLOWS = 100
 
-/** Batas identitas episode yang diingat per acara (cukup untuk acara harian bertahun-tahun). */
 const val MAX_SEEN_PER_FOLLOW = 600
 
-/**
- * Satu podcast yang diikuti: playlist lokal [playlistId] berisi episode acara [showId] (browseId YouTube Music).
- * [seen] = identitas semua episode yang sudah pernah terlihat di acara itu. Episode yang pernah terlihat TIDAK
- * ditambahkan lagi, jadi episode lama yang sengaja dihapus pengguna dari playlist tidak hidup kembali.
- */
 data class PodcastFollow(
     val playlistId: String,
     val showId: String,
@@ -48,7 +38,6 @@ data class PodcastFollow(
     fun toShow(): PodcastShow = PodcastShow(showId, title, author, coverUrl)
 }
 
-/** Toleran: bukan array = kosong; entri rusak dilewati; playlist kembar dibuang (yang pertama menang). */
 fun parsePodcastFollows(raw: String?): List<PodcastFollow> {
     if (raw == null) return emptyList()
     val array =
@@ -98,7 +87,6 @@ fun encodePodcastFollows(follows: List<PodcastFollow>): String =
         }
     }.toString()
 
-/** Penyimpanan daftar ikuti di [KeyValueStore]. Bacaan rusak = kosong. Semua perubahan di bawah satu kunci (aman dari balapan). */
 class PodcastFollowStore(
     private val store: KeyValueStore,
 ) {
@@ -106,7 +94,6 @@ class PodcastFollowStore(
 
     suspend fun read(): List<PodcastFollow> = parsePodcastFollows(store.get(PODCAST_FOLLOWS_KEY))
 
-    /** Ikuti [show] untuk playlist [playlistId] (menimpa ikutan lama playlist itu). [episodes] = isi acara saat ini, dicatat sebagai "sudah terlihat". */
     suspend fun follow(
         playlistId: String,
         show: PodcastShow,
@@ -140,16 +127,11 @@ class PodcastFollowStore(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                // Tulis gagal tidak dilempar: perubahan ini ikut hilang, putaran berikutnya mencoba lagi.
             }
         }
     }
 }
 
-/**
- * Episode BARU dari [fetched] (urutan sumber = terbaru di depan dipertahankan): belum pernah terlihat ([seen]) dan belum
- * ada di playlist ([existing]). Ganda di [fetched] dibuang. Murni, teruji tanpa jaringan.
- */
 fun planPodcastUpdate(
     existing: List<Track>,
     seen: Collection<String>,
@@ -162,14 +144,12 @@ fun planPodcastUpdate(
     return fresh
 }
 
-/** Hasil satu putaran pembaruan. [added] = jumlah episode baru yang masuk di semua podcast; [failed] = acara yang gagal diambil (diulang putaran berikutnya). */
 data class PodcastUpdateSummary(
     val added: Int = 0,
     val updatedShows: List<String> = emptyList(),
     val failed: Int = 0,
 )
 
-/** Hasil "Update podcast" untuk SATU podcast (tombol di halaman podcast). */
 enum class PodcastUpdateStatus { Updated, UpToDate, NotFound, Failed }
 
 data class PodcastUpdateOne(
@@ -177,11 +157,6 @@ data class PodcastUpdateOne(
     val added: Int = 0,
 )
 
-/**
- * Perbarui otomatis semua podcast yang diikuti: ambil daftar episode acara, lalu taruh yang BARU di PALING ATAS playlist
- * (episode terbaru di depan). Tidak pernah melempar kecuali pembatalan coroutine; satu acara gagal tidak menghentikan
- * yang lain. Playlist yang sudah dihapus pengguna dibuang dari daftar ikuti.
- */
 class PodcastAutoUpdater(
     private val source: PodcastSearchSource,
     private val mine: UserPlaylistRepository,
@@ -198,10 +173,6 @@ class PodcastAutoUpdater(
             null
         }
 
-    /**
-     * Taruh episode baru dari [fetched] di paling atas [playlist] (urutan sumber, terbaru dulu) dan catat semuanya sebagai
-     * terlihat. Nilai = jumlah yang masuk; null = gagal menulis. Tidak menyentuh apa pun bila tak ada yang baru.
-     */
     private suspend fun applyFetched(
         follow: PodcastFollow,
         playlist: UserPlaylist,
@@ -217,14 +188,12 @@ class PodcastAutoUpdater(
         val result = mine.addTracks(follow.playlistId, fresh)
         if (result !is Outcome.Ok) return null
         val n = result.value.added
-        // addTracks menambah di akhir: geser N episode baru ke depan, urutan sumber (terbaru dulu) terjaga.
         for (i in 0 until n) mine.moveTrack(follow.playlistId, before + i, i)
         follows.replaceSeen(follow.playlistId, seenNow)
         return n
     }
 
     suspend fun updateAll(): PodcastUpdateSummary {
-        // Dua pemicu bersamaan (mis. Worker + buka halaman) tidak boleh menambah dua kali.
         if (!running.tryLock()) return PodcastUpdateSummary()
         try {
             var added = 0
@@ -237,7 +206,6 @@ class PodcastAutoUpdater(
                     continue
                 }
                 val fetched = fetchEpisodes(follow.toShow())
-                // Kosong = dianggap gagal/acara belum termuat: jangan menyentuh apa pun.
                 if (fetched.isNullOrEmpty()) {
                     failed++
                     continue
@@ -258,11 +226,6 @@ class PodcastAutoUpdater(
         }
     }
 
-    /**
-     * Tombol "Update podcast" di halaman satu podcast. Bila podcast ini sudah diikuti, dipakai acaranya; bila belum
-     * (playlist podcast lama), acaranya dicari lewat nama playlist (judul harus sama persis) lalu diikuti. Episode yang
-     * LEBIH BARU dari episode teratas di playlist yang ditambahkan; episode lama yang dulu sengaja dihapus tidak hidup kembali.
-     */
     suspend fun updateOne(playlistId: String): PodcastUpdateOne {
         running.withLock {
             val playlist = mine.playlists().first().firstOrNull { it.id == playlistId } ?: return PodcastUpdateOne(PodcastUpdateStatus.NotFound)
@@ -285,9 +248,7 @@ class PodcastAutoUpdater(
                 if (fetched.isNullOrEmpty()) return PodcastUpdateOne(PodcastUpdateStatus.Failed)
                 val have = playlist.tracks.mapTo(HashSet()) { trackIdentity(it) }
                 val firstKnown = fetched.indexOfFirst { trackIdentity(it) in have }
-                // Tak ada yang sama sama sekali pada playlist berisi = kemungkinan acara salah: jangan menambah apa pun.
                 if (firstKnown < 0 && playlist.tracks.isNotEmpty()) return PodcastUpdateOne(PodcastUpdateStatus.NotFound)
-                // Yang LEBIH BARU dari episode teratas yang sudah ada belum "terlihat"; sisanya dianggap sudah terlihat.
                 val seenEpisodes = fetched.drop(maxOf(firstKnown, 0)) + playlist.tracks
                 follows.follow(playlistId, show, seenEpisodes)
                 follow = follows.read().firstOrNull { it.playlistId == playlistId } ?: return PodcastUpdateOne(PodcastUpdateStatus.Failed)

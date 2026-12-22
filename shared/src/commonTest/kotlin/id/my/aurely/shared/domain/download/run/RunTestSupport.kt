@@ -17,7 +17,6 @@ import id.my.aurely.shared.domain.track.Track
 import id.my.aurely.shared.domain.track.TrackId
 import kotlinx.coroutines.test.TestScope
 
-/** Lagu SINTETIS. ID sengaja BUKAN kunci unduhan (lagu antrean boleh ber-ID lain). */
 internal fun sampleTrack(
     title: String = "Judul",
     cover: String? = "https://img.test/c.jpg",
@@ -68,7 +67,6 @@ internal fun rejected(
     reason: String = "ditolak",
 ): FinishOutcome = FinishOutcome.Rejected(DownloadProblem(reason, retrySame))
 
-/** Penyelesai sumber terskrip: jawaban diambil berurutan, yang terakhir diulang. Mencatat permintaannya. */
 internal class ScriptedResolver(
     private val script: List<DownloadSourceResult>,
 ) : DownloadSourceResolver {
@@ -125,7 +123,6 @@ internal class SaveSpy(
     }
 }
 
-/** Jaringan yang mati selama [offlinePolls] pemeriksaan pertama. */
 internal class FlakyNetwork(
     private var offlinePolls: Int,
 ) : NetworkStatus {

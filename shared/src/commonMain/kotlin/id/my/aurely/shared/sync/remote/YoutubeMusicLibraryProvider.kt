@@ -31,11 +31,6 @@ private val TYPE_LABELS = setOf("Song", "Video", "Lagu", "Single", "EP", "Album"
 private val TRACK_COUNT = Regex("""^(\d[\d.,]*)\s*(?:songs?|tracks?|lagu)$""", RegexOption.IGNORE_CASE)
 private val DURATION = Regex("""^(\d{1,2}):(\d{2})(?::(\d{2}))?$""")
 
-/**
- * Pustaka YouTube Music lewat `youtubei` TERAUTENTIKASI (cookie sesi). Tanpa kunci API: autentikasi cookie cukup.
- * Parser memakai penelusuran longgar (cari `musicResponsiveListItemRenderer` / `musicTwoRowItemRenderer` di mana pun)
- * karena bentuk respons sering bergeser. **[?] Belum diuji terhadap respons langsung**; hanya terhadap JSON sintetis.
- */
 class YoutubeMusicLibraryProvider(
     private val http: ApiHttp,
     private val sessions: AccountSessionStore,
@@ -80,7 +75,6 @@ class YoutubeMusicLibraryProvider(
         return parseJsonOrNull(text)?.let { Outcome.Ok(it) } ?: Outcome.Err(MvError.BadResponse("not_json"))
     }
 
-    /** Ambil halaman pertama lalu ikuti token lanjutan. */
     private suspend fun browseAll(
         browseId: String,
         tokenOf: (JsonElement) -> String? = { continuationToken(it) },
@@ -117,14 +111,12 @@ class YoutubeMusicLibraryProvider(
             is Outcome.Ok -> Outcome.Ok(r.value.flatMap(::parseAlbumRefs).distinctBy { it.id })
         }
 
-    /** Artis yang diikuti (tab Artists): `FEmusic_library_corpus_artists`, sama seperti Auralys/Metrolist. */
     override suspend fun listArtists(): AppResult<List<RemotePlaylistRef>> =
         when (val r = browseAll("FEmusic_library_corpus_artists")) {
             is Outcome.Err -> r
             is Outcome.Ok -> Outcome.Ok(r.value.flatMap(::parseArtistRefs).distinctBy { it.id })
         }
 
-    /** Podcast tersimpan (tab Podcasts): `FEmusic_library_non_music_audio_list`. */
     override suspend fun listPodcasts(): AppResult<List<RemotePlaylistRef>> =
         when (val r = browseAll("FEmusic_library_non_music_audio_list")) {
             is Outcome.Err -> r
@@ -133,7 +125,6 @@ class YoutubeMusicLibraryProvider(
 
     override suspend fun playlistTracks(playlistId: String): AppResult<List<RemoteTrack>> =
         if (playlistId.startsWith("UC") || playlistId.startsWith("MPSP")) {
-            // Halaman artis / acara podcast: browseId dipakai apa adanya (tanpa awalan "VL").
             when (val r = browseAll(playlistId)) {
                 is Outcome.Err -> r
                 is Outcome.Ok -> Outcome.Ok(r.value.flatMap(::parseTracks).distinctBy { it.providerId })
@@ -141,21 +132,18 @@ class YoutubeMusicLibraryProvider(
         } else if (playlistId.startsWith("MPRE")) {
             albumTracks(playlistId)
         } else {
-            // Halaman playlist: HANYA isi playlist (bukan rak "Suggestions") dan hanya ikuti token lanjutan milik isi playlist.
             when (val r = browseAll("VL$playlistId", { playlistContinuationToken(it) })) {
                 is Outcome.Err -> r
                 is Outcome.Ok -> Outcome.Ok(r.value.flatMap(::parsePlaylistTracks).distinctBy { it.providerId })
             }
         }
 
-    /** Lagu satu album: baris lagu + sampul/artis/nama album dari kepala halaman (barisnya sendiri tidak membawanya). */
     private suspend fun albumTracks(albumId: String): AppResult<List<RemoteTrack>> =
         when (val r = browseAll(albumId)) {
             is Outcome.Err -> r
             is Outcome.Ok -> Outcome.Ok(r.value.flatMap(::parseAlbumTracks).distinctBy { it.providerId })
         }
 
-    /** Nama + foto akun dari `account/account_menu` (sama seperti aplikasi acuan). Null bila gagal. */
     override suspend fun profile(): SpotifyProfileInfo? {
         val page = (call("account/account_menu", JsonObject(emptyMap())) as? Outcome.Ok)?.value ?: return null
         return parseProfile(page)
@@ -229,14 +217,9 @@ class YoutubeMusicLibraryProvider(
         private fun playlistShelves(page: JsonElement): List<JsonElement> =
             page.collect("musicPlaylistShelfRenderer") + page.collect("musicPlaylistShelfContinuation")
 
-        /** Baris milik playlist pada halaman lanjutan bentuk baru (tanpa rak): hanya yang punya `playlistSetVideoId`. */
         private fun ownedRows(page: JsonElement): List<JsonElement> =
             page.collect("musicResponsiveListItemRenderer").filter(::hasSetVideoId)
 
-        /**
-         * Token lanjutan MILIK ISI PLAYLIST. Token rak "Suggestions" (muat ulang saran) sengaja diabaikan: mengikutinya
-         * menghasilkan halaman berisi lagu saran yang bukan isi playlist.
-         */
         fun playlistContinuationToken(page: JsonElement): String? {
             val shelves = playlistShelves(page)
             if (shelves.isNotEmpty()) return shelves.firstNotNullOfOrNull { continuationToken(it) }
@@ -244,11 +227,6 @@ class YoutubeMusicLibraryProvider(
             return page.collect("appendContinuationItemsAction").firstNotNullOfOrNull { continuationToken(it) }
         }
 
-        /**
-         * Lagu satu halaman PLAYLIST, ketat: bila ada rak isi playlist hanya itu; selain itu hanya baris bertanda
-         * `playlistSetVideoId`. TIDAK ada cadangan "ambil semua baris" (itu yang membuat lagu saran ikut terbaca).
-         * Hasil pencarian tetap memakai [parseTracks].
-         */
         fun parsePlaylistTracks(page: JsonElement): List<RemoteTrack> {
             val shelves = playlistShelves(page)
             val rows =
@@ -271,13 +249,11 @@ class YoutubeMusicLibraryProvider(
                 )
             }
 
-        /** Jumlah lagu dari subjudul kartu (mis. "Playlist • Zaxeon • 1 track" / "12 lagu"); null bila subjudul tak memuatnya. */
         fun parseTrackCount(card: JsonElement): Int? =
             card.at("subtitle", "runs").arr()?.firstNotNullOfOrNull { run ->
                 run.at("text").str()?.trim()?.let { TRACK_COUNT.find(it) }?.groupValues?.get(1)?.filter(Char::isDigit)?.toIntOrNull()
             }
 
-        /** `activeAccountHeaderRenderer` -> nama + foto (thumbnail terbesar). Null bila tak ada nama. */
         fun parseProfile(page: JsonElement): SpotifyProfileInfo? {
             val header = page.firstValue("activeAccountHeaderRenderer") ?: return null
             val name =
@@ -288,7 +264,6 @@ class YoutubeMusicLibraryProvider(
             return SpotifyProfileInfo(name, photo)
         }
 
-        /** Artis diikuti: baris `musicResponsiveListItemRenderer` (atau kartu) dengan `browseId` UC... */
         fun parseArtistRefs(page: JsonElement): List<RemotePlaylistRef> {
             val rows = page.collect("musicResponsiveListItemRenderer") + page.collect("musicTwoRowItemRenderer")
             return rows.mapNotNull { item ->
@@ -302,7 +277,6 @@ class YoutubeMusicLibraryProvider(
             }
         }
 
-        /** Podcast tersimpan: kartu `musicTwoRowItemRenderer` dengan `browseId` MPSP... */
         fun parsePodcastRefs(page: JsonElement): List<RemotePlaylistRef> =
             page.collect("musicTwoRowItemRenderer").mapNotNull { item ->
                 val browseId = item.at("navigationEndpoint", "browseEndpoint", "browseId").str() ?: return@mapNotNull null
@@ -311,7 +285,6 @@ class YoutubeMusicLibraryProvider(
                 RemotePlaylistRef(browseId, name, null, tidyCoverUrl(item.firstValue("thumbnails").arr()?.lastOrNull()?.at("url").str()))
             }
 
-        /** Album tersimpan: kartu `musicTwoRowItemRenderer` dengan `browseId` MPRE... */
         fun parseAlbumRefs(page: JsonElement): List<RemotePlaylistRef> =
             page.collect("musicTwoRowItemRenderer").mapNotNull { item ->
                 val browseId = item.at("navigationEndpoint", "browseEndpoint", "browseId").str() ?: return@mapNotNull null
@@ -320,7 +293,6 @@ class YoutubeMusicLibraryProvider(
                 RemotePlaylistRef(browseId, name, null, tidyCoverUrl(item.firstValue("thumbnails").arr()?.lastOrNull()?.at("url").str()))
             }
 
-        /** Lagu album; yang kosong (sampul, artis, nama album) diisi dari kepala halaman album. */
         fun parseAlbumTracks(page: JsonElement): List<RemoteTrack> {
             val header = page.firstValue("musicResponsiveHeaderRenderer") ?: page.firstValue("musicDetailHeaderRenderer")
             val cover = tidyCoverUrl(header?.firstValue("thumbnails").arr()?.lastOrNull()?.at("url").str())
@@ -347,14 +319,6 @@ class YoutubeMusicLibraryProvider(
             }
         }
 
-        /**
-         * Lagu halaman playlist. Halaman playlist YouTube Music juga memuat rak \"Suggestions\" (lagu rekomendasi yang
-         * BUKAN isi playlist, bisa 7-8 baris) dengan jenis baris yang sama, jadi menelusuri seluruh halaman menambah
-         * lagu yang tidak ada di playlist. Karena itu: bila ada rak isi playlist (`musicPlaylistShelfRenderer` /
-         * `musicPlaylistShelfContinuation`) HANYA isinya yang dipakai; selain itu (hasil pencarian, halaman lanjutan
-         * bentuk lain) semua baris, tetapi bila sebagian baris punya `playlistSetVideoId` (tanda baris milik playlist)
-         * hanya baris itu yang dipakai.
-         */
         fun parseTracks(page: JsonElement): List<RemoteTrack> {
             val shelves = page.collect("musicPlaylistShelfRenderer") + page.collect("musicPlaylistShelfContinuation")
             if (shelves.isNotEmpty()) {

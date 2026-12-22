@@ -8,17 +8,8 @@ import id.my.aurely.shared.sync.SkippedTrack
 import id.my.aurely.shared.sync.SyncProvider
 import id.my.aurely.shared.sync.groupedByReason
 
-/** Maks. judul yang disebut per alasan; sisanya diringkas "dan N lainnya". */
 private const val NAMES_PER_REASON = 3
 
-/**
- * Rincian lagu yang dilewati beserta ALASANNYA, satu baris per alasan:
- * `• Tidak ada hasil di Apple Music (2): Judul – Artis; Judul – Artis`. Null bila tidak ada yang perlu ditampilkan.
- *
- * [provider] = layanan yang disinkron (nama dipakai di alasan "tidak ketemu di ..."); null = beberapa layanan sekaligus,
- * dipakai kata umum "layanan". [hide] = alasan yang normal pada konteksnya dan tidak perlu disebut (mis. "sudah ada"
- * pada sinkron ulang yang hasilnya "sudah yang terbaru").
- */
 @Composable
 internal fun skipSummary(
     skipped: List<SkippedTrack>,
@@ -64,7 +55,6 @@ private fun reasonRes(reason: SkipReason): Int =
         SkipReason.Unreadable -> R.string.skip_reason_unreadable
     }
 
-/** Gabungkan pesan utama dengan rincian lewatan (bila ada) menjadi satu teks bertingkat. */
 internal fun withSkipDetail(
     message: String,
     detail: String?,

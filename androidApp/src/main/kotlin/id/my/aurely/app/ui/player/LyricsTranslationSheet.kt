@@ -53,14 +53,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.Locale
 
-/** Preferensi terjemahan lirik; disimpan lokal di perangkat. */
 internal data class LyricsTranslationOptions(
     val sourceLanguage: String = "auto",
     val targetLanguage: String = "id",
     val mode: String = "meaning",
     val enabled: Boolean = true,
     val showRomanization: Boolean = true,
-    /** Terjemahkan otomatis setiap lagu yang diputar selama sesi. */
     val wholeSession: Boolean = false,
     val engine: String = ENGINE_GOOGLE,
     val apiKey: String = "",
@@ -88,7 +86,7 @@ internal object LyricsTranslationPreferences {
             enabled = p.getBoolean("enabled", true),
             showRomanization = p.getBoolean("show_romanization", true),
             wholeSession = p.getBoolean("whole_session", false),
-            engine = ENGINE_GOOGLE, // pilihan mesin dihapus dari UI; selalu Google Translate
+            engine = ENGINE_GOOGLE,
             apiKey = p.getString("api_key", "") ?: "",
             model = p.getString("model", "") ?: "",
             baseUrl = p.getString("base_url", "") ?: "",
@@ -97,7 +95,6 @@ internal object LyricsTranslationPreferences {
         loaded = true
     }
 
-    /** Mengubah satu atau beberapa pilihan; yang tidak diisi tetap. */
     fun update(
         context: android.content.Context,
         source: String? = null,
@@ -138,7 +135,6 @@ internal object LyricsTranslationPreferences {
     }
 }
 
-/** Kode bahasa yang didukung mesin terjemahan; namanya (bahasa Inggris) diambil dari ICU, jadi tak perlu tabel nama. */
 private val LanguageCodes = listOf(
     "af", "sq", "am", "ar", "hy", "az", "eu", "be", "bn", "bs", "bg", "ca", "ceb", "zh", "co", "hr", "cs", "da", "nl",
     "en", "eo", "et", "fi", "fr", "fy", "gl", "ka", "de", "el", "gu", "ht", "ha", "haw", "he", "hi", "hmn", "hu", "is",
@@ -155,7 +151,6 @@ private val TranslateIcon = mvStrokeIcon(
     "M5 8 L11 14 M4 14 L10 8 L12 5 M2 5 H14 M7 2 H8 M22 22 L17 12 L12 22 M14 18 H20",
 )
 
-/** Semua bahasa urut A-Z menurut namanya. */
 private val languageList: List<Pair<String, String>> by lazy {
     val collator = java.text.Collator.getInstance(Locale.ENGLISH)
     LanguageCodes
@@ -174,7 +169,6 @@ private val modeOptions = listOf(
     "romanization" to "Romanization (Latin letters)",
 )
 
-/** Aksi menu titik tiga: membuka sheet Lyrics translation bergaya Mochy. */
 @Composable
 fun LyricsTranslationMenuAction(
     lyrics: LyricsHost,
@@ -186,7 +180,6 @@ fun LyricsTranslationMenuAction(
         label = "Lyrics Translation",
         icon = PlayerIcons.Layers,
         onClick = {
-            // Tutup menu lagu sampai animasinya selesai sebelum membuka sheet baru, supaya dua pegangan tidak bertumpuk.
             overlays.dismissTop {
                 overlays.showSheet(sheetTitle) { dismiss ->
                     LyricsTranslationSheetContent(lyrics = lyrics, track = track, dismiss = dismiss)
@@ -196,7 +189,6 @@ fun LyricsTranslationMenuAction(
     )
 }
 
-/** State dibaca DI DALAM konten overlay agar perubahan preferensi langsung memicu recomposition. */
 @Composable
 private fun LyricsTranslationSheetContent(
     lyrics: LyricsHost,
@@ -216,7 +208,6 @@ private fun LyricsTranslationSheetContent(
     val isAi = o.engine != ENGINE_GOOGLE
 
     fun pick(title: String, options: List<Pair<String, String>>, selected: String, onPick: (String) -> Unit) {
-        // Daftar pilihan menumpuk di atas sheet ini (sheet di bawahnya mengintip), seperti di Mochy.
         overlays.showSheet(title, scrollable = false) { dismiss ->
             ChoiceSheetContent(title, options, selected, searchable = options.size > 8) { code ->
                 onPick(code)
@@ -278,8 +269,6 @@ private fun LyricsTranslationSheetContent(
         }
         Pill(label, highlighted = !translating, tall = true) {
             when {
-                // Menghentikan terjemahan tetap membuka sheet; memulai atau menampilkan asli langsung menutupnya
-                // agar hasilnya terlihat di lirik (terjemahan berjalan di LyricsHost, tidak ikut berhenti).
                 translating -> lyrics.cancelTranslation()
                 hasTranslation -> { lyrics.hideTranslation(track); dismiss() }
                 else -> {
@@ -303,7 +292,6 @@ private fun LyricsTranslationSheetContent(
     }
 }
 
-/** Isi sheet pilihan (bahasa/mesin): kolom cari opsional + daftar pil, yang terpilih disorot. */
 @Composable
 private fun ChoiceSheetContent(
     title: String,
@@ -368,7 +356,6 @@ private fun Hint(text: String) {
     )
 }
 
-/** Tombol pil selebar sheet dengan label di tengah; [highlighted] = terpilih/aksi utama. */
 @Composable
 private fun Pill(label: String, highlighted: Boolean = false, tall: Boolean = false, onClick: () -> Unit) {
     val c = MvTheme.colors
@@ -394,7 +381,6 @@ private fun Pill(label: String, highlighted: Boolean = false, tall: Boolean = fa
     }
 }
 
-/** Baris pil dengan saklar di kanan (ikon terjemahan opsional di kiri). */
 @Composable
 private fun SwitchPill(label: String, checked: Boolean, icon: Boolean = false, onChange: (Boolean) -> Unit) {
     val c = MvTheme.colors
@@ -419,10 +405,6 @@ private fun SwitchPill(label: String, checked: Boolean, icon: Boolean = false, o
     }
 }
 
-/**
- * Kolom isian berlatar pil (satu baris) atau kartu membulat (banyak baris). Teks disimpan lokal selama mengetik lalu
- * diteruskan ke preferensi, supaya kursor tidak melompat saat nilai dari penyimpanan datang terlambat.
- */
 @Composable
 private fun Field(
     label: String,

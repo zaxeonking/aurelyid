@@ -19,16 +19,10 @@ import id.my.aurely.shared.domain.player.service.sessionActionsOf
 import id.my.aurely.shared.domain.player.service.sessionKindOf
 import id.my.aurely.shared.domain.player.service.sessionSpeedOf
 
-/**
- * `android.media.session.MediaSession` biasa (D12-3). Dimiliki layanan: dibuat saat layanan hidup, dilepas saat
- * berhenti. (Legacy memegangnya di `MediaSessionHolder` agar Android Auto bisa menyambung sebelum ada pemutaran;
- * itu urusan Fase 25.) Callback berjalan di thread utama = dispatcher coordinator (D12-5).
- */
 internal class PlaybackMediaSession(
     context: Context,
     private val controls: Controls,
 ) {
-    /** Perintah dari layar kunci / tombol media / headset / Bluetooth. */
     interface Controls {
         fun play()
 
@@ -42,13 +36,10 @@ internal class PlaybackMediaSession(
 
         fun seekTo(positionMs: Long)
 
-        /** Ganti mode ulang (tombol tambahan). */
         fun repeat()
 
-        /** Suka / batal suka lagu aktif (tombol tambahan). */
         fun like()
 
-        /** Acak hidup / mati (tombol tambahan). */
         fun shuffle()
     }
 
@@ -57,7 +48,6 @@ internal class PlaybackMediaSession(
 
     val token: MediaSession.Token get() = session.sessionToken
 
-    /** Metadata terakhir yang dipasang; dipasang ulang hanya bila berubah (set ulang terus membuat bilah mental). */
     private var metaKey = ""
     private var metaArt: Bitmap? = null
 
@@ -108,7 +98,6 @@ internal class PlaybackMediaSession(
                     .putString(MediaMetadata.METADATA_KEY_ALBUM, now.album)
                     .putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art)
                     .putBitmap(MediaMetadata.METADATA_KEY_ART, art)
-                    // Ikon tampilan = bitmap yang sama (tanpa alokasi baru); dipakai beberapa System UI untuk latar/thumbnail.
                     .putBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON, art)
             if (now.durationMs > 0L) meta.putLong(MediaMetadata.METADATA_KEY_DURATION, now.durationMs)
             session.setMetadata(meta.build())
@@ -123,10 +112,7 @@ internal class PlaybackMediaSession(
         extras: List<NotificationExtra>,
     ) {
         val builder = PlaybackState.Builder().setActions(actionMask(sessionActionsOf(now)))
-        // Durasi diketahui: tandai terbuffer penuh (beberapa ROM menggambar bilah dari nilai ini) **[K]**.
         if (now.durationMs > 0L) builder.setBufferedPosition(now.durationMs)
-        // Android 13+ menggambar tombol layar kunci / panel media dari aksi kustom sesi, bukan dari aksi notifikasi.
-        // `playing = true`: tombol Tutup tidak ada di sesi, jadi jangan sampai menyita tempat Acak saat dijeda.
         notificationLayoutOf(now.copy(playing = true), extras).buttons.forEach { button ->
             val extra =
                 when (button) {

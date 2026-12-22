@@ -92,17 +92,6 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.max
 
-/*
- * Kartu profil pengirim chat publik: terbuka saat avatar diketuk. Tampil sebagai lembar yang naik dari bawah sampai LAYAR PENUH
- * (sudut atas membulat hanya selagi lembar masih turun). Tarik ke bawah dari mana saja (kepala, atau isi saat sudah di puncak)
- * untuk menurunkannya ke posisi intip lalu menutupnya; geser isi ke atas selagi lembar turun menaikkannya dulu sebelum isi bergulir.
- * Isi: KARTU IDENTITAS yang sama dengan kartu di atas halaman Pengaturan (foto, gelar, lagu/playlist/disukai, artis teratas) lalu @handle
- * dan tanggal gabung, dua kotak angka (menit sebulan terakhir, diputar), lagu andalan
- * sebagai kartu sampul yang digeser mendatar, artis andalan sebagai daftar baris.
- * Titik tiga di kanan atas membuka menu Blokir (tidak untuk diri sendiri). Data dari Worker (`pprofile`); tanpa data, kartu tetap
- * menampilkan foto dan nama dari pesan obrolan.
- */
-
 private val BlockOffIcon =
     mvStrokeIcon("BlockOff", "M12 3 A9 9 0 1 0 12 21 A9 9 0 1 0 12 3 Z M5.6 5.6 L18.4 18.4")
 
@@ -110,20 +99,16 @@ private const val PEEK_DP = 56
 private const val FLING_PX_PER_S = 1400f
 private const val DISMISS_DRAG_DP = 90
 
-/** Profil pengirim chat publik: data dari server ([entry]); null/Loading = memuat. */
 @Composable
 internal fun PublicProfileSheet(
     line: TogetherChatMessage,
     entry: PublicProfileEntry?,
-    /** false = pesan sendiri: tanpa menu Blokir. */
     canBlock: Boolean,
     onBlock: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    // @ dari server dibuat dari nama tampil, bukan username yang bisa dicari: ganti dengan username asli.
     var username by remember(line.fromId) { mutableStateOf<String?>(null) }
     LaunchedEffect(line.fromId) { id.my.aurely.app.friends.Friends.publicUsername(line.fromId) { username = it } }
-    // Server chat belum punya ringkasannya: pakai yang dikirim HP-nya sendiri (profiles/{ID}).
     var stored by remember(line.fromId) { mutableStateOf<PublicProfile?>(null) }
     LaunchedEffect(line.fromId) { id.my.aurely.app.friends.loadProfile(line.fromId) { stored = it?.profile } }
     val profile = ((entry as? PublicProfileEntry.Found)?.profile ?: stored)?.copy(handle = username)
@@ -151,10 +136,6 @@ internal fun PublicProfileSheet(
     )
 }
 
-/**
- * Lembar profil layar penuh, dipakai profil orang lain di chat publik dan profil sendiri di Pengaturan ([onEdit] != null = ikon pensil di
- * kartu identitas; ditekan = [onEdit] lalu lembar menutup). [profile] null = belum ada data (baris kepala sederhana, atau titik memuat bila [loading]).
- */
 @Composable
 internal fun ProfileSheet(
     name: String,
@@ -183,7 +164,6 @@ internal fun ProfileSheet(
         target: Float,
         velocity: Float = 0f,
     ) {
-        // Menutup: berhenti begitu sisa geraknya di bawah 1 px, supaya Dialog tidak tertahan oleh ekor pegas.
         val spec = if (target >= offscreenPx) spring(dampingRatio = 0.9f, stiffness = 420f, visibilityThreshold = 1f) else motion
         animate(sheetY, target, initialVelocity = velocity, animationSpec = spec) { v, _ -> sheetY = v }
     }
@@ -195,7 +175,6 @@ internal fun ProfileSheet(
         onDismiss()
     }
 
-    // Lepas jari / lempar: penuh (0), intip, atau tutup. [velocity] px/dtk, positif = ke bawah.
     suspend fun settle(velocity: Float) {
         val target =
             when {
@@ -214,7 +193,6 @@ internal fun ProfileSheet(
     val nested =
         remember(peekPx) {
             object : NestedScrollConnection {
-                // Geser isi ke atas selagi lembar masih turun: naikkan lembar dulu.
                 override fun onPreScroll(
                     available: Offset,
                     source: NestedScrollSource,
@@ -228,7 +206,6 @@ internal fun ProfileSheet(
                     return Offset.Zero
                 }
 
-                // Isi sudah di puncak dan jari masih menarik ke bawah: turunkan lembar.
                 override fun onPostScroll(
                     consumed: Offset,
                     available: Offset,
@@ -276,13 +253,11 @@ internal fun ProfileSheet(
             if (window != null) {
                 window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                 WindowCompat.setDecorFitsSystemWindows(window, false)
-                // Gelap bawaan jendela dimatikan: cukup scrim sendiri, yang memudar mengikuti lembar.
                 window.setDimAmount(0f)
             }
         }
         val scrim = (1f - sheetY / offscreenPx).coerceIn(0f, 1f)
         val noRipple = remember { MutableInteractionSource() }
-        // Host sendiri: sheet yang dibuka dari dalam profil (mis. daftar gelar) tampil di jendela ini, bukan di belakangnya.
         MvOverlayHost(recedeBackground = false) {
             Box(Modifier.fillMaxSize()) {
                 Box(
@@ -320,23 +295,24 @@ internal fun ProfileSheet(
                             .padding(horizontal = 16.dp),
                     ) {
                         if (profile != null) {
-                            // Kartu yang sama dengan kartu identitas di atas halaman Pengaturan, berisi angka milik orang ini dari server.
-                            id.my.aurely.app.ui.image.IdentityCardContent(
-                                name = name,
-                                photoUrl = photoUrl,
-                                localUri = localUri,
-                                songs = profile.libSongs,
-                                playlists = profile.libLists,
-                                likes = profile.libLikes,
-                                plays = profile.totalPlays,
-                                topArtist = profile.topArtist,
-                                onEdit = onEdit?.let { edit ->
-                                    {
-                                        edit()
-                                        scope.launch { close() }
-                                    }
-                                },
-                            )
+                            Box(Modifier.padding(top = 44.dp, bottom = 24.dp)) {
+                                id.my.aurely.app.ui.image.IdentityCardContent(
+                                    name = name,
+                                    photoUrl = photoUrl,
+                                    localUri = localUri,
+                                    songs = profile.libSongs,
+                                    playlists = profile.libLists,
+                                    likes = profile.libLikes,
+                                    plays = profile.totalPlays,
+                                    topArtist = profile.topArtist,
+                                    onEdit = onEdit?.let { edit ->
+                                        {
+                                            edit()
+                                            scope.launch { close() }
+                                        }
+                                    },
+                                )
+                            }
                             profile.handle?.let { h ->
                                 val since = profile.sinceMs
                                 val month = if (since > 0L) remember(since) { SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(Date(since)) } else null
@@ -362,7 +338,6 @@ internal fun ProfileSheet(
                                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
                                 )
                         }
-                        // Ruang bawah: bilah navigasi + selisih intip, supaya baris terakhir tidak tertutup saat lembar turun.
                         Spacer(Modifier.windowInsetsPadding(WindowInsets.navigationBars).height(PEEK_DP.dp))
                     }
                 }
@@ -371,7 +346,6 @@ internal fun ProfileSheet(
     }
 }
 
-/** Pegangan tarik di tengah dan titik tiga di kanan. Menarik area ini menggerakkan lembar. */
 @Composable
 private fun SheetHeader(
     canBlock: Boolean,
@@ -452,7 +426,6 @@ private fun SheetHeader(
     }
 }
 
-/** Baris kepala rata kiri: foto 72 dp di kiri; nama, @handle, dan "Bergabung <bulan tahun>" di kanannya. */
 @Composable
 private fun ProfileIdentity(
     name: String,
@@ -502,7 +475,6 @@ private fun ProfileBody(profile: PublicProfile) {
     val numbers = remember { NumberFormat.getIntegerInstance() }
     val cardShape = MvTheme.shapes.card
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-        // Dua kotak angka berdampingan: angka besar di atas, keterangan di bawah.
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             StatTile(
                 number = numbers.format(profile.minutes),
@@ -524,7 +496,6 @@ private fun ProfileBody(profile: PublicProfile) {
                 BasicText(stringResource(res), style = MvTheme.type.bodyMedium.copy(color = c.ink, fontWeight = FontWeight.SemiBold))
             }
         }
-        // Tiga angka variasi dengar, kecil dan rapat.
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             MiniTile(numbers.format(profile.uniqueTracks), stringResource(R.string.together_profile_unique_tracks), Modifier.weight(1f))
             MiniTile(numbers.format(profile.uniqueArtists), stringResource(R.string.together_profile_unique_artists), Modifier.weight(1f))
@@ -554,7 +525,6 @@ private fun ProfileBody(profile: PublicProfile) {
         if (profile.songs.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SectionHeader(stringResource(R.string.together_profile_songs))
-                // Kartu sampul besar yang digeser mendatar, nomor urut di pojok sampul.
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     profile.songs.forEachIndexed { i, song ->
                         Column(Modifier.width(120.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -584,7 +554,6 @@ private fun ProfileBody(profile: PublicProfile) {
         if (profile.artists.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SectionHeader(stringResource(R.string.together_profile_artists))
-                // Daftar baris dalam satu kartu: foto bulat kecil + nama.
                 Column(Modifier.fillMaxWidth().mvSurface(MvSurfaceRole.Card, cardShape).padding(horizontal = 14.dp, vertical = 4.dp)) {
                     profile.artists.forEachIndexed { i, artist ->
                         if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.veil(0.08f)))
@@ -649,9 +618,8 @@ private fun personaTitleRes(key: String): Int? =
         else -> null
     }
 
-/** Nama hari singkat menurut bahasa perangkat, urut Senin..Minggu. */
 private fun weekdayLabels(): List<String> {
-    val names = java.text.DateFormatSymbols.getInstance().shortWeekdays // indeks 1 = Minggu ... 7 = Sabtu
+    val names = java.text.DateFormatSymbols.getInstance().shortWeekdays
     return List(7) { names[((it + 1) % 7) + 1] }
 }
 
@@ -671,7 +639,6 @@ private fun MiniTile(
     }
 }
 
-/** Kartu batang kecil: tinggi batang sebanding nilai, batang puncak berwarna aksen. [labels] sejajar [values] (boleh kosong per batang). */
 @Composable
 private fun PatternCard(
     title: String,
@@ -717,10 +684,6 @@ private fun PatternCard(
     }
 }
 
-/**
- * Profil SENDIRI dari data perangkat (riwayat putar + playlist), bentuknya sama dengan profil dari server, jadi lembar yang sama bisa
- * menampilkannya. Selalu ada (angka nol untuk pengguna baru). Tanggal gabung = waktu pasang aplikasi pertama kali di perangkat ini.
- */
 @Composable
 internal fun rememberOwnProfile(
     name: String,
@@ -728,7 +691,6 @@ internal fun rememberOwnProfile(
 ): PublicProfile {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val app = ctx.applicationContext as? id.my.aurely.app.AurelyApp
-    // Tanggal gabung profil sendiri = pertama kali aplikasi dipasang di perangkat ini (belum ada tanggal buat akun yang bisa dibaca).
     val installedAt = remember(ctx) { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).firstInstallTime }.getOrDefault(0L) }
     val logFlow = remember(app) { app?.playLogRepository?.entries() ?: kotlinx.coroutines.flow.flowOf(emptyList()) }
     val listsFlow = remember(app) { app?.userPlaylistRepository?.playlistsShared ?: kotlinx.coroutines.flow.flowOf(emptyList()) }

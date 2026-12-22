@@ -39,7 +39,6 @@ class SidebarSelectionTest {
             SidebarTarget.Tab(TopLevelTab.Explore),
             sidebarActive(AppRoute.Search(SearchView.All), TopLevelTab.Explore, shortcuts),
         )
-        // Tanpa pintasan Pengaturan sama sekali, halaman pengaturan menyorot tab terpilih.
         assertEquals(
             SidebarTarget.Tab(TopLevelTab.Home),
             sidebarActive(AppRoute.Settings(), TopLevelTab.Home, emptyList()),

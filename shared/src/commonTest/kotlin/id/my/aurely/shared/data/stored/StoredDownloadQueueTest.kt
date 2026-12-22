@@ -11,7 +11,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Fixture SINTETIS meniru `download-settings:v1` dan `download-queue:v1` (`initDownloads`, `asTrack`). */
 class StoredDownloadQueueTest {
     private fun json(text: String): JsonElement = Json.parseToJsonElement(text)
 

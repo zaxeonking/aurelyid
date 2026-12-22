@@ -20,14 +20,9 @@ import kotlinx.serialization.json.put
 
 private const val API = "https://api.spotify.com/v1"
 
-/**
- * Jalur path yang berubah-ubah di Spotify. **[?] Cocokkan dengan changelog Februari 2026** sebelum rilis:
- * ada kabar `/playlists/{id}/tracks` diganti nama dan `POST /users/{id}/playlists` diganti `POST /me/playlists`.
- */
 internal object SpotifyPaths {
     const val MY_PLAYLISTS = "$API/me/playlists?limit=50"
 
-    /** Nama baru sejak Februari 2026; [itemsLegacy] dicoba bila yang baru ditolak (4xx). */
     fun items(id: String) = "$API/playlists/$id/items?limit=100"
 
     fun itemsLegacy(id: String) = "$API/playlists/$id/tracks?limit=100"
@@ -67,11 +62,6 @@ private const val TIMEOUT_MS = 20_000L
 private const val MAX_PAGES = 100
 private const val ADD_CHUNK = 100
 
-/**
- * Pustaka Spotify lewat REST `api.spotify.com/v1` dengan token Bearer dari [SpotifyTokenSource]. Penyedia ini tidak
- * peduli token berasal dari mana (PKCE ber-Client-ID sendiri atau sesi web); itu urusan [SpotifyTokenSource].
- * Hanya MENAMBAH: tidak ada fungsi hapus.
- */
 class SpotifyRestLibraryProvider(
     private val http: ApiHttp,
     private val tokens: SpotifyTokenSource,
@@ -96,7 +86,6 @@ class SpotifyRestLibraryProvider(
 
     private fun MvError.is4xx(): Boolean = this is MvError.BadResponse && detail.startsWith("http_4")
 
-    /** Token yang dipakai permintaan terakhir; dipakai [withAuthRetry] untuk melapor bahwa token itu ditolak. */
     private var lastToken: String? = null
 
     private suspend fun headers(): AppResult<Map<String, String>> =
@@ -108,7 +97,6 @@ class SpotifyRestLibraryProvider(
             is Outcome.Err -> t
         }
 
-    /** 401 = token ditolak: tandai habis (disegarkan diam-diam oleh sumber token) lalu ulangi SEKALI. */
     private suspend fun <T> withAuthRetry(block: suspend () -> AppResult<T>): AppResult<T> {
         val first = block()
         if (first !is Outcome.Err || (first.error as? MvError.BadResponse)?.detail != "http_401") return first
@@ -155,7 +143,6 @@ class SpotifyRestLibraryProvider(
         return Outcome.Ok(parseJsonOrNull(text) ?: JsonObject(emptyMap()))
     }
 
-    /** Ikuti `next` sampai habis (maks. [MAX_PAGES] halaman). */
     private suspend fun pages(first: String): AppResult<List<JsonElement>> {
         val out = ArrayList<JsonElement>()
         var url: String? = first
@@ -172,7 +159,6 @@ class SpotifyRestLibraryProvider(
         return Outcome.Ok(out)
     }
 
-    /** Coba path baru dulu; bila ditolak 4xx (mis. 404 / 403) coba path lama sebelum menyerah. */
     private suspend fun pagesWithFallback(
         first: String,
         legacy: String,
@@ -199,12 +185,10 @@ class SpotifyRestLibraryProvider(
                 )
         }
 
-    /** Tab Album, Artis, dan Podcast Spotify (sama seperti YouTube Music). */
     override val supportsAlbums: Boolean = true
     override val supportsArtists: Boolean = true
     override val supportsPodcasts: Boolean = true
 
-    /** Album tersimpan (`/me/albums`). id = "album:<id>". */
     override suspend fun listAlbums(): AppResult<List<RemotePlaylistRef>> =
         when (val r = pages(SpotifyPaths.MY_ALBUMS)) {
             is Outcome.Err -> r
@@ -220,7 +204,6 @@ class SpotifyRestLibraryProvider(
                 )
         }
 
-    /** Artis yang diikuti (`/me/following?type=artist`, berhalaman dengan kursor). id = "artist:<id>". */
     override suspend fun listArtists(): AppResult<List<RemotePlaylistRef>> {
         val rows = ArrayList<JsonElement>()
         var url: String? = SpotifyPaths.MY_ARTISTS
@@ -244,7 +227,6 @@ class SpotifyRestLibraryProvider(
         )
     }
 
-    /** Podcast tersimpan (`/me/shows`). id = "show:<id>". */
     override suspend fun listPodcasts(): AppResult<List<RemotePlaylistRef>> =
         when (val r = pages(SpotifyPaths.MY_SHOWS)) {
             is Outcome.Err -> r
@@ -286,7 +268,6 @@ class SpotifyRestLibraryProvider(
         return Outcome.Ok(rows.mapNotNull { parseTrack(it, albumName, cover) })
     }
 
-    /** Negara akun (untuk `market`); "US" bila tidak terbaca. Dicatat sekali. */
     private var country: String? = null
 
     private suspend fun market(): String {
@@ -296,10 +277,6 @@ class SpotifyRestLibraryProvider(
         return c
     }
 
-    /**
-     * Semua lagu artis: lagu teratas + isi setiap album dan single (`/artists/{id}/albums`, lalu `albumTracks`).
-     * Lagu teratas gagal tidak menggagalkan semuanya bila rilisnya terbaca, dan sebaliknya; keduanya gagal = galat.
-     */
     private suspend fun artistSongs(id: String): AppResult<List<RemoteTrack>> {
         val market = market()
         val topResult = getJson(SpotifyPaths.artistTop(id, market))
@@ -331,7 +308,6 @@ class SpotifyRestLibraryProvider(
                 }
             }
         }
-        // Nama artis tak dikenal di jalur ini: /artists/{id}/albums hanya memuat rilis artis itu sendiri, jadi tanpa penyaringan.
         return Outcome.Ok(mergeArtistSongs(top, groups, "").ifEmpty { top })
     }
 
@@ -356,7 +332,6 @@ class SpotifyRestLibraryProvider(
     private suspend fun playlistItems(playlistId: String): AppResult<List<RemoteTrack>> =
         when (val r = pagesWithFallback(SpotifyPaths.items(playlistId), SpotifyPaths.itemsLegacy(playlistId))) {
             is Outcome.Err -> r
-            // Respons baru bisa memakai `item` sebagai ganti `track`; dua-duanya diterima.
             is Outcome.Ok -> Outcome.Ok(r.value.mapNotNull { row -> (row.at("track") ?: row.at("item"))?.let { parseTrack(it) } })
         }
 
@@ -400,7 +375,6 @@ class SpotifyRestLibraryProvider(
         }
     }
 
-    /** Satu episode podcast sebagai lagu (judul = judul episode, artis/album = nama acara). */
     internal fun parseEpisode(
         node: JsonElement,
         showName: String,
@@ -424,7 +398,6 @@ class SpotifyRestLibraryProvider(
         )
     }
 
-    /** [albumName]/[albumCover]: untuk lagu "sederhana" dari `/albums/{id}` yang tidak membawa data album sendiri. */
     internal fun parseTrack(
         node: JsonElement,
         albumName: String? = null,

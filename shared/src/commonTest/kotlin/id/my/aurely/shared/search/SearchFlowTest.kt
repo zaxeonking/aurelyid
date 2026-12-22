@@ -26,7 +26,7 @@ class SearchFlowTest {
         val s = submit(first, input = "baru")
         assertEquals(SearchStatus.Loading, s.status)
         assertEquals(2, s.requestId)
-        assertEquals("hasil", s.result) // legacy `{...prev, status: 'loading'}`
+        assertEquals("hasil", s.result)
         assertNull(s.failure)
         assertEquals("baru", s.input)
         assertTrue(s.fresh)
@@ -34,8 +34,8 @@ class SearchFlowTest {
 
     @Test
     fun staleResultsFromCancelledRequestsNeverAppear() {
-        var s = submit() // id 1
-        s = submit(s, input = "lain") // id 2, id 1 dibatalkan
+        var s = submit()
+        s = submit(s, input = "lain")
         val afterStale = reduceSearch(s, SearchEvent.Loaded(1, "basi"))
         assertSame(s, afterStale)
         assertSame(s, reduceSearch(s, SearchEvent.Related(1, listOf(track(1)))))
@@ -76,7 +76,7 @@ class SearchFlowTest {
         val withOld = reduceSearch(loaded, SearchEvent.Submit(SearchInputKind.Search, "b"))
         val failedWithOld = reduceSearch(withOld, SearchEvent.Failed(2, SearchFailure("network")))
         assertEquals(SearchStatus.Error, failedWithOld.status)
-        assertEquals("lama", failedWithOld.result) // "Playlist sebelumnya tetap ditampilkan"
+        assertEquals("lama", failedWithOld.result)
         val retried = reduceSearch(s, SearchEvent.Retry)
         assertEquals(SearchStatus.Loading, retried.status)
         assertEquals(2, retried.requestId)
@@ -138,7 +138,7 @@ class SearchFlowTest {
         val restore = SearchEvent.Restore(SearchInputKind.Playlist, "u", "pl", open = true)
         val s = reduceSearch(SearchState<String>(), restore)
         assertFalse(s.fresh)
-        assertTrue(s.opened) // legacy `searchResults.set(true)`
+        assertTrue(s.opened)
         assertNull(s.autoAddKey)
         assertFalse(reduceSearch(s, SearchEvent.Submit(SearchInputKind.Search, "x")).openedByUser)
     }
@@ -148,8 +148,8 @@ class SearchFlowTest {
         val s = reduceSearch(SearchState<String>(), SearchEvent.Restore(SearchInputKind.Playlist, "u", "pl"))
         assertEquals(SearchStatus.Success, s.status)
         assertFalse(s.fresh)
-        assertFalse(s.opened) // jelajah tidak ditutup
-        assertNull(s.autoAddKey) // tidak disimpan ulang ke Koleksi
+        assertFalse(s.opened)
+        assertNull(s.autoAddKey)
         assertEquals("pl", s.result)
     }
 
@@ -157,12 +157,11 @@ class SearchFlowTest {
     fun autoAddOnlyForFreshPlaylistResults() {
         val pl = reduceSearch(submit(kind = SearchInputKind.Playlist), SearchEvent.Loaded(1, "p"))
         assertEquals(1L, pl.autoAddKey)
-        assertNull(submit(kind = SearchInputKind.Playlist).autoAddKey) // belum sukses
+        assertNull(submit(kind = SearchInputKind.Playlist).autoAddKey)
         val search = reduceSearch(submit(kind = SearchInputKind.Search), SearchEvent.Loaded(1, "p"))
         assertNull(search.autoAddKey)
         val track = reduceSearch(submit(kind = SearchInputKind.Track), SearchEvent.Loaded(1, "p"))
         assertNull(track.autoAddKey)
-        // Permintaan baru = kunci baru ("sekali per hasil").
         val second = reduceSearch(submit(pl, SearchInputKind.Playlist, "y"), SearchEvent.Loaded(2, "q"))
         assertEquals(2L, second.autoAddKey)
     }

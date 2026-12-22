@@ -34,7 +34,7 @@ class ProfileSummaryTest {
         assertEquals(12, s.libSongs)
         assertEquals(3, s.libLists)
         assertEquals(7, s.libLikes)
-        assertEquals(4, s.totalPlays) // seluruh riwayat, termasuk yang 90 hari lalu
+        assertEquals(4, s.totalPlays)
         assertEquals("Tulus", s.topArtist)
         assertEquals(24, s.hourly.size)
         assertEquals(7, s.weekly.size)
@@ -42,8 +42,8 @@ class ProfileSummaryTest {
         assertEquals(2, s.uniqueTracks)
         assertEquals(2, s.songs.first().count)
         assertTrue(s.persona != null)
-        assertEquals(3, s.plays) // yang 90 hari lalu tidak ikut
-        assertEquals(9, s.minutes) // 3 x 180 dtk
+        assertEquals(3, s.plays)
+        assertEquals(9, s.minutes)
         assertEquals("Judul a", s.songs.first().title)
         assertEquals("https://c/a.jpg", s.artists.first { it.name == "Tulus" }.img)
         assertNull(s.artists.firstOrNull { it.name == "NIKI" }?.img)

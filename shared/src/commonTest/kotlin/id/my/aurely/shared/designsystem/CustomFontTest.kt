@@ -37,7 +37,6 @@ private class FakeFiles(var result: FontWriteResult = FontWriteResult.Ok) : Cust
     }
 }
 
-/** Penyimpanan yang menolak tulis `set` (mis. disk penuh) tetapi tetap bisa dibaca. */
 private class FailingSetStore(private val inner: KeyValueStore = InMemoryKeyValueStore()) : KeyValueStore by inner {
     var failSet = false
 
@@ -93,9 +92,7 @@ class CustomFontTest {
         assertTrue(customFontFileName(a, cff = false).endsWith(".ttf"))
         assertTrue(customFontFileName(a, cff = true).endsWith(".otf"))
         assertTrue(isSafeCustomFontFileName(customFontFileName(a, cff = false)))
-        // Kosong -> nilai awal FNV-1a.
         assertEquals("custom-811c9dc5.ttf", customFontFileName(ByteArray(0), cff = false))
-        // Vektor FNV-1a 32 bit yang diketahui: "a" -> e40c292c.
         assertEquals("custom-e40c292c.ttf", customFontFileName("a".encodeToByteArray(), cff = false))
     }
 
@@ -220,7 +217,7 @@ class CustomFontTest {
             assertNull(m.choice.value)
             assertNull(store.get(CUSTOM_FONT_KEY))
             assertTrue(files.stored.isEmpty())
-            assertTrue(m.reset()) // tanpa pilihan = tetap berhasil
+            assertTrue(m.reset())
         }
 
     @Test
@@ -230,7 +227,7 @@ class CustomFontTest {
             val files = FakeFiles()
             val first = CustomFontManager(store, files)
             val saved = (first.importFont(font("Saved"), null) as FontImportResult.Ok).choice
-            files.stored["custom-deadbeef.ttf"] = ByteArray(8) // sisa impor yang terputus
+            files.stored["custom-deadbeef.ttf"] = ByteArray(8)
 
             val again = CustomFontManager(store, files)
             assertNull(again.choice.value)

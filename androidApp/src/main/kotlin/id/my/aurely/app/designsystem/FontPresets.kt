@@ -3,13 +3,6 @@ package id.my.aurely.app.designsystem
 import android.content.Context
 import java.io.IOException
 
-/**
- * Font bawaan yang DISEDIAKAN aplikasi untuk menu Font > Custom (berkas di `assets/fonts`, semuanya SIL OFL 1.1;
- * teks lisensi di `assets/licenses/<id>-OFL.txt`). Dipilih lewat jalur impor yang sama dengan berkas pilihan pengguna
- * (`CustomFontManager.importFont`), jadi pemeriksaan, penyalinan, dan "atur ulang" tidak berbeda.
- *
- * [family] = awalan nama keluarga di tabel nama font, dipakai menandai preset yang sedang aktif.
- */
 internal class FontPreset(
     val id: String,
     val label: String,
@@ -31,7 +24,6 @@ internal val FONT_PRESETS: List<FontPreset> =
         FontPreset("comic_relief", "Comic Relief", "Comic Relief"),
     )
 
-/** Membaca font bawaan dari `assets`. Blokir: panggil dari `Dispatchers.IO`. null = berkas tidak ada/tak terbaca. */
 internal class AssetFontReader(context: Context) {
     private val assets = context.applicationContext.assets
 

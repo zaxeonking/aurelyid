@@ -18,6 +18,7 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.CacheWriter
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.datasource.okhttp.OkHttpDataSource
@@ -53,37 +54,12 @@ import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
-/**
- * Mesin audio nyata di atas Media3 ExoPlayer (Fase 12, irisan 12.3). Menerapkan kontrak [PlaybackEngine].
- *
- * Semua metode dan callback berjalan di thread aplikasi ExoPlayer (Main) = dispatcher coordinator (D12-5); [scope]
- * HARUS memakai `Dispatchers.Main.immediate`.
- *
- * Perilaku dari legacy `PlaybackService.java` **[K]**: buffer 30/180 dtk, mulai 1,5 dtk, setelah stall 4 dtk;
- * `WAKE_MODE_NETWORK`; seek `CLOSEST_SYNC`; video dimatikan; OkHttp 10/20 dtk; `RetryPolicy` 12x (4xx selain
- * 408/429 tidak diulang); cache disk 200 MB; header `User-Agent` per URL langsung; ticker 250 ms; tangga stall.
- * Beda dari legacy (keputusan): fokus audio dan noisy TIDAK ditangani ExoPlayer (D12-2).
- *
- * Crossfade/gapless (Fase 23): pemain kedua ([nextPlayer]) disiapkan lewat [preloadNext]. Saat [load] membawa
- * `cacheKey` yang sama, pemain itu diangkat menjadi aktif tanpa buffering. Bila [armCrossfade] dipanggil lebih dulu,
- * [stop] tidak menghentikan lagu lama tetapi memindahkannya ke [outgoing] untuk dipudarkan keluar (daya-sama)
- * bersama pemudaran masuk lagu baru. Semua pemain berbagi satu `audioSessionId` supaya EQ tetap menempel.
- *
- * @param proxyUrlFor cadangan proxy (irisan 12.3b): URL proxy lokal untuk [ResolvedAudio], atau null bila tidak ada.
- * Selama null, "pindah ke proxy" = buka ulang sumber yang sama.
- * @param onSourceRejected dipanggil saat server video menolak URL langsung (HTTP 401/403/410) dengan audio yang sedang
- * dibuka; resolver memakainya untuk melewati klien YouTube itu 10 menit (`markClientRejected`, 18.5).
- */
 class Media3PlaybackEngine(
     context: Context,
     private val scope: CoroutineScope,
     private val monotonicMs: () -> Long = { android.os.SystemClock.elapsedRealtime() },
     private val proxyUrlFor: ((ResolvedAudio) -> String?)? = null,
     private val onSourceRejected: ((ResolvedAudio) -> Unit)? = null,
-    /**
-     * True bila lagu yang baru selesai akan diputar ulang (mode ulang): datanya TIDAK dihapus dari cache pemutaran.
-     * Dibaca di thread utama saat lagu selesai.
-     */
     private val keepCacheOnEnd: () -> Boolean = { false },
 ) : PlaybackEngine {
     private val appContext = context.applicationContext
@@ -106,24 +82,19 @@ class Media3PlaybackEngine(
     private val stall = StallLadder()
     private val progress = ProgressWatchdog()
 
-    /** Berapa putaran tangga stall (tiap ~30 dtk) sudah ditunggu karena sinyal, tanpa lagu sempat main. */
     private var patienceRounds = 0
 
-    /** Hapus-tunda cache lagu yang ditinggalkan (Next/Prev/tutup): kunci cache -> pekerjaan penghitung mundur. */
     private val pendingPurge = HashMap<String, Job>()
 
-    /** Sumber aktif, untuk membuka ulang / pindah ke proxy. */
     private var activeAudio: ResolvedAudio? = null
     private var activeCacheKey: String? = null
     private var usingProxy = false
     private var lastPositionMs = 0L
     private var tickCount = 0
 
-    /** Pemain kedua yang sudah disiapkan untuk lagu berikutnya (diam, volume 0) dan kunci cache-nya. */
     private var nextPlayer: ExoPlayer? = null
     private var nextKey: String? = null
 
-    /** Pemain lagu lama yang sedang dipudarkan keluar; dilepas saat pemudaran selesai. */
     private var outgoing: ExoPlayer? = null
 
     private var armedFadeMs = 0L
@@ -134,10 +105,7 @@ class Media3PlaybackEngine(
     private var fadeJob: Job? = null
     private val listeners = HashMap<ExoPlayer, SlotListener>()
 
-    /** True bila kita sendiri baru menjeda: callback `onPlayWhenReadyChanged(false)` berikutnya bukan jeda luar. */
     private var selfPausePending = false
-
-    // ---------------------------------------------------------------- PlaybackEngine
 
     override fun load(
         loadId: Long,
@@ -146,12 +114,12 @@ class Media3PlaybackEngine(
         autoplay: Boolean,
         cacheKey: String?,
     ) {
+        cancelWarm()
         if (!cacheKey.isNullOrEmpty() && cacheKey == nextKey && nextPlayer != null && autoplay && startAtSeconds <= 0.0) {
             adoptNext(loadId, audio, cacheKey)
             return
         }
         discardNext()
-        // Crossfade yang diminta tetapi tidak ada pemain yang cocok: potong langsung seperti muat biasa.
         cancelFade()
         releaseOutgoing()
         transportArmed = false
@@ -177,7 +145,6 @@ class Media3PlaybackEngine(
         startTicker()
     }
 
-    /** Pudar jeda/lanjut hanya untuk aksi pengguna; jeda otomatis (headset dicabut, fokus audio) tetap seketika. */
     private var transportGain = 1f
     private var transportJob: Job? = null
     private var transportArmed = false
@@ -226,8 +193,6 @@ class Media3PlaybackEngine(
             Player.STATE_ENDED -> p.seekToDefaultPosition()
             else -> Unit
         }
-        // Putar ditekan saat fade jeda (2 dtk) belum selesai: pemain tak pernah berhenti, jadi
-        // `onIsPlayingChanged` tidak terpanggil dan mesin status akan tertahan di "Memuat". Laporkan sendiri.
         val stillPlaying = p.isPlaying
         p.play()
         if (stillPlaying) emit { EngineEvent.Playing(it) }
@@ -267,7 +232,6 @@ class Media3PlaybackEngine(
         val p = player ?: return
         val fadeMs = takeArmedFadeMs()
         if (fadeMs != null && nextPlayer != null && p.isPlaying) {
-            // Pergantian lagu bertumpuk: lagu lama tetap berbunyi dan dipudarkan keluar.
             cancelFade()
             releaseOutgoing()
             outgoing = p
@@ -307,6 +271,7 @@ class Media3PlaybackEngine(
         activeLoadId = null
         activeAudio = null
         sink = null
+        cancelWarm()
         discardNext()
         releaseOutgoing()
         player?.let { destroy(it) }
@@ -314,6 +279,50 @@ class Media3PlaybackEngine(
     }
 
     override val supportsCrossfade: Boolean get() = true
+
+    private var warmJob: Job? = null
+    private var warmWriter: CacheWriter? = null
+
+    override fun warmNext(
+        audio: ResolvedAudio,
+        cacheKey: String,
+    ) {
+        cancelWarm()
+        val url = urlFor(audio)
+        if (url != audio.handoff?.directUrl) return
+        mediaSourceFor(url, audio, cacheKey)
+        val cached = factories?.cached ?: return
+        cancelPurge(cacheKey)
+        val writer =
+            CacheWriter(
+                cached.createDataSource() as CacheDataSource,
+                DataSpec
+                    .Builder()
+                    .setUri(url)
+                    .setKey(cacheKey)
+                    .setLength(WARM_BYTES)
+                    .build(),
+                null,
+                null,
+            )
+        warmWriter = writer
+        warmJob =
+            scope.launch {
+                withContext(Dispatchers.IO) {
+                    try {
+                        writer.cache()
+                    } catch (ignored: Exception) {
+                    }
+                }
+            }
+    }
+
+    private fun cancelWarm() {
+        warmWriter?.cancel()
+        warmWriter = null
+        warmJob?.cancel()
+        warmJob = null
+    }
 
     override fun preloadNext(
         audio: ResolvedAudio,
@@ -330,11 +339,6 @@ class Media3PlaybackEngine(
         nextKey = cacheKey
     }
 
-    /**
-     * Analisis crossmix men-decode SELURUH lagu begitu utuh di cache (tepat setelah lagu dimuat). Di `Dispatchers.Default`
-     * (prioritas normal) ini bersaing dengan thread UI/render dan memicu frame drop saat loading; Mochy menjalankannya di
-     * prioritas BACKGROUND. Satu thread khusus berprioritas rendah, supaya decode tak pernah menyaingi UI.
-     */
     private val analysisDispatcher by lazy {
         java.util.concurrent.Executors.newSingleThreadExecutor { r ->
             Thread(
@@ -362,11 +366,9 @@ class Media3PlaybackEngine(
         armedCurve = curve
     }
 
-    /** Satu analisis pada satu waktu, dicoba lagi tiap 10 dtk sampai lagu utuh di cache. */
     private fun analyzeIfNeeded() {
         if (analysisJob?.isActive == true || monotonicMs() < analysisAfterMs) return
         analysisAfterMs = monotonicMs() + 10_000L
-        // HP sudah panas: tunda decode seluruh lagu (dicoba lagi 10 dtk kemudian), jangan menambah panas.
         if (deviceIsHot()) return
         val keys = listOfNotNull(activeCacheKey, nextKey).filter { it.isNotEmpty() && it !in analyses }
         if (keys.isEmpty()) return
@@ -395,15 +397,12 @@ class Media3PlaybackEngine(
         armedUntilMs = monotonicMs() + ARM_WINDOW_MS
     }
 
-    // ---------------------------------------------------------------- pemain kedua + pemudaran
-
     private fun takeArmedFadeMs(): Long? {
         val ok = armedUntilMs > 0L && monotonicMs() <= armedUntilMs
         armedUntilMs = 0L
         return if (ok) armedFadeMs else null
     }
 
-    /** Angkat [nextPlayer] menjadi pemain aktif; lagu lama (bila ada) dilepas atau sedang dipudarkan di [outgoing]. */
     private fun adoptNext(
         loadId: Long,
         audio: ResolvedAudio,
@@ -478,7 +477,6 @@ class Media3PlaybackEngine(
         applyVolumes()
     }
 
-    /** Volume tiap pemain = volume mesin x gain kurva daya-sama (aktif = masuk, [outgoing] = keluar). */
     private fun applyVolumes() {
         val (outGain, inGain) = if (fadeActive) CrossmixPlanner.gains(fadeCurve, fadeT()) else 1.0 to 1.0
         val silk = fadeActive && fadeCurve == FadeCurve.SilkBlend
@@ -490,8 +488,6 @@ class Media3PlaybackEngine(
         outgoing?.volume = (volume * outGain).toFloat() * transportGain
         nextPlayer?.volume = 0f
     }
-
-    // ---------------------------------------------------------------- ExoPlayer
 
     private var volume = 1f
     private var speed = 1f
@@ -529,11 +525,7 @@ class Media3PlaybackEngine(
         val loadControl =
             DefaultLoadControl
                 .Builder()
-                // Jaringan lemah (diukur dari unduhan nyata, PlaybackBandwidthMeter): mulai/lanjut main setelah penyangga lebih tebal,
-                // jadi jeda sekali di awal lalu mulus, bukan macet-main-macet. Normal: nilai lama.
                 .apply {
-                    // Penyangga besar HANYA saat sinyal lemah. Normal: sedang (seperti Mochy) agar radio/CPU bisa tidur
-                    // di latar belakang dan HP tidak panas; penyangga 10 menit membuat unduhan tak pernah berhenti.
                     if (PlaybackBandwidthMeter.isCautious()) {
                         setBufferDurationsMs(240_000, 600_000, 4_000, 12_000)
                     } else {
@@ -547,12 +539,9 @@ class Media3PlaybackEngine(
             ExoPlayer
                 .Builder(appContext, renderersWith(filter))
                 .setLoadControl(loadControl)
-                // D12-2: lapisan platform memegang fokus; noisy juga ditangani di sana.
                 .setAudioAttributes(AUDIO_ATTRS, false)
                 .setHandleAudioBecomingNoisy(false)
-                // Kunci CPU saja: kunci WiFi membuat radio tak pernah hemat daya (panas). Wake lock layanan sudah ada.
                 .setWakeMode(C.WAKE_MODE_LOCAL)
-                // Bangunkan loop pemutar hanya saat penyangga audio butuh isi, bukan tiap ~10 ms.
                 .experimentalSetDynamicSchedulingEnabled(true)
                 .build()
         p.setSeekParameters(SeekParameters.CLOSEST_SYNC)
@@ -571,7 +560,6 @@ class Media3PlaybackEngine(
         return p
     }
 
-    /** Satu pendengar per pemain; hanya pemain AKTIF yang boleh melapor (pemain kedua dan yang memudar diam). */
     private inner class SlotListener(
         private val owner: ExoPlayer,
     ) : Player.Listener {
@@ -607,11 +595,8 @@ class Media3PlaybackEngine(
                 Player.STATE_ENDED -> {
                     val dur = p.duration.takeIf { it != C.TIME_UNSET && it > 0 }
                     val pos = maxOf(0L, p.currentPosition)
-                    // MP3: durasi hanya perkiraan dari bitrate (bisa meleset puluhan detik), jadi tidak dipakai menilai.
                     val estimated = activeAudio?.formatMime?.contains("mpeg", ignoreCase = true) == true
                     if (!estimated && dur != null && dur - pos > PREMATURE_END_MS) {
-                        // Stream "habis" jauh sebelum durasinya: data terpotong/rusak (bukan akhir lagu). Buang cache lagu ini
-                        // dan minta pemulihan, jangan lanjut ke lagu berikutnya seolah selesai.
                         activeCacheKey?.takeIf { it.isNotEmpty() }?.let { removeFromCache(it) }
                         emit { EngineEvent.Failed(it, PlayerErrorCode.Network) }
                     } else {
@@ -638,8 +623,6 @@ class Media3PlaybackEngine(
                 selfPausePending = false
                 return
             }
-            // Jeda dari luar (tombol media/notifikasi). Fokus/noisy tidak pernah sampai sini (D12-2), dan
-            // akhir item bukan jeda pengguna.
             if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST ||
                 reason == Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE
             ) {
@@ -649,7 +632,7 @@ class Media3PlaybackEngine(
 
         override fun onPlayerError(error: PlaybackException) {
             if (owner === nextPlayer) {
-                nextKey = null // persiapan rusak: tidak akan diangkat; dibuang pada load/preload berikutnya
+                nextKey = null
                 return
             }
             if (owner !== player) return
@@ -668,17 +651,11 @@ class Media3PlaybackEngine(
             if (status != null && EngineLogic.isUrlRejectedStatus(status)) {
                 activeAudio?.let { onSourceRejected?.invoke(it) }
             }
-            // Galat di tengah lagu: data cache lagu ini bisa terpotong/rusak dan akan dibaca lagi saat dimuat ulang.
-            // Dibuang sekarang supaya muat ulang (atau tombol putar) tidak mengulang galat yang sama.
-            // Galat jaringan murni (putus/timeout) tidak merusak data: cache dipertahankan supaya tidak mengunduh ulang.
             if (!offlineLike) activeCacheKey?.takeIf { it.isNotEmpty() }?.let { removeFromCache(it) }
-            // Tautan langsung ditolak/jaringan gagal: ulang lewat proxy dari posisi yang sama bila ada (12.3b).
             if (switchToProxy()) return
             emit { EngineEvent.Failed(it, EngineLogic.mapErrorCode(error.errorCode)) }
         }
     }
-
-    // ---------------------------------------------------------------- ticker 250 ms + tangga stall
 
     private fun startTicker() {
         tickerJob?.cancel()
@@ -705,8 +682,6 @@ class Media3PlaybackEngine(
         val pos = maxOf(0L, p.currentPosition)
         val buffering = state == Player.STATE_BUFFERING && p.playWhenReady
         val now = monotonicMs()
-        // Dua pengawas: tangga stall (buffering tak putus) dan kemajuan posisi (menangkap buffering yang berkedip atau
-        // diam di READY tanpa bunyi). Yang pertama menyala yang menang.
         var action = stall.onTick(now, buffering, pos, dur)
         if (action == StallAction.None) {
             val wantsPlay = p.playWhenReady && (state == Player.STATE_READY || state == Player.STATE_BUFFERING || state == Player.STATE_IDLE)
@@ -721,11 +696,8 @@ class Media3PlaybackEngine(
             StallAction.ProxyOrReopen -> if (!switchToProxy()) reopen(keepCache = networkTrouble())
             StallAction.FailNetwork -> {
                 if (networkTrouble() && ++patienceRounds <= MAX_PATIENCE_ROUNDS) {
-                    // Sinyal lag/putus (tidak ada unduhan segar), bukan data rusak: jangan menyerah dan jangan buang cache.
-                    // Tunggu dan coba lagi dari posisi yang sama (seperti Mochy: banyak percobaan), sampai batas kesabaran.
                     reopen(keepCache = true)
                 } else {
-                    // Tautan baru akan dimuat dengan kunci cache yang sama: buang sisa lama supaya tidak tercampur.
                     activeCacheKey?.takeIf { it.isNotEmpty() }?.let { removeFromCache(it) }
                     emit { EngineEvent.Failed(it, PlayerErrorCode.Network) }
                 }
@@ -746,11 +718,6 @@ class Media3PlaybackEngine(
         }
     }
 
-    /**
-     * Posisi putar HIDUP (detik) langsung dari pemain, padanan `audioEngine.getLiveTime()` legacy. Event `Time` ke mesin
-     * status hanya tiap [TICK_MS] (250 ms), terlalu kasar untuk sapuan lirik; ini dibaca tiap frame oleh UI. Null bila
-     * belum ada audio dimuat. HARUS dipanggil dari thread utama (pemain ExoPlayer).
-     */
     fun livePositionSeconds(): Double? {
         val p = player ?: return null
         if (activeLoadId == null) return null
@@ -763,10 +730,6 @@ class Media3PlaybackEngine(
         durMs: Long?,
     ) = emit { EngineEvent.Time(it, posMs / 1000.0, durMs?.let { d -> d / 1000.0 }, p.isCurrentMediaItemSeekable) }
 
-    /**
-     * Lagu selesai diputar sampai habis: hapus datanya dari cache pemutaran supaya tidak menumpuk (unduhan permanen
-     * terpisah, tidak tersentuh). Mode ulang (lagu akan diputar lagi) = tidak dihapus.
-     */
     private fun purgeFinishedFromCache() {
         if (keepCacheOnEnd()) return
         val key = activeCacheKey?.takeIf { it.isNotEmpty() } ?: return
@@ -774,10 +737,6 @@ class Media3PlaybackEngine(
         removeFromCache(key)
     }
 
-    /**
-     * Lagu ditinggalkan (Next/Prev/tutup/ganti): datanya dihapus [PURGE_DELAY_MS] kemudian. Kembali ke lagu yang sama
-     * sebelum itu ([cancelPurge] di [load]) membatalkannya; lagu yang sedang aktif atau disiapkan berikutnya tidak dihapus.
-     */
     private fun schedulePurge(key: String) {
         cancelPurge(key)
         pendingPurge[key] =
@@ -801,42 +760,31 @@ class Media3PlaybackEngine(
                     cache.removeResource(key)
                     cache.removeResource(proxyKey(key))
                 } catch (e: Exception) {
-                    // Gagal menghapus (berkas dipakai/rusak): biarkan, pemangkas LRU 200 MB yang membereskan.
                 }
             }
         }
     }
 
-    /** Buka ulang sumber yang sama di posisi sekarang (koneksi baru). */
     private fun reopen(keepCache: Boolean = false) {
         val p = player ?: return
         val audio = activeAudio ?: return
         val pos = EngineLogic.resumePositionMs(p.currentPosition, lastPositionMs)
         val url = if (usingProxy) proxyUrlFor?.invoke(audio) ?: urlFor(audio) else urlFor(audio)
         if (keepCache) {
-            // Macet karena sinyal (bukan data rusak): bagian yang sudah terunduh tetap dipakai, hanya sisanya diminta ulang.
             val key = activeCacheKey?.takeIf { it.isNotEmpty() }
             p.setMediaSource(mediaSourceFor(url, audio, key), pos)
             p.prepare()
             return
         }
-        // Macet di titik yang sama walau sinyal bagus = potongan cache lagu ini rusak/tidak cocok: buang dan buka
-        // ulang TANPA cache (koneksi bersih dari posisi sekarang), bukan membaca potongan yang sama lagi.
         activeCacheKey?.takeIf { it.isNotEmpty() }?.let { removeFromCache(it) }
         p.setMediaSource(mediaSourceFor(url, audio, null), pos)
         p.prepare()
     }
 
-    /**
-     * Sinyal sedang bermasalah: tidak ada unduhan segar (mati) atau lajunya di bawah batas hati-hati (lag). Dipakai saat
-     * macet untuk membedakan "jaringan" (tunggu, simpan cache) dari "data rusak" (buang cache, buka ulang).
-     */
     private fun networkTrouble(): Boolean = PlaybackBandwidthMeter.estimateBps()?.let { it < PlaybackBandwidthMeter.CAUTIOUS_BPS } ?: true
 
-    /** Aliran proxy punya byte yang bisa beda dari tautan langsung: kunci cache sendiri supaya tidak tercampur. */
     private fun proxyKey(key: String): String = if (key.isEmpty()) key else "$key|proxy"
 
-    /** Pindah ke proxy pada posisi sekarang. False bila tidak ada proxy atau sudah memakainya. */
     private fun switchToProxy(): Boolean {
         val p = player ?: return false
         val audio = activeAudio ?: return false
@@ -857,9 +805,6 @@ class Media3PlaybackEngine(
         sink?.onEvent(build(id))
     }
 
-    // ---------------------------------------------------------------- sumber data
-
-    /** Mode langsung [K]: tautan langsung dari `handoff` bila ada; selain itu `streamUrl`. */
     private fun urlFor(audio: ResolvedAudio): String = audio.handoff?.directUrl ?: audio.streamUrl
 
     private fun mediaSourceFor(
@@ -890,7 +835,6 @@ class Media3PlaybackEngine(
 
     private var factories: Factories? = null
 
-    /** Jaring pengaman: potongan Range galat sekali -> matikan untuk sisa proses dan pakai bacaan terbuka (cara lama). */
     private var chunkingOff = false
     private val extractors = DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)
 
@@ -899,7 +843,6 @@ class Media3PlaybackEngine(
         val client =
             OkHttpClient
                 .Builder()
-                // Soket setengah mati di sinyal lag: gagal lebih cepat (8 dtk) lalu diulang pemain, bukan menggantung 20 dtk.
                 .connectTimeout(8, TimeUnit.SECONDS)
                 .readTimeout(8, TimeUnit.SECONDS)
                 .retryOnConnectionFailure(true)
@@ -919,7 +862,6 @@ class Media3PlaybackEngine(
                     spec.withRequestHeaders(headers)
                 }
             }
-        // Tautan langsung YouTube dibaca per potongan Range (permintaan terbuka dilambatkan server -> macet di menit yang sama).
         val source: DataSource.Factory =
             if (chunkingOff) {
                 resolving
@@ -937,7 +879,6 @@ class Media3PlaybackEngine(
         return Factories(source, cached).also { factories = it }
     }
 
-    /** `RetryPolicy` legacy: 12 percobaan; 4xx selain 408/429 tidak diulang **[K]**. */
     private class MvLoadErrorPolicy : DefaultLoadErrorHandlingPolicy(EngineLogic.LOAD_RETRY_COUNT) {
         override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
             val e = loadErrorInfo.exception
@@ -953,18 +894,15 @@ class Media3PlaybackEngine(
     companion object {
         private const val TICK_MS = 250L
 
-        /** Berakhir lebih awal dari ini sebelum durasi = bukan akhir lagu, melainkan stream terpotong. */
         private const val PREMATURE_END_MS = 15_000L
 
-        /** Putaran tangga stall (~30 dtk) yang ditunggu saat sinyal lag/putus sebelum menyerah: 8 putaran = sekitar 4 menit. */
         private const val MAX_PATIENCE_ROUNDS = 8
 
-        /** Lagu yang ditinggalkan (Next/Prev/tutup) dihapus dari cache setelah selama ini. */
         private const val PURGE_DELAY_MS = 60_000L
+        private const val WARM_BYTES = 512L * 1024L
         private const val FADE_STEP_MS = 50L
         private const val TRANSPORT_FADE_MS = 2_000L
 
-        /** [armCrossfade] kedaluwarsa bila [stop] tidak datang dalam jendela ini. */
         private const val ARM_WINDOW_MS = 3_000L
         private const val CACHE_BYTES = 200L * 1024L * 1024L
 
@@ -975,13 +913,11 @@ class Media3PlaybackEngine(
                 .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
                 .build()
 
-        /** User-Agent per URL langsung; dibaca `ResolvingDataSource` saat membuka koneksi **[K]**. */
         private val directUa = ConcurrentHashMap<String, String>()
 
         private var diskCache: SimpleCache? = null
         private var diskCacheFailed = false
 
-        /** Satu `SimpleCache` per proses; gagal membuka (folder dipakai/rusak) = tanpa cache **[K]**. */
         @Synchronized
         private fun diskCache(context: Context): SimpleCache? {
             if (diskCache == null && !diskCacheFailed) {

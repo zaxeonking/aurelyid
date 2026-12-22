@@ -30,7 +30,6 @@ class MusicLinksTest {
     fun appleWithoutStorefrontAndRejects() {
         assertNull(parseAppleMusicLink("https://music.apple.com/playlist/x/pl.abc")?.storefront)
         assertNotNull(parseAppleMusicLink("https://music.apple.com/playlist/x/pl.abc"))
-        // Playlist pribadi, halaman lain, host lain.
         assertNull(parseAppleMusicLink("https://music.apple.com/library/playlist/p.abc"))
         assertNull(parseAppleMusicLink("https://music.apple.com/us/browse"))
         assertNull(parseAppleMusicLink("https://example.com/us/album/x/123"))
@@ -56,7 +55,6 @@ class MusicLinksTest {
         assertEquals(YoutubeKind.Song, song?.kind)
         assertEquals("dQw4w9WgXcQ", song?.id)
         assertEquals("dQw4w9WgXcQ", parseYoutubeMusicLink("https://youtu.be/dQw4w9WgXcQ?si=x")?.id)
-        // Campuran otomatis (RD...) tidak bisa diimpor sebagai playlist: jatuh ke lagunya.
         assertEquals(YoutubeKind.Song, parseYoutubeMusicLink("https://music.youtube.com/watch?v=dQw4w9WgXcQ&list=RDAMVMdQw4w9WgXcQ")?.kind)
         assertNull(parseYoutubeMusicLink("https://music.youtube.com/playlist?list=RDAMVMdQw4w9WgXcQ"))
         assertEquals(YoutubeKind.Playlist, parseYoutubeMusicLink("https://music.youtube.com/playlist?list=RDCLAK5uy_abcdefghi")?.kind)
@@ -86,7 +84,6 @@ class MusicLinksTest {
         assertEquals(ImportInput.Playlist, classifyImportInput("music.youtube.com/playlist?list=PLabcdefghij"))
         assertEquals(ImportInput.Playlist, classifyImportInput("youtu.be/dQw4w9WgXcQ"))
         assertEquals("https://music.apple.com/us/album/x/1440857781", liveLoadTarget("https://music.apple.com/us/album/x/1440857781"))
-        // Setengah jadi tidak dimuat otomatis.
         assertNull(liveLoadTarget("https://music.apple.com/us/"))
         assertEquals(ImportInput.Search("apple music hits"), classifyImportInput("apple music hits"))
     }

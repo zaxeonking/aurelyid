@@ -2,18 +2,8 @@ package id.my.aurely.shared.library
 
 import id.my.aurely.shared.domain.track.Track
 
-/**
- * Aturan "playlist kembar" untuk semua jalur masuk (restore backup, tambah dari tautan Spotify, tambah dari akun
- * Spotify / YouTube Music). Dua playlist dianggap SAMA bila:
- *  - namanya sama setelah dirapikan ([playlistNameKey]: huruf kecil, tanda baca dibuang, spasi dipadatkan), DAN
- *  - isinya hampir sama: [DUPLICATE_OVERLAP] dari lagu playlist yang lebih kecil juga ada di yang lain
- *    (lagu dikenali lewat judul + artis utama [songKey], jadi Spotify dan YouTube Music, yang ID-nya beda, tetap cocok),
- *    atau salah satunya kosong (tidak ada yang bisa dibandingkan, nama sama sudah cukup).
- * Nama sama tetapi isi berbeda jauh = playlist berbeda (boleh masuk).
- */
 const val DUPLICATE_OVERLAP = 0.7
 
-/** Kunci nama: huruf kecil, hanya huruf/angka, spasi dipadatkan. Nama tanpa huruf/angka (emoji saja) memakai nama apa adanya. */
 fun playlistNameKey(name: String): String {
     val sb = StringBuilder(name.length)
     var space = false
@@ -44,7 +34,6 @@ private fun tidy(text: String): String {
     return sb.toString()
 }
 
-/** Judul tanpa bagian dalam kurung / setelah " - " (mis. "(Remastered)", "- Live"), supaya versi layanan berbeda tetap cocok. */
 private fun coreTitle(title: String): String {
     val noBrackets = title.replace(Regex("[\\(\\[][^\\)\\]]*[\\)\\]]"), " ")
     val head = noBrackets.substringBefore(" - ")
@@ -56,7 +45,6 @@ private fun firstArtist(artistText: String): String {
     return tidy(first)
 }
 
-/** Kunci "lagu yang sama" lintas layanan: judul inti + artis utama. */
 fun songKey(
     title: String,
     artistText: String,
@@ -64,7 +52,6 @@ fun songKey(
 
 fun songKey(track: Track): String = songKey(track.title, track.artistText)
 
-/** Padanan murni: dua playlist sama menurut aturan di atas. [keysA]/[keysB] = [songKey] tiap lagu. */
 fun isSamePlaylist(
     nameA: String,
     keysA: Set<String>,
@@ -84,16 +71,13 @@ fun isSamePlaylist(
     tracksB: List<Track>,
 ): Boolean = isSamePlaylist(nameA, tracksA.mapTo(HashSet()) { songKey(it) }, nameB, tracksB.mapTo(HashSet()) { songKey(it) })
 
-/** Playlist yang sudah dikenal (untuk dibandingkan dengan calon yang masuk). [sourceId] = ID Spotify asal bila ada. */
 class KnownPlaylist(
     val name: String,
     val keys: Set<String>,
     val sourceId: String?,
-    /** ID/URL sumber lain yang berarti playlist yang sama (mis. ID koleksi Spotify). */
     val aliases: Set<String> = emptySet(),
 )
 
-/** Calon [name]/[keys]/[sourceId] kembar dengan salah satu [known]? Sumber sama (ID Spotify) otomatis kembar. */
 fun isDuplicateOfAny(
     known: Collection<KnownPlaylist>,
     name: String,

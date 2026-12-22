@@ -1,17 +1,13 @@
--- Sesi pemutar (`aurely.player.{queue,position,prefs}.v1`): satu baris sesi + antrean berurutan + prefs.
 CREATE TABLE player_session (
     id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
     queue_index INTEGER NOT NULL,
-    -- Daftar bilangan bulat dipisah koma, atau NULL bila tidak ada urutan acak yang valid.
     shuffle_order TEXT
 );
 
--- Posisi putar terpisah dari antrean (ditulis sering, kecil): `aurely.player.position.v1`.
 CREATE TABLE player_position (
     id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
     track_id TEXT NOT NULL,
     seconds REAL NOT NULL,
-    -- Epoch ms penulisan; 0 = tidak diketahui (data impor lama).
     at INTEGER NOT NULL
 );
 

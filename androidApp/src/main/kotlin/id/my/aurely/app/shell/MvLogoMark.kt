@@ -30,18 +30,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 
-/** Logo Aurely: huruf A + equalizer, digambar dengan Canvas sehingga warnanya mengikuti tema (aksen). */
 @Composable
 fun MvLogoMark(
     modifier: Modifier = Modifier,
     size: Dp = 34.dp,
-    /** Non-null = logo bisa diketuk (dipakai untuk kembali ke Beranda); null = hiasan saja. */
     onClick: (() -> Unit)? = null,
 ) {
     val c = MvTheme.colors
     val accent = c.accent
-    // Area ketuk bulat (klip + riak) ada di lapisan terpisah di BAWAH gambar. Gambar sendiri tidak boleh ikut diklip
-    // lingkaran: titik coral di pojok kanan-atas berada tepat di tepi lingkaran dan akan terpotong setengah.
     val source = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val description = stringResource(R.string.nav_home)
     Box(modifier.then(if (onClick != null) Modifier.mvPressScale(source) else Modifier).size(size)) {
@@ -64,7 +60,6 @@ fun MvLogoMark(
     }
 }
 
-/** Nama aplikasi dua bobot: awalan tebal, sisanya biasa ("Music" + "Verse"). Pemisahnya huruf kapital kedua. */
 @Composable
 fun MvWordmark(
     modifier: Modifier = Modifier,

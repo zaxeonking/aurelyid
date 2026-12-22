@@ -12,16 +12,11 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/**
- * [FileTransferPort] di atas [RangeDownloader] (16.4): satu pengunduh per panggilan, berkas sementara di
- * [DownloadFolder]. Kunci tak sah (bukan huruf/angka/`_`/`-`) = [RangeFailure.Io], tidak pernah menjadi jalur berkas.
- */
 class AndroidFileTransfer(
     private val folder: DownloadFolder,
     private val network: NetworkStatus,
     private val clock: Clock,
     private val io: CoroutineDispatcher = Dispatchers.IO,
-    /** Menunggu sampai syarat Wi-Fi/cas terpenuhi; dipanggil sebelum tiap potongan unduhan. */
     private val gate: suspend () -> Unit = {},
 ) : FileTransferPort {
     override suspend fun download(

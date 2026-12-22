@@ -20,14 +20,6 @@ import kotlinx.serialization.json.put
 
 private const val SHARE_TIMEOUT_MS = 15_000L
 
-/**
- * Klien bagikan tautan playlist TANPA AKUN ke server Aurely sendiri (`<baseUrl>/v1/together/share/<fungsi>`; kode server:
- * `cloudflare/together/node/share.js`). Tanpa kunci apa pun: token kelola dibuat server dan dikirim SEKALI ke pembuat tautan.
- * Kosong / bukan https = [MvError.Unsupported].
- *
- * Server selalu menjawab HTTP 200 dengan `{"ok":...}`; galat server dibawa sebagai [MvError.BadResponse] berkode
- * [ShareErrors]. Simpan TIDAK diulang otomatis (bisa membuat tautan ganda).
- */
 class AurelyShareBackend(
     private val http: ApiHttp,
     private val baseUrl: String?,

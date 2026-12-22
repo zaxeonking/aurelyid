@@ -15,40 +15,23 @@ import kotlinx.coroutines.withContext
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.random.Random
 
-/**
- * Rekomendasi lokal bergaya Metrolist: "Quick picks" dan "Forgotten favorites". Murni (tanpa waktu sistem dan tanpa
- * acak bawaan: keduanya diberikan pemanggil) supaya bisa dites. Ditulis ulang dari PERILAKU yang dikenal, bukan
- * disalin dari kode Metrolist (GPL-3.0), jadi Aurely tidak terikat GPL karenanya.
- *
- * Bobot = LAMA DENGAR ([PlayTimeLog], padanan kolom `playTime`), bukan jumlah putaran. Relasi "lagu mirip" Metrolist
- * (`related_song_map`, disimpan dari YouTube Music) diganti [SimilarTrackSource] (radio artis Deezer) yang sudah dipakai radio.
- */
 const val QUICK_PICK_RECENT_SEEDS = 5
 const val QUICK_PICK_WEEK_SEEDS = 5
 const val QUICK_PICK_ALL_TIME_SEEDS = 10
 const val QUICK_PICK_WEEK_DAYS = 7
 const val QUICK_PICK_MAX = 100
 
-/** Tiap benih memanggil radio jaringan (beberapa permintaan Deezer): batasi jumlah benih dan permintaan serentak. */
 const val QUICK_PICK_MAX_SEEDS = 9
 private const val QUICK_PICK_CONCURRENCY = 5
 
 const val FORGOTTEN_WINDOW_DAYS = 30
 const val FORGOTTEN_MAX = 100
 
-/** Lagu lama dianggap terlupakan bila putaran 30 hari terakhir kurang dari 20% putaran sebelumnya. */
 const val FORGOTTEN_RATIO = 0.2
 
-/** Pola "classic": campur Quick picks + sedikit Forgotten favorites, acak, ambil sekian. */
 const val CLASSIC_FORGOTTEN_TAKE = 8
 const val CLASSIC_PICK_COUNT = 20
 
-/**
- * Lama dengar per putaran ("event" Metrolist). Dasarnya [timed] (lama dengar sungguhan, dari [PlayTimeLog]); putaran
- * di [log] yang tidak punya catatan lama dengar = "playTimeKnown = 0" = bernilai 0, sama seperti Metrolist. Bila
- * [timed] kosong sama sekali (pengguna lama yang belum punya catatan), tiap putaran log dihitung 1 supaya baris
- * tidak kosong sampai catatan terkumpul (satu-satunya beda dari Metrolist di sini).
- */
 private fun events(
     log: List<PlayLogEntry>,
     timed: List<PlayTimeEntry>,
@@ -65,11 +48,6 @@ private fun trackByKey(log: List<PlayLogEntry>): Map<String, Track> {
     return out
 }
 
-/**
- * Benih Quick picks, tanpa kembar (kunci [recentKey]), urutan: (a) [QUICK_PICK_RECENT_SEEDS] putaran terakhir,
- * (b) [QUICK_PICK_WEEK_SEEDS] lagu dengan LAMA DENGAR terbanyak dalam 7 hari terakhir, (c) [QUICK_PICK_ALL_TIME_SEEDS]
- * lagu dengan lama dengar terbanyak sepanjang waktu. [log] boleh urutan apa saja. Seri dipecah oleh yang terbaru dulu.
- */
 fun quickPickSeeds(
     log: List<PlayLogEntry>,
     timed: List<PlayTimeEntry>,
@@ -90,7 +68,6 @@ fun quickPickSeeds(
     return out.values.toList()
 }
 
-/** Kunci dengan jumlah [PlayTimeEntry.ms] terbesar; [newestFirst] terbaru-dulu (pemecah seri; sortir stabil). */
 private fun topByTime(
     newestFirst: List<PlayTimeEntry>,
     limit: Int,
@@ -100,12 +77,6 @@ private fun topByTime(
     return sums.entries.filter { it.value > 0L }.sortedByDescending { it.value }.take(limit).map { it.key }
 }
 
-/**
- * Suara Quick picks: tiap benih memberi satu suara kepada tiap lagu mirip miliknya (satu suara per benih, walau
- * lagu itu muncul dua kali di daftarnya); urut suara terbanyak, seri = yang pertama muncul. [exclude] membuang
- * lagu (mis. "tidak suka") SEBELUM dihitung. Benih sendiri tidak dibuang di sini, sama seperti Metrolist; hasil
- * bisa disaring lagi lewat [excludeKeys] (kunci [recentKey]) bila pemanggil ingin menyembunyikan yang baru diputar.
- */
 fun voteQuickPicks(
     relatedBySeed: List<List<Track>>,
     limit: Int = QUICK_PICK_MAX,
@@ -129,10 +100,6 @@ fun voteQuickPicks(
     return map.values.sortedByDescending { it.votes }.take(limit).map { it.track }
 }
 
-/**
- * Memuat Quick picks: ambil lagu mirip tiap benih lewat [source] (galat satu benih dilewati, pembatalan merambat),
- * lalu [voteQuickPicks]. Tanpa benih atau tanpa hasil = daftar kosong (pemanggil menyembunyikan baris).
- */
 suspend fun loadQuickPicks(
     seeds: List<Track>,
     source: SimilarTrackSource,
@@ -150,7 +117,6 @@ suspend fun loadQuickPicks(
                     async {
                         gate.withPermit {
                             try {
-                                // Balasan JSON diurai di thread pemanggil: pindahkan dari thread feed tunggal agar benih berjalan paralel.
                                 withContext(Dispatchers.Default) { source.similarTo(seed) }
                             } catch (e: CancellationException) {
                                 throw e
@@ -164,11 +130,6 @@ suspend fun loadQuickPicks(
     return voteQuickPicks(related, QUICK_PICK_MAX, exclude, excludeKeys)
 }
 
-/**
- * Lagu favorit yang terlupakan (cara Metrolist): ada putaran SEBELUM 30 hari terakhir, dan lama dengar 30 hari
- * terakhir kurang dari [FORGOTTEN_RATIO] x lama dengar sebelumnya (`0,2 x lama > baru`). Urut menaik menurut lama
- * dengar lama, maks. [FORGOTTEN_MAX]. Lama dengar = [timed]; lihat [events] untuk cadangan bila belum ada catatan.
- */
 fun forgottenFavorites(
     log: List<PlayLogEntry>,
     timed: List<PlayTimeEntry>,
@@ -199,11 +160,6 @@ fun forgottenFavorites(
         .take(FORGOTTEN_MAX)
 }
 
-/**
- * Baris "classic": campuran [quick] + [CLASSIC_FORGOTTEN_TAKE] teratas [forgotten], tanpa kembar, yang disaring
- * lebih dulu ([exclude]) SEBELUM diambil supaya baris yang ditolak tidak memakan jatah, lalu diacak dan diambil
- * [CLASSIC_PICK_COUNT] (acak lewat [random]).
- */
 fun classicQuickPicks(
     quick: List<Track>,
     forgotten: List<Track>,
@@ -221,10 +177,6 @@ private const val SURPRISE_WINDOW_DAYS = 30
 private const val SURPRISE_MOST_PLAYED = 20
 private const val SURPRISE_RECENT_EVENTS = 15
 
-/**
- * Bahan lokal undian "Kejutan" (meniru kolam gacha Mochy): lagu terbanyak didengar 30 hari terakhir, favorit
- * terlupakan, dan putaran terbaru. Rekomendasi ditambahkan belakangan lewat [surprisePoolOf].
- */
 fun surpriseHistory(
     log: List<PlayLogEntry>,
     timed: List<PlayTimeEntry>,
@@ -246,7 +198,6 @@ fun surpriseHistory(
     return mostPlayed + forgotten + recent
 }
 
-/** Kolam undian akhir: hanya yang bersampul, tanpa kembar, tanpa lagu "tidak suka". */
 fun surprisePoolOf(
     history: List<Track>,
     recommendations: List<Track>,

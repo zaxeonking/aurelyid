@@ -49,14 +49,6 @@ import id.my.aurely.shared.downloads.TransferLabel
 import id.my.aurely.shared.downloads.TransferLeading
 import id.my.aurely.shared.downloads.TransferRow
 
-/**
- * Antrean aktif layar Unduhan (Fase 24.4; legacy `DownloadsSection` blok toolbar + `pending`). Dua bagian: baris tombol
- * ("Jeda/Lanjutkan unduhan", "Coba ulang yang gagal (N)", keterangan) dan satu kartu per lagu di antrean (ikon kiri =
- * tombol tahan/lanjut, teks status, progres, "Cari manual", "Coba lagi", "Tutup"). Semua keputusan datang dari
- * [DownloadsScreenState] (`shared/downloads`); di sini hanya menggambar.
- *
- * Tidak menampilkan apa pun bila antrean kosong. [onManualSearch] membuka pemilihan sumber manual (`PlaylistToolSheets`).
- */
 fun LazyListScope.transferItems(
     state: DownloadsScreenState,
     model: DownloadsModel,
@@ -79,7 +71,6 @@ private fun QueueToolbar(
 ) {
     val c = MvTheme.colors
     val toolbar = state.toolbar
-    // Legacy `mv-drop mb-2 flex flex-wrap gap-2`: pil `bg-card px-3 py-1.5 text-xs font-semibold` (28 dp, ikon 14), bukan tombol 44 dp.
     Column(Modifier.fillMaxWidth().padding(start = gutter, end = gutter, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (toolbar.showPauseResume) {
@@ -121,9 +112,6 @@ private fun TransferCard(
     val a = row.affordances
     val failed = row.leading == TransferLeading.Error
     val labelColor = if (failed) c.danger else c.inkMuted
-    // Legacy `<li class="flex items-center gap-3 rounded-lg bg-card px-4 py-3 text-sm">`; antar kartu `space-y-2` (8), setelah
-    // kartu terakhir `mb-3` (12). Tombol 44 dp legacy memakai margin negatif (`-ml-2`, `-mr-2`, `-my-2`); di sini: padding sisi itu
-    // 8 dp (bukan 16) dan padding atas-bawah dipindah ke kolom teks, sehingga tinggi kartu tetap ditentukan teks (60 dp).
     Row(
         Modifier
             .fillMaxWidth()
@@ -138,7 +126,6 @@ private fun TransferCard(
         Column(Modifier.weight(1f).padding(vertical = 12.dp)) {
             BasicText(
                 row.name ?: stringResource(R.string.dl_q_song),
-                // Legacy: `block truncate` mewarisi `text-sm` (14/20, bobot normal).
                 style = MvTheme.type.body.copy(color = c.ink),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -146,7 +133,6 @@ private fun TransferCard(
             BasicText(
                 labelText(row.label),
                 style = MvTheme.type.caption.copy(color = labelColor),
-                // Galat boleh panjang dan bisa disalin (legacy `select-text break-words`); selain itu satu baris.
                 maxLines = if (failed) Int.MAX_VALUE else 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -163,7 +149,6 @@ private fun TransferCard(
                 }
             }
         }
-        // Legacy: `icon-btn -my-2` dengan ikon `h-4 w-4` (16 dp).
         if (a.showRetry) {
             MvIconButton(LibraryIcons.Refresh, stringResource(R.string.dl_q_retry), onClick = { model.retry(row.key) }, iconSize = 16.dp)
         }
@@ -171,7 +156,6 @@ private fun TransferCard(
             MvIconButton(
                 MvIcons.Close,
                 stringResource(if (failed) R.string.dl_q_close else R.string.dl_q_cancel),
-                // Menunggu atau sedang berjalan = batalkan (yang berjalan dihentikan, `.part` dihapus); gagal = buang dari daftar.
                 onClick = { if (failed) model.dismissError(row.key) else model.cancel(row.key) },
                 iconSize = 16.dp,
             )
@@ -179,10 +163,8 @@ private fun TransferCard(
     }
 }
 
-/** Ikon kiri yang berupa tombol 44 dp (legacy `icon-btn`); galat dan putar polos hanya ikon 16 dp tanpa kotak. */
 private fun TransferLeading.hasBox(): Boolean = this != TransferLeading.Error && this != TransferLeading.Spinner
 
-/** Ikon kiri; pada keadaan yang bisa ditahan ikon ini sekaligus tombol tahan/lanjut lagu itu (yang lain jalan terus). */
 @Composable
 private fun Leading(
     row: TransferRow,
@@ -201,7 +183,6 @@ private fun Leading(
             Modifier
         }
     when (row.leading) {
-        // Legacy: `AlertCircle h-4 w-4` dan `Loader2 h-4 w-4`, tanpa kotak tombol.
         TransferLeading.Error -> MvIcon(LibraryIcons.AlertCircle, null, tint = c.danger, size = 16.dp)
         TransferLeading.Spinner -> MvSpinner(color = c.accent, size = 16.dp)
         else ->
@@ -221,10 +202,6 @@ private fun Leading(
     }
 }
 
-/**
- * Batang progres 4 dp. [percent] null = belum diketahui: batang sepertiga lebar, TANPA denyut (legacy `animate-pulse`
- * **[I]** belum ditiru; ikon putar di kiri sudah menandakan aktif).
- */
 @Composable
 private fun Progress(percent: Int?) {
     val c = MvTheme.colors
@@ -278,7 +255,6 @@ private fun labelText(label: TransferLabel): String =
             stringResource(R.string.dl_q_downloading_bytes, formatBytes(label.bytes)) + pausedNote(label.pausedAfterThis)
         is TransferLabel.DownloadingPlain ->
             stringResource(R.string.dl_q_downloading_plain) + pausedNote(label.pausedAfterThis)
-        // Pesan galat kosong tetap kosong (`??` legacy); hanya null yang jadi teks bawaan.
         is TransferLabel.Failed -> label.message ?: stringResource(R.string.dl_q_failed)
     }
 

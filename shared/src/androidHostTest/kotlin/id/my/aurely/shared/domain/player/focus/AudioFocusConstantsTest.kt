@@ -5,7 +5,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** Mengunci terjemahan [focusChangeFromAndroid] ke konstanta `AudioManager` sungguhan (nilainya tetap di API). */
 class AudioFocusConstantsTest {
     @Test
     fun focusCallbacksMapToFocusChanges() {
@@ -21,7 +20,6 @@ class AudioFocusConstantsTest {
     @Test
     fun codesThatAreNotFocusCallbacksAreIgnored() {
         assertNull(focusChangeFromAndroid(AudioManager.AUDIOFOCUS_NONE))
-        // Varian "gain" lain hanya dipakai saat MEMINTA fokus, bukan dikirim sebagai callback.
         assertNull(focusChangeFromAndroid(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT))
         assertNull(focusChangeFromAndroid(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK))
     }

@@ -21,7 +21,6 @@ class HomeCatalogTest {
     fun homeMoodsPointToExistingMoodsAndFillTheSixColumnGrid() {
         assertEquals(5, HOME_MOODS.size)
         for (m in HOME_MOODS) assertNotNull(moodById(m.id), "mood ${m.id}")
-        // Baris 1: 4+2(tinggi); baris 2: 2+2 di samping kotak tinggi; baris 3: 6.
         assertEquals(listOf(4, 2, 2, 2, 6), HOME_MOODS.map { it.span })
         assertEquals(listOf(false, true, false, false, false), HOME_MOODS.map { it.tall })
         assertTrue(HOME_MOODS.all { it.from shr 24 == 0xFFL && it.to shr 24 == 0xFFL })

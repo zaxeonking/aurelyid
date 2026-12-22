@@ -25,7 +25,6 @@ import kotlinx.coroutines.delay
 
 private const val NOTICE_MS = 5_000L
 
-/** Pil pesan (dipasang di [id.my.aurely.app.designsystem.MvTopNotice]) dengan "Urungkan" bila bisa; hilang sendiri setelah 5 dtk ([onDismiss]). */
 @Composable
 fun NoticeBar(
     posted: PostedNotice,

@@ -6,18 +6,15 @@ import id.my.aurely.shared.domain.track.Track
 import id.my.aurely.shared.home.TopArtist
 import id.my.aurely.shared.home.topArtistsOf
 
-/** Banyak baris per kartu statistik di halaman Riwayat. */
 const val HISTORY_TOP_COUNT = 5
 
 private const val DAY_MS = 86_400_000L
 
-/** Lagu yang paling sering diputar dan jumlah putarannya ("lagu sama" = `recentKey`). */
 data class TopTrack(
     val track: Track,
     val count: Int,
 )
 
-/** Statistik halaman Riwayat (legacy `computeStats`): [total] putaran, [unique] lagu berbeda. */
 data class HistoryStats(
     val total: Int,
     val unique: Int,
@@ -25,10 +22,6 @@ data class HistoryStats(
     val topArtists: List<TopArtist>,
 )
 
-/**
- * Hitung statistik dari [log] (terbaru di atas). Lagu dengan jumlah sama menurut kemunculan pertama di log;
- * yang ditampilkan = versi terbaru lagu itu. Artis memakai [topArtistsOf] (dipisah koma).
- */
 fun computeHistoryStats(
     log: List<PlayLogEntry>,
     top: Int = HISTORY_TOP_COUNT,
@@ -47,22 +40,12 @@ fun computeHistoryStats(
     )
 }
 
-/**
- * Satu kelompok tanggal di daftar Riwayat. [daysAgo] = 0 hari ini, 1 kemarin, dst.; null = entri tanpa waktu
- * (data legacy `at` <= 0). [dayIndex] = nomor hari lokal sejak 1970 (kali 86.400.000 = tengah malam lokal bila
- * diformat dengan zona UTC); dipakai UI untuk label tanggal. Untuk entri tanpa waktu nilainya 0.
- */
 data class HistoryDay(
     val daysAgo: Int?,
     val dayIndex: Long,
     val entries: List<PlayLogEntry>,
 )
 
-/**
- * Kelompokkan [log] per hari lokal, urutan log dipertahankan (terbaru di atas); entri tanpa waktu di akhir.
- * [offsetMs] = selisih zona waktu lokal terhadap UTC pada waktu tertentu (Android: `TimeZone.getOffset`), diberikan
- * sebagai fungsi supaya perpindahan DST tetap benar tanpa pustaka tanggal di modul bersama.
- */
 fun groupHistoryByDay(
     log: List<PlayLogEntry>,
     nowMs: Long,

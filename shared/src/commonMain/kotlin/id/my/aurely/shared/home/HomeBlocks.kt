@@ -3,17 +3,13 @@ package id.my.aurely.shared.home
 import id.my.aurely.shared.domain.player.radioTrackKey
 import id.my.aurely.shared.domain.track.Track
 
-/** Maks. playlist favorit di Beranda (legacy `.slice(0, 6)`). */
 const val FAV_PLAYLISTS_SHOWN = 6
 
-/** Minimal lagu "Dengar lagi" supaya deretan tampil (legacy `replay.length >= 4`). */
 const val REPLAY_MIN_TO_SHOW = 4
 
-/** "Favorit yang terlupakan": tampil bila >= 4 lagu, paling banyak 20 kartu. */
 const val FORGOTTEN_MIN_TO_SHOW = 4
 const val FORGOTTEN_SHOWN = 20
 
-/** Satu blok vertikal Beranda di bawah header, sudah berurutan. [key] stabil untuk daftar malas. */
 sealed interface HomeBlock {
     val key: String
 
@@ -43,7 +39,6 @@ sealed interface HomeBlock {
         override val key: String = "fav-artists"
     }
 
-    /** Rekomendasi pertama [compact] = petak lagu 3 baris yang digeser; sisanya deretan kartu menyamping. */
     data class Recommendation(
         val section: RecSection,
         val compact: Boolean,
@@ -57,29 +52,17 @@ sealed interface HomeBlock {
         override val key: String = "replay"
     }
 
-    /**
-     * Speed dial (cara Metrolist): sematan pengguna dulu, lalu rekomendasi; petak "Kejutan" memutar radio dari lagu acak.
-     * [pinnedKeys] = [radioTrackKey] lagu tersemat (untuk lencana).
-     */
     data class SpeedDial(
         val tracks: List<Track>,
         val pinnedKeys: Set<String>,
-        /** Petak Kejutan disematkan ([SpeedDialPins.surprisePinned]). */
         val surprisePinned: Boolean = false,
-        /**
-         * Lagu yang bisa dipilih Kejutan: petak yang tampil; bila Kejutan disematkan ditambah "Dengar lagi" + terlupakan.
-         * Tautan ([links]) juga ikut undian ([pickSurpriseTarget]), bukan hanya lagu.
-         */
         val surprisePool: List<Track> = tracks,
-        /** Playlist/artis/album tersemat; tampil setelah petak Kejutan, sebelum lagu. */
         val links: List<PinnedLink> = emptyList(),
-        /** true = undian hanya dari [surprisePool]; tautan tidak ikut. */
         val surpriseSongsOnly: Boolean = false,
     ) : HomeBlock {
         override val key: String = "speed-dial"
     }
 
-    /** "Favorit yang terlupakan": lagu yang dulu sering diputar tetapi 30 hari terakhir hampir tidak ([forgottenFavorites]). */
     data class Forgotten(
         val tracks: List<Track>,
     ) : HomeBlock {
@@ -87,31 +70,20 @@ sealed interface HomeBlock {
     }
 }
 
-/**
- * Urutan blok Beranda (tata letak gaya Mochy): Speed dial (petak ringkas di puncak, bila dipasang) ->
- * terakhir diputar -> rekomendasi pertama -> kurasi -> suasana -> playlist favorit -> kurasi -> artis favorit ->
- * rekomendasi dan kurasi sisanya berselang-seling -> "Dengar lagi" -> terlupakan. Blok tanpa isi tidak dimasukkan
- * (pengguna baru tidak melihat kotak kosong); deretan kurasi selalu dimasukkan karena kosongnya baru diketahui setelah
- * dimuat. [hasRecent] = "Terakhir diputar" punya isi ([recentlyPlayed] tidak kosong).
- */
 fun homeBlocks(
     feed: HomeFeed,
     hasRecent: Boolean,
     shelves: List<ShelfDef> = HOME_SHELVES,
-    /** Sematan Speed dial; null = fitur tidak dipasang (blok tidak pernah muncul). */
     speedDialPins: List<Track>? = null,
     surprisePinned: Boolean = false,
     speedDialLinks: List<PinnedLink> = emptyList(),
 ): List<HomeBlock> {
-    // Selera cukup = deretan bertanda diurutkan ulang ([rankShelves]); belum cukup = urutan bawaan.
     val ordered = rankShelves(shelves, feed.taste)
     return buildList {
         if (speedDialPins != null) {
             val recs = (feed.sections.firstOrNull { it.id == QUICK_PICKS_SECTION_ID }?.tracks ?: emptyList()) + feed.forgotten
-            // Tautan memakai petak dari batas yang sama dengan lagu: lagu rekomendasi mengisi sisanya, sematan tidak terpotong.
             val tiles = mergeSpeedDial(speedDialPins, recs, limit = SPEED_DIAL_TILE_LIMIT - speedDialLinks.size)
             if (speedDialPins.isNotEmpty() || speedDialLinks.isNotEmpty() || surprisePinned || tiles.size >= SPEED_DIAL_MIN_TO_SHOW) {
-                // Kolam ala Mochy bila cukup (lagu saja); pengguna baru jatuh ke isi petak seperti sebelumnya.
                 val songsOnly = feed.surprise.size >= SURPRISE_MIN_POOL
                 val pool =
                     when {
@@ -142,9 +114,7 @@ fun homeBlocks(
     }
 }
 
-/** Artis favorit: yang teratas tampil besar, sisanya gelembung kecil (legacy `HomeArtists`). */
 fun splitFavArtists(artists: List<FavArtist>): Pair<FavArtist, List<FavArtist>>? =
     artists.firstOrNull()?.let { it to artists.drop(1) }
 
-/** Kolam undian "Kejutan" minimal sebelum dipakai. */
 private const val SURPRISE_MIN_POOL = 4

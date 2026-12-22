@@ -7,7 +7,6 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
 
-/** Pembangun font sintetis: hanya tabel yang dibaca [SfntReader], isinya minimal. Dipakai juga oleh tes lain. */
 internal object FakeFont {
     private fun u16(v: Int) = byteArrayOf((v shr 8).toByte(), v.toByte())
 
@@ -23,7 +22,6 @@ internal object FakeFont {
         return out.toByteArray()
     }
 
-    /** `name` dengan satu catatan per ([platform], [language], [nameId], teks). */
     fun nameTable(vararg records: NameRec): ByteArray {
         val strings = ArrayList<Byte>()
         val dir = ArrayList<Byte>()
@@ -40,7 +38,6 @@ internal object FakeFont {
 
     fun os2(weightClass: Int): ByteArray = u16(4) + u16(500) + u16(weightClass) + ByteArray(10)
 
-    /** `fvar` dengan satu sumbu per (tag, min, maks). */
     fun fvar(vararg axes: Triple<String, Int, Int>): ByteArray {
         val header = u16(1) + u16(0) + u16(16) + u16(2) + u16(axes.size) + u16(20) + u16(0) + u16(0)
         val body = ArrayList<Byte>()
@@ -173,9 +170,7 @@ class SfntReaderTest {
     @Test
     fun variableWeightsAreLimitedToAxisRange() {
         assertEquals(listOf(400, 500, 600, 700), ok(FakeFont.ttf(mapOf("fvar" to FakeFont.fvar(Triple("wght", 300, 700))))).weights)
-        // Seluruh rentang di bawah 400: satu bobot, dijepit ke batas atas.
         assertEquals(listOf(300), ok(FakeFont.ttf(mapOf("fvar" to FakeFont.fvar(Triple("wght", 100, 300))))).weights)
-        // Seluruh rentang di atas 800: dijepit ke batas bawah.
         assertEquals(listOf(850), ok(FakeFont.ttf(mapOf("fvar" to FakeFont.fvar(Triple("wght", 850, 900))))).weights)
     }
 
@@ -211,8 +206,8 @@ class SfntReaderTest {
     @Test
     fun truncatedDirectoryOrTableIsRejected() {
         val good = FakeFont.ttf()
-        assertEquals(SfntProblem.Truncated, bad(good.copyOf(20))) // direktori terpotong
-        assertEquals(SfntProblem.Truncated, bad(good.copyOf(good.size - 1))) // isi tabel terakhir terpotong
+        assertEquals(SfntProblem.Truncated, bad(good.copyOf(20)))
+        assertEquals(SfntProblem.Truncated, bad(good.copyOf(good.size - 1)))
         val zeroTables = good.copyOf(12).also { it[4] = 0; it[5] = 0 }
         assertEquals(SfntProblem.Truncated, bad(zeroTables))
     }

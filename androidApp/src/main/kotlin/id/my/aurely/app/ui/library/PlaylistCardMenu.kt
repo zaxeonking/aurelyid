@@ -41,12 +41,6 @@ import id.my.aurely.shared.library.LibraryEntry
 import id.my.aurely.shared.library.LibraryNotice
 import id.my.aurely.shared.navigation.AppRoute
 
-/**
- * Menu kecil satu kartu di daftar Playlist Pustaka (legacy `PlaylistMenuSheet` / `SavedPlaylistMenuSheet`), dibuka
- * dengan TAHAN LAMA pada kartu. Playlist buatan: buka, ganti nama, sematkan, salin/pindahkan semua lagu, hapus
- * (dengan konfirmasi). Playlist tersimpan: buka, hapus dari Koleksi (dengan konfirmasi). "Lagu Disukai" hanya
- * punya buka dan salin/pindahkan semua. Ganti nama memakai kolom di dalam sheet; galatnya tampil di sheet.
- */
 @Composable
 fun rememberPlaylistCardMenu(
     model: LibraryModel,
@@ -119,7 +113,6 @@ private fun MineMenu(
 ) {
     val liked = playlist.id == id.my.aurely.shared.domain.playlist.LIKED_ID
     val count = playlist.trackCount
-    // Isi lagu hanya dimuat saat menu dibuka (untuk Together/bagikan), bukan ikut daftar Pustaka.
     val tracks by androidx.compose.runtime.produceState(emptyList<id.my.aurely.shared.domain.track.Track>(), playlist.id) { value = model.playlistTracks(playlist.id) }
     val overlays = LocalMvOverlays.current
     var mode by remember { mutableStateOf(MenuMode.Menu) }
@@ -211,6 +204,7 @@ private fun MineMenu(
                 id.my.aurely.app.ui.together.TogetherSuggestAction(tracks, playlist.name, dismiss)
                 actions.shareLinks?.let { share ->
                     val shareTitle = stringResource(R.string.sharelink_sheet_title)
+                    val inviteTitle = stringResource(R.string.collab_add_person)
                     MvSheetAction(
                         label = stringResource(R.string.sharelink_menu),
                         hint = stringResource(R.string.sharelink_menu_hint),
@@ -221,13 +215,15 @@ private fun MineMenu(
                             overlays.showSheet(shareTitle) { close ->
                                 ShareChoiceSheet(
                                     playlistId = playlist.id,
-                                    name = playlist.name,
                                     onCopy = {
                                         close()
                                         share.open(playlist.name, tracks, playlist.id)
                                         overlays.showSheet(shareTitle) { done -> ShareLinkSheet(share, done) }
                                     },
-                                    onTogether = close,
+                                    onTogether = {
+                                        close()
+                                        overlays.showSheet(inviteTitle) { _ -> InviteSheet(playlist.id, playlist.name, tracks) }
+                                    },
                                 )
                             }
                         },
@@ -308,8 +304,6 @@ private fun SavedMenu(
                     actions.openSaved(saved.playlist)
                 },
             )
-            // Playlist Koleksi (hasil tempel tautan) bisa disematkan ke Speed dial; judul, pembuat, dan sampul
-            // disegarkan dari data Koleksi tiap Beranda dibuka.
             val pin =
                 id.my.aurely.app.ui.rememberLinkPin(
                     id.my.aurely.shared.home.PinnedLink(
@@ -342,7 +336,6 @@ private fun SavedMenu(
     }
 }
 
-/** Kolom ganti nama di dalam sheet; [onSave] memberi tahu galat lewat callback kedua (tampil di bawah kolom). */
 @Composable
 internal fun RenameField(
     initial: String,

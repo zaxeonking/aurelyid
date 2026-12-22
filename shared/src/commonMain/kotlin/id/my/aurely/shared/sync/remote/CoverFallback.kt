@@ -7,7 +7,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/** Satu sumber sampul cadangan: cari berdasarkan judul + artis, hasil null bila tidak ketemu/ragu. */
 fun interface CoverLookup {
     suspend fun find(
         title: String,
@@ -15,11 +14,6 @@ fun interface CoverLookup {
     ): String?
 }
 
-/**
- * Rantai sampul cadangan: dipakai saat lagu tidak punya sampul atau gambarnya gagal dimuat. Sumber dicoba berurutan
- * (iTunes lalu Deezer, keduanya publik tanpa kunci); hasil (termasuk "tidak ada") di-memo supaya tidak mengetuk API
- * berulang untuk lagu yang sama. Kegagalan jaringan TIDAK di-memo, jadi dicoba lagi nanti.
- */
 class CoverFallbackResolver(
     private val sources: List<CoverLookup>,
     private val memoSize: Int = 300,
@@ -59,7 +53,6 @@ class CoverFallbackResolver(
     }
 }
 
-/** iTunes Search: ambil `artworkUrl100` baris yang judul dan artisnya cocok, lalu naikkan ukurannya. */
 class ItunesCoverLookup(
     private val api: ItunesApi,
     private val country: String = "ID",
@@ -78,7 +71,6 @@ class ItunesCoverLookup(
     }
 }
 
-/** Deezer Search: sampul hasil pertama yang judul dan artisnya cocok. */
 class DeezerCoverLookup(
     private val api: DeezerApi,
 ) : CoverLookup {
@@ -96,7 +88,6 @@ class DeezerCoverLookup(
     }
 }
 
-/** Huruf kecil, buang tanda baca dan keterangan dalam kurung (`(feat. X)`, `[Remastered]`). */
 internal fun normalizeForMatch(text: String): String =
     text
         .lowercase()
@@ -120,7 +111,6 @@ internal fun artistMatches(
     val a = normalizeForMatch(wanted)
     val b = normalizeForMatch(got)
     if (a.isEmpty() || b.isEmpty()) return false
-    // Teks artis legacy dipisah koma: cocok bila SALAH SATU nama artis sama/terkandung.
     val names = wanted.split(',', '&').map { normalizeForMatch(it) }.filter { it.isNotEmpty() }
     return names.any { it == b || b.contains(it) || it.contains(b) } || a == b
 }

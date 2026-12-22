@@ -29,7 +29,6 @@ internal val UserIcon = mvStrokeIcon("User", "M8 8 A4 4 0 1 0 16 8 A4 4 0 1 0 8 
 internal val SparkIcon = mvStrokeIcon("Spark", "M12 3 L14 10 L21 12 L14 14 L12 21 L10 14 L3 12 L10 10 Z")
 internal val HandIcon = mvStrokeIcon("Tap", "M9 13 V5 C9 3 12 3 12 5 V11 L17 12 C19 13 19 14 18 20 H10 L6 15 C5 13 7 12 9 14")
 
-/** Mengecil saat ditekan lalu memantul. Hanya mengamati sentuhan, jadi klik milik anaknya tetap jalan. */
 internal fun Modifier.pressBounce(): Modifier =
     composed {
         if (MvTheme.motion.reduce) return@composed Modifier
@@ -49,7 +48,6 @@ internal fun Modifier.pressBounce(): Modifier =
             }
     }
 
-/** Riak lingkaran dari titik sentuh, di mana pun di halaman. Tidak memakan sentuhan. */
 internal fun Modifier.touchRipple(color: Color): Modifier =
     composed {
         if (MvTheme.motion.reduce) return@composed Modifier

@@ -24,16 +24,11 @@ import id.my.aurely.app.ui.image.SoftBackdrop
 private const val GLOW_ALPHA = 0.32f
 private val GlowHeight = 280.dp
 
-/**
- * Sapuan warna sampul di puncak Beranda: sampul mini yang direntangkan ([SoftBackdrop], tanpa RenderEffect) lalu
- * memudar ke bawah. Memudar saat digulir ([visible] = false) dan berganti halus saat sampulnya berubah.
- */
 @Composable
 fun HomeTopGlow(
     coverUrl: String?,
     visible: Boolean,
     modifier: Modifier = Modifier,
-    /** Tinggi tambahan untuk area bilah status di atas isi. */
     extraHeight: Dp = 0.dp,
 ) {
     val motion = MvTheme.motion

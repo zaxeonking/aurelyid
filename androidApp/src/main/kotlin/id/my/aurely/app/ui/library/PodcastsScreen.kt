@@ -45,12 +45,6 @@ import id.my.aurely.shared.library.podcastSummariesOnly
 import id.my.aurely.shared.navigation.AppRoute
 import id.my.aurely.app.shell.titleRes
 
-/**
- * Podcasts: tempat khusus podcast, terpisah dari daftar Playlist di Pustaka (chip "Podcasts" di sebelah "Artists & Albums").
- * Isinya playlist buatan yang ditandai podcast: lewat menu kartu playlist > "Pindahkan ke Podcast", atau otomatis saat
- * podcast dari akun YouTube Music ditambah ke Pustaka. Ketuk = buka (halaman playlist yang sama: putar, acak, unduh, dst.);
- * tahan lama = menu seperti kartu playlist (kata playlist jadi podcast), tanpa pindah balik ke Playlist. Podcast tidak berubah menjadi apa pun selain letaknya.
- */
 @Composable
 fun PodcastsScreen(
     model: LibraryModel,
@@ -65,7 +59,6 @@ fun PodcastsScreen(
     val mine by model.mineSummaries.collectAsStateCached("podcasts.mine", emptyList())
     val ids by model.podcastIds.collectAsState()
     val posted by model.notice.collectAsState()
-    // "Liked Podcasts" (bawaan, selalu paling atas, terkunci) + podcast yang ditandai pengguna.
     val podcasts = remember(mine, ids) { mine.podcastSummariesOnly(ids) }
     val userPodcasts = remember(podcasts) { podcasts.filterNot { isBuiltInPlaylistId(it.id) } }
 
@@ -88,7 +81,6 @@ fun PodcastsScreen(
                 ),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // Tombol kembali ke Pustaka, menempel di atas saat daftar digulir (sama seperti Riwayat).
             stickyHeader(key = "back") {
                 MvBackGlass(
                     label = stringResource(AppRoute.Library.titleRes()),
@@ -161,10 +153,6 @@ fun PodcastsScreen(
 private fun trackCountText(n: Int): String =
     if (n == 0) stringResource(R.string.library_count_empty) else stringResource(R.string.podcasts_episode_count, n)
 
-/**
- * Menu tahan-lama kartu podcast: sama dengan menu kartu playlist ([rememberPlaylistCardMenu]) tetapi semua kata "playlist"
- * jadi "podcast" dan TANPA "Pindahkan ke/kembali ke Playlist". "Liked Podcasts" (bawaan) hanya punya buka, salin, dan pindahkan.
- */
 @Composable
 private fun PodcastMenu(
     playlist: id.my.aurely.shared.domain.playlist.UserPlaylistSummary,
@@ -175,7 +163,6 @@ private fun PodcastMenu(
 ) {
     val builtIn = isBuiltInPlaylistId(playlist.id)
     val count = playlist.trackCount
-    // Isi lagu hanya dimuat saat menu dibuka (untuk salin/pindah semua), bukan ikut daftar.
     val tracks by androidx.compose.runtime.produceState(emptyList<id.my.aurely.shared.domain.track.Track>(), playlist.id) { value = model.playlistTracks(playlist.id) }
     var mode by remember { mutableStateOf(MenuMode.Menu) }
     androidx.activity.compose.BackHandler(enabled = mode != MenuMode.Menu) { mode = MenuMode.Menu }

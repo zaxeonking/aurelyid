@@ -14,31 +14,12 @@ import id.my.aurely.app.MainActivity
 import id.my.aurely.shared.theme.ICON_DEFAULT_ID
 import id.my.aurely.shared.theme.LauncherIconIds
 
-/**
- * Ikon peluncur ikut tema (legacy `AurelyNativePlugin.setAppearance`/`applyLauncherIcon`).
- *
- * Pintu LAUNCHER dipindah dari `MainActivity` ke satu `<activity-alias>` per tema (`MvIcon_<id>`, manifest). Tepat satu
- * alias menyala; mengganti ikon = menyalakan alias baru lalu mematikan sisanya (`DONT_KILL_APP`). Sebagian peluncur/ROM
- * tetap menutup aplikasi saat pintunya berganti, jadi bila aplikasi sedang dilihat, [RelaunchActivity] (proses
- * `:relaunch`) menutupi layar lalu membuka aplikasi lagi lewat ikon baru, dengan alarm sebagai cadangan.
- *
- * Beda dari legacy (disengaja): ikon tersimpan yang kosong dianggap [ICON_DEFAULT_ID] (alias bawaan manifest). Legacy
- * menganggapnya "belum sama" sehingga pada peluncuran pertama (tema belum pernah memicu apa pun) aplikasi membuka
- * dirinya ulang demi mengganti ikon bawaan menjadi ikon bawaan.
- */
 class LauncherIcons(context: Context) {
     private val context = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
 
-    /** Id ikon yang menyala menurut catatan terakhir; belum ada catatan = ikon bawaan. */
     fun current(): String = AppearancePrefs.of(context).getString(AppearancePrefs.ICON, null) ?: ICON_DEFAULT_ID
 
-    /**
-     * Catat ikon yang diinginkan tema, TANPA mengganti alias sekarang. Mengganti pintu peluncur membuat sebagian ROM
-     * menutup aplikasi di depan mata pengguna (dan pembuka-ulang tidak selalu selamat). Jadi penggantian ditunda
-     * sampai aplikasi meninggalkan layar ([applyPending], dipanggil `MainActivity.onStop`): saat itu penutupan
-     * tidak terlihat, dan pembukaan berikutnya langsung memakai ikon baru.
-     */
     fun schedule(id: String) {
         if (id !in LauncherIconIds) return
         val prefs = AppearancePrefs.of(context).edit()
@@ -46,10 +27,6 @@ class LauncherIcons(context: Context) {
         prefs.apply()
     }
 
-    /**
-     * Pasang ikon yang tertunda. Dilewati bila musik sedang jalan ([playing]): ROM yang mematikan proses saat alias
-     * berganti akan menghentikan pemutaran; ditunda ke keluar aplikasi berikutnya.
-     */
     fun applyPending(playing: Boolean) {
         if (playing) return
         val prefs = AppearancePrefs.of(context)
@@ -58,19 +35,12 @@ class LauncherIcons(context: Context) {
         apply(id)
     }
 
-    /**
-     * True bila pergantian dimulai. Id tak dikenal (termasuk `verse`: tanpa ikon, K3/D25-6) atau yang sudah aktif diabaikan,
-     * jadi ikon tetap dan peluncur tidak dipicu memuat ulang.
-     */
     fun apply(id: String): Boolean {
         if (id !in LauncherIconIds || id == current()) return false
-        // Alarm dipasang SEBELUM alias diganti supaya tetap hidup bila proses ditutup; hanya bila aplikasi dilihat.
         val visible = MainActivity.resumed
         val alarm = visible && scheduleRelaunch(id)
-        // Pembuka-ulang utama: activity berproses sendiri, dibuka SEKARANG selagi aplikasi masih di depan (diizinkan).
         val helper = visible && startRelaunchHelper(id)
         val switch = Runnable { switchAlias(id, cancelAlarmOnFail = alarm) }
-        // Alias baru dinyalakan sesaat sesudahnya supaya activity pembuka-ulang sudah tampil lebih dulu.
         if (helper) main.postDelayed(switch, ALIAS_DELAY_MS) else switch.run()
         return true
     }
@@ -83,7 +53,6 @@ class LauncherIcons(context: Context) {
     ) {
         val pm = context.packageManager
         try {
-            // Nyalakan yang baru lebih dulu, baru matikan sisanya: selalu ada tepat satu pintu peluncur yang aktif.
             pm.setComponentEnabledSetting(alias(id), PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
             for (other in LauncherIconIds) {
                 if (other == id) continue
@@ -91,7 +60,6 @@ class LauncherIcons(context: Context) {
             }
             AppearancePrefs.of(context).edit().putString(AppearancePrefs.ICON, id).apply()
         } catch (_: RuntimeException) {
-            // Alias belum ada (manifest lama) atau peluncur menolak: ikon tetap seperti semula.
             if (cancelAlarmOnFail) cancelRelaunch(id)
         }
     }
@@ -115,7 +83,6 @@ class LauncherIcons(context: Context) {
                 .addCategory(Intent.CATEGORY_LAUNCHER)
                 .setComponent(alias(id))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
-        // Android 14+: izinkan PendingIntent ini membuka activity dari latar belakang (dibuat saat aplikasi masih di depan).
         val options =
             if (Build.VERSION.SDK_INT >= 34) {
                 ActivityOptions.makeBasic()
@@ -133,7 +100,6 @@ class LauncherIcons(context: Context) {
         )
     }
 
-    /** False bila alarm gagal dijadwalkan. */
     private fun scheduleRelaunch(id: String): Boolean =
         try {
             val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
@@ -142,7 +108,6 @@ class LauncherIcons(context: Context) {
             } else {
                 val at = System.currentTimeMillis() + RELAUNCH_DELAY_MS
                 val pi = relaunchIntent(id)
-                // setAlarmClock: tepat waktu, tidak ditunda Doze, tanpa izin alarm tepat. Alarm biasa hanya cadangan.
                 try {
                     am.setAlarmClock(AlarmManager.AlarmClockInfo(at, pi), pi)
                 } catch (_: RuntimeException) {
@@ -163,7 +128,6 @@ class LauncherIcons(context: Context) {
     }
 
     companion object {
-        /** Nama kelas alias di manifest (`.MvIcon_<id>` relatif terhadap namespace `id.my.aurely.app`). */
         const val ALIAS_PREFIX = "id.my.aurely.app.MvIcon_"
         private const val REQUEST_CODE = 5151
         private const val RELAUNCH_DELAY_MS = 600L

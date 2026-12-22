@@ -25,11 +25,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onSubscription
 import kotlinx.serialization.json.JsonPrimitive
 
-/**
- * Pengaturan lirik di atas [KeyValueStore] dengan kunci dan format legacy (`aurely:lyricProviders`,
- * `mv:lyricSource:v1`, `aurely:lyricsOffset:<judul|artis>`): data hasil impor langsung terbaca dan cadangan tetap
- * kompatibel. Perubahan diumumkan lewat [changes] (preferensi/pin) dan [offsetFlow].
- */
 class KvLyricSettings(
     private val store: KeyValueStore,
     private val clock: Clock,
@@ -40,10 +35,8 @@ class KvLyricSettings(
     override val changes: Flow<LyricSettingsChange> = events.asSharedFlow()
 
     override suspend fun providerPrefs(): LyricProviderPrefs =
-        // Data yang belum menyimpan `bestMatch` (pemasangan baru / versi lama) memakai mode baru "cari di semua sumber dulu".
         parseLyricProviderPrefs(store.get(LyricSettingKeys.PROVIDERS), bestMatchDefault = true)
 
-    /** `saveProviderPrefs`: pendengar diberi tahu walau tulis gagal (legacy mengabaikan hasil tulis). */
     suspend fun savePrefs(prefs: LyricProviderPrefs): AppResult<Unit> {
         val result = store.set(LyricSettingKeys.PROVIDERS, encodeLyricProviderPrefs(prefs))
         events.emit(LyricSettingsChange.Prefs)
@@ -53,7 +46,6 @@ class KvLyricSettings(
     override suspend fun sourcePin(track: Track): LyricSourceId? =
         parseLyricPins(store.get(LyricSettingKeys.PINS))[lyricPinKey(track.title, track.artistText)]?.source
 
-    /** `setLyricSourcePin`: [source] `null` = kembali otomatis. */
     suspend fun setSourcePin(
         track: Track,
         source: LyricSourceId?,
@@ -65,18 +57,14 @@ class KvLyricSettings(
         return result
     }
 
-    /** Kunci penyelarasan per lagu (`trackKey` legacy): judul + artis huruf kecil, sama dengan kunci pilihan sumber. */
     fun offsetKey(track: Track): String = lyricPinKey(track.title, track.artistText)
 
-    /** `getLyricOffset`: 0 untuk kunci kosong atau data rusak. */
     suspend fun offset(trackKey: String?): Double {
-        // DIAGNOSA lirik telat: offset tersimpan diabaikan (tak ada UI untuk melihat/meresetnya). Hapus baris ini untuk mengaktifkan lagi.
         if (IGNORE_STORED_OFFSET) return 0.0
         val key = LyricOffset.storageKey(trackKey) ?: return 0.0
         return parseLyricOffset(store.get(key))
     }
 
-    /** `setLyricOffset`: dibulatkan 0,1 dan dibatasi +-30 dtk; 0 menghapus kuncinya. */
     suspend fun setOffset(
         trackKey: String?,
         value: Double,
@@ -88,11 +76,9 @@ class KvLyricSettings(
         return result
     }
 
-    /** Penyelarasan lagu ini: nilai sekarang, lalu setiap kali berubah (panel, strip mini, tombol +/- sama). */
     fun offsetFlow(trackKey: String?): Flow<Double> {
         if (IGNORE_STORED_OFFSET) return flowOf(0.0)
         val key = LyricOffset.storageKey(trackKey) ?: return flowOf(0.0)
-        // `onSubscription` memberi nilai awal SETELAH berlangganan, jadi perubahan di sela-sela tidak terlewat.
         return offsetEvents.onSubscription { emit(key) }.filter { it == key }.map { offset(trackKey) }
     }
 }

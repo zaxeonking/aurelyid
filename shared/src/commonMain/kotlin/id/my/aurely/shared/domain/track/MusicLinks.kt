@@ -1,6 +1,5 @@
 package id.my.aurely.shared.domain.track
 
-/** Jenis isi tautan Apple Music yang bisa diimpor. */
 enum class AppleKind(
     val path: String,
 ) {
@@ -10,7 +9,6 @@ enum class AppleKind(
     Song("song"),
 }
 
-/** Jenis isi tautan YouTube / YouTube Music yang bisa diimpor. */
 enum class YoutubeKind {
     Playlist,
     Album,
@@ -18,18 +16,11 @@ enum class YoutubeKind {
     Song,
 }
 
-/**
- * Tautan Apple Music / YouTube Music yang sudah dikenali. Tautan Spotify tetap lewat [validateSpotifyPlaylistUrl];
- * tipe ini hanya untuk layanan lain. [key] = ID stabil untuk playlist hasil impor (`apple:playlist:pl.xxx`,
- * `ytm:album:MPREb_xxx`): berbeda dari ID Spotify (22 karakter) sehingga tidak pernah bentrok dan tidak pernah
- * dianggap sumber "Segarkan dari Spotify".
- */
 sealed interface ImportLink {
     val normalizedUrl: String
     val key: String
 
     data class Apple(
-        /** Kode negara dua huruf dari tautan (mis. `id`, `us`); null bila tautan tidak memuatnya. */
         val storefront: String?,
         val kind: AppleKind,
         val id: String,
@@ -47,7 +38,6 @@ sealed interface ImportLink {
     }
 }
 
-/** Layanan pemilik sebuah tautan, hanya dari nama host (tanpa menilai isinya). */
 enum class MusicLinkService { Apple, Youtube }
 
 private val SCHEME = Regex("^[a-z][a-z0-9+.-]*://", RegexOption.IGNORE_CASE)
@@ -95,7 +85,6 @@ private fun splitLink(input: String): LinkParts? {
     return LinkParts(host, segments, query)
 }
 
-/** Layanan pemilik [input] bila host-nya Apple Music atau YouTube/YouTube Music; null untuk yang lain (termasuk Spotify). */
 fun musicLinkService(input: String): MusicLinkService? {
     val parts = splitLink(input) ?: return null
     return when (parts.host) {
@@ -105,11 +94,6 @@ fun musicLinkService(input: String): MusicLinkService? {
     }
 }
 
-/**
- * Tautan Apple Music: `music.apple.com/{negara}/playlist/{nama}/pl.xxx`, `/album/{nama}/{id}`,
- * `/album/{nama}/{id}?i={lagu}` (satu lagu), `/song/{nama}/{id}`, `/artist/{nama}/{id}`. Negara boleh tidak ada.
- * Playlist pribadi (`/library/...`, `p.xxx`) tidak bisa dibuka tanpa akun, jadi ditolak (null).
- */
 fun parseAppleMusicLink(input: String): ImportLink.Apple? {
     val parts = splitLink(input) ?: return null
     if (parts.host !in APPLE_HOSTS) return null
@@ -137,12 +121,6 @@ fun parseAppleMusicLink(input: String): ImportLink.Apple? {
     return ImportLink.Apple(storefront, kind, id, "$prefix/${kind.path}/$id")
 }
 
-/**
- * Tautan YouTube Music / YouTube: `playlist?list=`, `watch?v=&list=` (playlist bila `list` bisa diimpor, selain itu
- * satu lagu), `browse/MPRE...` (album), `browse/VL...` (playlist), `channel/UC...` / `browse/UC...` (artis),
- * `youtu.be/{id}` dan `shorts|embed|live/{id}` (satu lagu). Campuran otomatis (`RD...`), "Disukai" (`LM`) dan
- * "Tonton nanti" (`WL`) tidak bisa dibuka tanpa akun, jadi ditolak.
- */
 fun parseYoutubeMusicLink(input: String): ImportLink.Youtube? {
     val parts = splitLink(input) ?: return null
     if (parts.host !in YOUTUBE_HOSTS) return null
@@ -163,9 +141,7 @@ fun parseYoutubeMusicLink(input: String): ImportLink.Youtube? {
 }
 
 private fun isImportableYoutubeList(id: String): Boolean {
-    // `LM` (Disukai) dan `WL` (Tonton nanti) terlalu pendek untuk lolos pola ini, jadi sudah tertolak di sini.
     if (!YOUTUBE_LIST_ID.matches(id)) return false
-    // `RDCLAK...` = playlist kurasi YouTube Music (bisa); `RDAMVM...`, `RDEM...`, `RDMM...` = campuran (tidak bisa).
     return !id.startsWith("RD") || id.startsWith("RDCLAK")
 }
 
@@ -184,7 +160,6 @@ private fun youtubeBrowse(id: String): ImportLink.Youtube? {
     }
 }
 
-/** Tautan Apple Music atau YouTube Music yang bisa diimpor, atau null (bukan tautan layanan itu / bentuknya tak didukung). */
 fun parseMusicLink(input: String): ImportLink? =
     when (musicLinkService(input)) {
         MusicLinkService.Apple -> parseAppleMusicLink(input)

@@ -8,11 +8,6 @@ import id.my.aurely.shared.update.UpdateNotifyPolicy
 import id.my.aurely.shared.update.canInstallOver
 import id.my.aurely.shared.update.parseLatestRelease
 
-/**
- * Cek rilis terbaru di GitHub Releases dari latar belakang, lalu kirim notifikasi bila ada versi lebih baru yang belum
- * pernah diberitahukan ([UpdateNotifyPolicy]). Pembungkus tipis; tidak mengunduh atau memasang apa pun.
- * Gagal jaringan = coba lagi (maks. [MAX_ATTEMPTS]), lalu menunggu jadwal berikutnya.
- */
 class UpdateCheckWorker(
     context: Context,
     params: WorkerParameters,
@@ -27,7 +22,6 @@ class UpdateCheckWorker(
             updater.fetchLatestReleaseJson(UPDATE_REPO)
                 ?: return if (runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.success()
         val latest = parseLatestRelease(json, UPDATE_REPO) ?: return Result.success()
-        // Setelah rollback, rilis bernama lebih baru bisa berkode lebih rendah: tidak bisa dipasang, jangan diberitahukan.
         if (canInstallOver(updater.installedVersionCode(), latest.version) &&
             UpdateNotifyPolicy.shouldNotify(installed, latest.version, notifier.lastNotified())
         ) {

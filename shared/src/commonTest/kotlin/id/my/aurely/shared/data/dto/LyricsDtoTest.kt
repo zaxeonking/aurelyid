@@ -6,7 +6,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** Ekspektasi dihasilkan dengan menjalankan `asRecord`/`parseNeteaseSongs` asli `lyricsApi.ts` di Node. */
 class LyricsDtoTest {
     private fun json(text: String): JsonElement = Json.parseToJsonElement(text)
 
@@ -37,7 +36,6 @@ class LyricsDtoTest {
         assertNull(parseLrclibRecord(json("null")))
         assertNull(parseLrclibRecord(json("\"s\"")))
         assertNull(parseLrclibRecord(json("5")))
-        // Array lolos `typeof === 'object'` di legacy dan menjadi rekaman kosong.
         assertEquals(empty, parseLrclibRecord(json("[]")))
     }
 

@@ -10,35 +10,18 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/**
- * URL yang bisa dibuka pemutar LAIN di jaringan: http(s) yang bukan loopback. `handoff.directUrl` (URL asli sumber)
- * diutamakan seperti di mesin lokal; `streamUrl` bisa berupa alamat proxy 127.0.0.1 atau berkas lokal, yang tak
- * terjangkau dari luar ponsel. Null = lagu ini tak bisa dikirim.
- */
 fun castableUrl(audio: ResolvedAudio): String? {
     val url = audio.handoff?.directUrl?.takeIf { it.isNotBlank() } ?: audio.streamUrl
     val parsed = UpnpUrls.parse(url) ?: return null
     return if (UpnpUrls.isLoopback(parsed.host)) null else url
 }
 
-/**
- * [PlaybackEngine] yang memutar di pemutar UPnP/DLNA (TV, speaker) lewat AVTransport. Pemutar mengambil audio
- * SENDIRI dari URL sumber; ponsel hanya mengirim perintah dan menanyakan posisi tiap [pollMs]. Aturan kontrak
- * mesin (loadId, jeda sendiri tidak dilaporkan, satu thread) sama dengan Media3: [scope] harus berdispatcher utama.
- *
- * Batasan: ducking/volume dan kecepatan tidak diteruskan; lompat posisi awal memakai Play-Seek-(Pause) karena
- * banyak pemutar hanya menerima Seek setelah mulai; status dibaca dengan polling jadi tertunda sampai [pollMs].
- */
 class RemoteRendererEngine(
     private val scope: CoroutineScope,
     private val http: UpnpHttp,
     private val nowMs: () -> Long,
     private val metaProvider: () -> UpnpTrackMeta? = { null },
     private val pollMs: Long = POLL_MS,
-    /**
-     * Perantara LAN: ([audio], host perangkat) -> URL http yang dilayani ponsel sendiri, atau null. Dicoba lebih dulu;
-     * pemutar DLNA biasanya tak bisa membuka https googlevideo / URL yang menuntut User-Agent tertentu.
-     */
     private val relayUrl: (ResolvedAudio, String) -> String? = { _, _ -> null },
 ) : PlaybackEngine {
     override var sink: EngineEventSink? = null
@@ -59,12 +42,10 @@ class RemoteRendererEngine(
     private var playing = false
     private var expectPause = false
 
-    /** Pilih pemutar tujuan; null = tak ada. Tidak menyentuh pemutaran yang sedang jalan (pemanggil yang menghentikan). */
     fun setDevice(device: RendererDevice?) {
         renderer = device?.let { UpnpRenderer(it, http) }
     }
 
-    /** Posisi terkini untuk UI/ganti mesin: posisi terakhir dari pemutar ditambah waktu berjalan bila sedang memutar. */
     fun livePositionSeconds(): Double? {
         if (activeLoadId == null) return null
         val drift = if (playing && !expectPause) (nowMs() - posAt) / 1000.0 else 0.0
@@ -99,7 +80,6 @@ class RemoteRendererEngine(
         if (activeLoadId == null) return
         expectPause = false
         if (job?.isActive != true) {
-            // Lagu sudah selesai atau gagal: mulai lagi dari awal dengan muatan yang sama.
             val url = lastUrl ?: return
             val gen = ++generation
             resetClock(0.0)
@@ -142,7 +122,6 @@ class RemoteRendererEngine(
         if (had && r != null) scope.launch { r.stop() }
     }
 
-    /** Ducking/volume tidak diteruskan ke pemutar jauh (volumenya dikendalikan di perangkat itu). */
     override fun setVolume(fraction: Float) = Unit
 
     override fun setSpeed(speed: Float) = Unit
@@ -153,8 +132,6 @@ class RemoteRendererEngine(
         activeLoadId = null
         playing = false
     }
-
-    // ---------------------------------------------------------------- dalam
 
     private fun cancelJob() {
         job?.cancel()
@@ -204,7 +181,6 @@ class RemoteRendererEngine(
         startAt: Double,
         autoplay: Boolean,
     ) {
-        // Sebagian TV/speaker menolak DIDL-Lite kita (kode 402/714): coba lagi tanpa metadata sebelum menyerah.
         val mime = UpnpSoap.guessMime(url)
         if (!r.setUri(url, metaProvider(), mime) && !r.setUri(url, null, mime)) {
             fail(gen, PlayerErrorCode.Network)
@@ -212,7 +188,6 @@ class RemoteRendererEngine(
         }
         if (!current(gen)) return
         var pendingSeek: Double? = if (startAt >= MIN_SEEK_SECONDS) startAt else null
-        // Mulai dalam keadaan jeda di posisi tertentu: Play dulu, Seek, lalu Pause (Seek ditolak saat STOPPED).
         var pauseAfterSeek = !autoplay && pendingSeek != null
         if (autoplay || pauseAfterSeek) {
             if (!r.play()) {
@@ -284,7 +259,6 @@ class RemoteRendererEngine(
                     if (previous != UpnpTransportState.Transitioning && !pauseAfterSeek) emit(gen) { EngineEvent.Waiting(it) }
                 }
                 UpnpTransportState.Stopped, UpnpTransportState.NoMedia -> {
-                    // Posisi saat STOPPED tidak dipakai: banyak pemutar mengembalikannya ke 0.
                     if (everPlayed) {
                         val dur = durSeconds
                         if (dur == null || posSeconds >= dur - END_SLACK_SECONDS) {
@@ -292,7 +266,6 @@ class RemoteRendererEngine(
                             emit(gen) { EngineEvent.Ended(it) }
                             return
                         }
-                        // Dihentikan dari pemutarnya (remote TV) di tengah lagu: laporkan sebagai jeda dari luar.
                         if (playing) {
                             playing = false
                             if (expectPause) expectPause = false else emit(gen) { EngineEvent.Paused(it) }

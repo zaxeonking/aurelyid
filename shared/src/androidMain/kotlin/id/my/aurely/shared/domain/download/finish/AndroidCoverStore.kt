@@ -13,7 +13,6 @@ private const val COVER_TIMEOUT_MS = 15_000
 private const val COVER_MAX_BYTES = 8 * 1024 * 1024
 private const val COVER_MIN_BYTES = 64
 
-/** [CoverPort] di atas `HttpURLConnection` (`DownloadQueue.downloadCover` **[K]**): 15 dtk, maks. 8 MB, JPEG/PNG. */
 class AndroidCoverStore(
     private val root: File,
     private val io: CoroutineDispatcher = Dispatchers.IO,

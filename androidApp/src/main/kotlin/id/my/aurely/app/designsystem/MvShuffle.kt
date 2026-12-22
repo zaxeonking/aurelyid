@@ -42,24 +42,12 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
-/*
- * Animasi ikon Acak (Shuffle). Satu ikon, dua pemakai, SATU sumber status (status acak pemutar, bukan salinan):
- *  - [MvShuffleGlyph]: ikon saja (tanpa latar). Dipakai kontrol pemutar penuh lewat `MvToggleControl(animatedShuffle = true)`.
- *  - [MvShuffleRoundAction]: tombol bulat di halaman playlist (ukuran/letak sama dengan `MvRoundAction` biasa).
- *
- * Bentuk ikon sama persis dengan `PlayerIcons.Shuffle` (24x24, garis 2): dua jalur silang. Jalur turun (kiri-atas ke
- * kanan-bawah) dan jalur naik (kiri-bawah ke kanan-atas, terputus di titik silang). Animasi menggambar ulang jalur
- * sepanjang arah panahnya (stroke/path-drawing) dengan PathMeasure; tidak ada tata letak ulang, tidak ada animasi yang
- * berjalan terus: semuanya berhenti sendiri.
- */
-
 private const val SHUFFLE_DOWN = "M3 7 H6 C12 7 12 17 18 17 H21"
 private const val SHUFFLE_DOWN_HEAD = "M18 14 L21 17 L18 20"
 private const val SHUFFLE_UP_A = "M3 17 H6 C8 17 9 16 10 14.5"
 private const val SHUFFLE_UP_B = "M14 9.5 C15 8 16 7 18 7 H21"
 private const val SHUFFLE_UP_HEAD = "M18 4 L21 7 L18 10"
 
-/** Satu jalur panah: potongan garis (diukur berurutan) + kepala panah. */
 private class ShuffleLane(parts: List<String>, head: String) {
     val parts: List<Path> = parts.map { PathParser().parsePathString(it).toPath() }
     val head: Path = PathParser().parsePathString(head).toPath()
@@ -73,7 +61,6 @@ private class ShuffleGeometry {
     val scratch = Path()
 }
 
-/** Menggambar bagian jalur dari pecahan [from] sampai [to] (0..1 sepanjang jalur, searah panah). */
 private fun DrawScope.strokeRange(
     lane: ShuffleLane,
     scratch: Path,
@@ -110,13 +97,6 @@ private fun DrawScope.strokeHead(
     drawPath(lane.head, color, alpha = alpha, style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round))
 }
 
-/**
- * Ikon Acak beranimasi, tanpa latar.
- *  - [active] berganti: jalur digambar ulang dari kiri ke kanan dengan warna aktif ([activeColor]) di atas ikon [idleColor]
- *    (kepala panah menyusul di ujung), lalu cahaya tipis menyala. Dinonaktifkan = urutan sebaliknya, kembali ke [idleColor].
- *  - [pulseTick] naik: satu sapuan cahaya meluncur sepanjang kedua jalur (dipakai tombol di playlist; tidak mengubah status).
- * Ukuran = [size] persegi; tidak mengubah tata letak. Kurangi gerakan = langsung ganti, tanpa gerak.
- */
 @Composable
 fun MvShuffleGlyph(
     active: Boolean,
@@ -127,7 +107,6 @@ fun MvShuffleGlyph(
     pulseTick: Int = 0,
 ) {
     val geo = remember { ShuffleGeometry() }
-    // Mulai dari keadaan sebenarnya (tanpa animasi saat pertama tampil / kembali ke layar).
     val fill = remember { Animatable(if (active) 1f else 0f) }
     val pulse = remember { Animatable(0f) }
     val motion = MvTheme.motion
@@ -147,14 +126,12 @@ fun MvShuffleGlyph(
         scale(unit, unit, pivot = Offset.Zero) {
             val f = fill.value
             val p = pulse.value
-            // Dasar: ikon penuh. Warnanya baru ikut berganti di ujung animasi supaya tepi anti-alias tidak menyisakan garis putih.
             val base = lerp(idleColor, activeColor, ((f - 0.85f) / 0.15f).coerceIn(0f, 1f))
             for (lane in geo.lanes) {
                 strokeRange(lane, geo.scratch, 0f, 1f, base, 2f, 1f)
                 strokeHead(lane, base, 2f, 1f)
             }
             if (f > 0f && f < 1f) {
-                // Lapisan gambar-ulang: warna aktif tumbuh sepanjang jalur; kepala panah muncul di 75%..100%.
                 val headAlpha = ((f - 0.75f) / 0.25f).coerceIn(0f, 1f)
                 for (lane in geo.lanes) {
                     strokeRange(lane, geo.scratch, 0f, f, activeColor, 2f, 1f)
@@ -162,7 +139,6 @@ fun MvShuffleGlyph(
                 }
             }
             if (f > 0f) {
-                // Cahaya hijau tipis (aktif): dua lapis garis lebih lebar dan transparan, ikut tumbuh bersama jalur.
                 val headAlpha = ((f - 0.75f) / 0.25f).coerceIn(0f, 1f)
                 for (lane in geo.lanes) {
                     strokeRange(lane, geo.scratch, 0f, f, activeColor, 6f, 0.10f * f)
@@ -172,7 +148,6 @@ fun MvShuffleGlyph(
                 }
             }
             if (p > 0f && p < 1f) {
-                // Sapuan cahaya: jendela selebar 50% jalur meluncur dari pangkal ke kepala panah, memudar di ujungnya.
                 val window = 0.5f
                 val end = p * (1f + window)
                 val from = (end - window).coerceAtLeast(0f)
@@ -189,14 +164,6 @@ fun MvShuffleGlyph(
     }
 }
 
-/**
- * Tombol Acak bulat untuk halaman playlist. Ukuran, bentuk, warna latar, dan letak SAMA dengan `MvRoundAction` biasa
- * (target sentuh `dims.touch`, latar `raised`); yang ditambah hanya gerak:
- *  - tekan: mengecil ke 0,92 lalu kembali ke 1,0 (`mvPressScale`, sudah ada);
- *  - ketuk: riak melingkar dari pusat (350 ms) + sapuan jalur pada ikon;
- *  - [active] (status acak pemutar): ikon putih -> hijau aksen dengan cahaya lembut di dalam tombol; mati = kembali memudar ke putih.
- * Ketukan beruntun aman: tiap ketukan memulai ulang riak dan sapuan.
- */
 @Composable
 fun MvShuffleRoundAction(
     active: Boolean,

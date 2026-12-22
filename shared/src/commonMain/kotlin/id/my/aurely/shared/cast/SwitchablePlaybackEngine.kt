@@ -7,23 +7,12 @@ import id.my.aurely.shared.domain.player.engine.PlaybackEngine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-/**
- * Keadaan "putar di perangkat lain" untuk UI.
- * [device] = pemutar terpilih. [trackOnDevice] = false bila lagu sekarang tak bisa dikirim (berkas lokal, alamat proxy)
- * sehingga tetap berbunyi di ponsel. [fellBackFrom] = nama pemutar yang tak terjangkau, lalu pemutaran kembali ke ponsel.
- */
 data class CastState(
     val device: RendererDevice? = null,
     val trackOnDevice: Boolean = true,
     val fellBackFrom: String? = null,
 )
 
-/**
- * Satu [PlaybackEngine] untuk coordinator, di baliknya dua mesin: [local] (ponsel) dan [remote] (UPnP). Memilih
- * pemutar memindahkan lagu yang sedang jalan ke mesin tujuan di posisi yang sama; memutus memindahkannya kembali.
- * Lagu yang tak bisa dikirim ([castableUrl] null) tetap diputar lokal selama pemutar terpilih. Bila pemutar jauh
- * gagal (mati, di luar jaringan), pemutaran otomatis kembali ke ponsel. Semua pemanggilan di thread utama.
- */
 class SwitchablePlaybackEngine(
     private val local: PlaybackEngine,
     private val remote: RemoteRendererEngine,
@@ -57,16 +46,12 @@ class SwitchablePlaybackEngine(
 
     override val supportsCrossfade: Boolean get() = selected == null && local.supportsCrossfade
 
-    /** Posisi terkini dari mesin yang memegang lagu (untuk bilah seek dan catatan putar). */
     fun livePositionSeconds(): Double? = if (onRemote) remote.livePositionSeconds() else localPosition()
 
-    /** Pindahkan pemutaran ke [device]; null = kembali ke ponsel. Memilih pemutar yang sudah aktif tidak berbuat apa-apa. */
     fun selectRenderer(device: RendererDevice?) {
         if (device?.id == selected?.id) return
         switchTo(device, fellBackFrom = null)
     }
-
-    // ---------------------------------------------------------------- PlaybackEngine
 
     override fun load(
         loadId: Long,
@@ -127,6 +112,13 @@ class SwitchablePlaybackEngine(
         if (selected == null) local.preloadNext(audio, cacheKey)
     }
 
+    override fun warmNext(
+        audio: ResolvedAudio,
+        cacheKey: String,
+    ) {
+        if (selected == null) local.warmNext(audio, cacheKey)
+    }
+
     override fun armCrossfade(durationMs: Long) {
         if (selected == null) local.armCrossfade(durationMs)
     }
@@ -141,8 +133,6 @@ class SwitchablePlaybackEngine(
         local.release()
         remote.release()
     }
-
-    // ---------------------------------------------------------------- dalam
 
     private fun observe(
         event: EngineEvent,
@@ -161,7 +151,6 @@ class SwitchablePlaybackEngine(
         target: EngineEventSink,
     ) {
         if (event is EngineEvent.Failed && onRemote && event.loadId == lastLoadId && selected != null) {
-            // Pemutar jauh gagal: lanjutkan di ponsel dari posisi terakhir, jangan biarkan pemutaran macet.
             val name = selected?.name
             switchTo(null, fellBackFrom = name)
             return
@@ -189,7 +178,6 @@ class SwitchablePlaybackEngine(
         if (holdsLoad && audio != null && id != null) {
             val toRemote = device != null && castableUrl(audio) != null
             val at = position ?: 0.0
-            // Sudah di ponsel dan tetap di ponsel (lagu tak bisa dikirim): jangan muat ulang.
             if (toRemote) {
                 remote.load(id, audio, at, wasPlaying, key)
             } else if (onRemote) {

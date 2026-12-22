@@ -5,12 +5,6 @@ import id.my.aurely.shared.domain.download.DEFAULT_LOCAL_TITLE
 import id.my.aurely.shared.domain.download.LocalTrack
 import id.my.aurely.shared.domain.track.isValidLocalId
 
-/**
- * Padanan `parseTrack` di `native/localMusic.ts` untuk baris yang sudah bertipe. Dibuang bila id bukan 1-18 angka
- * atau durasi <= 0. Judul kosong -> [DEFAULT_LOCAL_TITLE] (judul berisi spasi saja dipertahankan, seperti legacy);
- * artis/album null -> kosong; ukuran dan waktu tambah negatif -> 0. `durationSeconds` = lantai `durationMs / 1000`,
- * null bila < 1 detik atau di luar `Int` (D1).
- */
 fun LocalAudioDto.toLocalTrack(): LocalTrack? {
     if (!isValidLocalId(id)) return null
     if (durationMs <= 0L) return null
@@ -25,5 +19,4 @@ fun LocalAudioDto.toLocalTrack(): LocalTrack? {
     )
 }
 
-/** Baris tak valid dibuang diam-diam (legacy). Urutan masukan dipertahankan; pengurutan = `sortLocalTracks`. */
 fun mapLocalAudio(rows: List<LocalAudioDto>): List<LocalTrack> = rows.mapNotNull { it.toLocalTrack() }

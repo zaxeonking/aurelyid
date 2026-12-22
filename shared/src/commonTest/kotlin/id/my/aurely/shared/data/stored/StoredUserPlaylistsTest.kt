@@ -11,11 +11,6 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/**
- * Fixture SINTETIS meniru bentuk `aurely:my-playlists:v1` (`myPlaylistStorage.ts`); data pengguna asli belum
- * tersedia (G3). Ekspektasi diambil dari `parseMyPlaylist`/`readMyPlaylists` legacy yang dijalankan di Node.
- * Bagian `readJson` legacy (kunci kosong/rusak/tak tersedia) adalah urusan Fase 10, jadi tidak ditiru di sini.
- */
 class StoredUserPlaylistsTest {
     private fun json(text: String): JsonElement = Json.parseToJsonElement(text)
 
@@ -52,7 +47,7 @@ class StoredUserPlaylistsTest {
         val p = parseUserPlaylist(json("""{"id":"my-liked","name":"x","createdAt":5,"tracks":[],"pinned":true}"""))
         assertNotNull(p)
         assertFalse(p.pinned)
-        assertEquals("x", p.name) // nama baku dipaksa oleh ensureLiked, bukan oleh parser
+        assertEquals("x", p.name)
         assertEquals(5L, p.createdAt)
         assertEquals(5L, p.updatedAt)
         assertNull(p.sourceId)

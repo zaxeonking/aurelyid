@@ -12,7 +12,6 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
 
-/** Hasil memilih foto profil kustom. */
 sealed interface AvatarImportResult {
     data class Ok(
         val fileUri: String,
@@ -26,18 +25,12 @@ sealed interface AvatarImportResult {
     data object Failed : AvatarImportResult
 }
 
-/**
- * Foto profil kustom per akun, disimpan di perangkat. GIF dan WebP animasi disalin apa adanya (supaya tetap
- * bergerak, maks. [MAX_ANIMATED_BYTES]); gambar diam dipotong persegi dan diperkecil ke [STATIC_SIDE] px (JPEG).
- * Penunjuk `file://` disimpan di [kv] dengan kunci per userId.
- */
 class ProfileAvatarStore(
     private val dir: File,
     private val kv: KeyValueStore,
 ) {
     private val state = MutableStateFlow<Map<String, String?>>(emptyMap())
 
-    /** Peta userId -> `file://` foto kustom (null = tidak ada). Isi lewat [load]. */
     val avatars: StateFlow<Map<String, String?>> = state
 
     suspend fun load(userId: String) {
@@ -63,13 +56,11 @@ class ProfileAvatarStore(
             }
         }
 
-    /** Pasang foto hasil potongan editor ([AvatarCropDialog]): JPEG persegi yang sudah jadi, tidak diolah ulang. */
     suspend fun importCropped(
         jpeg: ByteArray,
         userId: String,
     ): AvatarImportResult = importBytes(jpeg, "image/jpeg", userId)
 
-    /** Apakah [uri] gambar diam (bisa dipotong di editor)? GIF/WebP bergerak disalin apa adanya. */
     suspend fun isStaticImage(
         context: Context,
         uri: Uri,
@@ -88,10 +79,6 @@ class ProfileAvatarStore(
             }
         }
 
-    /**
-     * Pasang foto dari byte (mis. hasil unduh cloud). Foto cloud sudah hasil olahan app (JPEG persegi <=512 px atau
-     * GIF/WebP bergerak), jadi JPEG tidak diolah ulang supaya kualitas tidak turun tiap sinkron.
-     */
     suspend fun importBytes(
         bytes: ByteArray,
         mime: String,
@@ -108,7 +95,6 @@ class ProfileAvatarStore(
             }
         }
 
-    /** Foto kustom saat ini (byte + jenis) untuk diunggah ke cloud; null bila tidak ada. */
     suspend fun localCopy(userId: String): Pair<ByteArray, String>? =
         withContext(Dispatchers.IO) {
             val uri = kv.get(key(userId))?.takeIf { it.startsWith("file://") } ?: return@withContext null
@@ -123,7 +109,6 @@ class ProfileAvatarStore(
             f.readBytes() to mime
         }
 
-    /** Kerjaan cloud yang belum selesai untuk [userId]: [PENDING_PUT] (unggah foto baru), [PENDING_DELETE] (hapus backup), atau null. */
     suspend fun pendingCloud(userId: String): String? = kv.get(pendingKey(userId))?.takeIf { it == PENDING_PUT || it == PENDING_DELETE }
 
     suspend fun markPendingCloud(
@@ -137,7 +122,6 @@ class ProfileAvatarStore(
         kv.remove(pendingKey(userId))
     }
 
-    /** Waktu (ms) foto kustom perangkat ini terakhir DIUBAH pengguna / diterima dari cloud; 0 = belum pernah (foto lama). */
     suspend fun localStamp(userId: String): Long = kv.get(stampKey(userId))?.toLongOrNull() ?: 0L
 
     suspend fun setLocalStamp(
@@ -147,7 +131,6 @@ class ProfileAvatarStore(
         kv.set(stampKey(userId), ms.toString())
     }
 
-    /** Pengguna mengganti/menghapus foto: catat waktunya supaya rekonsiliasi antar-HP tahu mana yang terbaru. */
     suspend fun markChanged(userId: String) = setLocalStamp(userId, System.currentTimeMillis())
 
     private suspend fun store(
@@ -159,7 +142,6 @@ class ProfileAvatarStore(
         val animated = isAnimated(mime, bytes)
         val safe = userId.replace(Regex("[^A-Za-z0-9_-]"), "_")
         dir.mkdirs()
-        // Nama berubah tiap pilih: Coil tidak menyajikan foto lama dari cache.
         val ext = if (animated) (if (mime == "image/gif") "gif" else "webp") else "jpg"
         val dest = File(dir, "$safe-${System.currentTimeMillis()}.$ext")
         val tmp = File(dest.path + ".tmp")
@@ -186,7 +168,6 @@ class ProfileAvatarStore(
         return AvatarImportResult.Ok(fileUri, animated)
     }
 
-    /** Kembali ke foto akun Google. */
     suspend fun remove(userId: String) {
         withContext(Dispatchers.IO) {
             val safe = userId.replace(Regex("[^A-Za-z0-9_-]"), "_")
@@ -203,7 +184,6 @@ class ProfileAvatarStore(
 
     private fun pendingKey(userId: String) = "profile_avatar_cloud_pending:$userId"
 
-    /** Baca isi maksimal [MAX_READ_BYTES]; null bila melebihi batas. */
     private fun readLimited(
         context: Context,
         uri: Uri,
@@ -251,7 +231,6 @@ class ProfileAvatarStore(
         const val PENDING_PUT = "put"
         const val PENDING_DELETE = "delete"
 
-        /** GIF dianggap bergerak bila punya >1 frame (cari blok gambar kedua); WebP bila ada chunk `ANIM`. */
         internal fun isAnimated(
             mime: String,
             b: ByteArray,
@@ -264,11 +243,9 @@ class ProfileAvatarStore(
 
         private fun webpHasAnim(b: ByteArray): Boolean {
             if (b.size < 21 || String(b, 0, 4, Charsets.ISO_8859_1) != "RIFF" || String(b, 8, 4, Charsets.ISO_8859_1) != "WEBP") return false
-            // Chunk VP8X membawa flag animasi (bit 0x02 pada byte flag).
             return String(b, 12, 4, Charsets.ISO_8859_1) == "VP8X" && (b[20].toInt() and 0x02) != 0
         }
 
-        /** Hitung kasar jumlah frame GIF dengan menelusuri blok; berhenti di 2 karena cukup untuk keputusan. */
         private fun gifFrames(b: ByteArray): Int {
             if (b.size < 13 || String(b, 0, 3, Charsets.ISO_8859_1) != "GIF") return 0
             var i = 13
@@ -277,18 +254,18 @@ class ProfileAvatarStore(
             var frames = 0
             while (i < b.size && frames < 2) {
                 when (b[i].toInt() and 0xFF) {
-                    0x21 -> { // extension: lewati sub-blok
+                    0x21 -> {
                         i += 2
                         while (i < b.size && b[i].toInt() != 0) i += (b[i].toInt() and 0xFF) + 1
                         i++
                     }
-                    0x2C -> { // image descriptor
+                    0x2C -> {
                         frames++
                         if (i + 10 > b.size) break
                         val lf = b[i + 9].toInt() and 0xFF
                         i += 10
                         if (lf and 0x80 != 0) i += 3 * (1 shl ((lf and 0x07) + 1))
-                        i++ // LZW min code size
+                        i++
                         while (i < b.size && b[i].toInt() != 0) i += (b[i].toInt() and 0xFF) + 1
                         i++
                     }

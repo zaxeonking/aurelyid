@@ -34,7 +34,6 @@ class LocalAudioScanRulesTest {
         assertTrue(isOwnMediaFile("music\\aurely\\sub\\", null, null, pkg))
         assertTrue(isOwnMediaFile("Android/data/id.my.aurely.app/files/download/", null, null, pkg))
         assertFalse(isOwnMediaFile("Music/Other/", null, null, pkg))
-        // awalan harus di awal untuk relative path: "Download/Music/Aurely/" bukan folder ekspor
         assertFalse(isOwnMediaFile("Download/Music/Aurely/", null, null, pkg))
     }
 
@@ -43,7 +42,6 @@ class LocalAudioScanRulesTest {
         assertTrue(isOwnMediaFile(null, "/storage/emulated/0/Music/Aurely/a.mp3", null, pkg))
         assertTrue(isOwnMediaFile(null, "/storage/emulated/0/Android/data/id.my.aurely.app/files/x.mp3", null, pkg))
         assertFalse(isOwnMediaFile(null, "/storage/emulated/0/Music/Lain/a.mp3", null, pkg))
-        // tanpa garis miring di depan awalan ekspor: bukan folder ekspor
         assertFalse(isOwnMediaFile(null, "music/aurely/a.mp3", null, pkg))
     }
 

@@ -19,32 +19,13 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
-/**
- * Legacy `IMPORTER_MAX_RETRIES = 5` (6 percobaan), jeda `min(5000, 800 * 2^percobaan)` (`services/spotifyApi.ts`).
- * Jeda GANDA, bukan linear: karena itu `RetryPolicy.exponential` ditambahkan di 9.5.
- */
 val SPOTIFY_IMPORTER_RETRY =
     RetryPolicy(maxRetries = 5, baseDelayMs = 800L, maxDelayMs = 5_000L, exponential = true)
 
-/** Kode galat tautan lagu tidak valid (legacy: `invalid_url`). */
 const val SPOTIFY_INVALID_LINK = "invalid_url"
 
-/** Kode galat kata kunci kosong (legacy: `invalid_query`, sama dengan `NexaApi.searchPlayback`). */
 const val SPOTIFY_INVALID_QUERY = "invalid_query"
 
-/**
- * Orkestrasi sumber Spotify di `services/spotifyApi.ts`: Spotify LANGSUNG (diulang, [SPOTIFY_IMPORTER_RETRY]) dengan
- * nexadev sebagai cadangan. Hanya info lagu/playlist; audio bukan urusan kelas ini (Fase 18).
- *
- * - [fetchPlaylist] dan [trackByLink]: langsung dahulu; hanya bila semua percobaan gagal (atau tak layak diulang)
- *   memakai nexadev. Galat nexadev menjadi galat akhir.
- * - [searchTrackByTitle]: HYBRID, langsung (dengan coba-ulang) dan nexadev BERSAMAAN; yang pertama sukses menang,
- *   yang lain dibatalkan. Galat hanya bila keduanya gagal.
- * - [searchRelatedTracks]: hanya langsung; gagal = daftar kosong.
- *
- * Beda sadar dari legacy: bila nexadev `Unsupported` (`NEXA_BASE_URL` kosong; legacy punya host bawaan), galat
- * akhir adalah galat jalur langsung, bukan `Unsupported`.
- */
 class SpotifySourceApi(
     private val direct: SpotifyDirectApi,
     private val nexa: NexaApi,
@@ -69,11 +50,6 @@ class SpotifySourceApi(
         return fallbackError(error, nexa.fetchPlaylist(playlist))
     }
 
-    /**
-     * Sampul saja dari nexadev (BARU, beda dari legacy): dipakai bila impor langsung berhasil tetapi sebagian lagu
-     * tidak membawa sampul (halaman embed / token anonim). Kunci = ID lagu Spotify, jadi pencocokannya pasti.
-     * Gagal, `Unsupported` (`NEXA_BASE_URL` kosong), atau dibatalkan = peta kosong; tidak pernah menggagalkan impor.
-     */
     suspend fun coversViaNexa(playlist: PlaylistUrlValidation.Valid): Map<String, String> {
         val result = nexa.fetchPlaylist(playlist)
         if (result !is Outcome.Ok) return emptyMap()
@@ -114,11 +90,6 @@ class SpotifySourceApi(
         }
 }
 
-/**
- * Balapan `firstSuccess` legacy: dua pekerjaan jalan bersamaan; `Ok` pertama menang dan yang lain dibatalkan. Bila
- * keduanya `Err`: galat [backup] (legacy menampilkan galat pihak ketiga karena paling informatif), kecuali
- * `Unsupported` atau `Cancelled`, lalu galat [direct].
- */
 internal suspend fun <T> raceDirectAndBackup(
     direct: suspend () -> AppResult<T>,
     backup: suspend () -> AppResult<T>,

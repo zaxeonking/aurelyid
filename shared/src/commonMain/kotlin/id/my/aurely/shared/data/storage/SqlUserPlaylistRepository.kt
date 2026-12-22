@@ -64,15 +64,6 @@ private data class PlaylistRow(
 
 private fun failure(error: StorageError): Outcome.Err<MvError> = Outcome.Err(MvError.Storage(error))
 
-/**
- * [UserPlaylistRepository] di atas SQLDelight. Aturan per operasi = fungsi murni `domain/playlist/UserPlaylistOps.kt`
- * (port `myPlaylistStorage.ts`); kelas ini hanya memuat, memanggil fungsi murni, lalu menyimpan. Urutan pemeriksaan
- * sama dengan legacy (mis. rename: dilindungi, lalu nama tak valid, baru "tidak ada"). Tiap operasi satu transaksi dan
- * menyentuh baris `user_playlist` (supaya [playlists] menyala ulang).
- *
- * Penyimpanan lagu: perubahan di akhir = sisip baris baru; perubahan lain (hapus, pindah, suka) = tulis ulang urutan
- * (maks. 1.000 baris; belum dioptimalkan, tidak perlu selama playlist sebesar batas legacy).
- */
 class SqlUserPlaylistRepository(
     private val db: AurelyDb,
     private val dispatchers: AppDispatchers,
@@ -122,7 +113,6 @@ class SqlUserPlaylistRepository(
                 withContext(dispatchers.io) {
                     val rows = query.executeAsList()
                     val now = clock.nowMs()
-                    // Pakai aturan murni yang sama (Lagu Disukai di depan, dst.) pada cangkang tanpa lagu.
                     val shells = rows.map { UserPlaylist(it.id, it.name, it.createdAt, it.updatedAt, emptyList(), it.sourceId, it.pinned) }
                     val byId = rows.associateBy { it.id }
                     ensureLikedPodcasts(ensureLiked(shells, now), now).map { p ->
@@ -151,7 +141,6 @@ class SqlUserPlaylistRepository(
                 withContext(dispatchers.io) {
                     val now = clock.nowMs()
                     val stored = query.executeAsOneOrNull()?.let { assemble(listOf(it)) }.orEmpty()
-                    // Aturan yang sama dengan daftar penuh: Lagu Disukai / Podcast Disukai selalu ada walau belum tersimpan.
                     ensureLikedPodcasts(ensureLiked(stored, now), now).firstOrNull { it.id == id }
                 }
             }
@@ -253,12 +242,6 @@ class SqlUserPlaylistRepository(
             Outcome.Ok(playlist)
         }
 
-    /**
-     * Hati di pemutar/geser: episode podcast masuk "Liked Podcasts", lagu biasa ke "Liked Songs". Episode dikenali dari id
-     * `ytpod:` ATAU dari identitasnya ([knownEpisodeIdentities]) bila id-nya sudah berganti setelah diunduh. Episode yang
-     * SUDAH ada di "Liked Podcasts" dibatalkan di sana, bukan disukai lagi di Liked Songs. Like lama episode di Liked Songs
-     * dipindah dulu ([moveEpisodesToLikedPodcasts]) supaya ketukan berikutnya membatalkan di tempat yang benar.
-     */
     override suspend fun toggleLike(track: Track): AppResult<Boolean> =
         tx {
             val now = clock.nowMs()
@@ -326,10 +309,6 @@ class SqlUserPlaylistRepository(
 
     override suspend fun moveLikedEpisodes(): AppResult<Int> = tx { Outcome.Ok(moveEpisodesToLikedPodcasts(clock.nowMs())) }
 
-    /**
-     * Identitas ([trackIdentity]) semua episode yang diketahui: yang dicatat ([PODCAST_EPISODES_KEY]), yang pernah diputar
-     * berid `ytpod:` (log putar + "Baru diputar"), dan isi "Liked Podcasts".
-     */
     private fun knownEpisodeIdentities(): Set<String> {
         val out = HashSet<String>()
         out += readEpisodeMarks()
@@ -351,7 +330,6 @@ class SqlUserPlaylistRepository(
         return array.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content?.takeIf { c -> c.isNotEmpty() } }
     }
 
-    /** Catat identitas episode `ytpod:` di [tracks]; yang sudah tercatat dilewati, yang paling lama dibuang di atas batas. */
     private fun rememberEpisodes(tracks: List<Track>) {
         val fresh = tracks.filter { isPodcastEpisodeTrack(it) }.map { trackIdentity(it) }
         if (fresh.isEmpty()) return
@@ -361,11 +339,6 @@ class SqlUserPlaylistRepository(
         db.kvQueries.upsert(PODCAST_EPISODES_KEY, JsonArray(kept.map { JsonPrimitive(it) }).toString())
     }
 
-    /**
-     * Like lama: episode yang tersimpan di "Liked Songs" dipindah ke "Liked Podcasts". Urutan relatif terjaga dan
-     * yang dipindah ditaruh di atas; yang sudah ada di tujuan hanya dibuang dari Liked Songs. Bila tujuan penuh,
-     * sisanya tetap di Liked Songs. Nilai = jumlah episode yang keluar dari Liked Songs.
-     */
     private fun moveEpisodesToLikedPodcasts(now: Long): Int {
         val songs = load(LIKED_ID) ?: return 0
         if (songs.tracks.isEmpty()) return 0
@@ -404,7 +377,6 @@ class SqlUserPlaylistRepository(
     ): AppResult<Unit> =
         tx {
             val playlist = loadOrLiked(id) ?: return@tx failure(StorageError.Missing)
-            // Id `ytpod:` hilang saat disalin ke playlist (id baru): catat identitasnya SEKARANG supaya episode ini tetap dikenali.
             rememberEpisodes(listOf(track))
             when (val result = addTrackToUserPlaylist(playlist, track, clock.nowMs()) { ids.newId() }) {
                 is Outcome.Err -> failure(result.error)
@@ -517,11 +489,9 @@ class SqlUserPlaylistRepository(
             }
         }
 
-    /** Satu transaksi di dispatcher I/O; galat domain dibungkus `MvError.Storage`, pengecualian jadi `Unexpected`. */
     private suspend fun <T> tx(block: () -> Outcome<T, MvError>): AppResult<T> =
         guarded { withContext(dispatchers.io) { db.transactionWithResult<AppResult<T>> { block() } } }
 
-    /** Ada playlist buatan LAIN (bukan bawaan, bukan [exceptId]) yang namanya sama menurut [playlistNameKey]? */
     private fun nameTaken(
         name: String,
         exceptId: String?,
@@ -558,11 +528,6 @@ class SqlUserPlaylistRepository(
         return assemble(listOf(row)).single()
     }
 
-    /**
-     * Seperti [load], tetapi "Lagu Disukai" yang belum pernah disimpan dibuat dulu (kosong). [playlists] selalu
-     * menampilkannya (`ensureLiked`) sehingga bisa dipilih di sheet "Tambah ke playlist" sebelum ada barisnya di
-     * database; tanpa ini menambah lagu ke sana gagal dengan `Missing` ("Playlist tidak ditemukan").
-     */
     private fun loadOrLiked(id: String): UserPlaylist? {
         load(id)?.let { return it }
         if (!isBuiltInPlaylistId(id)) return null
@@ -577,7 +542,6 @@ class SqlUserPlaylistRepository(
         return liked
     }
 
-    /** Baris baru di DEPAN daftar (legacy: `[playlist, ...list]`), lagu pada posisi 0..n-1. */
     private fun insertAtFront(playlist: UserPlaylist) {
         q.insertPlaylist(
             playlist.id, q.minPlaylistPosition().executeAsOne() - 1, playlist.name, playlist.createdAt,

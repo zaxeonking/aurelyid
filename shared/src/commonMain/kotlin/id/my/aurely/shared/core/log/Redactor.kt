@@ -1,19 +1,5 @@
 package id.my.aurely.shared.core.log
 
-/**
- * Menyamarkan rahasia di teks log. Prinsip: lebih baik kelebihan menyamarkan daripada membocorkan.
- *
- * Aturan (urutan penting):
- * 1. Kunci API Google (`AIza` + 35 karakter) dan JWT.
- * 2. Setiap URL `http(s)`: userinfo, SEMUA nilai query, dan fragmen disamarkan; skema, host, path, dan NAMA
- *    parameter dipertahankan. Alasan: URL stream bertanda tangan bersifat sementara dan namanya tidak
- *    bisa ditebak, jadi daftar nama parameter tidak cukup [USUL].
- * 3. Header `Authorization` dan `Bearer <token>`.
- * 4. Pasangan `nama=nilai`/`nama: nilai`/JSON untuk nama sensitif (api_key, token, secret, password, dst).
- *
- * Batas yang diketahui: token di dalam PATH URL, atau di teks bebas tanpa pola di atas, tidak terdeteksi.
- * Prosesnya idempoten: `redact(redact(x)) == redact(x)`.
- */
 object Redactor {
     const val MASK = "[REDACTED]"
 

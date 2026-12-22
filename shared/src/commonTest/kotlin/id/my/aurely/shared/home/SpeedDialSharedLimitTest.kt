@@ -13,7 +13,6 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Empat perilaku yang disamakan dengan Metrolist: satu batas, Kejutan dari semua petak, data disegarkan, Koleksi tersemat. */
 class SpeedDialSharedLimitTest {
     private fun link(
         n: Int,
@@ -25,18 +24,14 @@ class SpeedDialSharedLimitTest {
         return SpeedDialPins(store, gate) to SpeedDialLinks(store, gate)
     }
 
-    // ---- 1. Satu batas 27 untuk lagu + tautan ----
-
     @Test
     fun songsAndLinksShareOneLimit() =
         runTest {
             val (pins, links) = pair()
             (1..20).forEach { assertEquals(PinResult.Pinned, pins.toggle(homeTrack("t$it", artist = "A$it"))) }
             (1..7).forEach { assertEquals(PinResult.Pinned, links.toggle(link(it))) }
-            // 20 lagu + 7 tautan = 27: penuh untuk jenis apa pun.
             assertEquals(PinResult.Full, links.toggle(link(99)))
             assertEquals(PinResult.Full, pins.toggle(homeTrack("extra", artist = "Z")))
-            // Melepas satu jenis membuka tempat untuk jenis lain.
             assertEquals(PinResult.Unpinned, links.toggle(link(1)))
             assertEquals(PinResult.Pinned, pins.toggle(homeTrack("extra", artist = "Z")))
             assertEquals(PinResult.Full, links.toggle(link(98)))
@@ -49,7 +44,6 @@ class SpeedDialSharedLimitTest {
             val (pins0, links0) = pair(store)
             (1..SPEED_DIAL_MAX_PINS - 1).forEach { links0.toggle(link(it)) }
             assertEquals(PinResult.Pinned, pins0.toggle(homeTrack("one")))
-            // Proses baru: penyimpan lagu belum memuat tautan, tetapi batas tetap dihitung dari data tersimpan.
             val (pins, links) = pair(store)
             assertEquals(PinResult.Full, pins.toggle(homeTrack("two", artist = "B")))
             assertEquals(PinResult.Full, links.toggle(link(500)))
@@ -71,7 +65,6 @@ class SpeedDialSharedLimitTest {
     fun oldDataAboveTheNewLimitIsKeptButNothingNewIsAdded() =
         runTest {
             val store = InMemoryKeyValueStore()
-            // Pengguna lama: 27 lagu + 5 tautan (batas lama terpisah). Tidak ada yang dihapus diam-diam.
             val (pins0, _) = pair(store)
             (1..SPEED_DIAL_MAX_PINS).forEach { pins0.toggle(homeTrack("t$it", artist = "A$it")) }
             store.set(SPEED_DIAL_LINKS_KEY, linksText((1..5).map { link(it) }))
@@ -91,15 +84,11 @@ class SpeedDialSharedLimitTest {
         val feed = empty.copy(sections = listOf(quick))
         val links = (1..10).map { link(it) }
         val block = homeBlocks(feed, hasRecent = false, speedDialPins = emptyList(), speedDialLinks = links)[0] as HomeBlock.SpeedDial
-        // Total petak (tautan + lagu) = 26 + petak Kejutan = 27.
         assertEquals(SPEED_DIAL_TILE_LIMIT, block.links.size + block.tracks.size)
-        // Sematan tidak pernah terpotong walau tautan + sematan melewati batas tampilan.
         val pinned = (1..SPEED_DIAL_MAX_PINS - 10).map { homeTrack("p$it", artist = "P$it") }
         val full = homeBlocks(feed, hasRecent = false, speedDialPins = pinned, speedDialLinks = links)[0] as HomeBlock.SpeedDial
         assertEquals(pinned.size, full.tracks.size)
     }
-
-    // ---- 2. Kejutan memilih dari semua petak ----
 
     @Test
     fun surpriseCanLandOnEveryKindOfTile() {
@@ -122,7 +111,6 @@ class SpeedDialSharedLimitTest {
         repeat(30) {
             assertTrue(pickSurpriseTarget(emptyList(), only, Random(it), previous = first.key)?.key != first.key)
         }
-        // Satu petak saja: tetap dikembalikan walau sama dengan sebelumnya.
         val one = pickSurpriseTarget(emptyList(), listOf(link(1)), Random(1), previous = "link:album:id1")
         assertEquals("link:album:id1", one?.key)
     }
@@ -135,8 +123,6 @@ class SpeedDialSharedLimitTest {
         assertEquals(setOf("a", "b", "c"), seen)
         assertNull(pickSurpriseSeed(listOf(homeTrack("x").copy(title = " "))))
     }
-
-    // ---- 3. Judul dan sampul disegarkan ----
 
     private class FakeSource(
         var playlist: LinkMeta? = null,
@@ -164,7 +150,6 @@ class SpeedDialSharedLimitTest {
         val old = PinnedLink(LinkKind.Playlist, "1", "Lama", "Siapa", "https://img/lama.jpg")
         assertEquals(old, mergeLinkMeta(old, null))
         assertEquals(old, mergeLinkMeta(old, LinkMeta(title = " ", subtitle = "", coverUrl = "")))
-        // Sampul bukan http(s) ditolak.
         assertEquals(old, mergeLinkMeta(old, LinkMeta(coverUrl = "file:///x.jpg")))
         val merged = mergeLinkMeta(old, LinkMeta(title = " Baru ", coverUrl = "https://img/baru.jpg"))
         assertEquals("Baru", merged.title)
@@ -193,11 +178,8 @@ class SpeedDialSharedLimitTest {
             assertEquals("Santai Banget", now[0].title)
             assertEquals("https://img/b.jpg", now[0].coverUrl)
             assertEquals("Hits 2026", now[1].title)
-            // Sampul kosong di sumber tidak menghapus sampul tersimpan.
             assertEquals("https://img/s.jpg", now[1].coverUrl)
-            // Tersimpan: proses baru melihat nilai baru.
             assertEquals("Santai Banget", SpeedDialLinks(store).apply { restore() }.links.value[0].title)
-            // Tidak ada perubahan lagi = tidak ada penulisan.
             assertEquals(0, refresher.refreshLocal(LocalLinkData(mine = mapOf("m1" to LinkMeta(title = "Santai Banget", coverUrl = "https://img/b.jpg")))))
         }
 
@@ -218,14 +200,11 @@ class SpeedDialSharedLimitTest {
             assertEquals("Baru", links.links.value[0].title)
             assertEquals("https://img/tulus.jpg", links.links.value[1].coverUrl)
             assertEquals(2, source.calls)
-            // Dalam 24 jam dan sampul sudah ada: tidak menghubungi jaringan lagi.
             assertEquals(0, refresher.refreshRemote(t0 + 3_600_000L))
             assertEquals(2, source.calls)
-            // Lewat 24 jam: disegarkan lagi.
             source.playlist = LinkMeta(title = "Baru Lagi")
             assertEquals(1, refresher.refreshRemote(t0 + SPEED_DIAL_LINK_REFRESH_TTL_MS + 1))
             assertEquals("Baru Lagi", links.links.value[0].title)
-            // Sampul kosong -> dicoba lagi walau belum 24 jam (padanan Metrolist).
             links.toggle(PinnedLink(LinkKind.Album, "al1", "Album", "Artis", null))
             val calls = source.calls
             source.album = LinkMeta(coverUrl = "https://img/al.jpg")
@@ -243,7 +222,6 @@ class SpeedDialSharedLimitTest {
             val refresher = SpeedDialLinkRefresher(links, source)
             assertEquals(0, refresher.refreshRemote(10L))
             assertEquals(listOf(original), links.links.value)
-            // Gagal tidak dicatat sebagai "sudah segar": kunjungan berikutnya mencoba lagi.
             source.fail = false
             source.album = LinkMeta(title = "Album Baru")
             assertEquals(1, refresher.refreshRemote(20L))
@@ -287,14 +265,11 @@ class SpeedDialSharedLimitTest {
         assertEquals("https://img/n.jpg", merged[0].coverUrl)
         assertEquals("Album Baru", merged[0].album)
         assertEquals(180, merged[0].durationSeconds)
-        // Data baru yang kosong tidak menghapus data sematan.
         val keep = homeTrack("k").copy(coverUrl = "https://img/k.jpg")
         val blank = homeTrack("k2").copy(title = keep.title, coverUrl = null)
         assertEquals("https://img/k.jpg", enrichSpeedDialPins(listOf(keep), listOf(blank))[0].coverUrl)
         assertEquals(radioTrackKey(keep), radioTrackKey(enrichSpeedDialPins(listOf(keep), listOf(blank))[0]))
     }
-
-    // ---- 4. Playlist Koleksi bisa disematkan ----
 
     @Test
     fun collectionPlaylistsCanBePinnedAndSurvivePersistence() =
@@ -305,7 +280,6 @@ class SpeedDialSharedLimitTest {
             assertEquals(PinResult.Pinned, links.toggle(saved))
             assertTrue(links.isPinned(saved))
             assertEquals(listOf(saved), SpeedDialLinks(store).apply { restore() }.links.value)
-            // Jenis tersendiri: id yang sama dengan Playlist Deezer/Playlist saya bukan sematan yang sama.
             assertFalse(links.isPinned(saved.copy(kind = LinkKind.Playlist)))
             assertEquals(PinResult.Unpinned, links.toggle(saved))
             assertEquals("saved", LinkKind.Saved.key)

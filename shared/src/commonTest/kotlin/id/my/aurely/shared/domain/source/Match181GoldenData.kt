@@ -1,7 +1,5 @@
 package id.my.aurely.shared.domain.source
 
-// DIHASILKAN oleh docs/migration/18-1-gen-kotlin-tests.py dari keluaran kode LEGACY (matchTrack.ts, quality.ts, registry.ts).
-// Jangan disunting tangan.
 @Suppress("ktlint:standard:max-line-length")
 internal object Match181GoldenData {
     val json: String get() = CHUNKS.joinToString("")

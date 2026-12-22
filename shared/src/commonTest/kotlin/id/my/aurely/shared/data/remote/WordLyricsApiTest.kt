@@ -43,8 +43,6 @@ class WordLyricsApiTest {
 
     private fun error(result: AppResult<*>): MvError = assertIs<Outcome.Err<MvError>>(result).error
 
-    // ---- LyricsPlus ----
-
     @Test
     fun lyricsPlusUsesFirstMirrorAndReadsLines() =
         runTest {
@@ -166,8 +164,6 @@ class WordLyricsApiTest {
             assertEquals(emptyList(), requests)
         }
 
-    // ---- BetterLyrics ----
-
     @Test
     fun betterLyricsReturnsTtmlFromField() =
         runTest {
@@ -210,8 +206,6 @@ class WordLyricsApiTest {
 
             assertEquals(emptyList(), requests)
         }
-
-    // ---- Binimum ----
 
     @Test
     fun binimumSearchesByIsrcThenDownloadsTtmlAsText() =
@@ -313,7 +307,6 @@ class WordLyricsApiTest {
 
             assertEquals(MvError.BadResponse("http_500"), error(api.binimumTtml(query())))
 
-            // Legacy: unduhan dari hasil pertama yang lolos adalah kata akhir; pencarian metadata tidak dicoba.
             assertEquals(listOf(BIN_ISRC, CDN), requests)
         }
 
@@ -357,8 +350,6 @@ class WordLyricsApiTest {
 
             assertEquals(MvError.Unsupported, error(api.binimumTtml(query())))
         }
-
-    // ---- Parameter bersama ----
 
     @Test
     fun emptyTitleSendsNothingToAnyProvider() =

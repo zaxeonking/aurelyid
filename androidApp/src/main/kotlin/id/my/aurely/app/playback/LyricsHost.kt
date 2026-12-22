@@ -36,11 +36,6 @@ import kotlinx.coroutines.flow.first
 import id.my.aurely.shared.domain.lyrics.LyricLine
 import id.my.aurely.shared.domain.lyrics.LyricsResult
 
-/**
- * Pemuat lirik untuk layar (Fase 23.5): menyambung `LyricsLoader` (17) ke sumber nyata. Lirik YouTube Music lewat
- * [YoutubeMusicLyricsSource] (pencarian video + pin manual + tab lirik); gagal = "tidak ada", prioritas turun.
- * Lirik offline unduhan = [offline] (berkas `download/lyrics/<kunci>.json`); cache persisten masih kosong.
- */
 data class LyricsTranslationProgress(val active: Boolean = false, val completed: Int = 0, val total: Int = 0)
 
 class LyricsHost(
@@ -52,12 +47,10 @@ class LyricsHost(
     pins: ManualPinLookup,
     private val translationEngine: id.my.aurely.shared.domain.lyrics.modules.LyricsTranslationEngine,
     offline: OfflineLyricsStore = NoOfflineLyrics,
-    /** Provider lirik per kata dari daftar Mochy (SimpMusic, Kugou); `null` = dimatikan. */
     mochyApi: id.my.aurely.shared.data.remote.MochyLyricsApi? = null,
     extraApi: id.my.aurely.shared.data.remote.ExtraLyricsApi? = null,
     apiHttp: id.my.aurely.shared.data.remote.ApiHttp,
     lrcRedApi: id.my.aurely.shared.data.remote.LrcRedApi? = null,
-    /** Lirik dari tag berkas lagu lokal (ID3, FLAC, Ogg, M4A); bawaan mati. */
     embedded: id.my.aurely.shared.domain.lyrics.embedded.EmbeddedLyricsSource =
         id.my.aurely.shared.domain.lyrics.embedded.NoEmbeddedLyrics,
 ) {
@@ -68,18 +61,14 @@ class LyricsHost(
     val translationProgress: StateFlow<LyricsTranslationProgress> = _translationProgress.asStateFlow()
     private var activeTranslationJob: Job? = null
 
-    /** Terjemahan berjalan di lingkup milik host, jadi tetap lanjut setelah sheet terjemahan ditutup. */
     private val translationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _translationError = MutableStateFlow<String?>(null)
 
-    /** Alasan terjemahan terakhir gagal (null = tidak ada galat). */
     val translationError: StateFlow<String?> = _translationError.asStateFlow()
     private val translatedSignatures = HashMap<String, String>()
 
-    /** Pilihan (bahasa, mode, mesin) yang menghasilkan terjemahan lagu ini; null bila belum diterjemahkan. */
     fun translatedSignature(track: Track): String? = synchronized(translatedSignatures) { translatedSignatures[track.id.value] }
 
-    /** Meluncurkan terjemahan di latar; yang sedang berjalan dibatalkan lebih dulu. Galat masuk ke [translationError]. */
     fun startTranslation(
         track: Track,
         sourceLanguage: String,
@@ -101,7 +90,6 @@ class LyricsHost(
         }
     }
 
-    /** Fetches/uses persistent cached output or generates the selected mode for timed lyrics. */
     suspend fun translate(
         track: Track,
         sourceLanguage: String = "auto",
@@ -137,7 +125,6 @@ class LyricsHost(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } finally {
-            // Hanya pekerjaan yang masih terdaftar yang mereset status, supaya terjemahan baru tidak tertimpa yang lama.
             if (activeTranslationJob === self) {
                 activeTranslationJob = null
                 _translationProgress.value = LyricsTranslationProgress()
@@ -145,19 +132,16 @@ class LyricsHost(
         }
     }
 
-    /** Stop only the translation coroutine. Automatic lyric romanization and its visibility preference are independent and untouched. */
     fun cancelTranslation() {
         activeTranslationJob?.cancel()
         activeTranslationJob = null
         _translationProgress.value = LyricsTranslationProgress()
     }
 
-    /** Menghapus cache terjemahan yang disimpan oleh mesin Google di perangkat. */
     fun clearTranslationCache() {
         (translationEngine as? GoogleEndpointLyricsTranslationEngine)?.clearCache()
     }
 
-    /** Menyembunyikan hasil terjemahan lagu aktif tanpa menghapus cache. */
     fun hideTranslation(track: Track) {
         _translatedLines.value = _translatedLines.value - track.id.value
         synchronized(translatedSignatures) { translatedSignatures.remove(track.id.value) }
@@ -165,11 +149,9 @@ class LyricsHost(
     }
 
     companion object {
-        /** Sidik pilihan terjemahan; berubah bila bahasa, mode, atau mesin berubah. */
         fun translationSignature(source: String, target: String, mode: String, config: LyricsTranslationConfig): String =
             "$source|$target|$mode|${config.cacheSalt}|${config.usesAi}"
     }
-    /** Dipakai juga oleh unduhan (lirik disimpan bersama lagu). */
     val fetcher =
         LyricsFetcher(
             records = LyricsApiRecordSource(lyricsApi),
@@ -185,7 +167,6 @@ class LyricsHost(
             isrc = TrackIsrcResolver(),
             settings = settings,
         )
-    /** Indeks pencarian lirik (fitur baru): diisi tiap lirik yang tampil/diprefetch. */
     val index = id.my.aurely.shared.domain.lyrics.LyricSearchIndex(store)
     val loader = LyricsLoader(fetcher, settings, AssumeOnline, clock, offline = offline, index = index, embedded = embedded)
     private val retries = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
@@ -198,7 +179,6 @@ class LyricsHost(
 
     suspend fun pin(track: Track): LyricSourceId? = settings.sourcePin(track)
 
-    /** Coba satu sumber tanpa mengubah pilihan tersimpan (badge di menu Sumber lirik); null = gagal. */
     suspend fun check(
         track: Track,
         source: LyricSourceId,
@@ -207,7 +187,6 @@ class LyricsHost(
             .fetchLyrics(track, id.my.aurely.shared.domain.lyrics.LyricSourceSelection.Only(source))
             .getOrNull()
 
-    /** Menu Sumber lirik: sumber baru dicari ulang (salinan offline dilewati sekali). */
     suspend fun choose(
         track: Track,
         source: LyricSourceId?,

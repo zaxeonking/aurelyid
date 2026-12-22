@@ -13,11 +13,6 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/**
- * Tes orkestrasi 17.4 dengan port palsu dan waktu virtual (`runTest`). Harapan diturunkan dari `lyricsApi.ts` /
- * `wordLyrics.ts` baris demi baris; skenario kunci dijalankan juga di kode legacy (`17-4-scenarios.mjs`).
- * Kotlin belum dikompilasi/dijalankan.
- */
 class LyricsFetcherTest {
     private val track = Track(TrackId("t1"), "Hello", "Adele", "25", 200, null, null, null)
 

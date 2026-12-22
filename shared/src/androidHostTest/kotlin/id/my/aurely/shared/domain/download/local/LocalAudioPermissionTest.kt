@@ -3,7 +3,6 @@ package id.my.aurely.shared.domain.download.local
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Mengunci pemilihan izin per versi (`audioAlias` legacy): nama izin adalah konstanta platform, jadi diuji di sini. */
 class LocalAudioPermissionTest {
     @Test
     fun android13UsesReadMediaAudio() {

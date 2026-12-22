@@ -40,8 +40,8 @@ class AvailabilityTest {
         runTest {
             val cache = AvailabilityCache(FakeClock(), maxEntries = 3)
             for (k in listOf("a", "b", "c")) cache.remember(k)
-            cache.remember("a") // a menjadi yang terbaru
-            cache.remember("d") // b dibuang
+            cache.remember("a")
+            cache.remember("d")
             assertFalse(cache.hasFresh("b"))
             assertTrue(cache.hasFresh("a"))
             assertTrue(cache.hasFresh("c"))
@@ -93,7 +93,6 @@ class AvailabilityTest {
                     gapMs = 250,
                 )
             checker.check((1..3).map { libTrack(it) }) { _, _ -> }
-            // tiga lagu, satu pekerja: jeda 250 ms setelah masing-masing
             assertEquals(750, currentTime)
         }
 
@@ -139,7 +138,7 @@ class AvailabilityTest {
             val second = HashMap<String, Availability>()
             results.addAll(listOf(ProbeResult.Available, ProbeResult.Available))
             checker.check(tracks) { id, state -> second[id] = state }
-            assertEquals(5, calls) // lagu 1 dari cache; 2 dan 3 diperiksa ulang
+            assertEquals(5, calls)
             assertEquals(Availability.Available, second["t1"])
             assertEquals(Availability.Available, second["t2"])
         }

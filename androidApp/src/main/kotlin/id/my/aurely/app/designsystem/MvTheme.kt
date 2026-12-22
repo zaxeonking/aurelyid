@@ -24,7 +24,6 @@ import id.my.aurely.shared.designsystem.hexToRgb8
 import id.my.aurely.shared.designsystem.minTouchTargetScaledDp
 import id.my.aurely.shared.designsystem.resolveTokens
 
-/** Warna tema untuk Compose (token dari `shared`, lihat 03 §2). Nama sama dengan variabel `--mv-*` legacy. */
 @Immutable
 class MvColors(
     val bg: Color,
@@ -42,15 +41,12 @@ class MvColors(
     val danger: Color,
     val onDanger: Color,
     val coral: Color,
-    /** Ikon di atas tombol putar coral (legacy `#1a0a05`). */
     val onCoral: Color,
     val isDark: Boolean,
     val surface: SurfaceStyle,
 ) {
-    /** Lapisan transparan (hover/tekan/garis): putih di gelap, hitam di terang. */
     fun veil(alpha: Float): Color = veilBase.copy(alpha = alpha)
 
-    /** Garis pemisah: veil 8%. */
     val line: Color get() = veil(0.08f)
 }
 
@@ -86,7 +82,6 @@ internal val LocalMvMotion = compositionLocalOf<MvMotion> { error("MvTheme is no
 internal val LocalMvSettings = compositionLocalOf<ThemeSettings> { error("MvTheme is not installed") }
 internal val LocalMvDynamicAccent = compositionLocalOf<String?> { null }
 
-/** Akses token dari komposisi: `MvTheme.colors.accent`, `MvTheme.type.body`, dst. */
 object MvTheme {
     val colors: MvColors @Composable @ReadOnlyComposable get() = LocalMvColors.current
     val shapes: MvShapes @Composable @ReadOnlyComposable get() = LocalMvShapes.current
@@ -96,7 +91,6 @@ object MvTheme {
     val settings: ThemeSettings @Composable @ReadOnlyComposable get() = LocalMvSettings.current
 }
 
-/** True bila sistem mematikan animasi (skala durasi animator = 0). Dibaca sekali per komposisi. */
 @Composable
 fun rememberSystemReduceMotion(): Boolean {
     val resolver = LocalContext.current.contentResolver
@@ -106,13 +100,6 @@ fun rememberSystemReduceMotion(): Boolean {
     }
 }
 
-/**
- * Akar tema. Pasang SEKALI di puncak pohon (menyusun `Density` bila dipasang dua kali, skala bersambung).
- *
- * - Skala UI (K1): `Density` dikalikan faktor skala teks, jadi dp dan sp ikut mengecil/membesar bersama.
- * - [reduceMotion]: pengaturan pengguna ATAU sistem (03 §6.4); komponen membaca `MvTheme.motion.ms(...)`.
- * - [dynamicAccentHex]: warna sampul lagu aktif; dipakai hanya bila `settings.dynamicAccent` menyala.
- */
 @Composable
 fun MvTheme(
     settings: ThemeSettings = ThemeSettings(),
@@ -148,10 +135,6 @@ fun MvTheme(
     )
 }
 
-/**
- * Area yang selalu gelap apa pun temanya (legacy `.mv-dark-scope`, mis. pemutar penuh). Memakai aksen yang sama,
- * permukaan `solid` (gaya kaca/garis tidak berlaku di sini, 03 §5).
- */
 @Composable
 fun MvDarkScope(content: @Composable () -> Unit) {
     val settings = LocalMvSettings.current

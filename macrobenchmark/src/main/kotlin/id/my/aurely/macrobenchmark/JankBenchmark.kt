@@ -10,10 +10,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * Ukur sebelum/sesudah Baseline Profile: [None] = tanpa kompilasi (kasus terburuk, seperti pemasangan baru),
- * [Partial] = memakai baseline-prof.txt. Bandingkan frameDurationCpuMs P90/P99 dan frameOverrunMs.
- */
 @RunWith(AndroidJUnit4::class)
 class JankBenchmark {
     @get:Rule

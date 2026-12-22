@@ -48,7 +48,6 @@ private fun scrobbleMessageText(message: ScrobbleMessage): String =
         },
     )
 
-/** Bagian "Scrobbling" di layar Pemutaran: Last.fm (kunci API sendiri + masuk) dan ListenBrainz (token). */
 @Composable
 fun ScrobbleSection(
     model: ScrobbleSettingsModel,
@@ -70,7 +69,6 @@ fun ScrobbleSection(
         )
         BasicText(stringResource(R.string.scrobble_hint), style = MvTheme.type.caption.copy(color = c.inkMuted))
 
-        // ---- Last.fm
         BasicText(stringResource(R.string.scrobble_lastfm), style = MvTheme.type.bodyMedium.copy(color = c.ink))
         if (cfg.lastFmSessionKey.isNotBlank()) {
             BasicText(
@@ -112,7 +110,6 @@ fun ScrobbleSection(
             )
         }
 
-        // ---- ListenBrainz
         BasicText(
             stringResource(R.string.scrobble_listenbrainz),
             style = MvTheme.type.bodyMedium.copy(color = c.ink),

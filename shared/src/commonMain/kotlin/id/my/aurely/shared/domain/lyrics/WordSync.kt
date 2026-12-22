@@ -5,24 +5,15 @@ import id.my.aurely.shared.core.text.trimJs
 import kotlin.math.max
 import kotlin.math.min
 
-/**
- * Sinkron per kata (`utils/wordSync.ts`). Dua sumber waktu kata: ASLI (`line.words`, tepat) dan PERKIRAAN (LRC biasa:
- * kata dibobot menurut panjang huruf di rentang menyanyikan baris). `sweepGradient` legacy (string CSS) milik UI
- * dan tidak dibawa ke sini.
- */
-
-/** Kata + waktunya. [estimated] true = waktu hanya perkiraan; UI boleh memberi animasi lebih lembut. */
 data class TimedWords(
     val words: List<LyricWord>,
     val estimated: Boolean,
 )
 
-/** Baris tanpa baris berikutnya dianggap dinyanyikan dalam rentang sampai sekian detik (batas atas perkiraan). */
 private const val DEFAULT_GAP_S = 6.0
 private const val MIN_SPAN_S = 2.0
 private const val SECONDS_PER_CHAR = 0.14
 
-/** Lama (detik) menyanyikan satu baris: dibatasi jarak ke baris berikutnya dan perkiraan dari panjang teks. */
 fun singingSpan(
     chars: Int,
     gap: Double,
@@ -45,10 +36,6 @@ private fun String.splitJsWords(): List<String> {
     return parts
 }
 
-/**
- * Padanan `wordsFor`. [nextTime] = waktu baris berikutnya (batas atas perkiraan); `null` atau tidak lebih besar dari
- * waktu baris = anggap 6 dtk. Kata terakhir tidak diberi spasi; kata lain diberi satu spasi di belakangnya.
- */
 fun wordsFor(
     line: LyricLine,
     nextTime: Double? = null,
@@ -70,7 +57,6 @@ fun wordsFor(
     return TimedWords(words, estimated = true)
 }
 
-/** Padanan `activeWordIndex`: kata terakhir yang sudah mulai pada [t]; -1 bila belum ada yang mulai. */
 fun activeWordIndex(
     words: List<LyricWord>,
     t: Double,
@@ -90,7 +76,6 @@ fun activeWordIndex(
     return found
 }
 
-/** Padanan `wordFill`: isi sorotan 0..1 untuk satu kata pada [t] (0 belum mulai, 1 selesai). */
 fun wordFill(
     word: LyricWord,
     t: Double,

@@ -1,37 +1,23 @@
+// Portions ported from Mochy Music (GPL-3.0).
 package id.my.aurely.shared.domain.lyrics.embedded
 
-/**
- * Pembaca lirik yang dibawa berkas audio di tag-nya sendiri: ID3v2 (MP3, juga FLAC berawalan ID3), komentar Vorbis
- * (FLAC, Opus, Ogg Vorbis), dan atom `©lyr` (M4A/MP4). Hanya tag yang dibaca, tidak pernah audionya; sampul (sering
- * berukuran megabita) dilewati, bukan dibaca.
- *
- * Diport dari `EmbeddedLyrics.kt` Mochy. Beda dari aslinya: bebas `java.*` dan `Charset` (commonMain wajib bebas tipe
- * platform), dan pembacaan yang rusak (panjang negatif, tag terpotong) dianggap "tidak ada lirik", tidak melempar.
- *
- * Hasilnya teks mentah: LRC bila bertanda waktu, kalau tidak teks biasa. Pemetaan ke `LyricsResult` ada di
- * [embeddedLyricsResult].
- */
 object EmbeddedLyrics {
-    /** Akses acak ke byte sebuah berkas. */
     interface Source {
         val size: Long
 
-        /** Sampai [length] byte mulai [position]: lebih sedikit di ujung berkas, kosong bila di luar berkas. */
         fun read(
             position: Long,
             length: Int,
         ): ByteArray
     }
 
-    /** [Source] di atas array byte (untuk tes dan berkas yang sudah di memori). */
     fun sourceOf(bytes: ByteArray): Source = BytesSource(bytes)
 
-    /** Lirik di [source]: yang bertanda waktu didahulukan dari teks biasa. `null` bila tidak ada atau berkas rusak. */
     fun find(source: Source): String? =
         try {
             findUnsafe(source)
         } catch (failure: IndexOutOfBoundsException) {
-            null // tag terpotong atau panjang tidak masuk akal
+            null
         } catch (failure: NegativeArraySizeException) {
             null
         }
@@ -41,7 +27,6 @@ object EmbeddedLyrics {
         return when {
             head.startsWith("ID3") ->
                 id3(source) ?: id3TagEnd(source)?.let { end ->
-                    // FLAC boleh membawa tag ID3 di depan tag-nya sendiri
                     if (source.read(end, 4).startsWith("fLaC")) flac(source, end) else null
                 }
             head.startsWith("fLaC") -> flac(source, 0)
@@ -50,8 +35,6 @@ object EmbeddedLyrics {
             else -> null
         }
     }
-
-    // ---- ID3v2 (MP3) --------------------------------------------------------------------------
 
     private fun id3TagEnd(source: Source): Long? {
         val header = source.read(0, 10)
@@ -68,8 +51,6 @@ object EmbeddedLyrics {
         val flags = header[5].toInt()
         val tagSize = syncsafe(header, 6)
         if (tagSize <= 0) return null
-        // Frame dibaca langsung dari berkas supaya sampul dilewati. Pengecualian: tag v2.3 yang ditulis tanpa sinkronisasi
-        // harus dikembalikan utuh dulu sebelum frame-nya ketemu.
         val tag: Source =
             if (major == 3 && flags and 0x80 != 0) {
                 if (tagSize > MAX_TAG_BYTES) return null
@@ -80,7 +61,6 @@ object EmbeddedLyrics {
 
         var pos = 0L
         if (flags and 0x40 != 0) {
-            // Header tambahan: v2.4 menghitung dirinya dalam ukurannya, v2.3 tidak.
             val extended = tag.read(0, 4)
             if (extended.size < 4) return null
             pos = if (major == 4) syncsafe(extended, 0).toLong() else int32(extended, 0).toLong() + 4
@@ -88,7 +68,7 @@ object EmbeddedLyrics {
         val found = ArrayList<String>()
         while (pos + 10 <= tag.size) {
             val frameHeader = tag.read(pos, 10)
-            if (frameHeader.size < 10 || frameHeader[0].toInt() == 0) break // padding
+            if (frameHeader.size < 10 || frameHeader[0].toInt() == 0) break
             val id = latin1(frameHeader, 0, 4)
             val frameSize = if (major == 4) syncsafe(frameHeader, 4) else int32(frameHeader, 4)
             val frameFlags = (frameHeader[8].toInt() and 0xFF shl 8) or (frameHeader[9].toInt() and 0xFF)
@@ -100,8 +80,8 @@ object EmbeddedLyrics {
                 if (major == 4) frameFlags and 0x000C != 0 else frameFlags and 0x00C0 != 0
             if (compressedOrEncrypted || id !in LYRIC_FRAMES || frameSize > MAX_TAG_BYTES) continue
             var skip = 0
-            if (major == 4 && frameFlags and 0x0040 != 0 || major == 3 && frameFlags and 0x0020 != 0) skip += 1 // id grup
-            if (major == 4 && frameFlags and 0x0001 != 0) skip += 4 // indikator panjang data
+            if (major == 4 && frameFlags and 0x0040 != 0 || major == 3 && frameFlags and 0x0020 != 0) skip += 1
+            if (major == 4 && frameFlags and 0x0001 != 0) skip += 4
             if (skip >= frameSize) continue
             var body = tag.read(start + skip, frameSize - skip)
             if (major == 4 && frameFlags and 0x0002 != 0) body = deUnsync(body)
@@ -129,7 +109,6 @@ object EmbeddedLyrics {
         }
     }
 
-    /** [length] byte [base] mulai [offset], dibaca seolah berkas tersendiri. */
     private class SliceSource(
         private val base: Source,
         private val offset: Long,
@@ -146,7 +125,6 @@ object EmbeddedLyrics {
         }
     }
 
-    /** Lirik tanpa waktu: pengkodean, bahasa, deskripsi, lalu teks. */
     private fun uslt(body: ByteArray): String? {
         if (body.size < 5) return null
         val encoding = body[0].toInt()
@@ -155,7 +133,6 @@ object EmbeddedLyrics {
         return decode(body, textStart, body.size, encoding)
     }
 
-    /** Frame teks pengguna; lirik bila deskripsinya menyebut begitu. */
     private fun txxx(body: ByteArray): String? {
         if (body.size < 2) return null
         val encoding = body[0].toInt()
@@ -166,8 +143,6 @@ object EmbeddedLyrics {
         return decode(body, descriptionEnd, body.size, encoding)
     }
 
-    // Lirik bersinkron jadi LRC. Hanya yang berwaktu milidetik dibaca: yang berwaktu bingkai jarang dan tak bisa jadi
-    // waktu tanpa audionya. Entri yang diawali pemisah baris digabung jadi baris; tanpa pemisah, tiap entri = satu baris.
     private fun sylt(body: ByteArray): String? {
         if (body.size < 7) return null
         val encoding = body[0].toInt()
@@ -195,8 +170,6 @@ object EmbeddedLyrics {
             .takeIf { it.isNotBlank() }
     }
 
-    // ---- FLAC ---------------------------------------------------------------------------------
-
     private fun flac(
         source: Source,
         start: Long,
@@ -223,7 +196,7 @@ object EmbeddedLyrics {
         if (pos + 4 > block.size) return null
         val vendor = le32(block, pos)
         if (vendor < 0) return null
-        pos += 4 + vendor // string vendor
+        pos += 4 + vendor
         if (pos < 0 || pos + 4 > block.size) return null
         val count = le32(block, pos)
         pos += 4
@@ -241,9 +214,6 @@ object EmbeddedLyrics {
         return pick(found)
     }
 
-    // ---- Ogg (Opus, Vorbis) -------------------------------------------------------------------
-
-    // Paket kedua aliran Ogg memuat komentar Vorbis yang sama dengan FLAC, sesudah "OpusTags" atau "\u0003vorbis".
     private fun ogg(source: Source): String? {
         val packet = oggPacket(source, index = 1) ?: return null
         val start =
@@ -255,7 +225,6 @@ object EmbeddedLyrics {
         return vorbisComments(packet.copyOfRange(start, packet.size))
     }
 
-    // Satu paket utuh, dibaca halaman demi halaman: paket komentar bersampul membentang banyak halaman.
     private fun oggPacket(
         source: Source,
         index: Int,
@@ -277,7 +246,6 @@ object EmbeddedLyrics {
                     packet.write(source.read(body, length))
                 }
                 body += length
-                // Segmen di bawah 255 byte menutup paketnya.
                 if (length < 255) {
                     if (packetIndex == index) return packet.toByteArray()
                     packetIndex++
@@ -288,26 +256,21 @@ object EmbeddedLyrics {
         return null
     }
 
-    // ---- MP4 / M4A ----------------------------------------------------------------------------
-
     private fun mp4(source: Source): String? {
         val moov = atom(source, 0, source.size, "moov") ?: return null
         val udta = atom(source, moov.first, moov.second, "udta") ?: return null
         val meta = atom(source, udta.first, udta.second, "meta") ?: return null
-        // meta adalah kotak penuh (versi dan flag sebelum anaknya), kecuali di berkas QuickTime.
         val ilst =
             atom(source, meta.first + 4, meta.second, "ilst")
                 ?: atom(source, meta.first, meta.second, "ilst")
                 ?: return null
         val lyrics = atom(source, ilst.first, ilst.second, "\u00A9lyr") ?: return null
         val data = atom(source, lyrics.first, lyrics.second, "data") ?: return null
-        // data: tipe dan locale, lalu teks.
         val length = data.second - data.first - 8
         if (length <= 0 || length > MAX_TAG_BYTES) return null
         return pick(listOf(source.read(data.first + 8, length.toInt()).decodeToString()))
     }
 
-    /** Isi atom [type] pertama di antara [from] dan [to]: awal dan akhirnya. */
     private fun atom(
         source: Source,
         from: Long,
@@ -335,9 +298,6 @@ object EmbeddedLyrics {
         return null
     }
 
-    // ---- bersama ------------------------------------------------------------------------------
-
-    /** Yang bertanda waktu didahulukan dari teks biasa; yang hanya spasi dibuang. */
     private fun pick(found: List<String>): String? {
         val texts =
             found
@@ -352,7 +312,6 @@ object EmbeddedLyrics {
 
     private fun isKnownEncoding(encoding: Int): Boolean = encoding in 0..3
 
-    /** Tepat sesudah string yang mulai di [from]: terminator null-nya dua byte di UTF-16. */
     private fun terminatorEnd(
         bytes: ByteArray,
         from: Int,
@@ -396,7 +355,6 @@ object EmbeddedLyrics {
         return chars.concatToString()
     }
 
-    /** UTF-16 dengan BOM (FF FE = little endian, FE FF = big endian); tanpa BOM big endian, seperti `Charsets.UTF_16`. */
     private fun utf16(
         bytes: ByteArray,
         from: Int,
@@ -417,7 +375,7 @@ object EmbeddedLyrics {
                 start += 2
             }
         }
-        val units = (to - start) / 2 // byte ganjil di ujung dibuang
+        val units = (to - start) / 2
         val chars =
             CharArray(units) {
                 val hi = bytes[start + it * 2 + if (bigEndian) 0 else 1].toInt() and 0xFF
@@ -427,7 +385,6 @@ object EmbeddedLyrics {
         return chars.concatToString()
     }
 
-    /** Unsinkronisasi ID3: tiap 0xFF 0x00 ditulis untuk sebuah 0xFF. */
     private fun deUnsync(bytes: ByteArray): ByteArray {
         val out = ByteSink(bytes.size)
         var i = 0
@@ -439,7 +396,6 @@ object EmbeddedLyrics {
         return out.toByteArray()
     }
 
-    /** Penampung byte yang tumbuh berlipat (paket Ogg bersampul bisa belasan megabita dalam ribuan potongan kecil). */
     private class ByteSink(
         initial: Int = 256,
     ) {
@@ -495,14 +451,11 @@ object EmbeddedLyrics {
     private val LYRIC_FRAMES = setOf("USLT", "SYLT", "TXXX")
     private val LYRIC_KEYS = setOf("LYRICS", "UNSYNCEDLYRICS", "UNSYNCED LYRICS", "SYNCEDLYRICS")
 
-    // Kurung tutup di-escape: mesin regex Android lebih ketat daripada Java desktop.
     private val LRC_TIMESTAMP = Regex("""\[\d{1,2}:\d{2}([.:]\d{1,3})?\]""")
     private const val VORBIS_COMMENT_BLOCK = 4
     private const val MAX_FLAC_BLOCKS = 64
 
-    // Paket komentar bersampul besar membentang paling banyak beberapa ratus halaman.
     private const val MAX_OGG_PAGES = 1024
 
-    /** Tag membawa sampul yang bisa megabita; di atas ini ada yang salah. */
     private const val MAX_TAG_BYTES = 16 * 1024 * 1024
 }

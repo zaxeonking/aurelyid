@@ -15,13 +15,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/**
- * Pembungkus ikon (Fase 19). Legacy memakai lucide-react (109 ikon, 03 §12); di sini ikon dibuat sebagai
- * `ImageVector` bergaya garis 24x24 (tebal 2, ujung bulat) supaya tanpa dependensi baru. Himpunan ikon ini HANYA
- * yang dipakai komponen dan galeri; sisanya ditambah per fitur (Fase 21-24) lewat [mvStrokeIcon].
- *
- * [contentDescription] WAJIB diisi untuk ikon yang membawa arti; `null` = dekoratif (disembunyikan dari TalkBack).
- */
 @Composable
 fun MvIcon(
     icon: ImageVector,
@@ -39,7 +32,6 @@ fun MvIcon(
     )
 }
 
-/** Membuat ikon garis 24x24 dari data jalur SVG (satu string, boleh beberapa subjalur). */
 fun mvStrokeIcon(name: String, pathData: String): ImageVector =
     ImageVector.Builder(
         name = name,
@@ -55,10 +47,6 @@ fun mvStrokeIcon(name: String, pathData: String): ImageVector =
         strokeLineJoin = StrokeJoin.Round,
     ).build()
 
-/**
- * Seperti [mvStrokeIcon] tetapi terisi penuh (bentuk padat dengan sudut membulat lewat garis tepi). Dipakai ikon
- * putar/jeda supaya tidak berongga di atas tombol putih pemutar.
- */
 fun mvFilledIcon(name: String, pathData: String): ImageVector =
     ImageVector.Builder(
         name = name,
@@ -75,7 +63,6 @@ fun mvFilledIcon(name: String, pathData: String): ImageVector =
         strokeLineJoin = StrokeJoin.Round,
     ).build()
 
-/** Ikon bawaan design system. Geometri digambar ulang bergaya lucide (ISC); bukan salinan berkas lucide. */
 object MvIcons {
     val Play = mvFilledIcon("Play", "M6 3 L20 12 L6 21 Z")
     val Pause = mvFilledIcon("Pause", "M6 4 H10 V20 H6 Z M14 4 H18 V20 H14 Z")

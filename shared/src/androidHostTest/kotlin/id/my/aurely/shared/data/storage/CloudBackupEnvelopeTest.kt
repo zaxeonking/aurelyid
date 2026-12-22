@@ -38,7 +38,6 @@ class CloudBackupEnvelopeTest {
     fun bukaBungkusMengembalikanBerkasCadanganYangSama() {
         val wrapped = (wrapCloudBackup(file, 5) as Outcome.Ok).value
         val back = (unwrapCloudBackup(wrapped) as Outcome.Ok).value
-        // Harus tetap berkas cadangan sah (dibaca jalur pulihkan yang ada).
         val parsed = parseBackupFile(back)
         assertIs<Outcome.Ok<LegacyExport>>(parsed)
         assertEquals("1", parsed.value.items["mv:x"])
@@ -56,11 +55,11 @@ class CloudBackupEnvelopeTest {
 
     @Test
     fun peringatanDataTerlaluSedikit() {
-        val cloud = sum(10, 5, 100) // 115
+        val cloud = sum(10, 5, 100)
         assertTrue(isMuchSmallerThanCloud(sum(0, 0, 0), cloud))
-        assertTrue(isMuchSmallerThanCloud(sum(1, 1, 50), cloud)) // 52*2 < 115
-        assertEquals(false, isMuchSmallerThanCloud(sum(10, 5, 60), cloud)) // 75*2 >= 115
-        assertEquals(false, isMuchSmallerThanCloud(sum(20, 5, 200), cloud)) // lebih banyak
-        assertEquals(false, isMuchSmallerThanCloud(sum(0, 0, 0), sum(0, 0, 0))) // cloud kosong
+        assertTrue(isMuchSmallerThanCloud(sum(1, 1, 50), cloud))
+        assertEquals(false, isMuchSmallerThanCloud(sum(10, 5, 60), cloud))
+        assertEquals(false, isMuchSmallerThanCloud(sum(20, 5, 200), cloud))
+        assertEquals(false, isMuchSmallerThanCloud(sum(0, 0, 0), sum(0, 0, 0)))
     }
 }

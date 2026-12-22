@@ -1,7 +1,3 @@
-# Semua nomor versi di sini berasal dari dokumentasi resmi [W] atau perkiraan [I]; BELUM ada yang terbukti
-# lewat build nyata (Fase 6 ditulis di sandbox tanpa Gradle/jaringan). Perbaiki di SINI saat build pertama.
-# Lihat docs/migration/06-foundation.md bagian "Asumsi yang belum terbukti".
-
 [versions]
 kotlin = "2.4.21"                  # [W] Kotlin stabil terkini per dokumen 04 §2
 compose-multiplatform = "1.12.2"   # [W]

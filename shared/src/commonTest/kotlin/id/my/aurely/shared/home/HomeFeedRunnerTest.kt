@@ -133,7 +133,6 @@ class HomeFeedRunnerTest {
         runTest {
             source.genres = Outcome.Ok(listOf(Genre("132", "Pop", null)))
             source.artistGenres = { Outcome.Ok(listOf(132L)) }
-            // p0 sudah pernah diputar (ada di log) jadi tidak boleh muncul lagi di bagian genre.
             source.genreTracks = { Outcome.Ok((listOf("p0") + (1..5).map { "g$it" }).map { homeTrack(it) }) }
             val runner = newRunner()
             runner.start(inputs(log = played(*Array(TASTE_MIN_PLAYS + 1) { "Tulus" })))
@@ -174,16 +173,16 @@ class HomeFeedRunnerTest {
         runTest {
             source.artistSearch = { Outcome.Ok(listOf(homeArtist("A1", "Tulus"))) }
             source.radio = { Outcome.Ok(listOf(homeTrack("r1"), homeTrack("r2"))) }
-            val runner = quickRunner { related + it } // lagu benih ikut dikembalikan: harus disaring
+            val runner = quickRunner { related + it }
             val blocked = setOf(id.my.aurely.shared.domain.player.radioTrackKey(related[0]))
             runner.start(inputs(log = played("Tulus", "Tulus", "Tulus")).copy(blockedKeys = blocked))
             advanceUntilIdle()
             val sections = runner.current.sections
             assertEquals(QUICK_PICKS_SECTION_ID, sections.first().id)
-            assertEquals("radio-A1", sections[1].id) // bagian lama tetap ada, setelah Quick picks
+            assertEquals("radio-A1", sections[1].id)
             val picks = sections.first().tracks.map { it.id.value }
             assertEquals(related.drop(1).map { it.id.value }.toSet(), picks.toSet())
-            assertTrue(picks.none { it.startsWith("p") }) // benih (p0..p2) tidak jadi rekomendasi
+            assertTrue(picks.none { it.startsWith("p") })
         }
 
     @Test
@@ -236,14 +235,12 @@ class HomeFeedRunnerTest {
             assertTrue(callsAfterFirst > 0)
             val firstPicks = first.current.sections.first().tracks
 
-            // Beranda dimuat lagi dengan benih sama: dari cache, tanpa permintaan baru.
             val second = runner()
             second.start(inputs(log = played("Tulus", "Tulus", "Tulus")))
             advanceUntilIdle()
             assertEquals(callsAfterFirst, calls)
             assertEquals(firstPicks, second.current.sections.first().tracks)
 
-            // Benih berubah (lagu baru diputar): dihitung ulang.
             val third = runner()
             third.start(inputs(log = played("Tulus", "Tulus", "Tulus", "Tulus")))
             advanceUntilIdle()

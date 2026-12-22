@@ -10,12 +10,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
-/**
- * Fixture SINTETIS meniru `aurely.player.prefs.v1`, `aurely.player.queue.v1`, dan
- * `aurely.player.position.v1` (G3). Ekspektasi dari `loadPrefs`, `loadPlayerSession`, dan `savedPositionAt`
- * legacy yang dijalankan di Node dengan `safeStorage` sungguhan di atas localStorage palsu [V]. Kunci kosong/rusak
- * (`readJson` bukan `ok`) = argumen `null` di sini; membaca kunci itu sendiri = Fase 10.
- */
 class StoredPlayerSessionTest {
     private fun json(text: String): JsonElement = Json.parseToJsonElement(text)
 
@@ -43,8 +37,6 @@ class StoredPlayerSessionTest {
         position: JsonElement? = null,
     ): SavedSession? = readPlayerSession(queue, position)
 
-    // --- preferensi [V] ---
-
     private val defaults = PlayerPrefs(shuffle = true, repeat = RepeatMode.Off, crossfadeSeconds = 0)
 
     @Test
@@ -71,7 +63,6 @@ class StoredPlayerSessionTest {
 
     @Test
     fun wrongTypedPrefsFallBackFieldByField() {
-        // "true" string, "ONE" huruf besar, "5" string: semuanya bawaan.
         assertEquals(defaults, readPlayerPrefs(json("""{"shuffle":"true","repeat":"ONE","crossfadeSeconds":"5"}""")))
         assertEquals(PlayerPrefs(true, RepeatMode.Off, 3), readPlayerPrefs(json("""{"shuffle":true}""")))
     }
@@ -84,8 +75,6 @@ class StoredPlayerSessionTest {
         assertEquals(0, readPlayerPrefs(json("""{"crossfadeSeconds":3.5}""")).crossfadeSeconds)
         assertEquals(0, readPlayerPrefs(json("""{"crossfadeSeconds":null}""")).crossfadeSeconds)
     }
-
-    // --- sesi: kasus sah [V] ---
 
     @Test
     fun basicSessionRestoresQueueAndIndex() {
@@ -132,8 +121,6 @@ class StoredPlayerSessionTest {
         assertEquals(listOf(2, 0, 1), session(queueJson(order = "[2.0,0.0,1.0]"))!!.shuffleOrder)
     }
 
-    // --- sesi: urutan acak [V] ---
-
     @Test
     fun validShuffleOrderIsKept() {
         assertEquals(listOf(2, 0, 1), session(queueJson(order = "[2,0,1]"))!!.shuffleOrder)
@@ -148,8 +135,6 @@ class StoredPlayerSessionTest {
             assertEquals(1, s.index, bad)
         }
     }
-
-    // --- sesi: ditolak seluruhnya [V] ---
 
     @Test
     fun badIndexRejectsWholeSession() {
@@ -180,8 +165,6 @@ class StoredPlayerSessionTest {
         assertNull(session(json("null")))
     }
 
-    // --- sesi: posisi [V] ---
-
     @Test
     fun positionIsUsedOnlyForTheActiveTrack() {
         val q = queueJson()
@@ -205,8 +188,6 @@ class StoredPlayerSessionTest {
         assertEquals(5.0, session(q, positionJson(seconds = "5", at = "-12.5"))!!.positionSeconds)
         assertEquals(5.0, session(q, positionJson(seconds = "5", at = "\"12\""))!!.positionSeconds)
     }
-
-    // --- savedPositionAt [V] ---
 
     @Test
     fun savedPositionAtReadsFiniteNumbers() {

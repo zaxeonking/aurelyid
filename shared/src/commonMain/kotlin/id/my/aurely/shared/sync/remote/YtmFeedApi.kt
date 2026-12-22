@@ -9,7 +9,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 
-/** `browse` publik tanpa login, bahasa dan wilayah Indonesia. Belum diuji terhadap server. */
 class YtmFeedApi(
     private val http: ApiHttp,
     private val clientVersion: String = "1.20260222.01.00",

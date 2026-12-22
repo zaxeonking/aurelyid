@@ -8,11 +8,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 
-/**
- * Notifikasi "aplikasi berhenti" yang dikirim langsung dari penangan crash (sebelum proses mati). Notifikasi bertahan
- * walau proses mati. Tombol "Salin error" dan ketukan pada notifikasi sama-sama menghidupkan proses lagi, lalu
- * [AurelyApp] menyalin laporan ke papan klip. Berlaku di semua perangkat; tidak bergantung pada merek/ROM.
- */
 internal object CrashNotifier {
     private const val CHANNEL_ID = "mv_crash"
     private const val NOTIFICATION_ID = 9001
@@ -46,7 +41,6 @@ internal object CrashNotifier {
                 .addAction(Notification.Action.Builder(null, context.getString(R.string.crash_notif_copy), copy).build())
             nm.notify(NOTIFICATION_ID, builder.build())
         } catch (ignored: Throwable) {
-            // Sedang crash: jangan melempar lagi.
         }
     }
 

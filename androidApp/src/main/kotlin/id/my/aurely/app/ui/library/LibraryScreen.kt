@@ -86,28 +86,14 @@ import id.my.aurely.shared.library.tapSelect
 import id.my.aurely.shared.library.withoutPodcastSummaries
 import id.my.aurely.shared.navigation.AppRoute
 
-/** Tindakan keluar dari layar Pustaka (navigasi dan pemutaran). */
 class LibraryActions(
     val navigate: (AppRoute) -> Unit,
     val playTracks: (List<Track>, Int) -> Unit,
-    /** Tampilkan playlist Koleksi di Cari dari data perangkat (tanpa jaringan), lalu pindah ke Cari. */
     val openSaved: (playlist: id.my.aurely.shared.domain.playlist.RemotePlaylist) -> Unit,
-    /** Tautan playlist ke Spotify/YouTube Music (menu kartu > "Tautkan ..."). */
     val links: PlaylistLinkModel,
-    /** Bagikan tautan (menu kartu > "Bagikan tautan"). null = tombolnya tidak tampil. */
     val shareLinks: ShareLinkModel? = null,
 )
 
-/**
- * Pustaka (legacy `LibraryPage` + `PlaylistsSection`; PAR-LIB-01..04, PAR-LIB-06, PAR-MYPL-01): SATU daftar
- * "Playlist" gabungan (playlist buatan + Koleksi, urutan tetap Lagu Disukai, disematkan, sisanya menurut pilihan),
- * lalu "Baru diputar". Kartu: ketuk = buka, TAHAN LAMA = menu kartu ([rememberPlaylistCardMenu]). Mode pilih dimulai
- * dengan GESER mendatar di kartu (tanpa tombol "Pilih", seperti legacy `useSwipeSelect`); di mode pilih ketuk/geser =
- * pilih/batal pilih, tahan lama tidak berbuat apa-apa, dan membatalkan pilihan terakhir menutup mode
- * ([PlaylistSelectionBar]). Kepala halaman: "Muat playlist" (bila Koleksi tidak kosong), Riwayat, Artis & Album, bar
- * "data rusak diabaikan" ([LibraryModel.health]); "Hapus riwayat" di Baru diputar. Legacy tidak menganimasikan
- * penghapusan kartu (hanya animasi masuk `mv-in` saat daftar muncul), jadi tidak ada yang dipindahkan.
- */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun LibraryScreen(
@@ -117,7 +103,6 @@ fun LibraryScreen(
     actions: LibraryActions,
     modifier: Modifier = Modifier,
     scrollToTopTick: Int = 0,
-    /** Status akun Spotify / YouTube Music untuk baris akun di bawah deretan tombol. */
     accounts: List<id.my.aurely.app.ui.settings.AccountRow> = emptyList(),
 ) {
     val gutter = contentPadding.calculateStartPadding(LayoutDirection.Ltr)
@@ -138,10 +123,7 @@ fun LibraryScreen(
 
     val podcastIds by model.podcastIds.collectAsState()
     val albumIds by model.albumIds.collectAsState()
-    // Podcast & Album tersimpan punya halaman sendiri; keduanya tidak tampil di daftar Playlist.
     val hiddenIds = remember(podcastIds, albumIds) { podcastIds + albumIds }
-    // Podcast punya halaman sendiri (chip Podcasts). Daftar disusun dari SEMUA playlist buatan dulu (supaya kartu Spotify yang
-    // sudah jadi playlist tidak muncul lagi sebagai kartu Koleksi), baru podcast disaring keluar.
     val entries =
         remember(mine, saved, prefs.sort, hiddenIds) {
             arrangeLibraryEntries(mine, saved, prefs.sort, model.nameOrder)
@@ -149,14 +131,11 @@ fun LibraryScreen(
         }
     val counts = remember(entries, mine, hiddenIds) { libraryEntryCounts(entries, mine.withoutPodcastSummaries(hiddenIds)) }
     var selection by remember { mutableStateOf(SelectionState<String>()) }
-    // Daftar berubah di bawah mode pilih (mis. setelah hapus): buang kunci yang sudah hilang; tak ada lagi yang bisa dipilih = keluar.
     LaunchedEffect(entries) {
         selection = selection.retain(entries.selectable().map { it.key })
         if (entries.selectable().isEmpty()) selection = selection.exit()
     }
-    // Kembali di mode pilih = keluar dari mode (terdaftar setelah BackHandler shell, jadi dieksekusi lebih dulu).
     BackHandler(enabled = selection.active) { selection = selection.exit() }
-    // Pilihan terakhir dibatalkan = langsung keluar dari mode pilih.
     LaunchedEffect(selection.active, selection.count) {
         if (selection.active && selection.count == 0) selection = selection.exit()
     }
@@ -175,7 +154,6 @@ fun LibraryScreen(
             is LibraryEntry.Saved -> actions.openSaved(e.saved.playlist)
         }
     }
-    // Legacy: geser = mulai/ubah pilihan; ketuk di mode pilih = sama, di luar mode = buka; tahan lama di mode pilih = diam.
     val onSwipeSelect: (LibraryEntry) -> Unit = { e -> selection = selection.swipeSelect(e.key, e.locked) }
     val tap: (LibraryEntry) -> Unit = { e -> if (selection.active) selection = selection.tapSelect(e.key, e.locked) else open(e) }
     val longPress: (LibraryEntry) -> Unit = { e -> if (!selection.active) openMenu(e) }
@@ -194,7 +172,6 @@ fun LibraryScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item(key = "nav") { Box(mvItem()) {
-                // Tiga pil utama tetap di tengah dan muat satu baris (tidak bisa digeser). Pil "Muat playlist" dihapus (v6.0.2).
                 Column(
                     Modifier.fillMaxWidth().padding(horizontal = gutter),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -210,7 +187,6 @@ fun LibraryScreen(
                     }
                 }
              }}
-            // Hanya Recovered yang punya bar di Android (Unavailable = localStorage diblokir, tak ada padanan di SQLite).
             if (health == StorageHealth.Recovered && !healthDismissed) {
                 item(key = "health") { Box(mvItem()) {
                     HealthBar(
@@ -363,7 +339,6 @@ fun LibraryScreen(
                 }
             }
 
-            // Spotify / YouTube Music: baris memanjang (dulu tombol kecil di deretan atas; sekarang di bawah daftar Playlist, sebelum Baru diputar).
             if (loaded) item(key = "accounts") { Box(mvItem()) {
                 id.my.aurely.app.ui.settings.AccountLinkRows(
                     rows = accounts,
@@ -474,7 +449,6 @@ private fun Toolbar(
         LibraryPill(stringResource(R.string.library_sort_recent), onClick = { onSort(LibrarySort.Recent) }, selected = sort == LibrarySort.Recent, compact = true)
         LibraryPill(stringResource(R.string.library_sort_name), onClick = { onSort(LibrarySort.Name) }, selected = sort == LibrarySort.Name, compact = true)
         Box(Modifier.weight(1f))
-        // Pilihan tampilan = dua sel dalam satu kapsul; sel aktif lebih gelap (sesuai desain).
         Row(
             Modifier.clip(MvTheme.shapes.control).mvSurface(MvSurfaceRole.Raised, MvTheme.shapes.control).padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -516,7 +490,6 @@ private val LibraryGridIcon =
 private val LibraryListIcon =
     id.my.aurely.app.designsystem.mvStrokeIcon("List", "M8 6 H21 M8 12 H21 M8 18 H21 M3 6 H3.01 M3 12 H3.01 M3 18 H3.01")
 
-/** Pil besar halaman Pustaka: tinggi 44 dp (compact 40 dp), latar `raised`; [selected] = aksen. */
 @Composable
 private fun LibraryPill(
     text: String,
@@ -551,7 +524,6 @@ private fun LibraryPill(
     }
 }
 
-/** Bar status penyimpanan (legacy `NoticeBar role=status`): teks + tombol tutup. */
 @Composable
 private fun HealthBar(
     text: String,
@@ -569,10 +541,8 @@ private fun HealthBar(
     }
 }
 
-/** Kunci morph halaman playlist sendiri (sama dengan `coverKeyOf` di `PageTransition`); playlist tersimpan dibuka lewat Jelajah. */
 private fun playlistTransformKey(e: LibraryEntry): String? = (e as? LibraryEntry.Mine)?.let { "playlist-${it.playlist.id}" }
 
-/** Kartu grid Koleksi: sampul persegi + judul + jumlah lagu; ketuk/tahan lama. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun Tile(
@@ -586,7 +556,6 @@ private fun Tile(
     onLongClick: () -> Unit,
     liked: Boolean = false,
     pinned: Boolean = false,
-    /** Kunci morph (`playlist-<id>`): halaman playlist tumbuh dari sampul ini. `null` = bukan playlist sendiri. */
     transformKey: String? = null,
 ) {
     val c = MvTheme.colors
@@ -617,7 +586,6 @@ private fun Tile(
     }
 }
 
-/** Baris playlist mode daftar: sampul 56 dp rata dengan gutter, ikon hati sebaris judul untuk Lagu Disukai. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ListItem(
@@ -631,7 +599,6 @@ internal fun ListItem(
     onLongClick: () -> Unit,
     pinned: Boolean = false,
     liked: Boolean = false,
-    /** Kunci morph (`playlist-<id>`): halaman playlist tumbuh dari sampul ini. `null` = bukan playlist sendiri. */
     transformKey: String? = null,
 ) {
     val c = MvTheme.colors
@@ -693,7 +660,6 @@ private val LikedGradient =
         listOf(androidx.compose.ui.graphics.Color(0xFFE94FB0), androidx.compose.ui.graphics.Color(0xFF7A1450)),
     )
 
-/** Hati terisi (ikon `Heart` bawaan hanya garis). */
 private val LikedHeart: androidx.compose.ui.graphics.vector.ImageVector =
     androidx.compose.ui.graphics.vector.ImageVector.Builder(
         name = "HeartFilled",

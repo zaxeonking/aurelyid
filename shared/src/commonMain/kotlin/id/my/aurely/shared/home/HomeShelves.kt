@@ -6,13 +6,10 @@ import id.my.aurely.shared.domain.track.Track
 import id.my.aurely.shared.navigation.AppRoute
 import id.my.aurely.shared.navigation.SearchView
 
-/** Berapa lagu tampil di daftar ringkas sebelum "Tampilkan semua" (legacy `CHART_PREVIEW`). */
 const val CHART_PREVIEW = 6
 
-/** Minimal item agar tata letak Fitur/Majalah dipakai (legacy: `items.length >= 3`). */
 const val MIN_ITEMS_FOR_COMPOSED_LAYOUT = 3
 
-/** Isi satu deretan Beranda (legacy `ShelfData`). */
 sealed interface ShelfData {
     val size: Int
 
@@ -35,7 +32,6 @@ sealed interface ShelfData {
     }
 }
 
-/** Status satu deretan (legacy `ShelfState`). `Empty` = gagal atau kosong: deretan tidak tampil. */
 sealed interface ShelfState {
     data object Idle : ShelfState
 
@@ -48,11 +44,6 @@ sealed interface ShelfState {
     ) : ShelfState
 }
 
-/**
- * Memuat isi satu deretan (legacy `useHomeShelf`): rilis baru, playlist chart (hanya yang bersampul), gabungan
- * playlist kata kunci, atau potongan chart lagu (`offset`, `count`; di luar batas = lebih pendek/kosong, seperti
- * `Array.slice`). Tidak melempar; null = gagal atau kosong.
- */
 suspend fun HomeFeedService.loadShelf(def: ShelfDef): ShelfData? =
     when (val source = def.source) {
         ShelfSource.Releases -> newReleases()?.takeIf { it.isNotEmpty() }?.let { ShelfData.Albums(it) }
@@ -73,13 +64,8 @@ suspend fun HomeFeedService.loadShelf(def: ShelfDef): ShelfData? =
                 ?.let { ShelfData.Tracks(it) }
     }
 
-/** Bentuk tampilan yang dipilih untuk deretan yang sudah siap (legacy `HomeShelf`). */
 enum class ShelfPresentation { Chart, Feature, Magazine, Row }
 
-/**
- * Chart hanya untuk data lagu; Fitur dan Majalah butuh >= 3 item; selain itu deretan menyamping biasa. Urutan
- * pemeriksaan sama dengan legacy (`asChart`, `asFeature`, `asMagazine`, lalu `asRow`).
- */
 fun shelfPresentation(
     layout: ShelfLayout,
     data: ShelfData,
@@ -91,7 +77,6 @@ fun shelfPresentation(
         else -> ShelfPresentation.Row
     }
 
-/** Aksi saat item deretan diketuk. */
 sealed interface ShelfAction {
     data class OpenPlaylist(
         val id: String,
@@ -105,18 +90,12 @@ sealed interface ShelfAction {
         val coverUrl: String?,
     ) : ShelfAction
 
-    /** Putar [tracks] mulai [index] (daftar deretan jadi antrean). */
     data class PlayTracks(
         val tracks: List<Track>,
         val index: Int,
     ) : ShelfAction
 }
 
-/**
- * Tujuan navigasi untuk aksi buka (null untuk [ShelfAction.PlayTracks]). CATATAN: legacy juga membawa `name`,
- * `artist`, `cover` di alamat supaya halaman detail tidak memuat ulang infonya; [AppRoute.Search] belum punya
- * kolom itu, jadi detail (21.5) memuat dari id saja (D21-13).
- */
 fun ShelfAction.route(): AppRoute? =
     when (this) {
         is ShelfAction.OpenPlaylist -> AppRoute.Search(SearchView.Playlist, id)
@@ -124,7 +103,6 @@ fun ShelfAction.route(): AppRoute? =
         is ShelfAction.PlayTracks -> null
     }
 
-/** Satu item deretan yang tak peduli asalnya (legacy `ShelfItem`). [seed] = bahan warna sampul cadangan. */
 data class ShelfItem(
     val key: String,
     val title: String,
@@ -135,7 +113,6 @@ data class ShelfItem(
     val action: ShelfAction,
 )
 
-/** Padanan `items` di `HomeShelf.tsx`: judul, subjudul, benih warna, label aksesibilitas, dan aksi per jenis data. */
 fun ShelfData.toItems(): List<ShelfItem> =
     when (this) {
         is ShelfData.Playlists ->
@@ -176,17 +153,14 @@ fun ShelfData.toItems(): List<ShelfItem> =
             }
     }
 
-/** "Play {title} by {artist}" (empty artist = no "by"); song-card label across Home. */
 fun trackLabel(track: Track): String =
     "Play ${track.title}" + if (track.artistText.isNotEmpty()) " by ${track.artistText}" else ""
 
-/** Baris daftar chart yang tampil: [CHART_PREVIEW] pertama, atau semua bila [expanded]. */
 fun <T> chartRows(
     items: List<T>,
     expanded: Boolean,
 ): List<T> = if (expanded) items else items.take(CHART_PREVIEW)
 
-/** Teks tombol lebar-penuh di bawah daftar chart; null bila daftar tidak lebih panjang dari pratinjau. */
 fun chartToggleLabel(
     total: Int,
     expanded: Boolean,

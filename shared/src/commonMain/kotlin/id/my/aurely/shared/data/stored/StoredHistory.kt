@@ -18,19 +18,8 @@ import id.my.aurely.shared.domain.track.parseDurationSeconds
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 
-/**
- * PEMBACA riwayat legacy: "Baru diputar" (`aurely:recent:v1`, `libraryStorage.ts`) dan log pemutaran lengkap
- * (`aurely:play-log:v1`, `playLog.ts`). Hanya membaca nilai JSON yang sudah diparse (kunci/berkas = Fase 10).
- * Penulis, `addRecentPlay`, `appendPlayLog`, `mergeNativePlays` (jendela dedupe 30 dtk / 90 dtk / 15 mnt) dan statistik
- * adalah logika repository (Fase 11/22), bukan model/mapping.
- */
 private val PLAYLIST_ID_PATTERN = Regex("[A-Za-z0-9]{22}")
 
-/**
- * Padanan `parseRecentPlay`. Lagu lewat [parseStoredTrack] (id/judul/URL wajib); `playedAt` tak valid -> 0;
- * `playlistId` hanya bila tepat 22 karakter alfanumerik; `playlistTitle` hanya bila `playlistId` ada dan judulnya
- * tak kosong menurut `trim()` JS (nilainya tidak dipangkas).
- */
 fun parseRecentPlay(raw: JsonElement): RecentPlay? {
     val obj = raw.asObjectOrNull() ?: return null
     val track = obj["track"]?.let { parseStoredTrack(it) } ?: return null
@@ -44,11 +33,6 @@ fun parseRecentPlay(raw: JsonElement): RecentPlay? {
     )
 }
 
-/**
- * Padanan `readRecentPlays`: pembungkus tidak valid (bukan objek, versi bukan 1, `items` bukan array) -> kosong +
- * Recovered. Entri rusak dibuang (health Recovered). Lalu urut `playedAt` menurun (stabil), satu entri per
- * [recentKey] (yang terbaru), maksimum 20. Duplikat dan batas 20 TIDAK memengaruhi health.
- */
 fun readRecentPlays(value: JsonElement): StoredRead<RecentPlay> {
     val obj = value.asObjectOrNull()
     val entries = obj?.get("items") as? JsonArray
@@ -66,10 +50,6 @@ fun readRecentPlays(value: JsonElement): StoredRead<RecentPlay> {
     return StoredRead(items, health)
 }
 
-/**
- * Lagu di log pemutaran. SENGAJA lebih longgar daripada [parseStoredTrack] (seperti legacy): id/judul/URL harus string
- * tetapi boleh kosong; field teks lain bertipe salah -> kosong; field tambahan dibuang.
- */
 private fun parsePlayLogTrack(raw: JsonElement?): Track? {
     val t = raw.asObjectOrNull() ?: return null
     val id = t["id"].stringOrNull() ?: return null
@@ -87,12 +67,6 @@ private fun parsePlayLogTrack(raw: JsonElement?): Track? {
     )
 }
 
-/**
- * Padanan `readPlayLog`: nilai bukan objek atau tanpa `items` array -> kosong (versi TIDAK diperiksa, tanpa health).
- * Entri tanpa lagu valid atau `at` bukan angka dibuang. `at` boleh nol atau negatif (tanpa batas bawah, beda dengan
- * `timestamp`); pecahan dipotong ke bawah. Hasil urut `at` menurun (stabil, tanpa dedupe, tanpa batas 1500: itu urusan
- * penulis).
- */
 fun readPlayLog(value: JsonElement): List<PlayLogEntry> {
     val items = value.asObjectOrNull()?.get("items") as? JsonArray ?: return emptyList()
     val list = ArrayList<PlayLogEntry>()

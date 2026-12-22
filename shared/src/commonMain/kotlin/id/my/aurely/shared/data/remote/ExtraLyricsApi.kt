@@ -30,19 +30,6 @@ internal const val QQ_LYRICS_BASE_URL = "https://c.y.qq.com"
 private val JSON_HEADERS = mapOf("Accept" to "application/json")
 private val QQ_HEADERS = mapOf("Accept" to "application/json", "Referer" to "https://y.qq.com/")
 
-/**
- * Sumber lirik tambahan yang ada di daftar sumber Mochy: Unison (komunitas Better Lyrics) dan QQ Music.
- *
- * ATURAN PENTING: hasil TANPA stempel waktu (lirik polos) SELALU dikembalikan `Ok(null)`, tidak pernah sebagai baris
- * berwaktu 0. Baris berwaktu nol yang dianggap sinkron adalah salah satu penyebab lirik tersangkut di baris terakhir.
- *
- * Unison: dokumentasi resmi https://docs.betterlyrics.org/unison (`GET /lyrics?song&artist&album&duration&isrc`,
- * bungkus `{ success, data }`, `data.format` = ttml | lrc | plain). Pengguna wajib menampilkan kredit
- * "Lyrics from Unison" bertaut ke `https://unison.betterlyrics.org/song/<videoId>` DAN `submitter.displayName`
- * bertaut ke `.../curator/<submitter.keyId>` (batas 7 Feb 2027).
- *
- * QQ Music: endpoint web publik `c.y.qq.com` (butuh header Referer). BELUM diverifikasi terhadap server langsung.
- */
 class ExtraLyricsApi(
     private val http: ApiHttp,
     unisonBaseUrl: String = UNISON_BASE_URL,
@@ -75,20 +62,18 @@ class ExtraLyricsApi(
             when (data["format"].stringOrNull()?.lowercase()) {
                 "ttml" -> parseTtml(text)
                 "lrc" -> parseLrc(text)
-                else -> emptyList() // plain / tak dikenal: tanpa waktu, jangan dipalsukan jadi sinkron
+                else -> emptyList()
             }
         if (lines.isEmpty() || !hasRealTimes(lines)) return Outcome.Ok(null)
         return Outcome.Ok(AttributedLines(lines, unisonAttribution(data)))
     }
 
-    /** Aturan atribusi Unison: tautan halaman lagu + nama pengirim bertaut ke profil kurator. */
     private fun unisonAttribution(data: JsonObject): LyricAttribution {
         val videoId = data["videoId"].stringOrNull()?.takeIf { it.isNotBlank() }
         val submitter = data["submitter"].asObjectOrNull()
         val name = submitter?.get("displayName").stringOrNull()?.trim()?.takeIf { it.isNotEmpty() }
         val keyId = submitter?.get("keyId").stringOrNull()?.takeIf { it.isNotBlank() }
         return LyricAttribution(
-            // Tautan publik selalu ke domain resmi, bukan ke alamat API yang bisa diganti.
             songUrl = videoId?.let { "$UNISON_BASE_URL/song/${encodeUriComponent(it)}" } ?: UNISON_BASE_URL,
             submitterName = name,
             submitterUrl = keyId?.let { "$UNISON_BASE_URL/curator/${encodeUriComponent(it)}" },
@@ -126,14 +111,12 @@ class ExtraLyricsApi(
         return Outcome.Ok(lines.takeIf { it.isNotEmpty() && hasRealTimes(it) })
     }
 
-    /** true bila stempel waktunya benar-benar berbeda-beda (bukan semua 0 / berdempetan). */
     private fun hasRealTimes(lines: List<LyricLine>): Boolean = lines.map { it.time }.distinct().size > 1
 
     private fun decodeHtmlEntities(s: String): String =
         s.replace("&#58;", ":").replace("&#46;", ".").replace("&#10;", "\n").replace("&#13;", "")
             .replace("&apos;", "'").replace("&quot;", "\"").replace("&amp;", "&")
 
-    /** 404 -> `Ok(null)`; JSON `null` -> `Ok(null)`; bukan JSON -> `BadResponse("not_json")`. */
     private suspend fun getJson(
         url: String,
         headers: Map<String, String>,

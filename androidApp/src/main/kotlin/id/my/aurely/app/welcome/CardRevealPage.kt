@@ -25,7 +25,6 @@ import kotlin.random.Random
 private val Glow = Color(0xFF7A68A8)
 private val Pieces = listOf(Color(0xFFC9C3DA), Color(0xFF7A68A8), Color(0xFFC9C3DA), Color.White)
 
-/** "Hello!": piringan berputar, gelombang suara meledak, lalu kartu jatuh berpegas. Lanjut sendiri. */
 @Composable
 internal fun CardRevealPage(fallbackName: String, viewportHeight: Dp, onDone: () -> Unit) {
     val me = rememberDisplayProfile()
@@ -61,7 +60,6 @@ internal fun CardRevealPage(fallbackName: String, viewportHeight: Dp, onDone: ()
                     drawArc(Color.White.copy(alpha = 0.14f), 0f, 40f, false, Offset(mid.x - r, mid.y - r), Size(r * 2, r * 2), style = Stroke(5.dp.toPx()))
                 }
             }
-            // Konfeti berbentuk batang equalizer, menyebar dari tengah lalu jatuh.
             val t = burst.value
             if (t > 0f && t < 1f) bits.forEach { (a, far, color) ->
                 val d = size.width * far * t

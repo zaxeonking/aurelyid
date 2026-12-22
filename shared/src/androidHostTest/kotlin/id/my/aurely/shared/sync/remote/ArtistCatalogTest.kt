@@ -37,7 +37,6 @@ class ArtistCatalogTest {
     @Test
     fun sameTrackIdOrSameTitleIsKeptOnce() {
         val top = listOf(t("1", "Song A"))
-        // id 1 muncul lagi di album; id 9 = lagu yang sama (judul + artis) di single.
         val releases = listOf(listOf(t("1", "Song A"), t("2", "Song B")), listOf(t("9", "song a!"), t("3", "Song C")))
         val out = mergeArtistSongs(top, releases, "Ho-kago Tea Time")
         assertEquals(listOf("1", "2", "3"), out.map { it.providerId })

@@ -89,7 +89,6 @@ class LyricsScreenLogicTest {
 
     @Test
     fun calibrateHeldLine() {
-        // baris di 10 s, jam lirik 9,5: lirik harus maju 10+0,75-9,5 = 1,25 -> 1,3 (dibulatkan 0,1 setengah ke atas)
         assertEquals(1.3, calibratedOffset(exact, 10.0, 9.5)!!, 1e-9)
         assertEquals(-0.7, calibratedOffset(scaled, 10.0, 11.5)!!, 1e-9)
         assertNull(calibratedOffset(est, 10.0, 9.0))

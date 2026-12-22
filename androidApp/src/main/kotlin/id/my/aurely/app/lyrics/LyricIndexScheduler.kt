@@ -8,10 +8,6 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import java.util.concurrent.TimeUnit
 
-/**
- * Memasang SATU pekerjaan periodik unik untuk [LyricIndexWorker]. [apply] idempoten dan dipanggil tiap aplikasi
- * dimulai (memperbaiki jadwal yang hilang setelah pembaruan). Syarat: HP mengisi daya, baterai tidak lemah, ada jaringan.
- */
 class LyricIndexScheduler(
     context: Context,
 ) {

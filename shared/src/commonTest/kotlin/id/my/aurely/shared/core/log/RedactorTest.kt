@@ -5,7 +5,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 
 class RedactorTest {
-    // Kunci sintetis berformat Google API key. Jangan pernah menaruh kunci asli di tes.
     private val fakeGoogleKey = "AIza" + "A".repeat(35)
 
     private val samples =

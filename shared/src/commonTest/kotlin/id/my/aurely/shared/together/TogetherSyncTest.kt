@@ -20,11 +20,8 @@ class TogetherSyncTest {
         queue: List<TogetherTrack>? = null,
     ) = TogetherState(seq = seq, track = track, playing = playing, posMs = posMs, queue = queue, serverMs = serverMs)
 
-    // ---------- posisi target ----------
-
     @Test
     fun playingTargetAdvancesWithServerTime() {
-        // host di 10 dtk saat server = 50.000; sekarang server = 52.500 -> 12,5 dtk
         assertEquals(12_500, targetPositionMs(state(), serverNowMs = 52_500))
     }
 
@@ -35,7 +32,6 @@ class TogetherSyncTest {
 
     @Test
     fun negativeElapsedIsTreatedAsZero() {
-        // jam server perkiraan tertinggal dari stempel (galat kecil): jangan mundur dari posisi host
         assertEquals(10_000, targetPositionMs(state(), serverNowMs = 49_000))
     }
 
@@ -50,8 +46,6 @@ class TogetherSyncTest {
         assertEquals(10_000, targetPositionMs(state(serverMs = null), serverNowMs = 99_000))
     }
 
-    // ---------- seq ----------
-
     @Test
     fun onlyNewerSeqIsAccepted() {
         assertTrue(acceptSeq(null, 0))
@@ -59,8 +53,6 @@ class TogetherSyncTest {
         assertFalse(acceptSeq(5, 5))
         assertFalse(acceptSeq(5, 3))
     }
-
-    // ---------- koreksi drift ----------
 
     @Test
     fun smallDriftIsIgnored() {
@@ -73,7 +65,7 @@ class TogetherSyncTest {
     fun bigDriftSeeksToTarget() {
         val c = DriftCorrector()
         assertEquals(SyncDecision.Seek(10_000), c.decide(localPosMs = 11_000, targetMs = 10_000, nowMonoMs = 0))
-        assertEquals(SyncDecision.Seek(10_000), DriftCorrector().decide(8_000, 10_000, 0)) // tertinggal juga dikoreksi
+        assertEquals(SyncDecision.Seek(10_000), DriftCorrector().decide(8_000, 10_000, 0))
     }
 
     @Test
@@ -82,7 +74,6 @@ class TogetherSyncTest {
         assertEquals(SyncDecision.Seek(10_000), c.decide(12_000, 10_000, nowMonoMs = 1_000))
         assertEquals(SyncDecision.Wait, c.decide(12_000, 10_000, nowMonoMs = 2_000))
         assertEquals(SyncDecision.Seek(10_000), c.decide(12_000, 10_000, nowMonoMs = 4_000))
-        // host baru saja geser: lewati jeda
         assertEquals(SyncDecision.Seek(30_000), c.decide(12_000, 30_000, nowMonoMs = 4_100, immediate = true))
     }
 
@@ -93,8 +84,6 @@ class TogetherSyncTest {
         c.reset()
         assertEquals(SyncDecision.Seek(10_000), c.decide(12_000, 10_000, 1_500))
     }
-
-    // ---------- langkah tamu ----------
 
     @Test
     fun firstStateLoadsTrack() {
@@ -138,7 +127,6 @@ class TogetherSyncTest {
         val prev = state(track = a, queue = listOf(a))
         val next = state(seq = 2, track = a, queue = listOf(a, b))
         assertEquals(listOf(GuestStep.SeekCheck, GuestStep.UpdateQueue), guestStepsFor(prev, next))
-        // antrean sama persis: tidak perlu UpdateQueue
         assertEquals(listOf(GuestStep.SeekCheck), guestStepsFor(next, next.copy(seq = 3)))
     }
 
@@ -152,11 +140,8 @@ class TogetherSyncTest {
         assertEquals(2_000L, autoResyncDelayMs(-1, 2_000L))
     }
 
-    // ---------- cap jam host (kompensasi latency naik host) ----------
-
     @Test
     fun hostStampIsUsedWhenSaneAndOlderThanServerStamp() {
-        // posisi 10 dtk benar pada jam server 49.800 (host); server baru menerimanya di 50.000 (latency naik 200 ms)
         val s = state().copy(hostMs = 49_800)
         assertEquals(49_800L, stampOf(s))
         assertEquals(12_700, targetPositionMs(s, serverNowMs = 52_500))
@@ -164,13 +149,11 @@ class TogetherSyncTest {
 
     @Test
     fun hostStampIsIgnoredWhenNewerThanServerOrTooOld() {
-        assertEquals(50_000L, stampOf(state().copy(hostMs = 50_500))) // host "dari masa depan": jamnya tak dipercaya
-        assertEquals(50_000L, stampOf(state().copy(hostMs = 46_000))) // lebih dari 3 dtk lebih tua
-        assertEquals(50_000L, stampOf(state())) // host lama tanpa cap
+        assertEquals(50_000L, stampOf(state().copy(hostMs = 50_500)))
+        assertEquals(50_000L, stampOf(state().copy(hostMs = 46_000)))
+        assertEquals(50_000L, stampOf(state()))
         assertEquals(null, stampOf(state(serverMs = null).copy(hostMs = 49_000)))
     }
-
-    // ---------- nudge proporsional ----------
 
     private fun assertFactor(
         expected: Float,
@@ -185,26 +168,26 @@ class TogetherSyncTest {
 
     @Test
     fun nudgeIsProportionalAndCappedAtOneAndAHalfPercent() {
-        assertFactor(0.995f, DriftNudger().factorFor(60)) // tamu di depan: melambat
-        assertFactor(1.0075f, DriftNudger().factorFor(-100)) // tertinggal: mempercepat
-        assertFactor(0.985f, DriftNudger().factorFor(400)) // dijepit 1,5%
+        assertFactor(0.995f, DriftNudger().factorFor(60))
+        assertFactor(1.0075f, DriftNudger().factorFor(-100))
+        assertFactor(0.985f, DriftNudger().factorFor(400))
         assertFactor(1.015f, DriftNudger().factorFor(-740))
     }
 
     @Test
     fun nudgeHasHysteresisAndLeavesSeekToCorrector() {
         val n = DriftNudger()
-        assertFactor(0.995f, n.factorFor(60)) // mulai
-        assertFactor(0.9975f, n.factorFor(30)) // masih aktif (di atas ambang berhenti)
-        assertFactor(1f, n.factorFor(10)) // berhenti
-        assertFactor(1f, n.factorFor(30)) // belum cukup untuk mulai lagi
-        assertFactor(1f, n.factorFor(SYNC_IGNORE_DRIFT_MS)) // seek yang menangani
+        assertFactor(0.995f, n.factorFor(60))
+        assertFactor(0.9975f, n.factorFor(30))
+        assertFactor(1f, n.factorFor(10))
+        assertFactor(1f, n.factorFor(30))
+        assertFactor(1f, n.factorFor(SYNC_IGNORE_DRIFT_MS))
     }
 
     @Test
     fun pausedGuestUsesTighterSeekThreshold() {
         val c = DriftCorrector()
-        assertEquals(SyncDecision.InSync, c.decide(10_000, 10_300, 0, immediate = true)) // bawaan: 300 ms dibiarkan
+        assertEquals(SyncDecision.InSync, c.decide(10_000, 10_300, 0, immediate = true))
         assertEquals(SyncDecision.Seek(10_300), c.decide(10_000, 10_300, 0, immediate = true, thresholdMs = 150))
         assertEquals(SyncDecision.InSync, c.decide(10_000, 10_100, 0, immediate = true, thresholdMs = 150))
     }

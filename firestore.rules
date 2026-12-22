@@ -1,29 +1,17 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // A signed-in user may access only their own profile document.
     match /users/{userId} {
       allow read, delete: if request.auth != null && request.auth.uid == userId;
-      // Batas jumlah field: profil kecil, jangan jadi tempat menumpuk data sembarang.
       allow create, update: if request.auth != null && request.auth.uid == userId && request.resource.data.keys().size() <= 40;
     }
 
-    // ...and their own account data tree, KECUALI `shares` (indeks tautan bagikan, aturannya di bawah). Tanpa
-    // pengecualian ini aturan umum akan mengizinkan pemilik menulis indeks sembarangan dan membuka celah ambil-alih tautan.
-    // Hanya koleksi yang benar-benar dipakai klien: sync (`syncPlaylists`, `syncMeta`; lihat FirestoreAccountSyncApi) dan token push FCM (`pushDevices`; lihat push/PushRegistrar). Koleksi lain
-    // di bawah akun ditolak, jadi akun tidak bisa dipakai sebagai penyimpanan bebas. Tiap dokumen maks. 60 field.
     match /users/{userId}/{coll}/{rest=**} {
       allow read, delete: if request.auth != null && request.auth.uid == userId && coll in ['syncPlaylists', 'syncMeta', 'pushDevices'];
       allow create, update: if request.auth != null && request.auth.uid == userId && coll in ['syncPlaylists', 'syncMeta', 'pushDevices']
         && request.resource.data.keys().size() <= 60;
     }
 
-    // Indeks tautan bagikan milik akun: `users/{uid}/shares/{kode}`. Inilah satu-satunya tempat pemilik tercatat, jadi
-    // dokumen publik `sharedPlaylists/{kode}` TIDAK memuat uid siapa pun. Dipakai untuk (1) membuktikan kepemilikan di aturan
-    // dokumen publik, (2) daftar tautan akun supaya perangkat baru menemukan tautan lama.
-    //
-    // Pasangan tidak boleh timpang: indeks hanya bisa dibuat/dihapus bersama dokumen publiknya (dalam satu transaksi/batch),
-    // dicek lewat existsAfter. Indeks TIDAK bisa dibuat untuk kode yang sudah ada, jadi akun lain tidak bisa mengaku pemilik.
     match /users/{userId}/shares/{code} {
       function isOwner() {
         return request.auth != null && request.auth.uid == userId;
@@ -58,13 +46,9 @@ service cloud.firestore {
         && request.resource.data.createdAt == resource.data.createdAt
         && indexValid(request.resource.data);
 
-      // Boleh dihapus hanya bila dokumen publiknya ikut hilang (atau memang sudah tidak ada: membersihkan indeks yatim).
       allow delete: if isOwner() && !existsAfter(publicDoc());
     }
 
-    // Tautan bagikan mode AKUN (kode `u` + 9 karakter): kode = kunci baca. Siapa pun yang punya kode boleh membaca satu
-    // dokumen, tetapi TIDAK ada daftar (list ditolak). Dokumen ini tidak menyimpan pemilik; kepemilikan = adanya indeks
-    // `users/{uid}/shares/{kode}` milik akun yang menulis.
     match /sharedPlaylists/{code} {
       function ownerIndex() {
         return /databases/$(database)/documents/users/$(request.auth.uid)/shares/$(code);
@@ -72,7 +56,6 @@ service cloud.firestore {
       function shareFields() {
         return ['title', 'tracks', 'count', 'createdAt', 'updatedAt'];
       }
-      // Batas yang sama dengan klien dan SQL tanpa akun: judul 1-60, lagu 1-1000, isi maks. 400.000 karakter.
       function shareValid(d) {
         return d.keys().hasOnly(shareFields())
           && d.keys().hasAll(shareFields())
@@ -97,30 +80,25 @@ service cloud.firestore {
         && request.resource.data.createdAt == resource.data.createdAt
         && shareValid(request.resource.data);
 
-      // Dihapus hanya bersama indeksnya (satu transaksi/batch), supaya tidak ada indeks yatim.
       allow delete: if request.auth != null
         && exists(ownerIndex())
         && !existsAfter(ownerIndex());
     }
 
-    // ===== Pertemanan + chat pribadi =====
-    // Identitas = id tampilan chat publik (12 hex pertama SHA-256 "pchat:<uid>", sama dengan cloudflare/together/src/public-chat.js).
-    // Dihitung di sini dari sesi masuk, jadi tidak bisa dipalsukan dan uid asli tidak pernah disimpan atau terlihat pengguna lain.
     function myFid() {
       return hashing.sha256('pchat:' + request.auth.uid).toHexString().lower()[0:12];
     }
 
-    // Username unik. Tidak bisa dibaca klien (orang baru hanya dicari lewat ID); tidak bisa ditimpa orang lain.
-    // getAfter di aturan lain tetap jalan, dan server membaca lewat service account.
     match /usernames/{name} {
       allow get: if false;
-      allow create: if request.auth != null && name.matches('^[a-z0-9._]{3,20}$')
+      allow create: if request.auth != null && name.matches('^[\\p{L}\\p{Mn}\\p{Mc}\\p{Nd}._]{3,20}$')
+        && name == name.lower()
+        && !(name.matches('.*\\p{Latin}.*') && name.matches('.*[\\p{Cyrillic}\\p{Greek}].*'))
         && request.resource.data.keys().hasOnly(['fid'])
         && request.resource.data.fid == myFid();
       allow delete: if request.auth != null && resource.data.fid == myFid();
     }
 
-    // Pengaturan profil milik sendiri (username + publik/privat).
     match /handles/{fid} {
       allow read, delete: if request.auth != null && fid == myFid();
       allow create, update: if request.auth != null && fid == myFid()
@@ -129,7 +107,6 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.username)).data.fid == fid;
     }
 
-    // Profil akun: hanya bisa dibuka satu per satu (ID sudah diketahui), tidak bisa didaftar.
     match /profiles/{fid} {
       allow get: if request.auth != null;
       allow delete: if request.auth != null && fid == myFid();
@@ -152,7 +129,6 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.username)).data.fid == fid;
     }
 
-    // Tujuan push: hanya pemilik yang menulis, tidak seorang pun membaca (server membaca lewat service account).
     match /pushTargets/{fid} {
       allow delete: if request.auth != null && fid == myFid();
       allow create, update: if request.auth != null && fid == myFid()
@@ -160,7 +136,6 @@ service cloud.firestore {
         && request.resource.data.uid == request.auth.uid;
     }
 
-    // Daftar blokir: hanya pemiliknya yang membaca/menulis.
     match /blocks/{owner}/list/{target} {
       allow read, delete: if request.auth != null && owner == myFid();
       allow create, update: if request.auth != null && owner == myFid()
@@ -189,7 +164,6 @@ service cloud.firestore {
 
       allow read: if isMember(resource.data.members);
 
-      // Permintaan baru.
       allow create: if isMember(request.resource.data.members)
         && request.resource.data.keys().hasOnly(['members', 'from', 'status', 'names', 'photos', 'createdAt', 'updatedAt'])
         && request.resource.data.members.size() == 2
@@ -201,7 +175,6 @@ service cloud.firestore {
         && labelsValid(request.resource.data)
         && !blockedBetween(request.resource.data.members);
 
-      // Terima: hanya pihak yang DIMINTA; nama/foto yang boleh diubah hanya miliknya sendiri.
       allow update: if isMember(resource.data.members)
         && resource.data.status == 'pending' && resource.data.from != myFid()
         && request.resource.data.status == 'accepted'
@@ -211,7 +184,6 @@ service cloud.firestore {
         && labelsValid(request.resource.data)
         && !blockedBetween(resource.data.members);
 
-      // Cuplikan pesan terakhir.
       allow update: if isMember(resource.data.members)
         && resource.data.status == 'accepted'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastText', 'lastFrom', 'lastAt', 'lastKind', 'lastRef'])
@@ -222,7 +194,6 @@ service cloud.firestore {
         && request.resource.data.lastAt == request.time
         && !blockedBetween(resource.data.members);
 
-      // Centang: tiap anggota hanya boleh mengisi waktu sampai/baca miliknya sendiri.
       function onlyMine(field) {
         return request.resource.data.get(field, {}).diff(resource.data.get(field, {})).affectedKeys().hasOnly([myFid()]);
       }
@@ -235,7 +206,6 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['delivered', 'read'])
         && stamped('delivered') && stamped('read');
 
-      // Lagi dengerin apa: hanya entri sendiri, boleh dihapus.
       allow update: if isMember(resource.data.members)
         && resource.data.status == 'accepted'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['playing'])
@@ -246,7 +216,6 @@ service cloud.firestore {
             && request.resource.data.playing[myFid()].text.size() <= 200
             && request.resource.data.playing[myFid()].at == request.time));
 
-      // Streak chat.
       allow update: if isMember(resource.data.members)
         && resource.data.status == 'accepted'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['act', 'streak', 'streakDay'])
@@ -260,14 +229,12 @@ service cloud.firestore {
             && request.resource.data.streak == (resource.data.get('streakDay', 0) == request.resource.data.streakDay - 1
               ? resource.data.get('streak', 0) + 1 : 1)));
 
-      // Sedang mengetik: hanya entri sendiri, boleh dihapus.
       allow update: if isMember(resource.data.members)
         && resource.data.status == 'accepted'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['typing'])
         && request.resource.data.get('typing', {}).diff(resource.data.get('typing', {})).affectedKeys().hasOnly([myFid()])
         && (!(myFid() in request.resource.data.get('typing', {})) || request.resource.data.typing[myFid()] == request.time);
 
-      // Tolak, batalkan, atau hapus teman.
       allow delete: if isMember(resource.data.members);
 
       match /messages/{message} {
@@ -284,11 +251,9 @@ service cloud.firestore {
           && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 500
           && request.resource.data.at == request.time
           && !blockedBetween(link().members);
-        // Hapus untuk semua: hanya pengirimnya, paling lama 3 menit sejak terkirim (jam server).
         allow delete: if isMember(link().members) && link().status == 'accepted'
           && resource.data.from == myFid()
           && request.time < resource.data.at + duration.value(3, 'm');
-        // Kutipan pesanku yang barusan dihapus: hanya teks kutipannya yang boleh dikosongkan.
         allow update: if isMember(link().members) && link().status == 'accepted'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ref'])
           && resource.data.get('kind', '') == ''
@@ -297,7 +262,6 @@ service cloud.firestore {
           && !existsAfter(/databases/$(database)/documents/friends/$(pair)/messages/$(resource.data.ref.split('"')[3]));
       }
 
-      // Cuplikan setelah pesan terakhirku dihapus: waktunya tidak berubah.
       allow update: if isMember(resource.data.members)
         && resource.data.status == 'accepted'
         && resource.data.get('lastFrom', '') == myFid()
@@ -306,7 +270,6 @@ service cloud.firestore {
         && request.resource.data.lastText is string && request.resource.data.lastText.size() <= 120;
     }
 
-    // ===== Playlist kolaborasi =====
     match /collabs/{id} {
       function me() { return myFid(); }
       function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
@@ -316,7 +279,6 @@ service cloud.firestore {
       }
       function today() { return int((request.time.toMillis() + 25200000) / 86400000); }
 
-      // Id acak 20 karakter = kunci undangan: boleh dibaca satuan, daftar hanya untuk anggota.
       allow get: if request.auth != null;
       allow list: if request.auth != null && myFid() in resource.data.members;
 
@@ -327,7 +289,6 @@ service cloud.firestore {
         && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 60
         && request.resource.data.streak == 0;
 
-      // Gabung: harus sudah berteman dengan pemilik.
       allow update: if request.auth != null && !(myFid() in resource.data.members)
         && resource.data.members.size() < 10
         && changed().hasOnly(['members', 'names', 'photos'])
@@ -336,18 +297,15 @@ service cloud.firestore {
         && request.resource.data.photos.diff(resource.data.photos).affectedKeys().hasOnly([myFid()])
         && friendOfOwner();
 
-      // Keluar.
       allow update: if request.auth != null && myFid() in resource.data.members && myFid() != resource.data.owner
         && changed().hasOnly(['members', 'names', 'photos', 'act'])
         && request.resource.data.members == resource.data.members.removeAll([myFid()])
         && request.resource.data.names.diff(resource.data.names).affectedKeys().hasOnly([myFid()])
         && request.resource.data.photos.diff(resource.data.photos).affectedKeys().hasOnly([myFid()]);
 
-      // Daftar kunci lagu.
       allow update: if request.auth != null && myFid() in resource.data.members
         && changed().hasOnly(['keys']) && request.resource.data.keys.size() <= 200;
 
-      // Streak playlist: naik hanya bila SEMUA anggota sudah memutar hari ini.
       allow update: if request.auth != null && myFid() in resource.data.members
         && changed().hasOnly(['act', 'streak', 'streakDay'])
         && request.resource.data.act.diff(resource.data.act).affectedKeys().hasOnly([myFid()])
@@ -384,7 +342,6 @@ service cloud.firestore {
       }
     }
 
-    // Deny everything else by default.
     match /{document=**} {
       allow read, write: if false;
     }

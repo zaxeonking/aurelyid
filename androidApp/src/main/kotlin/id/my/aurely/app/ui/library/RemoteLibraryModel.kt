@@ -17,7 +17,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** Status muat satu daftar dari layanan remote. */
 sealed interface RemoteLoad<out T> {
     data object Loading : RemoteLoad<Nothing>
 
@@ -30,33 +29,24 @@ sealed interface RemoteLoad<out T> {
     data object Failed : RemoteLoad<Nothing>
 }
 
-/** Tab daftar akun: Playlists; Albums, Artists, Podcasts: Spotify dan YouTube Music. */
 enum class RemoteTab { Playlists, Albums, Artists, Podcasts }
 
-/** Playlist remote yang sedang dibuka (dilihat isinya). */
 data class RemoteOpen(
     val ref: RemotePlaylistRef,
     val tracks: RemoteLoad<List<RemoteTrack>> = RemoteLoad.Loading,
     val inLibrary: Boolean = false,
     val adding: Boolean = false,
-    /** Dibuka dari tab Artis: tombol "Tambah ke Pustaka" = memilih playlist (bukan membuat playlist baru) + tombol Ikuti. */
     val isArtist: Boolean = false,
-    /** Dibuka dari tab Album: "Tambah ke Pustaka" menawarkan pilihan masuk ke playlist atau simpan langsung. */
     val isAlbum: Boolean = false,
-    /** Waktu (ms epoch) sinkron/tambah terakhir yang BERHASIL pada sesi ini; null = belum ada di sesi ini. */
     val syncedAtMs: Long? = null,
-    /** Sinkron/tambah terakhir gagal (jaringan, login, atau galat lain): UI menandai "perlu diperiksa". */
     val syncFailed: Boolean = false,
 )
 
-/** Pesan satu kali; teksnya = string resource di UI. */
 sealed interface RemoteLibraryMessage {
     data class Added(val added: Int, val skipped: Int, val skippedTracks: List<SkippedTrack> = emptyList()) : RemoteLibraryMessage
 
-    /** Sinkron ulang; [added] = 0 berarti sudah yang terbaru. */
     data class Synced(val added: Int, val skippedTracks: List<SkippedTrack> = emptyList()) : RemoteLibraryMessage
 
-    /** Artis akun digabung ke "Ikuti artis" Aurely: [added] baru, [skipped] sudah ada / pernah diimpor. */
     data class ArtistsFollowed(val added: Int, val skipped: Int) : RemoteLibraryMessage
 
     data object AlreadyInLibrary : RemoteLibraryMessage
@@ -73,7 +63,6 @@ sealed interface RemoteLibraryMessage {
 data class RemoteLibraryUi(
     val provider: SyncProvider? = null,
     val playlists: RemoteLoad<List<RemotePlaylistRef>> = RemoteLoad.Loading,
-    /** Layanan ini punya tab Album. */
     val hasAlbums: Boolean = false,
     val tab: RemoteTab = RemoteTab.Playlists,
     val albums: RemoteLoad<List<RemotePlaylistRef>> = RemoteLoad.Loading,
@@ -82,30 +71,18 @@ data class RemoteLibraryUi(
     val hasPodcasts: Boolean = false,
     val podcasts: RemoteLoad<List<RemotePlaylistRef>> = RemoteLoad.Loading,
     val open: RemoteOpen? = null,
-    /** Id playlist/album/podcast akun yang sudah tersimpan di Aurely (tanda "Sudah ada di Aurely" di daftar). */
     val saved: Set<String> = emptySet(),
     val message: RemoteLibraryMessage? = null,
-    /** Kode galat terakhir penyedia (mis. `http_429`) untuk diagnosis; tampil kecil di bawah pesan gagal. */
     val failDetail: String? = null,
-    /** Tab Artis: "Ikuti semua artis" sedang berjalan (tombol menampilkan titik memuat). */
     val followingAll: Boolean = false,
 )
 
-/**
- * Status halaman Pustaka > Spotify / YouTube Music. Logikanya ada di [RemoteLibraryImporter] (shared); kelas ini
- * hanya menyimpan status layar. Menambah ke Pustaka hanya bisa dari DALAM playlist yang sudah dibuka (dan dilihat
- * isinya) lewat tombol yang ditekan pengguna; tidak dari daftar dan tidak otomatis saat dibuka.
- */
 class RemoteLibraryModel(
     private val scope: CoroutineScope,
     private val importer: RemoteLibraryImporter,
-    /** Menggabung artis akun ke daftar "Ikuti artis" Aurely (anti-dobel; hanya menambah). */
     private val followArtists: suspend (List<Artist>) -> FollowMerge = { FollowMerge(emptyList(), emptySet(), 0, 0) },
-    /** Playlist baru dari tab Podcasts ditandai podcast (tampil di halaman Podcasts, bukan daftar Playlist). Argumen = id playlist lokal. */
     private val markPodcast: suspend (String) -> Unit = {},
-    /** Playlist baru dari tab Album ditandai album (tampil di halaman Album, bukan daftar Playlist). Argumen = id playlist lokal. */
     private val markAlbum: suspend (String) -> Unit = {},
-    /** Artis yang sudah diikuti di Aurely (untuk tanda "Sudah diikuti" di tab Artis). */
     private val followedArtists: () -> List<id.my.aurely.shared.search.FollowedArtist> = { emptyList() },
 ) {
     private val state = MutableStateFlow(RemoteLibraryUi())
@@ -118,7 +95,6 @@ class RemoteLibraryModel(
     private var artistsJob: Job? = null
     private var podcastsJob: Job? = null
 
-    /** Dipanggil saat halaman layanan [provider] dibuka (atau dibuka lagi setelah login). */
     fun show(provider: SyncProvider) {
         if (state.value.provider != provider) {
             countsJob?.cancel()
@@ -158,10 +134,6 @@ class RemoteLibraryModel(
             }
     }
 
-    /**
-     * Isi jumlah lagu kartu playlist yang belum punya (satu per satu, paling banyak [MAX_COUNT_LOOKUPS]; berhenti
-     * setelah dua gagal beruntun supaya tidak menghujani layanan yang sedang membatasi). Tidak menahan daftar.
-     */
     private fun fillCounts(
         provider: SyncProvider,
         refs: List<RemotePlaylistRef>,
@@ -211,7 +183,6 @@ class RemoteLibraryModel(
             }
     }
 
-    /** Tab Artis: ikuti semua artis akun di Aurely. Tidak menghapus apa pun di layanan maupun di Aurely. */
     fun followAllArtists() {
         val provider = state.value.provider ?: return
         if (state.value.followingAll) return
@@ -242,7 +213,6 @@ class RemoteLibraryModel(
             }
     }
 
-    /** Hitung ulang tanda "sudah tersimpan di Aurely" untuk semua daftar yang sudah termuat (baca penyimpanan, tanpa jaringan). */
     private fun refreshSaved() {
         val s = state.value
         val provider = s.provider ?: return
@@ -251,7 +221,6 @@ class RemoteLibraryModel(
         if (refs.isEmpty() && artistRefs.isEmpty()) return
         scope.launch {
             val ids = if (refs.isEmpty()) emptySet() else importer.savedRefIds(provider, refs)
-            // Artis: sudah diikuti bila id sumber sama atau namanya sama (aturan yang sama dengan penggabungan "Ikuti semua").
             val following = followedArtists()
             val followedIds = following.mapTo(HashSet()) { it.artist.id }
             val followedNames = following.mapTo(HashSet()) { id.my.aurely.shared.search.artistNameKey(it.artist.name) }
@@ -300,7 +269,6 @@ class RemoteLibraryModel(
         state.update { it.copy(open = RemoteOpen(ref, isArtist = isArtist, isAlbum = isAlbum), message = null) }
         tracksJob =
             scope.launch {
-                // Artis bukan playlist: tidak ada "sudah ada di Pustaka / sinkron ulang"; menambah = memilih playlist tujuan.
                 val inLibrary = !isArtist && importer.isInLibrary(provider, ref)
                 val load =
                     when (val r = importer.tracks(provider, ref)) {
@@ -310,7 +278,6 @@ class RemoteLibraryModel(
                         else -> RemoteLoad.Failed
                     }
                 val detail = if (load == RemoteLoad.Failed) importer.lastError(provider) else null
-                // Playlist tanpa sampul (mosaik): pakai sampul lagu pertama yang punya sampul.
                 val shownCover = (load as? RemoteLoad.Ready)?.value?.let { firstTrackCover(it) }
                 state.update { s ->
                     if (s.open?.ref?.id == ref.id) {
@@ -320,8 +287,6 @@ class RemoteLibraryModel(
                         s
                     }
                 }
-                // Membuka playlist/artis/album TIDAK pernah menambahkannya ke Pustaka. Menambah hanya lewat tombol
-                // "Tambah ke Pustaka" / "Sinkron ulang" yang ditekan pengguna sendiri.
             }
     }
 
@@ -334,11 +299,6 @@ class RemoteLibraryModel(
         state.update { it.copy(open = null) }
     }
 
-    /**
-     * Tambah yang sedang dibuka ke Pustaka sebagai playlist sendiri ("simpan langsung"), atau sinkron ulang bila sudah ada.
-     * Artis dan album juga memakai ini untuk pilihan "Simpan langsung" (nama playlist = nama artis/album). Hanya jalan
-     * bila isinya sudah termuat.
-     */
     fun addToLibrary() {
         val provider = state.value.provider ?: return
         val open = state.value.open ?: return
@@ -350,9 +310,7 @@ class RemoteLibraryModel(
         scope.launch {
             val result =
                 if (open.inLibrary) importer.syncExisting(provider, open.ref, tracks) else importer.addToLibrary(provider, open.ref, tracks)
-            // Hanya yang BARU dibuat dari tab Podcasts yang ditandai; sinkron ulang tidak menandai lagi (pengguna bisa saja memindahkannya kembali).
             if (fromPodcastTab && result is RemoteImportResult.Added) markPodcast(result.localId)
-            // Album yang BARU disimpan masuk ke bagian Album (bukan Playlist); menyinkron ulang tidak menandai lagi.
             if (fromAlbumTab && result is RemoteImportResult.Added) markAlbum(result.localId)
             val message =
                 when (result) {
@@ -389,7 +347,6 @@ class RemoteLibraryModel(
         }
     }
 
-    /** [ref] sebagai [Artist] untuk tombol Ikuti (id sama dengan "Ikuti semua artis"); null bila layanan belum dipilih. */
     fun followTarget(ref: RemotePlaylistRef): Artist? = state.value.provider?.let { importer.followableArtist(it, ref) }
 
     fun consumeMessage() = state.update { it.copy(message = null) }

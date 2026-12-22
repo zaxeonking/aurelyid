@@ -10,7 +10,6 @@ class QueueResolveTest {
     @Test
     fun trustsHintOnlyWhenIdMatches() {
         assertEquals(ResolvedQueue(list, 3), resolveQueueForTrack(list, list[3], 3))
-        // filter/pencarian menggeser tampilan: petunjuk salah -> dicari lewat id
         assertEquals(ResolvedQueue(list, 3), resolveQueueForTrack(list, list[3], 0))
         assertEquals(ResolvedQueue(list, 3), resolveQueueForTrack(list, list[3], 99))
         assertEquals(ResolvedQueue(list, 3), resolveQueueForTrack(list, list[3], -1))
@@ -26,7 +25,7 @@ class QueueResolveTest {
     fun duplicateIdsStartAtTheTappedEntry() {
         val dup = listOf(track(0), track(1), track(0))
         assertEquals(2, resolveQueueForTrack(dup, dup[2], 2).index)
-        assertEquals(0, resolveQueueForTrack(dup, dup[2], 1).index) // tanpa petunjuk sah: entri pertama
+        assertEquals(0, resolveQueueForTrack(dup, dup[2], 1).index)
     }
 
     @Test
@@ -45,7 +44,6 @@ class QueueResolveTest {
         val up = upcomingTracks(list, 2, order)
         assertEquals(listOf(4, 0, 3, 1), up.map { it.index })
         assertEquals(list[4], up.first().track)
-        // urutan acak tak cocok (panjang beda) diabaikan
         assertEquals(listOf(3, 4), upcomingTracks(list, 2, listOf(0, 1)).map { it.index })
     }
 }

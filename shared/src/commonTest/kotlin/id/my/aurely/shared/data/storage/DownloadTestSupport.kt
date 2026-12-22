@@ -4,7 +4,6 @@ import id.my.aurely.shared.domain.download.Download
 import id.my.aurely.shared.domain.track.Track
 import id.my.aurely.shared.domain.track.TrackId
 
-/** Unduhan SINTETIS untuk tes penyimpanan. [key] juga menjadi ID lagu (invarian [Download]). */
 internal fun download(
     key: String,
     title: String = "Judul $key",

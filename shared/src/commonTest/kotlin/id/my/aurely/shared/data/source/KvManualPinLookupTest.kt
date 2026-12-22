@@ -98,7 +98,7 @@ class KvManualPinLookupTest {
 
             pins.forget(wanted)
             assertNull(pins.pinFor(wanted))
-            pins.forget(wanted) // tidak ada = tidak apa-apa
+            pins.forget(wanted)
         }
 
     @Test

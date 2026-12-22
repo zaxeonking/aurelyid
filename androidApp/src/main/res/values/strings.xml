@@ -9,7 +9,6 @@
   <string name="error_unsupported">This feature isn’t supported on this device yet.</string>
   <string name="error_unexpected">An unexpected error occurred.</string>
   <string name="action_retry">Try again</string>
-  <!-- Phase 12.5: player in notification / lock screen (legacy PlaybackService.java text) -->
   <string name="playback_channel_name">Music player</string>
   <string name="playback_channel_description">Aurely playback controls</string>
   <string name="playback_default_title">Aurely</string>
@@ -28,11 +27,9 @@
   <string name="action_shuffle_off">Shuffle: off</string>
   <string name="action_shuffle_on">Shuffle: on</string>
 
-  <!-- Phase 19: design system -->
   <string name="ds_track_failed">Failed to play</string>
   <string name="ds_track_now_playing">Now playing</string>
 
-  <!-- Phase 19.6: feature components (player controls, seek bar, mini player) -->
   <string name="player_shuffle">Shuffle</string>
   <string name="player_repeat">Repeat</string>
   <string name="player_state_on">On</string>
@@ -92,8 +89,6 @@
   <string name="player_bubble_move_left">Move left</string>
   <string name="player_bubble_move_right">Move right</string>
 
-  <!-- Phase 20: navigation shell. Destination names are TEMPORARY = legacy tab names until the owner chooses (K5);
-       change the values here only. -->
   <string name="app_name">Aurely</string>
   <string name="nav_primary">Main navigation</string>
   <string name="nav_home">Home</string>
@@ -122,7 +117,6 @@
   <string name="placeholder_title">This screen hasn’t been moved yet</string>
   <string name="placeholder_description">The navigation shell is ready; the screen content follows in a later phase.</string>
 
-  <!-- Phase 21.4b: Home -->
   <string name="home_banner_empty_title">Start with your favorite songs</string>
   <string name="home_banner_empty_text">Search for a title or artist, or paste a Spotify, Apple Music or YouTube Music link. Recommendations show up here once you’ve listened to something.</string>
   <string name="home_banner_empty_action">Start searching</string>
@@ -180,7 +174,6 @@
   <string name="home_drawer_tutorial">Tutorial</string>
   <string name="home_playlist_failed">The playlist couldn’t be loaded yet. Try again later.</string>
 
-  <!-- Phase 21.5b: Search / Explore tabs -->
   <string name="search_title">Search</string>
   <string name="search_hint_track">Song title, song link, or playlist link</string>
   <string name="search_hint_artist">Artist name</string>
@@ -262,7 +255,6 @@
   <string name="search_sort_popular">Popular</string>
   <string name="search_sort_az">A–Z</string>
   <string name="search_paste">Paste from clipboard</string>
-  <!-- Phase 21.5c: Artists & Albums -->
   <string name="browse_title">Artists &amp; Albums</string>
   <string name="browse_back_library">Playlists</string>
   <string name="browse_hint_artist">Search artists</string>
@@ -493,7 +485,6 @@
   <string name="sheet_new_podcast_title">New podcast</string>
   <string name="sheet_podcast_use_playlist">Add to a regular playlist instead</string>
   <string name="menu_save_to_podcast">Save to my podcasts</string>
-  <!-- Track menu inside a podcast: episode / podcast wording instead of song / playlist. -->
   <string name="menu_pod_copy">Copy to another podcast</string>
   <string name="menu_pod_copy_hint">The episode stays in this podcast</string>
   <string name="menu_pod_move">Move to another podcast</string>
@@ -507,7 +498,6 @@
   <string name="menu_pod_play_next_hint">Right after the episode that’s playing</string>
   <string name="menu_pod_radio">Start radio from this episode</string>
   <string name="menu_pod_radio_hint">This episode plays, then similar items follow. The queue is replaced.</string>
-  <!-- Copy/move sheet and selection bar inside a podcast: only podcasts are offered as targets. -->
   <string name="transfer_pod_title">Copy or move to a podcast</string>
   <string name="transfer_pod_title_copy">Copy selected episodes</string>
   <string name="transfer_pod_title_move">Move selected episodes</string>
@@ -538,7 +528,6 @@
   <string name="transfer_no_target">There are no other playlists yet. Create one on the Library page first.</string>
   <string name="transfer_open">Copy or move playlist</string>
   <string name="transfer_selected">Copy/move (%1$d)</string>
-  <!-- Phase 24.4: Local folder. Text marked [?] hasn't been read from legacy yet; other text = PAR-LOC-02 and legacy code. -->
   <string name="local_title">Local</string>
   <string name="local_expand">Open Local folder</string>
   <string name="local_collapse">Close Local folder</string>
@@ -564,7 +553,6 @@
   <string name="dl_move_title">Move download to playlist</string>
   <string name="dl_move_heading">Move \"%1$s\" to playlist</string>
 
-  <!-- Phase 22.5 (text from legacy RefreshChoiceSheet / ManualSearchSheet / AvailabilityPanel / MyPlaylistPage) -->
   <string name="refresh_title">Update playlist</string>
   <string name="refresh_data">Load latest data</string>
   <string name="refresh_data_hint">Add new songs from Spotify, without downloading</string>
@@ -620,7 +608,6 @@
   <string name="manual_version_upload">Upload</string>
   <string name="manual_duration_gap">%1$s%2$d s vs track</string>
   <string name="manual_footnote">Pick the one whose duration matches best. The audio is still checked when played or downloaded; previews and non-audio results are rejected.</string>
-  <!-- 23.1: secondary player sheets (text from legacy SleepTimerSheet/SpeedSheet/CrossfadeSheet) -->
   <string name="sleep_title">Sleep timer</string>
   <string name="sleep_status_running">Volume fades out slowly, music pauses in %1$s</string>
   <string name="sleep_status_track_end">Volume fades out at the end of the song, then the music stops</string>
@@ -712,7 +699,6 @@
   <string name="share_card_chooser">Share song card</string>
   <string name="share_card_brand">Aurely</string>
   <string name="share_card_failed">Failed to create the card.</string>
-  <!-- Phase 24.3: downloaded list -->
   <string name="downloads_empty_title">No downloads yet</string>
   <string name="dl_singles_title">Single songs</string>
   <string name="dl_group_count">%1$d songs · %2$s</string>
@@ -738,7 +724,6 @@
   <string name="dl_pod_confirm_body">Delete %1$d episodes (%2$s) from this device?</string>
   <string name="dl_pod_confirm_kept"> Podcast “%1$s” stays and its episodes can be downloaded again.</string>
   <string name="dl_removed_toast">%1$d downloads deleted, %2$s freed</string>
-  <!-- Phase 24.4: active queue -->
   <string name="dl_pause_all">Pause downloads</string>
   <string name="dl_resume_all">Resume downloads</string>
   <string name="dl_retry_failed">Retry failed (%1$d)</string>
@@ -766,7 +751,6 @@
   <string name="dl_q_downloading_plain">Downloading…</string>
   <string name="dl_q_after_this"> · paused after this song</string>
   <string name="dl_q_failed">Download failed</string>
-  <!-- Phase 24.5: Downloads screen -->
   <string name="downloads_title">Downloads</string>
   <string name="downloads_summary">%1$d songs · %2$s · playable offline</string>
   <string name="downloads_summary_empty">Songs saved to play offline</string>
@@ -874,7 +858,6 @@
   <string name="legal_contact">Contact</string>
   <string name="legal_contact_issues">Write to us on the GitHub Issues page</string>
 
-  <!-- Phase 24.9: Settings > Equalizer -->
   <string name="settings_eq_enable">Enable equalizer</string>
   <string name="settings_eq_enable_hint">Takes effect immediately on the song that’s playing.</string>
   <string name="settings_eq_custom">Custom</string>
@@ -899,7 +882,6 @@
   <string name="settings_eq_preset_group">Presets</string>
   <string name="settings_eq_footer">The equalizer uses Android’s built-in audio effect. Devices usually have 5 bands, so the 10 bands above are mapped to the device’s bands.</string>
 
-  <!-- Phase 24.10: Settings > Updates -->
   <string name="settings_update_installed">Installed version</string>
   <string name="settings_update_idle">Tap the button to check for the latest version.</string>
   <string name="settings_update_checking">Checking for updates…</string>
@@ -931,7 +913,6 @@
   <string name="update_banner_later">Later</string>
   <string name="update_banner_keep_open">You can keep using the app while it downloads.</string>
   <string name="update_banner_progress">Download progress</string>
-  <!-- Phase 24.11: Settings > Theme -->
   <string name="theme_mode">Mode</string>
   <string name="theme_mode_label">Display mode</string>
   <string name="theme_mode_dark">Dark</string>
@@ -1042,7 +1023,6 @@
   <string name="theme_preview_second">Second song title</string>
   <string name="theme_preview_artist_a">Favorite Artist</string>
   <string name="theme_preview_artist_b">Artist Name</string>
-  <!-- History (/history; PAR-HIS-01..03) -->
   <string name="history_sub_none">No songs played yet</string>
   <string name="history_sub_count">%1$d plays</string>
   <string name="history_empty">No history yet</string>
@@ -1059,7 +1039,6 @@
   <string name="history_day_undated">Undated</string>
   <string name="history_menu_remove">Remove from history</string>
   <string name="history_menu_remove_hint">Only from this list, the song isn’t deleted</string>
-  <!-- Listening recap (/history/recap) -->
   <string name="recap_title">Listening recap</string>
   <string name="recap_sub">A summary of your listening habits</string>
   <string name="recap_period_week">7 days</string>
@@ -1160,7 +1139,6 @@
   <string name="recap_empty_hint">Play a few songs first, and your recap will show up here.</string>
   <string name="recap_empty_period">No plays in this range yet</string>
   <string name="recap_empty_period_hint">Try picking a longer range.</string>
-  <!-- Ambient mode -->
   <string name="player_ambient_open">Ambient mode</string>
   <string name="player_ambient_hint">Dark full screen: cover, clock, battery</string>
   <string name="player_ambient_close">Exit ambient mode</string>
@@ -1176,7 +1154,6 @@
   <string name="ambient_volume_state">%1$d percent</string>
   <string name="ambient_volume_mute">Mute or unmute</string>
 
-  <!-- Welcome (fresh install) -->
   <string name="welcome_begin">Begin</string>
   <string name="welcome_next">Continue</string>
   <string name="welcome_start">Agree &amp; start</string>
@@ -1241,7 +1218,6 @@
   <string name="prep_s3_d">Preparing the application interface.</string>
   <string name="prep_status_done">Opening Aurely…</string>
   <string name="prep_progress_desc">Preparation progress %1$d percent</string>
-  <!-- Pemutar & lirik melayang -->
   <string name="boost_title">Volume boost</string>
   <string name="boost_status_off">Off</string>
   <string name="boost_status_on">+%1$d dB</string>
@@ -1249,7 +1225,6 @@
   <string name="boost_hint">Amplifies sound beyond the system volume. Quiet tracks get louder; set to Off for the original level.</string>
   <string name="boost_warning">High boost can distort the sound and may damage speakers or hearing. Lower it if the sound crackles.</string>
   <string name="boost_unsupported">This device does not support volume boost.</string>
-  <!-- Akun & sinkron (login Spotify / YouTube Music, sinkron periodik) -->
   <string name="settings_section_accounts">Accounts &amp; sync</string>
   <string name="settings_section_profile">Account</string>
   <string name="settings_hint_accounts">Sign in to Spotify / YouTube Music / Apple Music, sync playlists</string>
@@ -1332,7 +1307,6 @@
   <string name="account_sync_spotify_web_warning">Unofficial: signs in on the Spotify web player and uses its session. It goes against Spotify’s terms, can stop working at any time, and the session lasts about an hour. When it runs out, the app quietly refreshes it in a hidden web view while syncing (a few seconds; smoothest with the app open, less reliable in the background). If that fails, tap “Sign in again”. Optional; use at your own risk.</string>
   <string name="account_sync_login_load_error">The login page didn’t load (%1$s). Check your connection and try again.</string>
   <string name="account_sync_login_note_spotify_web">Unofficial route: it goes against Spotify’s terms. Sign in to Spotify here. Once the web player loads, this screen closes by itself. If it never closes, Spotify may be refusing sign-in from inside an app on this device.</string>
-  <!-- Library > Spotify / YouTube Music playlists -->
   <string name="remote_songs">%1$d songs</string>
   <string name="remote_loading">Loading…</string>
   <string name="remote_empty">No playlists found.</string>
@@ -1521,7 +1495,6 @@
   <string name="update_notif_title">Aurely update available</string>
   <string name="update_notif_text">Version %1$s is ready (you have %2$s). Tap to update.</string>
 
-  <!-- Bagikan tautan playlist + impor dari tautan -->
   <string name="sharelink_menu">Share link</string>
   <string name="sharelink_menu_hint">Anyone with the link can import a copy</string>
   <string name="sharelink_sheet_title">Share playlist link</string>
@@ -1621,7 +1594,6 @@
   <string name="backup_auto_notif_title">Automatic backup skipped</string>
   <string name="backup_auto_notif_text">This phone has much less data than your cloud backup, so it was not replaced. Open Settings > Backup to restore first.</string>
 
-  <!-- Alur sesudah login: sync ke database + cek cadangan -->
   <string name="login_sync_channel_progress">Account sync</string>
   <string name="login_sync_channel_ask">Backup restore requests</string>
   <string name="login_sync_title">Syncing to database</string>
@@ -1654,7 +1626,6 @@
   <string name="login_sync_part_saved">%1$d saved playlists</string>
   <string name="login_sync_part_plays">%1$d play history entries</string>
   <string name="login_sync_part_settings">some settings</string>
-  <!-- Halaman Account / layar masuk -->
   <string name="acct_close">Close</string>
   <string name="acct_login_title">Discover your world.</string>
   <string name="acct_login_subtitle">Sign in with Google to sync your collection, playlists and settings across all devices.</string>
@@ -1741,7 +1712,6 @@
   <string name="drawer_account">Account</string>
   <string name="drawer_equalizer">Equalizer</string>
 
-  <!-- Listen Together / Dengar bareng (tahap D) -->
   <string name="together_lobby_tab_rooms">Rooms</string>
   <string name="together_lobby_tab_public">Public chat</string>
   <string name="together_lobby_open_room">Open a room</string>
@@ -2150,7 +2120,6 @@
     <string name="gate_note">A guest profile stays on this phone. You can connect Google later in Settings.</string>
     <string name="gate_continue">Continue</string>
     <string name="gate_back">Back</string>
-  <!-- Menu tahan-lama ikon aplikasi (AppShortcuts.kt) -->
   <string name="shortcut_library">Library</string>
   <string name="shortcut_search">Search</string>
   <string name="home_surprise_toast">Playing “%s”</string>
@@ -2253,7 +2222,7 @@
   <string name="friends_username_hint">Username</string>
   <string name="friends_save">Save</string>
   <string name="friends_saved">Saved.</string>
-  <string name="friends_username_invalid">Use 3 to 20 characters: a-z, 0-9, dot, underscore.</string>
+  <string name="friends_username_invalid">Use 3 to 20 characters: letters in any language, numbers, dot, underscore.</string>
   <string name="friends_username_taken">Could not save. The username may be taken, or you are offline.</string>
   <string name="friends_public_hint">Public: your name, photo, and username appear in Find friends.</string>
   <string name="friends_listening">Listening to %1$s</string>
@@ -2311,4 +2280,13 @@
   <string name="friends_delete_me_body">It only disappears from this phone.</string>
   <string name="friends_delete_all_body">The message disappears from both sides of this chat.</string>
   <string name="friends_deleted_msg">Message deleted</string>
+  <string name="collab_people">People</string>
+  <string name="collab_add_person">Add collaborator</string>
+  <string name="collab_owner">Owner</string>
+  <string name="collab_by">Playlist by %1$s</string>
+  <string name="collab_invite_hint">Pick a friend to invite. Collaborators can add songs.</string>
+  <string name="collab_sent">Sent</string>
+  <string name="collab_history_empty">No plays yet.</string>
+  <string name="collab_copy_link">Copy link</string>
+  <string name="collab_no_friends">No friends yet. Add friends from the Friends page.</string>
 </resources>

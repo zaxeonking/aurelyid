@@ -14,16 +14,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 
-/** Suhu baterai (per sepuluh derajat C) mulai dianggap panas / sudah dingin lagi, untuk Android < 10 (histeresis). */
 private const val BATTERY_HOT_TENTHS = 420
 private const val BATTERY_COOL_TENTHS = 400
 
-/**
- * Memantau apakah HP sedang panas, untuk peringatan "mungkin sedikit lag".
- * - Android 10+: status termal sistem ([PowerManager.addThermalStatusListener]); panas = MODERATE ke atas.
- * - Android 8-9: tidak ada API termal, jadi memakai suhu baterai (>= 42 °C panas, < 40 °C dingin lagi).
- * Hanya mendengarkan selama ada yang mengumpulkan flow-nya.
- */
 class ThermalMonitor(
     context: Context,
 ) {

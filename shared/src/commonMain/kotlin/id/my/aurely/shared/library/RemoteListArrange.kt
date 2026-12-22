@@ -2,10 +2,8 @@ package id.my.aurely.shared.library
 
 import id.my.aurely.shared.sync.RemotePlaylistRef
 
-/** Urutan daftar akun Spotify / YouTube Music di Pustaka remote. `Default` = urutan dari layanan. */
 enum class RemoteSort { Default, Name, MostSongs }
 
-/** Urutan berikutnya saat tombol Urutkan diketuk (berputar). */
 fun RemoteSort.next(): RemoteSort =
     when (this) {
         RemoteSort.Default -> RemoteSort.Name
@@ -13,11 +11,6 @@ fun RemoteSort.next(): RemoteSort =
         RemoteSort.MostSongs -> RemoteSort.Default
     }
 
-/**
- * Saring + urutkan daftar remote di sisi klien (tanpa permintaan jaringan baru). [query] dicocokkan ke nama, abaikan
- * huruf besar/kecil dan spasi tepi. `MostSongs`: jumlah lagu menurun, yang jumlahnya belum diketahui (null) di akhir;
- * seri mengikuti urutan asli (pengurutan stabil), jadi daftar tidak berkedip.
- */
 fun arrangeRemoteRefs(
     refs: List<RemotePlaylistRef>,
     query: String,

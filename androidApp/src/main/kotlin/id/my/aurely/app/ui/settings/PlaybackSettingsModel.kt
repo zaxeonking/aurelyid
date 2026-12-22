@@ -23,20 +23,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
-/** Nilai bawaan = bawaan legacy: putar-otomatis MENYALA, radio MENYALA, acak cerdas MENYALA. */
 data class PlaybackPrefs(
     val autoResume: Boolean = true,
     val radioAuto: Boolean = true,
     val smartShuffle: Boolean = true,
     val skipSilence: Boolean = false,
     val sponsorBlock: Boolean = false,
-    /** Indeks lirik diisi otomatis di latar belakang (Disukai, unduhan, playlist). Menyala secara bawaan. */
     val lyricIndexAuto: Boolean = true,
-    /** Playlist "Baru kutemukan" bulan lalu dibuat otomatis tiap awal bulan. Menyala secara bawaan. */
     val discoveryAuto: Boolean = true,
 )
 
-/** Penerima nilai yang berlaku langsung di mesin pemutar (tanpa buka ulang aplikasi). */
 class PlaybackSettingsSink(
     val autoResume: (Boolean) -> Unit,
     val radioAuto: (Boolean) -> Unit,
@@ -47,13 +43,6 @@ class PlaybackSettingsSink(
     val discoveryAuto: (Boolean) -> Unit = {},
 )
 
-/**
- * Pengaturan > Pemutaran (legacy `PlaybackSettingsPage`): tiga saklar yang sudah dibaca mesin KMP. Kunci dan bentuk
- * JSON = legacy, jadi data hasil impor tetap terbaca. Setelah setiap tulis nilai DIBACA ULANG dari penyimpanan, lalu
- * nilai tersimpan itulah yang dikirim ke mesin: tulis gagal = saklar kembali dan mesin tidak berubah.
- *
- * Belum ada di sini (mesin KMP belum membacanya): "Normalisasi volume", "Mode langsung (eksperimen)". Penyedia lirik: `LyricProviderModel`.
- */
 class PlaybackSettingsModel(
     private val scope: CoroutineScope,
     private val store: KeyValueStore,

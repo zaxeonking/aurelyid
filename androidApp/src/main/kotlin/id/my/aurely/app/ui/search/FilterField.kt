@@ -27,16 +27,13 @@ import id.my.aurely.app.designsystem.MvTheme
 import id.my.aurely.app.designsystem.mvSurface
 import id.my.aurely.app.designsystem.MvSurfaceRole
 
-/** Kolom saring daftar (legacy kolom `all-songs-filter`): pil `raised`, ikon cari, tombol hapus saat berisi. */
 @Composable
 fun FilterField(
     value: String,
     onValueChange: (String) -> Unit,
     placeholder: String,
     modifier: Modifier = Modifier,
-    /** Bila diisi, kolom bisa difokuskan dari luar (mis. otomatis fokus + papan ketik saat tombol cari diketuk). */
     focusRequester: FocusRequester? = null,
-    /** Bentuk kolom; bawaan pil. Halaman yang menghindari pil (Pustaka remote) memberi sudut persegi membulat. */
     shape: androidx.compose.ui.graphics.Shape = MvTheme.shapes.control,
 ) {
     val c = MvTheme.colors

@@ -19,10 +19,6 @@ import id.my.aurely.app.designsystem.MvButton
 import id.my.aurely.app.designsystem.MvButtonVariant
 import id.my.aurely.app.designsystem.MvTheme
 
-/**
- * Bagian "Putar di perangkat lain" di layar Pemutaran: cari pemutar DLNA/UPnP di Wi-Fi yang sama, pilih satu untuk
- * memindahkan pemutaran, atau kembali ke ponsel.
- */
 @Composable
 fun CastSection(
     model: CastSettingsModel,

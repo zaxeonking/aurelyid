@@ -36,18 +36,11 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 
-/** Host publik YouTube (kelas B, D9-1 b): konstanta di kode (D9-4 a). KUNCI-nya tidak: lihat [ApiEndpoints]. */
 internal const val YOUTUBE_MUSIC_ORIGIN = "https://music.youtube.com"
 internal const val YOUTUBE_ORIGIN = "https://www.youtube.com"
 
-/**
- * Batas waktu bawaan satu permintaan. Legacy `defaultPluginTimeoutMs()` = 16/10/8 dtk menurut kualitas jaringan
- * (`getNetworkTier`: poor/medium/good) dan tingkat awal "medium" = 10 dtk. Klien menerima `timeoutMs` per panggilan;
- * pemilihan menurut kualitas jaringan = orkestrator (Fase 18).
- */
 const val YOUTUBE_DEFAULT_TIMEOUT_MS = 10_000L
 
-/** Batas waktu SATU permintaan lirik YouTube Music (legacy `BUDGET_MS`); anggaran total 7 dtk = Fase 17. */
 const val YOUTUBE_LYRICS_TIMEOUT_MS = 7_000L
 
 private const val WEB_REMIX_VERSION = "1.20260222.01.00"
@@ -56,17 +49,13 @@ private const val WEB_USER_AGENT =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) " +
         "Chrome/129.0.0.0 Safari/537.36"
 
-/** Filter "Songs" YouTube Music dan "Videos" YouTube (sudah dikodekan, persis legacy). */
-/** Halaman paling banyak per acara (halaman pertama + lanjutan). */
 private const val MAX_PODCAST_PAGES = 40
 
 private const val SONGS_PARAMS = "EgWKAQIIAWoMEA4QChADEAQQCRAF"
 private const val VIDEOS_PARAMS = "EgIQAQ%3D%3D"
 
-/** Filter "Podcasts" YouTube Music (sama dengan `SearchFilter.PODCAST` di Metrolist). */
 private const val PODCASTS_PARAMS = "EgWKAQJQAWoKEAkQChAFEAMQBA%3D%3D"
 
-/** Filter "Episodes" YouTube Music (sama dengan `SearchFilter.EPISODE` di Metrolist). */
 private const val PODCAST_EPISODES_PARAMS = "EgWKAQJIAWoKEAkQChAFEAMQBA%3D%3D"
 
 private const val PLAYER_URL = "$YOUTUBE_ORIGIN/youtubei/v1/player?prettyPrint=false"
@@ -91,18 +80,6 @@ private fun webRemixContext(): JsonObject =
 
 private val YTM_WEB_HEADERS = mapOf("Origin" to YOUTUBE_MUSIC_ORIGIN, "User-Agent" to WEB_USER_AGENT)
 
-/**
- * Klien HTTP `youtubei` (YouTube Music dan YouTube): pencarian lagu/video, pengambilan stream per klien, `visitorData`,
- * dan lirik tab YouTube Music. Padanan `plugins/ytmusic.ts`, `plugins/ytvideo.ts`, dan bagian jaringan
- * `plugins/ytLyrics.ts`. Mengembalikan data MENTAH ([YoutubeHitDto], [YoutubeStreamDto], teks LRC/biasa); SELURUH
- * keputusan di atasnya = Fase 17/18: pemilihan hit/pencocokan, rotasi klien (`getStreams`), memori klien ditolak
- * (`markClientRejected`), cache `visitorData`, pilihan manual (`getManualPin`), anggaran lirik 7 dtk, `parseLrc`.
- *
- * Aturan galat (N1, `ApiHttp`): jaringan/waktu habis = `Network`, non-2xx = `BadResponse("http_<n>")`, badan bukan
- * JSON = `BadResponse("not_json")`, status player selain OK = `BadResponse("player_<STATUS>")`. Kunci kosong =
- * `Unsupported` tanpa permintaan. Kunci hanya ada di URL permintaan; tidak pernah masuk galat atau log.
- */
-/** Batas waktu uji URL video ([YoutubeApi.probeStatus]). */
 private const val PROBE_TIMEOUT_MS = 6_000L
 
 class YoutubeApi(
@@ -110,10 +87,6 @@ class YoutubeApi(
     private val endpoints: ApiEndpoints,
     private val defaultTimeoutMs: Long = YOUTUBE_DEFAULT_TIMEOUT_MS,
 ) {
-    /**
-     * Pencarian filter "Songs" YouTube Music (WEB_REMIX); paling banyak 8 hit. Judul kosong TIDAK dijaga di sini
-     * (legacy juga tidak; pemanggil yang menjaga).
-     */
     suspend fun searchSongs(
         query: String,
         timeoutMs: Long = defaultTimeoutMs,
@@ -132,7 +105,6 @@ class YoutubeApi(
             .map { parseYoutubeMusicHits(it) }
     }
 
-    /** Pencarian filter Video/Album/Artis untuk tab Cari. */
     suspend fun searchCatalog(query: String, kind: CatalogKind): AppResult<List<CatalogItem>> {
         val key = endpoints.youtubeMusicKey() ?: return Outcome.Err(MvError.Unsupported)
         val body =
@@ -148,7 +120,6 @@ class YoutubeApi(
             .map { parseYoutubeCatalog(it, kind) }
     }
 
-    /** Pencarian filter "Podcasts" YouTube Music (WEB_REMIX): daftar acara podcast (browseId `MPSP...`). */
     suspend fun searchPodcasts(
         query: String,
         timeoutMs: Long = defaultTimeoutMs,
@@ -167,7 +138,6 @@ class YoutubeApi(
             .map { parseYoutubePodcastShows(it) }
     }
 
-    /** Pencarian filter "Episodes" YouTube Music (WEB_REMIX): episode podcast yang cocok, bisa langsung diputar. */
     suspend fun searchPodcastEpisodes(
         query: String,
         timeoutMs: Long = defaultTimeoutMs,
@@ -186,11 +156,6 @@ class YoutubeApi(
             .map { parseYoutubePodcastEpisodeHits(it) }
     }
 
-    /**
-     * Halaman acara podcast (`browse` WEB_REMIX, tanpa login): episode terbaru di depan. Halaman pertama hanya memuat
-     * sekitar 20 episode, jadi halaman berikutnya diambil lewat token lanjutan ([MAX_PODCAST_PAGES] halaman paling
-     * banyak). Galat di halaman lanjutan tidak menggagalkan: episode yang sudah terkumpul tetap dikembalikan.
-     */
     suspend fun podcastEpisodes(
         browseId: String,
         timeoutMs: Long = defaultTimeoutMs,
@@ -223,13 +188,12 @@ class YoutubeApi(
                 }
             val before = all.size
             for (e in parseYoutubePodcastEpisodes(next)) all.putIfAbsent(e.videoId, e)
-            if (all.size == before) break // halaman tanpa episode baru: berhenti (cegah putaran token yang sama)
+            if (all.size == before) break
             page = next
         }
         return Outcome.Ok(all.values.toList())
     }
 
-    /** Pencarian filter "Videos" YouTube (klien WEB); cadangan bila YouTube Music tidak punya lagunya. Maks. 8 hit. */
     suspend fun searchVideos(
         query: String,
         timeoutMs: Long = defaultTimeoutMs,
@@ -256,11 +220,6 @@ class YoutubeApi(
             .map { parseYoutubeVideoHits(it) }
     }
 
-    /**
-     * SATU percobaan `player` dengan [client] (padanan `playerStreams`). [visitorData] (bila tidak kosong) dikirim di
-     * badan dan `X-Goog-Visitor-Id`. Hasil: stream audio berurutan (MP4/AAC dahulu, bitrate turun). `Ok(kosong)` =
-     * tidak ada stream audio langsung: orkestrator beralih ke klien berikutnya, seperti legacy. Tidak butuh kunci.
-     */
     suspend fun playerStreams(
         client: YoutubePlayerClient,
         videoId: String,
@@ -270,11 +229,6 @@ class YoutubeApi(
         playerResponse(client, videoId, visitorData, timeoutMs)
             .flatMap { parseYoutubePlayerStreams(it, client.userAgent) }
 
-    /**
-     * Uji cepat apakah server video (googlevideo) mau melayani [url] untuk klien ber-[userAgent]: GET `Range: bytes=0-1`.
-     * Hasil: kode HTTP (200/206 = boleh, 401/403/410 = ditolak) atau null bila tak bisa bertanya (jaringan). Hanya dua byte
-     * yang diunduh. URL/header tidak pernah masuk log.
-     */
     suspend fun probeStatus(
         url: String,
         userAgent: String,
@@ -285,7 +239,6 @@ class YoutubeApi(
             is Outcome.Err -> (r.error as? MvError.BadResponse)?.detail?.removePrefix("http_")?.toIntOrNull()
         }
 
-    /** Seperti [playerStreams] tetapi stream VIDEO (`video/mp4`) untuk mode Video pemutar (diputar tanpa suara). */
     suspend fun playerVideoStreams(
         client: YoutubePlayerClient,
         videoId: String,
@@ -335,11 +288,6 @@ class YoutubeApi(
             .flatMap { parseJsonText(it) }
     }
 
-    /**
-     * Padanan `fetchVisitor`: `visitorData` anonim dari `sw.js_data`. `Ok(null)` bila badan tidak terbaca (legacy
-     * menelan semuanya: tanpa `visitorData` masih bisa dicoba); galat jaringan/HTTP dikembalikan, orkestrator boleh
-     * mengabaikannya. Penyimpanan di antara sesi (legacy `localStorage`) = Fase 18.
-     */
     suspend fun visitorData(timeoutMs: Long = defaultTimeoutMs): AppResult<String?> =
         http
             .getText(
@@ -348,10 +296,6 @@ class YoutubeApi(
                 mapOf("Accept" to "application/json", "User-Agent" to VISITOR_USER_AGENT),
             ).map { parseYoutubeVisitorData(it) }
 
-    /**
-     * Langkah 2 lirik (`next`): `browseId` tab lirik (`MPLYt...`) untuk [videoId]. `Ok(null)` = lagu ini tidak punya
-     * lirik di YouTube Music. Batas waktu [YOUTUBE_LYRICS_TIMEOUT_MS].
-     */
     suspend fun lyricsBrowseId(
         videoId: String,
         timeoutMs: Long = YOUTUBE_LYRICS_TIMEOUT_MS,
@@ -370,12 +314,6 @@ class YoutubeApi(
             .map { parseYoutubeLyricsBrowseId(it) }
     }
 
-    /**
-     * Langkah 3 lirik: `browse` klien ANDROID_MUSIC (bertanda waktu -> teks LRC) dan klien web (lirik biasa) diminta
-     * BERSAMAAN (aturan `allSettled` legacy). Satu yang gagal = bagiannya `null`; KEDUANYA gagal = galat permintaan
-     * bertanda waktu (legacy: `null`, tanpa galat; orkestrator boleh memperlakukannya sama). Keduanya `null` pada
-     * hasil sukses = tidak ada lirik. Pemilihan bertanda waktu lebih dahulu = pemanggil.
-     */
     suspend fun lyricsText(
         browseId: String,
         timeoutMs: Long = YOUTUBE_LYRICS_TIMEOUT_MS,

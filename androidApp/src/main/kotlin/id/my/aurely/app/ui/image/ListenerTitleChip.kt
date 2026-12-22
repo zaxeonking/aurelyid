@@ -55,7 +55,6 @@ fun ListenerTitle.labelRes(): Int = when (this) {
 
 private fun n(v: Int): String = NumberFormat.getIntegerInstance().format(v)
 
-/** Chip gelar pendengar (kartu identitas + Riwayat). Diketuk = membuka sheet semua gelar. */
 @Composable
 fun ListenerTitleChip(songs: Int, plays: Int, modifier: Modifier = Modifier) {
     val title = listenerTitleOf(listenerScore(songs, plays))
@@ -82,7 +81,6 @@ fun ListenerTitleChip(songs: Int, plays: Int, modifier: Modifier = Modifier) {
     }
 }
 
-/** Kartu "History": badge gelar sekarang; diketuk = sheet semua gelar. */
 @Composable
 fun TitleHistoryCard(songs: Int, plays: Int, modifier: Modifier = Modifier) {
     val points = listenerScore(songs, plays)
@@ -113,7 +111,6 @@ fun TitleHistoryCard(songs: Int, plays: Int, modifier: Modifier = Modifier) {
     }
 }
 
-/** Isi sheet: gelar sekarang, progres ke gelar berikutnya, lalu semua gelar beserta statusnya. */
 @Composable
 fun ListenerTitleSheet(songs: Int, plays: Int) {
     val c = MvTheme.colors

@@ -1,5 +1,3 @@
--- "Baru diputar" (`aurely:recent:v1`, maks. 20, satu per recent_key) dan log pemutaran lengkap
--- (`aurely:play-log:v1`, maks. 1.500, boleh ganda).
 CREATE TABLE recent_play (
     recent_key TEXT NOT NULL PRIMARY KEY,
     position INTEGER NOT NULL,
@@ -90,8 +88,6 @@ FROM play_log ORDER BY at DESC, id DESC;
 deleteLogEntry:
 DELETE FROM play_log WHERE at = :at AND track_id = :trackId;
 
--- Episode podcast yang pernah diputar: id aslinya (`ytpod:`) tersimpan di sini walau salinan di playlist/unduhan sudah
--- berganti id. Dipakai untuk mengenali episode yang id-nya sudah bukan `ytpod:` lagi (tujuan hati, pemindahan like lama).
 selectEpisodePlays:
 SELECT track_id, external_url FROM play_log WHERE substr(track_id, 1, 6) = 'ytpod:'
 UNION

@@ -5,49 +5,34 @@ import id.my.aurely.shared.core.error.PlayerErrorCode
 import id.my.aurely.shared.domain.audio.AudioSourceId
 import id.my.aurely.shared.domain.audio.avoidKey
 
-/** Gangguan fokus audio yang sedang menunggu pemulihan. [resumeWanted] = boleh lanjut otomatis saat fokus kembali. */
 data class Interruption(
     val resumeWanted: Boolean,
     val atMs: Long,
 )
 
-/** Apa yang ditunggu saat offline (tanpa menghabiskan jatah percobaan). */
 enum class NetworkWait { Resolve, Reload }
 
-/**
- * State penuh mesin: [playback] (dibaca UI) ditambah pembukuan internal. Hanya [PlaybackMachine] yang boleh
- * mengubahnya. Semua field punya nilai awal = keadaan `Idle`.
- */
 data class MachineState(
     val playback: PlaybackState = PlaybackState(),
     val shuffleEnabled: Boolean = false,
     val repeat: RepeatMode = RepeatMode.Off,
-    /** Lagu sedang di putaran ulang ke-2 pada mode [RepeatMode.Once]. */
     val repeatingOnce: Boolean = false,
     val stopAfterTrack: Boolean = false,
     val crossfadeSeconds: Int = DEFAULT_CROSSFADE_S,
-    /** Niat pengguna. `Playing` tetap menunggu [EngineEvent.Playing] walau niat ini true. */
     val wantsPlaying: Boolean = false,
-    /** Penanda permintaan/muatan aktif; naik tiap Resolve baru dan tiap Load. Jawaban/timer lama diabaikan. */
     val epoch: Long = 0,
-    /** Naik tiap lagu baru dimulai (bukan tiap muat ulang): untuk "catat sekali" dan "preload sekali". */
     val playId: Long = 0,
-    /** Jumlah kegagalan resolve pada permintaan ini. */
     val resolveFailures: Int = 0,
     val linkRetries: Int = 0,
     val trackRetries: Int = 0,
-    /** Posisi (detik) saat percobaan ulang terakhir; dipakai mereset [trackRetries] setelah putar sehat. */
     val retryAtSeconds: Double? = null,
     val mismatchRetries: Int = 0,
     val avoid: Set<AudioSourceId> = emptySet(),
-    /** Detik tempat Load berikutnya mulai. */
     val startAtSeconds: Double = 0.0,
     val positionSeconds: Double = 0.0,
     val durationSeconds: Double? = null,
     val seekable: Boolean = false,
-    /** Mesin memegang audio untuk lagu aktif (Resume cukup `EnginePlay`). */
     val engineLoaded: Boolean = false,
-    /** Mesin melaporkan `waiting` dan belum `playing` lagi. */
     val waiting: Boolean = false,
     val online: Boolean = true,
     val networkWait: NetworkWait? = null,
@@ -61,13 +46,11 @@ data class MachineState(
     val status: PlaybackStatus get() = playback.status
 }
 
-/** Hasil satu langkah: state baru + efek yang harus dijalankan, berurutan. */
 data class Transition(
     val state: MachineState,
     val effects: List<PlaybackEffect> = emptyList(),
 )
 
-/** Turunan untuk UI (`PlayerQueueState`). */
 fun MachineState.queueState(crossfadeSupported: Boolean = true): PlayerQueueState {
     val p = playback
     return PlayerQueueState(
@@ -85,19 +68,8 @@ fun MachineState.queueState(crossfadeSupported: Boolean = true): PlayerQueueStat
 fun MachineState.snapshot(crossfadeSupported: Boolean = true): PlayerSnapshot =
     PlayerSnapshot(playback, queueState(crossfadeSupported))
 
-/** Bagian state yang disimpan (`PlayerSessionRepository.save`/`setPrefs`), atau null bila tidak ada antrean. */
 fun MachineState.toPrefs(): PlayerPrefs = PlayerPrefs(shuffleEnabled, repeat, crossfadeSeconds)
 
-/**
- * State machine playback: fungsi MURNI `(state, event, nowMs) -> Transition`. Tanpa I/O, tanpa coroutine, tanpa
- * jam dan tanpa acak sendiri (waktu dari [nowMs], acak dari [shuffle]), sehingga setiap transisi bisa dites tanpa UI
- * dan tanpa perangkat. Diagram status: `01-current-state.md` §8.2; tabel transisi: `11-playback-domain.md` §3.
- *
- * Satu pemilik: hanya [PlaybackCoordinator] yang memegang [MachineState] dan memanggil [reduce].
- *
- * @param restartQueueWhenFinished legacy `AUTO_RESTART_QUEUE` (false [K]); komentar `player.ts` menyebut sebaliknya
- * (T1 di `05` §9). Default mengikuti konstanta; keputusan pemilik D11-3.
- */
 class PlaybackMachine(
     private val shuffle: ShuffleStrategy = PlainShuffle(),
     private val restartQueueWhenFinished: Boolean = false,
@@ -114,8 +86,6 @@ class PlaybackMachine(
             is SystemEvent -> system(state, event, nowMs)
             is TimerFired -> timer(state, event, nowMs)
         }
-
-    // ---------------------------------------------------------------- aksi pengguna
 
     private fun user(
         s: MachineState,
@@ -162,7 +132,6 @@ class PlaybackMachine(
         a: UserAction.PlayQueue,
     ): Transition {
         if (a.queue.isEmpty() || !isValidIndex(a.queue.size, a.index)) return Transition(s)
-        // Antrean musik dan podcast dipisah: yang dibawa hanya yang sejenis dengan lagu yang dipilih.
         val (queue, index) = sameKindQueue(a.queue, a.index)
         val order = if (s.shuffleEnabled) shuffle.order(queue, index) else null
         val base = s.copy(playback = s.playback.copy(queue = queue, shuffleOrder = order))
@@ -176,7 +145,6 @@ class PlaybackMachine(
         val edit = addToQueue(snapshotOf(s), a.track, a.position, a.fromSearch)
         return when (edit.result) {
             QueueAddResult.Started -> {
-                // Belum ada yang diputar: antrean dimulai dari lagu ini.
                 val base = s.copy(playback = s.playback.copy(queue = edit.queue, shuffleOrder = null))
                 startTrack(base, 0, 0.0, repeatingOnce = false)
             }
@@ -213,7 +181,6 @@ class PlaybackMachine(
         if (s.status != PlaybackStatus.Idle) return Transition(s)
         val sess = a.session
         if (sess.queue.isEmpty() || !isValidIndex(sess.queue.size, sess.index)) return Transition(s)
-        // Sesi lama bisa menyimpan antrean campuran: pisahkan juga di sini (urutan acak lama tak lagi cocok).
         val (restoredQueue, restoredIndex) = sameKindQueue(sess.queue, sess.index)
         val trimmed = restoredQueue.size != sess.queue.size
         val track = restoredQueue[restoredIndex]
@@ -242,11 +209,8 @@ class PlaybackMachine(
         return Transition(ns)
     }
 
-    // ---------------------------------------------------------------- memulai lagu
-
     private fun cancelAll(): List<PlaybackEffect> = TimerKind.entries.map { PlaybackEffect.CancelTimer(it) }
 
-    /** Mulai memutar `queue[index]` dari awal (atau [startAt]): status `Resolving`, resolve baru. */
     private fun startTrack(
         s: MachineState,
         index: Int,
@@ -293,7 +257,6 @@ class PlaybackMachine(
         return Transition(ns, effects)
     }
 
-    /** Ulang lagu aktif (Retry, Resume dari `Ended`) tanpa mengubah antrean. */
     private fun restartCurrent(
         s: MachineState,
         startAt: Double,
@@ -303,7 +266,6 @@ class PlaybackMachine(
         return startTrack(s, idx, startAt, repeatingOnce = s.repeatingOnce)
     }
 
-    /** Resolve ulang untuk lagu yang sama di tengah lagu (tautan baru), tanpa menaikkan `playId`. */
     private fun reResolve(
         s: MachineState,
         startAt: Double,
@@ -339,8 +301,6 @@ class PlaybackMachine(
         return Transition(ns, effects)
     }
 
-    // ---------------------------------------------------------------- jeda / lanjut / seek / sebelumnya
-
     private fun pause(
         s: MachineState,
         now: Long,
@@ -348,7 +308,6 @@ class PlaybackMachine(
         val p = s.playback
         return when (s.status) {
             PlaybackStatus.Resolving ->
-                // Permintaan dibatalkan (epoch naik): Resume meminta URL baru dari posisi yang sama.
                 Transition(
                     s.copy(
                         playback = p.copy(status = PlaybackStatus.Paused, resolvedAudio = null),
@@ -425,7 +384,6 @@ class PlaybackMachine(
         when (s.status) {
             PlaybackStatus.Paused ->
                 if (!s.engineLoaded) {
-                    // Sesi dipulihkan: belum ada audio, simpan posisi untuk Resume.
                     val dur = s.durationSeconds
                     val t = if (dur != null) minOf(target, dur) else target
                     return Transition(s.copy(positionSeconds = t, startAtSeconds = t))
@@ -449,7 +407,6 @@ class PlaybackMachine(
         }
         val prev = previousIndex(p.queue.size, idx, p.shuffleOrder)
         if (prev != null) return startTrack(s, prev, 0.0, repeatingOnce = false)
-        // Lagu pertama: ulang dari awal **[I]**.
         return if (canSeekBack) {
             Transition(s.copy(positionSeconds = 0.0), listOf(PlaybackEffect.EngineSeek(0.0)))
         } else {
@@ -474,18 +431,15 @@ class PlaybackMachine(
 
     private fun persist(s: MachineState): Transition = Transition(s, listOf(PlaybackEffect.PersistSession))
 
-    // ---------------------------------------------------------------- resolver
-
     private fun resolver(
         s: MachineState,
         e: ResolverEvent,
     ): Transition {
-        if (e.requestId != s.epoch || s.status != PlaybackStatus.Resolving) return Transition(s) // basi
+        if (e.requestId != s.epoch || s.status != PlaybackStatus.Resolving) return Transition(s)
         return when (e) {
             is ResolverEvent.Resolved -> {
                 val loadId = s.epoch + 1
                 val dur = s.durationSeconds ?: e.audio.probedDurationSeconds
-                // Legacy: posisi tersimpan yang tinggal < 3 dtk dari akhir dibuang; lagu mulai dari awal.
                 val startAt =
                     if (dur != null && s.startAtSeconds >= dur - PlaybackPolicy.RESUME_END_MARGIN_SECONDS) {
                         0.0
@@ -518,7 +472,6 @@ class PlaybackMachine(
                     fail(s, e.code)
                 } else {
                     val avoid = s.avoid + listOfNotNull(e.source)
-                    // Legacy menunggu 1,5 dtk sebelum meminta ulang; timer ResolveRetry mengirim Resolve dengan `avoid`.
                     Transition(
                         s.copy(mismatchRetries = used, avoid = avoid),
                         listOf(
@@ -555,7 +508,6 @@ class PlaybackMachine(
         )
     }
 
-    /** Status `Error`: berhenti total sampai Retry/Resume/lagu baru. Posisi terakhir dipertahankan. */
     private fun fail(
         s: MachineState,
         code: PlayerErrorCode,
@@ -572,21 +524,18 @@ class PlaybackMachine(
             cancelAll() + PlaybackEffect.EngineStop + PlaybackEffect.PersistSession,
         )
 
-    // ---------------------------------------------------------------- mesin audio
-
     private fun engine(
         s: MachineState,
         e: EngineEvent,
         now: Long,
     ): Transition {
-        if (e.loadId != s.epoch) return Transition(s) // laporan muatan lama
+        if (e.loadId != s.epoch) return Transition(s)
         return when (e) {
             is EngineEvent.Time -> engineTime(s, e)
             is EngineEvent.Playing -> enginePlaying(s)
             is EngineEvent.Waiting -> engineWaiting(s)
             is EngineEvent.Paused ->
                 if (s.wantsPlaying && s.status in LIVE_STATUSES) {
-                    // Jeda dari luar (tombol media/notifikasi): niat pengguna ikut berubah.
                     Transition(
                         s.copy(
                             playback = s.playback.copy(status = PlaybackStatus.Paused),
@@ -603,7 +552,7 @@ class PlaybackMachine(
                 if (s.status != PlaybackStatus.Playing && s.status != PlaybackStatus.Buffering) {
                     Transition(s)
                 } else if (s.lastEndedAtMs != null && now - s.lastEndedAtMs < PlaybackPolicy.DOUBLE_ENDED_WINDOW_MS) {
-                    Transition(s) // `ended` ganda
+                    Transition(s)
                 } else {
                     trackEnded(s.copy(lastEndedAtMs = now), now)
                 }
@@ -617,8 +566,6 @@ class PlaybackMachine(
     ): Transition {
         val dur = e.durationSeconds ?: s.durationSeconds
         var ns = s.copy(positionSeconds = e.positionSeconds, durationSeconds = dur, seekable = e.seekable)
-        // Jatah ulang per lagu bukan jatah seumur lagu: setelah putar lancar cukup lama sejak gangguan terakhir, mulai lagi
-        // dari nol. Tanpa ini, 6 gangguan kecil yang tersebar di satu lagu panjang berujung Error dan lagu berhenti.
         val retryAt = s.retryAtSeconds
         if (s.status == PlaybackStatus.Playing && s.trackRetries > 0 && retryAt != null &&
             e.positionSeconds - retryAt >= PlaybackPolicy.HEALTHY_PLAY_RESET_SECONDS
@@ -641,7 +588,6 @@ class PlaybackMachine(
 
     private fun enginePlaying(s: MachineState): Transition {
         if (s.status == PlaybackStatus.Paused && !s.wantsPlaying) {
-            // Laporan terlambat setelah kita menjeda: jangan jadi `Playing`; pastikan mesin diam.
             return Transition(s, listOf(PlaybackEffect.EnginePause))
         }
         if (s.status !in LIVE_STATUSES) return Transition(s)
@@ -680,7 +626,6 @@ class PlaybackMachine(
             else -> Transition(s)
         }
 
-    /** Stream putus / tidak mulai: muat ulang dari posisi terakhir, lalu tautan baru, lalu `Error` (`05`, `01` §8.1). */
     private fun recover(
         s: MachineState,
         code: PlayerErrorCode,
@@ -691,8 +636,6 @@ class PlaybackMachine(
         if (networkLike && dur != null && s.positionSeconds > 0.0 &&
             dur - s.positionSeconds <= PlaybackPolicy.NEAR_END_SECONDS
         ) {
-            // Legacy `fail()`: galat `network` ATAU `timeout` dengan sisa <= 12 dtk = lagu selesai.
-            // (Penjaga posisi > 0 sengaja ditambahkan: timeout muat di 0:00 pada lagu pendek bukan "selesai".)
             return trackEnded(s.copy(lastEndedAtMs = now), now)
         }
         if (code == PlayerErrorCode.Unsupported || code == PlayerErrorCode.Blocked) return fail(s, code)
@@ -733,17 +676,9 @@ class PlaybackMachine(
         )
     }
 
-    /**
-     * Muat ulang karena stream putus (timer StreamRetry / jaringan kembali): SELALU meminta tautan baru dari posisi
-     * terakhir. Legacy memanggil `forgetResolved` lalu `startPlayback(isRetry)`; tanpa tautan baru, URL kedaluwarsa
-     * (4xx) ikut ditolak lagi (D12-6). Jatah per tautan dan per lagu tetap berjalan.
-     */
     private fun retryWithNewLink(s: MachineState): Transition =
         reResolve(s, s.positionSeconds, keepTrackRetries = true, keepLinkRetries = true)
 
-    // ---------------------------------------------------------------- lagu selesai
-
-    /** Lagu habis: berhenti-setelah-lagu, ulang, lagu berikutnya, atau `Ended`. */
     private fun trackEnded(
         s: MachineState,
         now: Long,
@@ -752,7 +687,7 @@ class PlaybackMachine(
         val idx = p.currentIndex
         if (idx == null || !isValidIndex(p.queue.size, idx)) return endQueue(s)
         if (s.stopAfterTrack) {
-            return endQueue(s.copy(stopAfterTrack = false)) // berlaku sekali lalu padam
+            return endQueue(s.copy(stopAfterTrack = false))
         }
         when {
             s.repeat == RepeatMode.One -> return startTrack(s, idx, 0.0, repeatingOnce = false)
@@ -783,17 +718,14 @@ class PlaybackMachine(
             cancelAll() + PlaybackEffect.PersistSession,
         )
 
-    // ---------------------------------------------------------------- timer
-
     private fun timer(
         s: MachineState,
         t: TimerFired,
         now: Long,
     ): Transition {
-        if (t.token != s.epoch) return Transition(s) // timer basi
+        if (t.token != s.epoch) return Transition(s)
         return when (t.kind) {
             TimerKind.ResolveRetry ->
-                // currentTrack bisa null bila antrean dikosongkan tepat saat timer menyala: abaikan, jangan crash.
                 s.playback.currentTrack
                     ?.takeIf { s.status == PlaybackStatus.Resolving }
                     ?.let { Transition(s, listOf(PlaybackEffect.Resolve(s.epoch, it, s.avoid))) }
@@ -813,8 +745,6 @@ class PlaybackMachine(
         }
     }
 
-    // ---------------------------------------------------------------- sistem
-
     private fun system(
         s: MachineState,
         e: SystemEvent,
@@ -822,9 +752,6 @@ class PlaybackMachine(
     ): Transition =
         when (e) {
             is SystemEvent.AudioFocusLost -> {
-                // Legacy (`PlaybackService.onPlayWhenReadyChanged` -> `InterruptionResumer.begin`): SEMUA kehilangan
-                // fokus (sementara maupun permanen) menunggu lalu lanjut otomatis; lapisan platform mengirim
-                // `AudioFocusGained` setelah app lain sepi (D11-2).
                 if (s.status in PAUSABLE_STATUSES) {
                     val t = pause(s, now)
                     Transition(t.state.copy(interruption = Interruption(resumeWanted = true, atMs = now)), t.effects)
@@ -858,7 +785,6 @@ class PlaybackMachine(
                 NetworkWait.Resolve ->
                     Transition(
                         s.copy(networkWait = null),
-                        // Tanpa lagu aktif tidak ada yang perlu di-resolve ulang (bukan crash).
                         listOfNotNull(s.playback.currentTrack?.let { PlaybackEffect.Resolve(s.epoch, it, s.avoid) }),
                     )
                 NetworkWait.Reload -> retryWithNewLink(s)
@@ -867,13 +793,10 @@ class PlaybackMachine(
     }
 
     private companion object {
-        /** Galat resolve tanpa coba ulang. Legacy: hanya `no_audio` dan `clip_only`; kode lain dicoba ulang (D11-5). */
         val TERMINAL_CODES = setOf(PlayerErrorCode.NoAudio, PlayerErrorCode.ClipOnly)
 
-        /** Status tempat audio "hidup" (padanan `isActive`). */
         val LIVE_STATUSES = setOf(PlaybackStatus.Loading, PlaybackStatus.Playing, PlaybackStatus.Buffering)
 
-        /** Status yang dijeda oleh gangguan: termasuk `Resolving` agar audio tidak menyala di tengah panggilan. */
         val PAUSABLE_STATUSES = LIVE_STATUSES + PlaybackStatus.Resolving
     }
 }

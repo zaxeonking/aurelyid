@@ -12,22 +12,13 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 
-/**
- * Pengisi sampul yang kosong saat memuat playlist Spotify. Urutan: (1) data halaman embed `open.spotify.com/embed`
- * (publik, TIDAK RESMI), (2) sumber cadangan judul + artis ([CoverFallbackResolver]: iTunes lalu Deezer),
- * (3) sampul playlist = sampul lagu pertama yang punya sampul. Semua langkah gagal diam-diam (hasil tetap apa adanya).
- */
-
-/** Sampul playlist dari lagu pertama yang punya sampul; null bila tak ada satu pun. */
 fun firstTrackCover(tracks: List<RemoteTrack>): String? = tracks.firstNotNullOfOrNull { it.track.coverUrl?.takeIf { c -> c.isNotBlank() } }
 
-/** Isi halaman embed yang berguna untuk sampul: sampul playlist + sampul per lagu (kunci = ID lagu Spotify). */
 data class EmbedCovers(
     val playlistCover: String?,
     val trackCovers: Map<String, String>,
 )
 
-/** Baca `__NEXT_DATA__` halaman embed. Null bila bentuknya tak dikenali (halaman bisa berubah kapan saja). */
 fun parseEmbedCovers(html: String): EmbedCovers? {
     val marker = html.indexOf("__NEXT_DATA__")
     if (marker < 0) return null
@@ -61,7 +52,6 @@ fun parseEmbedCovers(html: String): EmbedCovers? {
     return EmbedCovers(playlist?.let { tidyCoverUrl(it) }, perTrack.mapValues { tidyCoverUrl(it.value) ?: it.value })
 }
 
-/** Gambar terbesar yang tidak lebih lebar dari 640 px; tanpa ukuran = yang pertama. */
 private fun pickEmbedImage(sources: JsonArray?): String? {
     val list =
         sources.orEmpty().mapNotNull { s ->
@@ -83,7 +73,6 @@ private fun widthOf(s: JsonElement): Int {
     return 0
 }
 
-/** Ambil halaman embed playlist publik. Playlist pribadi/tak ada = null (bukan galat). */
 class SpotifyEmbedCovers(
     private val http: ApiHttp,
 ) {
@@ -106,10 +95,6 @@ class SpotifyEmbedCovers(
     }
 }
 
-/**
- * Sampul satu lagu lewat oEmbed Spotify (`open.spotify.com/oembed`): publik, tanpa token, dan cocok lewat ID lagu,
- * jadi tidak bergantung pada tebakan judul + artis (lagu indie sering tidak ada di iTunes/Deezer). Gagal = null.
- */
 class SpotifyOembedCovers(
     private val http: ApiHttp,
 ) {
@@ -127,7 +112,6 @@ class SpotifyOembedCovers(
         return tidyCoverUrl(url) ?: url
     }
 
-    /** Sampul banyak lagu sekaligus (4 paralel, maks. [maxLookups]); kunci = ID lagu. */
     suspend fun trackCovers(
         trackIds: List<String>,
         maxLookups: Int = 200,
@@ -149,10 +133,6 @@ class SpotifyOembedCovers(
     }
 }
 
-/**
- * Isi sampul lagu yang kosong: dari [embed] (cocok lewat ID lagu), lalu dari [resolver] (judul + artis, maks.
- * [maxLookups] lagu per panggilan, 4 sekaligus). Lagu yang sudah punya sampul tidak disentuh; urutan tetap.
- */
 suspend fun fillTrackCovers(
     tracks: List<RemoteTrack>,
     embed: EmbedCovers?,

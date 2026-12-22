@@ -8,20 +8,10 @@ import id.my.aurely.app.R
 import id.my.aurely.shared.domain.track.Track
 import id.my.aurely.shared.library.TrackPlaylistIndex
 
-/**
- * Indeks "lagu ini ada di playlist mana", dipasang sekali di `AppRoot` dari daftar Playlist saya. Dengan begini SETIAP
- * baris lagu (hasil Cari, artis, album, jelajah, Beranda, Pustaka, Riwayat, dll.) bisa menampilkan "Sudah ada di ..."
- * tanpa tiap layar mengenal repositori playlist. Bawaan kosong (pratinjau/galeri): tidak ada label.
- */
 val LocalTrackPlaylists = compositionLocalOf { TrackPlaylistIndex.Empty }
 
-/**
- * Indeks "tersimpan di mana pun di Aurely": Playlist saya + Koleksi + Lagu Disukai + Unduhan. Dipakai halaman sync
- * Spotify / YouTube Music (label di baris lagu akun); layar lain tetap memakai [LocalTrackPlaylists].
- */
 val LocalTrackSavedAnywhere = compositionLocalOf { TrackPlaylistIndex.Empty }
 
-/** Seperti [rememberTrackPlaylistLabel], tetapi dari [LocalTrackSavedAnywhere] (Lagu Disukai dan Unduhan ikut dihitung). */
 @Composable
 fun rememberSavedAnywhereLabel(track: Track): String? {
     val index = LocalTrackSavedAnywhere.current
@@ -34,7 +24,6 @@ fun rememberSavedAnywhereLabel(track: Track): String? {
     }
 }
 
-/** Teks "Sudah ada di <playlist>" untuk [track], atau null bila belum ada di playlist mana pun. */
 @Composable
 fun rememberTrackPlaylistLabel(track: Track): String? {
     val index = LocalTrackPlaylists.current

@@ -5,7 +5,6 @@ import id.my.aurely.shared.navigation.SearchView
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Ekspektasi dari membaca percabangan `SearchPage.tsx` (BELUM dibandingkan lewat eksekusi). */
 class SearchBodyTest {
     private fun body(
         mode: SearchMode = SearchMode.Track,

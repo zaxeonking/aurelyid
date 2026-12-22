@@ -46,11 +46,6 @@ import id.my.aurely.shared.navigation.SidebarTarget
 import id.my.aurely.shared.navigation.TopLevelTab
 import id.my.aurely.shared.navigation.sidebarActive
 
-/**
- * Rail navigasi tablet (`ShellLayout.Rail`, 600..1023 dp): menggantikan bottom nav HP yang tadinya hanya direntangkan.
- * Lebar [ShellMetrics.RAIL_WIDTH_DP]; tiap butir = ikon dalam pil + label kecil di bawahnya; aktif = pil aksen lembut + teks
- * aksen. Isi sama dengan [MvSidebar]: empat tab lalu pintasan (Riwayat, Rekap, Tema, Pengaturan), digulir bila layar pendek.
- */
 @Composable
 fun MvNavRail(
     tabs: List<TopLevelTab>,

@@ -19,7 +19,6 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 
-/** Kunci legacy `mv:manualPins:v1` (kelas Setting: dibawa mentah oleh impor, jadi pin lama tetap terbaca). */
 const val MANUAL_PINS_KEY = "mv:manualPins:v1"
 
 private const val MAX_PINS = 500
@@ -29,14 +28,6 @@ private class PinEntry(
     val at: Long,
 )
 
-/**
- * Pilihan manual pengguna per lagu (legacy `manualPins.ts`): bila pencarian otomatis gagal lalu pengguna memilih
- * hasil sendiri, pilihan itu dipakai lagi setiap lagu itu diputar atau diunduh. Kunci = judul + artis huruf kecil
- * (sama dengan cache resolve). Format JSON sama dengan legacy supaya data lama dari Cadangan terbaca.
- *
- * Tidak pernah melempar (data rusak = tidak ada pin); entri yang bentuknya salah dibuang diam-diam saat dibaca.
- * Paling banyak 500 pin; yang paling lama dipilih dibuang lebih dulu.
- */
 class KvManualPinLookup(
     private val store: KeyValueStore,
     private val clock: Clock,
@@ -46,7 +37,6 @@ class KvManualPinLookup(
     override suspend fun pinFor(wanted: WantedTrack): ManualPick? =
         lock.withLock { read()[ResolveCache.cacheKeyOf(wanted)]?.pick }
 
-    /** Menyimpan pilihan untuk [wanted]. False bila penyimpanan gagal. */
     override suspend fun pin(
         wanted: WantedTrack,
         pick: ManualPick,
@@ -57,7 +47,6 @@ class KvManualPinLookup(
             write(map)
         }
 
-    /** Melupakan pilihan untuk [wanted] (kembali ke pencarian otomatis). */
     override suspend fun forget(wanted: WantedTrack) {
         lock.withLock {
             val map = read()
@@ -71,7 +60,7 @@ class KvManualPinLookup(
             try {
                 Json.parseToJsonElement(store.get(MANUAL_PINS_KEY) ?: return out) as? JsonObject ?: return out
             } catch (e: IllegalArgumentException) {
-                return out // SerializationException adalah IllegalArgumentException
+                return out
             }
         for ((key, entry) in root) {
             val obj = entry as? JsonObject ?: continue
@@ -109,7 +98,6 @@ class KvManualPinLookup(
     }
 
     private fun pickOf(obj: JsonObject): ManualPick? {
-        // Syarat legacy `isPick`: id, pluginId, title, artist berupa teks.
         val id = obj["id"].textOrNull() ?: return null
         val pluginId = obj["pluginId"].textOrNull() ?: return null
         val title = obj["title"].textOrNull() ?: return null
@@ -132,7 +120,6 @@ class KvManualPinLookup(
 
 private fun JsonElement?.textOrNull(): String? = (this as? JsonPrimitive)?.takeIf { it.isString }?.content
 
-/** Angka JSON; teks, null, dan nilai tak terhingga = null. */
 private fun JsonElement?.numberOrNull(): Double? {
     val primitive = this as? JsonPrimitive ?: return null
     if (primitive.isString) return null

@@ -11,7 +11,6 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import java.util.concurrent.TimeUnit
 
-/** Schedules an immediate additive account merge and a low-frequency background refresh. */
 class AccountCloudSyncScheduler(context: Context) {
     private val work = WorkManager.getInstance(context.applicationContext)
     private val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
@@ -21,7 +20,6 @@ class AccountCloudSyncScheduler(context: Context) {
         startPeriodic()
     }
 
-    /** Hanya jadwal berkala (alur login punya sync sendiri dengan progres, jadi tidak perlu sync segera dari worker). */
     fun startPeriodic() {
         val periodic = PeriodicWorkRequestBuilder<AccountCloudSyncWorker>(12, TimeUnit.HOURS)
             .setConstraints(constraints)

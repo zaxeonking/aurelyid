@@ -18,18 +18,10 @@ import kotlin.math.ceil
 import kotlin.math.exp
 import kotlin.math.max
 
-/**
- * Bayangan kaca berlapis ala legacy (`box-shadow` CSS): bayangan luar buram bergeser ke bawah + garis cahaya dalam (`inset`).
- *
- * Murni API Compose (tanpa Paint/Canvas native, jadi jalan di semua API): blur Gaussian dihampiri dengan tumpukan
- * rounded-rect yang makin besar, tiap lapis beralpha kecil. Alpha tiap lapis dihitung supaya alpha total di jarak x dari
- * tepi = puncak * (1 - Phi(x / sigma)), sigma = blur CSS / 2 (profil `box-shadow` CSS).
- */
 class MvShadowLayer(val offsetY: Dp, val blur: Dp, val color: Color)
 
 private const val STEP_DP = 1.5f
 
-/** Galat fungsi error (hampiran Abramowitz-Stegun 7.1.26, galat < 1,5e-7). */
 private fun erf(x: Float): Float {
     val a = abs(x)
     val t = 1f / (1f + 0.3275911f * a)
@@ -37,7 +29,6 @@ private fun erf(x: Float): Float {
     return if (x < 0f) -y else y
 }
 
-/** 1 - Phi(z): ekor distribusi normal baku. */
 private fun tail(z: Float): Float = 0.5f * (1f - erf(z / 1.4142135f))
 
 private fun roundedPath(left: Float, top: Float, right: Float, bottom: Float, radius: Float): Path =
@@ -46,18 +37,12 @@ private fun roundedPath(left: Float, top: Float, right: Float, bottom: Float, ra
         addRoundRect(RoundRect(left, top, right, bottom, r, r))
     }
 
-/**
- * Lapis-lapis untuk satu bayangan: pasangan (jarak d, alpha a) dari [start] sampai [end] dalam [steps] langkah. Menggambar
- * semua lapis berwarna sama; lapis dengan d lebih besar menutup lebih jauh. Alpha tiap lapis a_j = 1 - (1 - T_j) / (1 - T_j+1)
- * dengan T_j = puncak * (1 - Phi(d_j / sigma)), sehingga alpha gabungan di d_j persis T_j.
- */
 private fun softLayers(sigma: Float, start: Float, end: Float, peak: Float, steps: Int): List<Pair<Float, Float>> {
     val ds = FloatArray(steps + 1) { start + (end - start) * it / steps }
     val t = FloatArray(steps + 2) { if (it > steps) 0f else peak * tail(ds[it] / sigma) }
     return List(steps + 1) { j -> ds[j] to (1f - (1f - t[j]) / (1f - t[j + 1])).coerceIn(0f, 1f) }
 }
 
-/** Bayangan luar: digambar hanya DI LUAR bentuk (seperti `box-shadow` CSS), jadi latar kaca tembus tidak ikut menggelap. */
 fun DrawScope.drawOuterShadows(radius: Dp, layers: List<MvShadowLayer>) {
     val w = size.width
     val h = size.height
@@ -84,14 +69,9 @@ fun DrawScope.drawOuterShadows(radius: Dp, layers: List<MvShadowLayer>) {
     }
 }
 
-/** Bayangan luar bar: taruh SEBELUM `.background`. */
 fun Modifier.mvLayeredShadow(radius: Dp, layers: List<MvShadowLayer>): Modifier =
     drawBehind { drawOuterShadows(radius, layers) }
 
-/**
- * Garis cahaya dalam setebal 1 sliver (legacy `inset 0 [dy] 0 color`): bagian dalam bentuk yang tidak tertutup bentuk yang sama
- * setelah digeser [dy] (positif = garis di atas, negatif = di bawah). [inset] = tebal border yang dilewati.
- */
 fun DrawScope.drawInsetLine(radius: Dp, inset: Dp, dy: Dp, color: Color) {
     val w = size.width
     val h = size.height
@@ -105,7 +85,6 @@ fun DrawScope.drawInsetLine(radius: Dp, inset: Dp, dy: Dp, color: Color) {
     }
 }
 
-/** Pendar lembut dalam di sepanjang tepi (legacy `inset 0 0 [blur] color`). */
 fun DrawScope.drawInsetGlow(radius: Dp, inset: Dp, blur: Dp, color: Color) {
     val w = size.width
     val h = size.height

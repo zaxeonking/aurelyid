@@ -41,14 +41,6 @@ import id.my.aurely.app.designsystem.MvTheme
 import id.my.aurely.app.designsystem.mvSurface
 import id.my.aurely.app.playback.PlaybackHost
 
-/**
- * Stream Info bergaya Mochy (`StreamInfoSheet.kt`): judul besar, kepala provider (logo kotak-bulat + nama + pil mutu),
- * pembatas "STATS FOR NERDS" monospace, lalu kartu-kartu besar yang disambung potongan garis pendek seperti jalur sinyal.
- *
- * Gerak yang ditiru dari Mochy: kartu tumbuh dengan pegas (`animateContentSize(spring(stiffness = 500))`) saat baris
- * datang satu per satu dari decoder/track, baris tanpa nilai tidak digambar sama sekali, dan balok abu pengganti
- * ([InfoLoadingBar]) selama provider belum diketahui. Belum dikompilasi.
- */
 @Composable
 internal fun StreamInfoContent(host: PlaybackHost, dismiss: () -> Unit) {
     val snapshot by host.snapshot.collectAsState()
@@ -246,7 +238,6 @@ private fun ProviderRow(
     }
 }
 
-/** Logo provider sederhana: kotak-bulat dengan huruf pertama (Mochy memakai ikon asli provider; Aurely belum punya set ikonnya). */
 @Composable
 private fun ProviderMonogram(name: String, size: Dp) {
     val c = MvTheme.colors
@@ -264,7 +255,6 @@ private fun ProviderMonogram(name: String, size: Dp) {
 @Composable
 private fun StatCardView(card: StreamStatCard) {
     val c = MvTheme.colors
-    // baris datang bersama decoder dan track; kartu tumbuh ke dalamnya dengan pegas, bukan melompat
     InfoCard(Modifier.animateContentSize(spring(stiffness = 500f))) {
         BasicText(
             card.title,
@@ -301,7 +291,6 @@ private fun InfoDivider() {
     Box(Modifier.fillMaxWidth().padding(vertical = 18.dp).height(1.dp).background(MvTheme.colors.veil(0.12f)))
 }
 
-/** Garis renggang "STATS FOR NERDS" antara provider dan kartu format. */
 @Composable
 private fun NerdsDivider() {
     val c = MvTheme.colors
@@ -328,7 +317,6 @@ private fun InfoCard(modifier: Modifier = Modifier, content: @Composable android
     )
 }
 
-/** Potongan pendek yang menyambung satu kartu ke kartu berikutnya, seperti jalur sinyal. */
 @Composable
 private fun CardConnector() {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -353,7 +341,6 @@ private fun StatLine(label: String, value: String) {
     }
 }
 
-/** Pil bulat di bawah nama provider: berisi (terisi) atau bergaris tepi. Hanya informasi, tidak bisa diketuk. */
 @Composable
 private fun InfoPill(text: String, filled: Boolean) {
     val c = MvTheme.colors
@@ -374,7 +361,6 @@ private fun InfoPill(text: String, filled: Boolean) {
     }
 }
 
-/** Balok abu lembut pengganti teks yang masih di jalan. */
 @Composable
 private fun InfoLoadingBar(width: Dp, height: Dp = 12.dp) {
     Box(Modifier.width(width).height(height).clip(CircleShape).background(MvTheme.colors.veil(0.10f)))

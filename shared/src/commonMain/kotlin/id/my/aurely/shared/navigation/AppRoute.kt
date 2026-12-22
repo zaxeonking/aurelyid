@@ -2,7 +2,6 @@ package id.my.aurely.shared.navigation
 
 import id.my.aurely.shared.core.text.encodeUriComponent
 
-/** Nilai `?view=` pada `/search` (legacy `SearchPage`, 01 §3.1). */
 enum class SearchView(
     val key: String,
 ) {
@@ -18,7 +17,6 @@ enum class SearchView(
     }
 }
 
-/** Sub-halaman `/settings/<kunci>` (01 §3.1). */
 enum class SettingsSection(
     val key: String,
 ) {
@@ -26,11 +24,9 @@ enum class SettingsSection(
     Playback("playback"),
     Playlist("playlist"),
     Accounts("accounts"),
-    /** Halaman profil akun Aurely (foto, username, sign out); dibuka langsung dari kartu akun di laci menu. */
     Profile("profile"),
     Equalizer("equalizer"),
 
-    /** Editor grafik Equalizer (`/settings/equalizer-graph`): rute sendiri; kembali ke [Equalizer]. */
     EqualizerGraph("equalizer-graph"),
     Backup("backup"),
     Theme("theme"),
@@ -44,67 +40,45 @@ enum class SettingsSection(
     }
 }
 
-/**
- * Tujuan navigasi (Fase 20). Padanan rute `src/App.tsx` legacy; [path] memakai bentuk yang sama dengan legacy supaya
- * tautan dalam, simpan-pulih state, dan dokumen lama tetap saling cocok. HANYA data: tampilan ada di `androidApp`.
- */
 sealed interface AppRoute {
-    /** `/` */
     data object Home : AppRoute
 
-    /** `/search`, atau `/search?view=<view>&id=<id>`. [id] hanya bermakna bila [view] ada. */
     data class Search(
         val view: SearchView? = null,
         val id: String? = null,
     ) : AppRoute
 
-    /** `/library` */
     data object Library : AppRoute
 
-    /** `/downloads` (hanya perangkat yang punya unduhan; lihat [NavFeatures]). */
     data object Downloads : AppRoute
 
-    /** `/settings` atau `/settings/<section>`. */
     data class Settings(
         val section: SettingsSection? = null,
     ) : AppRoute
 
-    /** `/history` */
     data object History : AppRoute
 
-    /** `/history/recap` */
     data object Recap : AppRoute
 
-    /** `/browse` ("Artis & Album") */
     data object Browse : AppRoute
 
-    /** `/together`: halaman Dengar bareng (Listen Together); dibuka dari tombol filter di Beranda. */
     data object Together : AppRoute
 
-    /** `/podcasts`: podcast tersimpan (playlist buatan yang ditandai podcast), terpisah dari daftar Playlist di Pustaka. */
     data object Podcasts : AppRoute
 
-    /** `/remote/<spotify|ytmusic>`: playlist di akun Spotify / YouTube Music pengguna (lihat isi, lalu tambah ke Pustaka). */
     data class RemoteLibrary(
         val provider: id.my.aurely.shared.sync.SyncProvider,
     ) : AppRoute
 
-    /** `/my/<id>`, termasuk `my-liked`. */
     data class MyPlaylist(
         val id: String,
     ) : AppRoute
 
-    /**
-     * `/p/<kode>`: layar "Impor dari tautan" untuk playlist yang dibagikan orang lain. Rute hanya MEMBUKA layar
-     * pratinjau; menyimpan ke Pustaka tetap butuh ketukan pengguna (tautan tidak pernah memicu impor sendiri).
-     * [code] sudah lolos `isValidShareCode` (huruf kecil).
-     */
     data class ImportShare(
         val code: String,
     ) : AppRoute
 }
 
-/** Bentuk jalur legacy: `/search?view=mood&id=abc`. Id disandikan seperti `encodeURIComponent`. */
 val AppRoute.path: String
     get() =
         when (this) {
@@ -128,17 +102,10 @@ val AppRoute.path: String
             is AppRoute.ImportShare -> "/p/$code"
         }
 
-/** Kemampuan platform yang menentukan rute mana yang ada (PAR-GEN-08: legacy menyembunyikan di web). */
 data class NavFeatures(
-    /** Tab dan halaman Unduhan (legacy: hanya APK). */
     val downloads: Boolean = true,
-    /** Pusat Pengaturan (legacy: hanya APK). */
     val settings: Boolean = true,
 ) {
-    /**
-     * Rute yang tidak tersedia dialihkan seperti legacy: `/downloads` -> `/library` (E1 di `02`),
-     * `/settings...` -> `/`.
-     */
     fun resolve(route: AppRoute): AppRoute =
         when {
             route is AppRoute.Downloads && !downloads -> AppRoute.Library
@@ -151,12 +118,6 @@ data class NavFeatures(
     }
 }
 
-/**
- * Induk logis suatu rute, untuk tombol "kembali" halaman dalam dan tautan dalam. Dari 03 §9.9: Riwayat kembali ke
- * Pustaka, Rangkuman ke Riwayat, sub-pengaturan ke Pengaturan, detail playlist ke Pustaka ("Koleksi"). Detail
- * pencarian -> pencarian. `/browse` -> Pustaka: **[?]** (tombolnya ada di halaman Pustaka; kembali tidak terbaca).
- * Beranda, Pustaka, Unduhan, `/search` polos, dan `/settings` polos memakai induk tab (Beranda / null).
- */
 fun parentOf(route: AppRoute): AppRoute? =
     when (route) {
         AppRoute.Home -> null
@@ -179,7 +140,6 @@ fun parentOf(route: AppRoute): AppRoute? =
         is AppRoute.ImportShare -> AppRoute.Library
     }
 
-/** Rantai dari Beranda ke [route] (tanpa Beranda, termasuk [route]); dasar tumpukan tautan dalam. */
 internal fun ancestryOf(route: AppRoute): List<AppRoute> {
     val chain = ArrayDeque<AppRoute>()
     var current: AppRoute? = route

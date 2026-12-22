@@ -22,17 +22,14 @@ import id.my.aurely.app.friends.loadProfile
 import id.my.aurely.app.ui.together.ProfileSheet
 import kotlinx.coroutines.flow.MutableStateFlow
 
-/** Orang yang profilnya mau dibuka. [name] dan [photo] dipakai kalau HP-nya belum mengirim data. */
 internal data class ProfileTarget(val fid: String, val name: String, val photo: String?)
 
 internal val profileTarget = MutableStateFlow<ProfileTarget?>(null)
 
-/** Lembar profil yang sama dengan di chat Together, dibuka dari layar Teman. */
 @Composable
 internal fun FriendProfileHost() {
     val current by profileTarget.collectAsState()
     val target = current ?: return
-    // Pindah halaman (mis. tombol Chat di lembar) atau layar Teman ditutup: lembar ikut tutup.
     val screen by Friends.screen.collectAsState()
     val openedOn = remember(target) { Friends.screen.value }
     LaunchedEffect(screen) { if (screen != openedOn) profileTarget.value = null }
@@ -70,13 +67,11 @@ private fun FriendProfileSheet(target: ProfileTarget) {
     )
 }
 
-/** Bungkus foto orang: diketuk = lembar profilnya. */
 @Composable
 internal fun ProfileTap(fid: String, name: String, photo: String?, content: @Composable () -> Unit) {
     Box(Modifier.clip(CircleShape).clickable { profileTarget.value = ProfileTarget(fid, name, photo) }) { content() }
 }
 
-/** Untuk nama atau @username: diketuk = lembar profilnya. [onLongClick] meneruskan tahan lama milik baris/gelembung di bawahnya. */
 @OptIn(ExperimentalFoundationApi::class)
 internal fun Modifier.profileTap(fid: String, name: String, photo: String?, onLongClick: (() -> Unit)? = null): Modifier =
     combinedClickable(onClick = { profileTarget.value = ProfileTarget(fid, name, photo) }, onLongClick = onLongClick)

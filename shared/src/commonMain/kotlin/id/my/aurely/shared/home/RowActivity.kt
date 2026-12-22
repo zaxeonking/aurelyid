@@ -2,7 +2,6 @@ package id.my.aurely.shared.home
 
 import id.my.aurely.shared.domain.player.PlaybackStatus
 
-/** Keadaan sebuah baris lagu yang sedang aktif (legacy `RowActivity`, `utils/playerStatus.ts`). */
 enum class RowActivity { None, Loading, Playing, Paused, Ended, Error }
 
 fun rowActivityOf(status: PlaybackStatus): RowActivity =
@@ -15,5 +14,4 @@ fun rowActivityOf(status: PlaybackStatus): RowActivity =
         PlaybackStatus.Idle -> RowActivity.None
     }
 
-/** Penanda equalizer di atas sampul hanya untuk lagu yang sedang diputar atau dijeda (`CoverPlayingBadge`). */
 val RowActivity.showsBadge: Boolean get() = this == RowActivity.Playing || this == RowActivity.Paused

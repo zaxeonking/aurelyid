@@ -17,24 +17,14 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
-/**
- * Login Spotify RESMI: Authorization Code + PKCE dengan **Client ID milik pengguna** (dibuat di Spotify Developer
- * Dashboard; Redirect URI = [SpotifyPkce.REDIRECT_URI]). Tidak ada rahasia klien, tidak ada cookie `sp_dc`.
- *
- * Kriptografi (acak + SHA-256) disuntik per platform lewat [PkceCrypto]; commonMain hanya merangkai teksnya.
- */
 interface PkceCrypto {
-    /** Verifier acak 43..128 karakter dari `[A-Za-z0-9-._~]`. */
     fun newVerifier(): String
 
-    /** `BASE64URL(SHA256(verifier))` tanpa padding. */
     fun challengeS256(verifier: String): String
 
-    /** Nilai `state` acak (anti-CSRF). */
     fun newState(): String
 }
 
-/** Satu percobaan login yang sedang berjalan. Disimpan di memori layar login saja (bukan di disk). */
 data class SpotifyAuthRequest(
     val url: String,
     val verifier: String,
@@ -46,12 +36,10 @@ sealed interface SpotifyCallback {
         val code: String,
     ) : SpotifyCallback
 
-    /** Pengguna menolak, atau Spotify menjawab galat. [reason] = kode pendek dari Spotify (mis. `access_denied`). */
     data class Denied(
         val reason: String,
     ) : SpotifyCallback
 
-    /** `state` tidak cocok = jawaban bukan dari percobaan ini; abaikan. */
     data object StateMismatch : SpotifyCallback
 
     data object NotACallback : SpotifyCallback
@@ -62,11 +50,9 @@ object SpotifyPkce {
     const val AUTHORIZE = "https://accounts.spotify.com/authorize"
     const val TOKEN = "https://accounts.spotify.com/api/token"
 
-    /** Izin untuk membaca pustaka (playlist, album, artis diikuti, podcast) + menambah lagu ke playlist. Tidak pernah meminta izin mengubah/menghapus ikutan atau akun. */
     const val SCOPES =
         "playlist-read-private playlist-read-collaborative playlist-modify-private playlist-modify-public user-library-read user-follow-read"
 
-    /** Client ID Spotify = 32 heksadesimal huruf kecil. Dicek supaya salah ketik ketahuan sebelum membuka WebView. */
     fun isValidClientId(id: String): Boolean = id.length == 32 && id.all { it in '0'..'9' || it in 'a'..'f' }
 
     fun begin(
@@ -86,7 +72,6 @@ object SpotifyPkce {
         return SpotifyAuthRequest(url, verifier, state)
     }
 
-    /** Baca alamat tujuan pengalihan. Bukan alamat callback = [SpotifyCallback.NotACallback]. */
     fun parseCallback(
         url: String,
         expectedState: String,
@@ -132,7 +117,6 @@ object SpotifyPkce {
     }
 }
 
-/** Token tersimpan (satu string JSON di [AccountSessionStore], terenkripsi di Android). */
 internal data class SpotifyTokens(
     val access: String,
     val refresh: String,
@@ -156,19 +140,12 @@ internal data class SpotifyTokens(
     }
 }
 
-/** Kunci KV (BUKAN rahasia) untuk Client ID Spotify milik pengguna. */
 const val SPOTIFY_CLIENT_ID_KEY = "sync.spotify.client_id"
 
 private const val TIMEOUT_MS = 20_000L
 
-/** Segarkan token sebelum habis dengan selisih ini, supaya tidak habis di tengah sinkron. */
 private const val EXPIRY_SKEW_MS = 60_000L
 
-/**
- * [SpotifyTokenSource] PKCE. Tidak pernah membuka UI: bila belum login atau refresh token dicabut mengembalikan
- * [MvError.PermissionDenied] (pemanggil menampilkan "Masuk lagi"). [exchange] dipanggil layar login sekali setelah
- * mendapat kode.
- */
 class SpotifyPkceTokenSource(
     private val http: ApiHttp,
     private val sessions: AccountSessionStore,
@@ -179,7 +156,6 @@ class SpotifyPkceTokenSource(
 
     private suspend fun storedClientId(): String? = settings.get(SPOTIFY_CLIENT_ID_KEY)?.takeIf { SpotifyPkce.isValidClientId(it) }
 
-    /** Tukar [code] dengan token lalu simpan. */
     suspend fun exchange(
         code: String,
         verifier: String,
@@ -217,7 +193,6 @@ class SpotifyPkceTokenSource(
                     Outcome.Ok(r.value.access)
                 }
                 is Outcome.Err -> {
-                    // 400 invalid_grant = refresh token dicabut/kedaluwarsa: sesi tidak berguna lagi, minta masuk ulang.
                     val revoked = (r.error as? MvError.BadResponse)?.detail == "http_400"
                     if (revoked) {
                         sessions.clear(SyncProvider.Spotify)
@@ -240,7 +215,6 @@ class SpotifyPkceTokenSource(
             }
         val json = parseJsonOrNull(text) ?: return Outcome.Err(MvError.BadResponse("token_not_json"))
         val access = json.at("access_token").str() ?: return Outcome.Err(MvError.BadResponse("token_no_access"))
-        // Spotify boleh tidak mengirim refresh_token baru saat refresh: pakai yang lama.
         val refresh = json.at("refresh_token").str() ?: previousRefresh ?: return Outcome.Err(MvError.BadResponse("token_no_refresh"))
         val seconds = (json.at("expires_in") as? JsonPrimitive)?.longOrNull ?: 3600L
         return Outcome.Ok(SpotifyTokens(access, refresh, clock.nowMs() + seconds * 1000L))

@@ -6,7 +6,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Padanan `avoidKeyOf` legacy: hanya sumber berawalan `plugin:` yang menjadi kunci `avoid`. */
 class ResolvedAudioTest {
     private fun audio(
         source: AudioSourceId?,

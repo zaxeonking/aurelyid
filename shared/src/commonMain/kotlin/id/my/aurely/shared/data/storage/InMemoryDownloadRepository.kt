@@ -12,11 +12,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
-/**
- * [DownloadRepository] di memori untuk tes dan pengembangan (pasangan [InMemoryKeyValueStore]). Memakai aturan murni
- * yang sama dengan [SqlDownloadRepository] ([isStorableDownload], [upsertDownload], [mergeMissingDownloads]), jadi
- * tesnya juga menjaga perilaku SQL. Aman dipakai bersamaan.
- */
 class InMemoryDownloadRepository : DownloadRepository {
     private val items = MutableStateFlow<List<Download>>(emptyList())
     private val queue = MutableStateFlow(SavedDownloadQueue(emptyList(), emptyList()))

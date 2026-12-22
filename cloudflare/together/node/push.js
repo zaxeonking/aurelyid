@@ -1,9 +1,6 @@
-// Pengirim push FCM (HTTP v1) di VPS, pengganti Edge Function `send-push` Supabase. Format permintaan sama:
-//   { type, title, body, route?, to: { topic } | { uids: [...] } }
-// Token perangkat akun dibaca dari Firestore users/{uid}/pushDevices; server tidak menyimpan token.
 import { createSign, timingSafeEqual } from 'node:crypto';
 
-const TYPES = new Set(['announcement', 'together_invite', 'together_chat', 'share_updated', 'artist_release', 'friend_request', 'friend_accept', 'friend_message', 'friend_retract']);
+const TYPES = new Set(['announcement', 'together_invite', 'together_chat', 'share_updated', 'artist_release', 'friend_request', 'friend_accept', 'friend_reject', 'friend_message', 'friend_retract']);
 const ROUTE_RE = /^(aurely:\/\/|https:\/\/aurely\.my\.id\/(p|t)\/)/i;
 const UID_RE = /^[A-Za-z0-9_-]{1,128}$/;
 const MAX_UIDS = 100;
@@ -15,7 +12,6 @@ export function sameSecret(a, b) {
   return x.length > 0 && x.length === y.length && timingSafeEqual(x, y);
 }
 
-/** [account] = isi JSON service account Firebase. */
 export function createPusher(account, { fetchImpl = fetch, now = () => Date.now() } = {}) {
   const project = account.project_id;
   let cached = null;
@@ -72,7 +68,6 @@ export function createPusher(account, { fetchImpl = fetch, now = () => Date.now(
     return 'failed';
   }
 
-  /** Mengembalikan { status, body } untuk jawaban HTTP. */
   async function send(p) {
     const type = String(p?.type ?? '');
     const title = String(p?.title ?? '').trim().slice(0, 80);
@@ -96,7 +91,6 @@ export function createPusher(account, { fetchImpl = fetch, now = () => Date.now(
       const ok = (await deliver(at, { topic }, data)) === 'sent';
       return { status: ok ? 200 : 502, body: { sent: ok ? 1 : 0, mode: 'topic' } };
     }
-    // Satu uid ditandai di pesan supaya klien membuang push sisa akun lain di perangkat itu.
     if (uids.length === 1) data.uid = String(uids[0]);
     const count = { targets: 0, sent: 0, removed: 0, failed: 0 };
     for (const uid of uids.map(String).filter((u) => UID_RE.test(u))) {
@@ -121,7 +115,6 @@ export function createPusher(account, { fetchImpl = fetch, now = () => Date.now(
     }
     return { status: 200, body: count };
   }
-  /** Panggilan Google API berotorisasi (dipakai friends.js). */
   send.api = async (url, init) => call(await accessToken(), url, init);
   return send;
 }

@@ -7,10 +7,6 @@ plugins {
     alias(libs.plugins.google.services)
 }
 
-// Fase 9.2 (D9-4 a): host CADANGAN pihak ketiga hanya lewat konfigurasi build, bukan di kode. Urutan sumber:
-// properti Gradle (-PNEXA_BASE_URL=...), variabel lingkungan (CI), lalu local.properties (tidak masuk Git).
-// Kosong = klien nexadev mengembalikan MvError.Unsupported. URL ini ikut masuk ke APK: BUKAN rahasia, jangan isi
-// dengan kunci/token. Hanya https:// tanpa spasi, tanda kutip, atau garis miring terbalik (aman sebagai literal Java).
 val localProperties =
     Properties().apply {
         val file = rootProject.file("local.properties")
@@ -29,26 +25,21 @@ if (nexaBaseUrl.isNotEmpty() && !Regex("""https://[^\s"\\]+""").matches(nexaBase
     throw GradleException("NEXA_BASE_URL harus URL https:// tanpa spasi, tanda kutip, atau garis miring terbalik")
 }
 
-// Fase 9.5d (D9-4): host backend audio cadangan kyzz, sama aturannya dengan NEXA_BASE_URL (https, kosong = nonaktif).
 val kyzzBaseUrl: String = buildConfigValue("KYZZ_BASE_URL").orEmpty()
 if (kyzzBaseUrl.isNotEmpty() && !Regex("""https://[^\s"\\]+""").matches(kyzzBaseUrl)) {
     throw GradleException("KYZZ_BASE_URL harus URL https:// tanpa spasi, tanda kutip, atau garis miring terbalik")
 }
 
-// Worker R2 (backup + hapus total data akun). Kosong = langkah hapus data R2 dilewati (Worker belum di-deploy).
 val backupApiUrl: String = buildConfigValue("BACKUP_API_URL").orEmpty().trimEnd('/')
 if (backupApiUrl.isNotEmpty() && !Regex("""https://[^\s"\\]+""").matches(backupApiUrl)) {
     throw GradleException("BACKUP_API_URL harus berbentuk https://... (alamat Worker R2)")
 }
 
-// Worker Listen Together (`cloudflare/together`, nama "aurely-together"). Kosong = fitur Dengar bareng tidak aktif.
 val togetherApiUrl: String = buildConfigValue("TOGETHER_API_URL").orEmpty().trimEnd('/')
 if (togetherApiUrl.isNotEmpty() && !Regex("""https://[^\s"\\?#]+""").matches(togetherApiUrl)) {
     throw GradleException("TOGETHER_API_URL harus berbentuk https://... (alamat Worker aurely-together, tanpa ? atau #)")
 }
 
-
-// Fase 9.5 (D9-4): hash persisted-query API partner Spotify tidak ditanam di kode. Kosong = jalur partner dilewati.
 fun hashConfigValue(name: String): String {
     val value = buildConfigValue(name).orEmpty()
     if (value.isNotEmpty() && !Regex("[0-9a-f]{64}").matches(value)) {
@@ -60,9 +51,6 @@ fun hashConfigValue(name: String): String {
 val spotifyFetchPlaylistHash: String = hashConfigValue("SPOTIFY_FETCH_PLAYLIST_HASH")
 val spotifyQueryPlaylistHash: String = hashConfigValue("SPOTIFY_QUERY_PLAYLIST_HASH")
 
-// Fase 9.5c (D9-4): kunci `key=` youtubei tidak ditanam di kode. Kosong = pencarian/lirik YouTube dan saran YouTube
-// Music mengembalikan MvError.Unsupported (pengambilan stream tidak butuh kunci). Kunci API Google berbentuk
-// "AIza" + 35 karakter [0-9A-Za-z_-]; kunci ikut masuk ke APK, jadi BUKAN rahasia: jangan isi dengan token akun.
 fun apiKeyConfigValue(name: String): String {
     val value = buildConfigValue(name).orEmpty()
     if (value.isNotEmpty() && !Regex("AIza[0-9A-Za-z_-]{35}").matches(value)) {
@@ -79,12 +67,9 @@ android {
     compileSdk = libs.versions.android.compileSdk.get().toInt()
 
     defaultConfig {
-        // App baru Aurely (terpisah dari id.my.aurely.app). namespace kode sengaja tidak diubah.
         applicationId = "id.my.aurely.app"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        // CI (apk.yml) mengisi dari berkas VERSION; build lokal tetap 1 / 0.0.1. Skala versionCode sama dengan legacy
-        // ((maj*100+min)*100+pat)*100+rev) supaya APK native bisa menimpa APK legacy (versionCode legacy 0.5.54.7 = 505407).
         versionCode = buildConfigValue("MV_VERSION_CODE")?.toIntOrNull() ?: 1
         versionName = buildConfigValue("MV_VERSION_NAME") ?: "0.0.1"
         buildConfigField("String", "NEXA_BASE_URL", "\"$nexaBaseUrl\"")
@@ -103,18 +88,14 @@ android {
 
     buildTypes {
         debug {
-            // Build debug terpasang berdampingan dengan APK legacy (Fase 31: jalan paralel).
             applicationIdSuffix = ".dev"
         }
         release {
-            // Sama dengan build "preview" yang terbukti ringan: R8 + pengecilan resource. Matikan hanya bila R8 membuat crash: -PMINIFY=false.
             val minify = buildConfigValue("MINIFY") != "false"
             isMinifyEnabled = minify
             isShrinkResources = minify
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
-        // Build uji untuk dipasang: pengoptimalan release (Compose jauh lebih cepat dari debug), tanda tangan debug,
-        // id aplikasi .dev (berdampingan dengan APK legacy). R8 bisa dimatikan: -PMINIFY=false bila ada crash R8.
         create("preview") {
             initWith(getByName("release"))
             matchingFallbacks += listOf("release")
@@ -135,35 +116,33 @@ android {
 }
 
 dependencies {
-    implementation(libs.kuromoji.ipadic) // romaji lirik Jepang
+    implementation(libs.kuromoji.ipadic)
     implementation(project(":shared"))
-    implementation(libs.kotlinx.serialization.json) // FirestoreShareBackend membaca/menulis JSON lagu (di shared hanya `implementation`, tidak terlihat di sini)
+    implementation(libs.kotlinx.serialization.json)
     implementation(libs.androidx.activity.compose)
-    // MainActivity uses registerForActivityResult; pin Fragment >= 1.3.0 to satisfy Activity Result contract.
     implementation(libs.androidx.fragment.ktx)
-    // Firebase project lock: aurely-id only. Auth + Firestore are the account backend.
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.auth)
     implementation(libs.firebase.firestore)
-    implementation(libs.firebase.messaging) // Push FCM (push/PushRegistrar, MvMessagingService); versi dari BoM
+    implementation(libs.firebase.messaging)
     implementation(libs.androidx.credentials)
     implementation(libs.androidx.credentials.play.services)
     implementation(libs.googleid)
     implementation(libs.kotlinx.coroutines.play.services)
-    implementation(libs.androidx.profileinstaller) // Baseline Profile (baseline-prof.txt) dikompilasi AOT saat dipasang
-    implementation(libs.androidx.work.runtime) // Fase 16.7: penjaga foreground unduhan
-    implementation(libs.kotlinx.coroutines.android) // Dispatchers.Main di Android
-    implementation(libs.coil.compose) // Fase 21.4b (D21-15): pemuat gambar jaringan untuk sampul
+    implementation(libs.androidx.profileinstaller)
+    implementation(libs.androidx.work.runtime)
+    implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
-    implementation(libs.coil.gif) // Foto profil bergerak (GIF / WebP animasi)
-    implementation(libs.camera.core) // Pemindai QR Listen Together: kamera (pratinjau + analisis bingkai), tanpa layanan eksternal
+    implementation(libs.coil.gif)
+    implementation(libs.camera.core)
     implementation(libs.camera.camera2)
     implementation(libs.camera.lifecycle)
     implementation(libs.camera.view)
-    implementation(libs.zxing.core) // QR undangan Listen Together, dibuat lokal tanpa layanan eksternal
-    implementation(libs.androidx.media3.exoplayer) // Sampul bergerak: pemutar video berulang tanpa suara
-    implementation(libs.androidx.media3.datasource.okhttp) // Video sampul/mode Video lewat OkHttp (sama dengan mesin audio)
-    implementation(libs.androidx.media3.exoplayer.hls) // Video sampul Apple Music berbentuk HLS (.m3u8)
+    implementation(libs.zxing.core)
+    implementation(libs.androidx.media3.exoplayer)
+    implementation(libs.androidx.media3.datasource.okhttp)
+    implementation(libs.androidx.media3.exoplayer.hls)
     implementation(compose.runtime)
     implementation(compose.foundation)
     implementation(compose.ui)
@@ -171,13 +150,10 @@ dependencies {
 }
 
 composeCompiler {
-    // Info posisi sumber hanya berguna untuk debugging; di APK rilis cuma menambah kerja tiap komposisi.
     includeSourceInformation.set(gradle.startParameter.taskNames.none { it.contains("Release", true) || it.contains("Preview", true) })
-    // Daftar tipe yang dianggap stabil (List/Map/model :shared): kurangi rekomposisi yang sia-sia.
     stabilityConfigurationFiles.add(layout.projectDirectory.file("compose_compiler_config.conf"))
 }
 
-// Dua jar Kuromoji membawa berkas META-INF bernama sama.
 android {
     packaging {
         resources.excludes += setOf("META-INF/CONTRIBUTORS.md", "META-INF/LICENSE.md", "META-INF/NOTICE.md")

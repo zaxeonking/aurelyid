@@ -6,10 +6,6 @@ import id.my.aurely.shared.data.dto.SpotifyTrackMetaDto
 import id.my.aurely.shared.domain.audio.PlaybackMetadata
 import id.my.aurely.shared.domain.track.parseDurationSeconds
 
-/**
- * Padanan `requestPlayback` legacy: hanya info lagunya. `mp3Url` SENGAJA dibuang (legacy mengisi `audioUrl` dengan
- * teks kosong karena itu cuplikan pihak ketiga); audio lagu hanya dari resolver plugin.
- */
 fun PlaybackResponseDto.toPlaybackMetadata(): PlaybackMetadata =
     PlaybackMetadata(
         title = data.title,
@@ -21,7 +17,6 @@ fun PlaybackResponseDto.toPlaybackMetadata(): PlaybackMetadata =
         spotifyUrl = data.spotifyUrl.ifBlank { null },
     )
 
-/** Padanan `toPlaybackInfo(meta)` legacy (Spotify langsung): info lagu tanpa audio. */
 fun SpotifyTrackMetaDto.toPlaybackMetadata(): PlaybackMetadata =
     PlaybackMetadata(
         title = title,
@@ -33,10 +28,6 @@ fun SpotifyTrackMetaDto.toPlaybackMetadata(): PlaybackMetadata =
         spotifyUrl = spotifyUrl.ifBlank { null },
     )
 
-/**
- * Padanan `parseTrackResponse` legacy: album kosong, tanpa tahun, `spotifyUrl` = tautan yang diminta ([trackLink]),
- * sampul = `thumbnail`.
- */
 fun SpotifyTrackInfoDto.toPlaybackMetadata(trackLink: String): PlaybackMetadata =
     PlaybackMetadata(
         title = title,

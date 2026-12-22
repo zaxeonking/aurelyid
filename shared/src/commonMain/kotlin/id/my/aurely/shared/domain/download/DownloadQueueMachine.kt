@@ -3,95 +3,50 @@ package id.my.aurely.shared.domain.download
 import id.my.aurely.shared.domain.track.Track
 import kotlin.math.max
 
-/**
- * Mesin antrean unduhan (Fase 16.2): fungsi MURNI `(state, event, nowMs) -> transition`, bentuknya sama dengan
- * `PlaybackMachine`. Padanan logika antrean di `native/downloads.ts` (`enqueue`, `pump`, `pauseDownloads`,
- * `holdDownload`, `downloadNow`, `retryDownload`, `cancelQueued`, `initDownloads`, hitungan sesi, teks notifikasi).
- * Tanpa I/O, coroutine, jam, atau jaringan: waktu dari `nowMs`, syarat Wi-Fi/cas dari
- * [QueueSystemEvent.ConditionsRead],
- * kerja nyata dari [QueueEffect.StartJob] yang dijalankan adaptor (16.4+), hasilnya kembali sebagai [JobEvent].
- *
- * Satu lagu berjalan sekaligus ([QueueState.current]). `pump` legacy (loop) menjadi [DownloadQueueMachine] sendiri:
- * tiap pemicu (tambah lagu, lanjutkan, lepas tahan, unduh sekarang, syarat terpenuhi, lagu selesai) memanggil langkah
- * yang sama, yang memilih lagu berikutnya atau mengakhiri putaran (blok `finally` legacy: notifikasi dijeda/menunggu,
- * atau sesi selesai).
- *
- * TIDAK dibawa (menunggu Fase 18 / diganti WorkManager, D16-1 dan D16-5): penyerahan lebih awal ke antrean native
- * (`handoff`, `prefetchAhead`, `releasePrefetched`, `NATIVE_LOOKAHEAD`), pilihan manual, sumber yang dilewati
- * (`avoid`).
- */
-
-/** Jeda minimum antar-notifikasi progres (`notify`, 600 md); notifikasi paksa tidak ditahan. */
 const val NOTIFY_MIN_GAP_MS: Long = 600L
 
-/** Selang membaca ulang syarat Wi-Fi/cas selama ada antrean (`NET_POLL_MS`); dipakai [QueueEffect.WatchConditions]. */
 const val DOWNLOAD_CONDITION_POLL_MS: Long = 4_000L
 
-/** Unduhan gagal yang bisa dicoba lagi. [epoch] = sesi saat gagal; coba ulang hanya mengurangi sesi yang sama. */
 data class FailedEntry(
     val job: DownloadJob,
     val epoch: Int,
 )
 
-/**
- * State penuh mesin antrean. Hanya [DownloadQueueMachine] yang boleh mengubahnya.
- * [queue] = menunggu (urutan jalan); [current] = sedang diproses (sudah keluar dari [queue], tetap ikut disimpan).
- * [transfers] = yang tampil di UI (menunggu, berjalan, gagal); lagu selesai keluar dari sini.
- */
 data class QueueState(
     val queue: List<DownloadJob> = emptyList(),
     val current: DownloadJob? = null,
     val transfers: Map<String, Transfer> = emptyMap(),
     val failed: Map<String, FailedEntry> = emptyMap(),
-    /** Kunci unduhan selesai; diisi [QueueSystemEvent.DownloadedKeysChanged] dan bertambah saat sukses. */
     val downloadedKeys: Set<String> = emptySet(),
     val settings: DownloadSettings = DownloadSettings(),
-    /** Koneksi seluler; hanya bermakna bila `wifiOnly` menyala. */
     val cellular: Boolean = false,
-    /** HP tidak dicas; hanya bermakna bila `chargingOnly` menyala. */
     val unplugged: Boolean = false,
     val paused: Boolean = false,
-    /** Jumlah lagu antrean pulihan yang menunggu "Lanjutkan unduhan". */
     val restored: Int = 0,
     val sessionTotal: Int = 0,
     val sessionDone: Int = 0,
     val sessionFailed: Int = 0,
-    /** Naik tiap sesi selesai; "coba lagi" hanya mengurangi hitungan gagal sesi yang masih berjalan. */
     val sessionEpoch: Int = 0,
-    /** Adaptor sedang diminta memantau syarat Wi-Fi/cas ([QueueEffect.WatchConditions]). */
     val watching: Boolean = false,
     val notifyAtMs: Long? = null,
 ) {
     val running: Boolean get() = current != null
 
-    /** Syarat yang belum terpenuhi sekarang, atau null. */
     val unmetCondition: HeldReason? get() = heldReason(settings, cellular, unplugged)
 
-    /** Lagu yang belum selesai: berjalan + menunggu (tanpa yang gagal). */
     val pendingCount: Int get() = queue.size + (if (current != null) 1 else 0)
 
-    /**
-     * Padanan `throwIfPaused`: titik aman di pengunduh bertanya apakah lagu [key] harus berhenti. Lagu "unduh sekarang"
-     * tidak pernah berhenti; yang lain berhenti bila ditahan satu per satu atau antrean dijeda. Bila true, pengunduh
-     * mengirim [JobEvent.Interrupted] (bukan [JobEvent.Failed]).
-     */
     fun shouldInterrupt(key: String): Boolean {
         val job = current ?: return false
         if (job.key != key) return false
-        // Tahan/batal satu lagu adalah permintaan eksplisit: berlaku juga untuk lagu "unduh sekarang".
         return job.cancelled || job.held || (!job.forced && paused)
     }
 
-    /**
-     * Titik henti DI TENGAH mengunduh berkas: hanya atas permintaan eksplisit pengguna pada lagu ini (tahan atau
-     * batalkan). Jeda semua tetap menunggu lagu berjalan selesai (lihat [shouldInterrupt]).
-     */
     fun shouldAbort(key: String): Boolean {
         val job = current ?: return false
         return job.key == key && (job.cancelled || job.held)
     }
 
-    /** Isi `download-queue:v1` sekarang: yang berjalan dulu, lalu yang menunggu, plus daftar gagal dan pesannya. */
     fun saved(): SavedDownloadQueue =
         SavedDownloadQueue(
             queue = (listOfNotNull(current) + queue).map { it.track },
@@ -107,27 +62,21 @@ data class QueueState(
     internal fun withWatch(): QueueState = copy(watching = wantsWatch())
 }
 
-// ------------------------------------------------------------------------------------------------ masukan
-
 sealed interface QueueEvent
 
-/** Aksi pengguna. */
 sealed interface QueueAction : QueueEvent {
     data class Enqueue(
         val track: Track,
     ) : QueueAction
 
-    /** Unduh banyak lagu (satu playlist); balasan [QueueReply.Bulk]. */
     data class EnqueueAll(
         val tracks: List<Track>,
     ) : QueueAction
 
-    /** Batalkan lagu: yang mengantre langsung dibuang; yang sedang berjalan dihentikan lalu dibuang (sisa `.part` dihapus). */
     data class Cancel(
         val key: String,
     ) : QueueAction
 
-    /** Buang unduhan gagal dari daftar. */
     data class DismissError(
         val key: String,
     ) : QueueAction
@@ -142,7 +91,6 @@ sealed interface QueueAction : QueueEvent {
 
     data object Resume : QueueAction
 
-    /** Tahan SATU lagu (juga yang sedang diunduh: berhenti di tengah, `.part` disimpan); yang lain jalan terus. */
     data class Hold(
         val key: String,
     ) : QueueAction
@@ -151,41 +99,33 @@ sealed interface QueueAction : QueueEvent {
         val key: String,
     ) : QueueAction
 
-    /** Unduh sekarang: jalan walau dijeda atau syarat Wi-Fi/cas belum terpenuhi. */
     data class DownloadNow(
         val key: String,
     ) : QueueAction
 }
 
-/** Perubahan dari luar antrean. */
 sealed interface QueueSystemEvent : QueueEvent {
-    /** Setelan baru (semua saklar sekaligus). Saklar yang mati menghapus syaratnya; antrean lanjut bila bisa. */
     data class SettingsChanged(
         val settings: DownloadSettings,
     ) : QueueSystemEvent
 
-    /** Hasil membaca syarat. Nilai hanya dipakai bila saklarnya menyala; yang tak terbaca dikirim false. */
     data class ConditionsRead(
         val cellular: Boolean,
         val unplugged: Boolean,
     ) : QueueSystemEvent
 
-    /** Daftar unduhan yang sudah selesai berubah (mis. pengguna menghapus). Tidak menjalankan antrean. */
     data class DownloadedKeysChanged(
         val keys: Set<String>,
     ) : QueueSystemEvent
 
-    /** Pulihkan antrean tersimpan (`initDownloads`): lagu menunggu dijeda dulu sampai pengguna menekan lanjutkan. */
     data class Restore(
         val restored: RestoredDownloadQueue,
     ) : QueueSystemEvent
 }
 
-/** Laporan pengunduh tentang lagu yang sedang berjalan ([QueueState.current]); kunci lain diabaikan. */
 sealed interface JobEvent : QueueEvent {
     val key: String
 
-    /** Berkas mulai diunduh, ukuran belum diketahui. */
     data class Downloading(
         override val key: String,
     ) : JobEvent
@@ -205,23 +145,18 @@ sealed interface JobEvent : QueueEvent {
         val message: String,
     ) : JobEvent
 
-    /** Berhenti di titik aman karena ditahan/dijeda: kembali ke depan antrean, BUKAN gagal. */
     data class Interrupted(
         override val key: String,
     ) : JobEvent
 }
 
-// ------------------------------------------------------------------------------------------------ keluaran
-
 enum class NotifyAction { Pause, Resume }
 
 sealed interface QueueEffect {
-    /** Jalankan unduhan lagu ini (resolve, unduh, periksa, simpan); lapor lewat [JobEvent]. */
     data class StartJob(
         val job: DownloadJob,
     ) : QueueEffect
 
-    /** Tulis `download-queue:v1`; kedua daftar kosong = hapus kuncinya. Hanya dikirim bila isinya berubah. */
     data class Persist(
         val saved: SavedDownloadQueue,
     ) : QueueEffect
@@ -230,7 +165,6 @@ sealed interface QueueEffect {
         val settings: DownloadSettings,
     ) : QueueEffect
 
-    /** Mulai/hentikan membaca syarat tiap [DOWNLOAD_CONDITION_POLL_MS], hasilnya [QueueSystemEvent.ConditionsRead]. */
     data class WatchConditions(
         val enabled: Boolean,
     ) : QueueEffect
@@ -245,22 +179,18 @@ sealed interface QueueEffect {
         val action: NotifyAction?,
     ) : QueueEffect
 
-    /** Adaptor meminta izin notifikasi sekali saja (`askNotificationPermissionOnce`). */
     data object AskNotificationPermission : QueueEffect
 
-    /** Lagu yang dibatalkan: buang `.part` dan catatan ukurannya. Dikirim SETELAH pengunduhnya berhenti. */
     data class DiscardPartial(
         val key: String,
     ) : QueueEffect
 
-    /** Lirik ikut disimpan supaya tampil offline; usaha terbaik. */
     data class SaveLyrics(
         val track: Track,
         val key: String,
     ) : QueueEffect
 }
 
-/** Jawaban sinkron atas sebuah aksi (nilai kembali fungsi legacy). */
 sealed interface QueueReply {
     data class Enqueued(
         val result: EnqueueResult,
@@ -270,7 +200,6 @@ sealed interface QueueReply {
         val result: BulkEnqueueResult,
     ) : QueueReply
 
-    /** `holdDownload`, `resumeHeld`, `downloadNow`, `retryDownload`: false = lagunya tidak ada / tidak bisa. */
     data class Accepted(
         val ok: Boolean,
     ) : QueueReply
@@ -285,8 +214,6 @@ data class QueueTransition(
     val effects: List<QueueEffect> = emptyList(),
     val reply: QueueReply? = null,
 )
-
-// ------------------------------------------------------------------------------------------------ mesin
 
 class DownloadQueueMachine {
     private class Acc(
@@ -323,8 +250,6 @@ class DownloadQueueMachine {
             is JobEvent -> job(a, event)
         }
     }
-
-    // ---------------------------------------------------------------- aksi pengguna
 
     private fun action(
         a: Acc,
@@ -370,7 +295,6 @@ class DownloadQueueMachine {
                 a.reply = QueueReply.RetriedAll(count)
             }
             QueueAction.Pause -> {
-                // Antrean kosong: tidak ada yang dijeda. Yang berjalan diselesaikan dulu (berhenti di titik aman).
                 if (a.s.queue.isNotEmpty()) a.s = a.s.copy(paused = true)
             }
             QueueAction.Resume -> {
@@ -412,7 +336,6 @@ class DownloadQueueMachine {
         }
     }
 
-    /** Padanan `enqueue` (tanpa pump). */
     private fun enqueueOne(
         a: Acc,
         track: Track,
@@ -430,14 +353,12 @@ class DownloadQueueMachine {
         return result
     }
 
-    /** Padanan `retryDownload`: true bila lagunya masuk antrean lagi. */
     private fun retryOne(
         a: Acc,
         key: String,
     ): Boolean {
         val entry = a.s.failed[key] ?: return false
         var s = a.s.copy(failed = a.s.failed - key)
-        // Gagal yang sudah dihitung di sesi berjalan dicabut; sesi yang sudah selesai tidak diubah.
         if (entry.epoch == s.sessionEpoch) s = s.copy(sessionFailed = max(0, s.sessionFailed - 1))
         a.s = s
         val result = enqueueOne(a, entry.job.track)
@@ -454,8 +375,6 @@ class DownloadQueueMachine {
         var s = a.s
         val running = s.current
         if (running != null && running.key == key) {
-            // Lagu berjalan: tandai saja. Pengunduh berhenti di titik berikutnya dan melapor lewat [JobEvent]; barisnya
-            // langsung hilang dari layar (transfer dibuang), laporan kemajuan yang masih datang diabaikan.
             if (running.cancelled) return
             a.s = s.copy(current = running.copy(cancelled = true), transfers = s.transfers - key)
             return
@@ -469,7 +388,6 @@ class DownloadQueueMachine {
         a.s = s
     }
 
-    /** Padanan `holdDownload`; beda dari legacy: lagu yang sedang mengunduh berkas juga bisa ditahan (berhenti, `.part` tetap). */
     private fun hold(
         a: Acc,
         key: String,
@@ -490,8 +408,6 @@ class DownloadQueueMachine {
             }
         return true
     }
-
-    // ---------------------------------------------------------------- perubahan sistem
 
     private fun system(
         a: Acc,
@@ -522,7 +438,6 @@ class DownloadQueueMachine {
         }
     }
 
-    /** Padanan pemulihan di `initDownloads`: daftar gagal dulu, lalu antrean; yang pulihan dijeda. */
     private fun restore(
         a: Acc,
         restored: RestoredDownloadQueue,
@@ -551,26 +466,21 @@ class DownloadQueueMachine {
         a.s = s
     }
 
-    // ---------------------------------------------------------------- laporan pengunduh
-
     private fun job(
         a: Acc,
         e: JobEvent,
     ) {
         val s = a.s
         val job = s.current ?: return
-        if (job.key != e.key) return // laporan basi dari lagu lain
+        if (job.key != e.key) return
         val title = job.track.title
         if (job.cancelled) {
             when (e) {
-                // Baris sudah dihapus dari layar: laporan basi tidak boleh memunculkannya lagi.
                 is JobEvent.Downloading, is JobEvent.Progress -> return
-                // Berhenti karena dibatalkan (atau gagal sesudahnya): bukan galat, lagu dibuang.
                 is JobEvent.Interrupted, is JobEvent.Failed -> {
                     finishCancelled(a, job)
                     return
                 }
-                // Sempat selesai sebelum berhenti: lagunya sudah jadi, simpan seperti biasa.
                 is JobEvent.Succeeded -> Unit
             }
         }
@@ -619,7 +529,6 @@ class DownloadQueueMachine {
                 advance(a)
             }
             is JobEvent.Interrupted -> {
-                // `forced` tidak dibawa: lagu yang dipaksa tidak pernah berhenti, jadi tidak ada yang hilang.
                 val queuedTransfer = Transfer(e.key, TransferStatus.Queued, title = title, held = job.held)
                 a.s =
                     s.copy(
@@ -632,7 +541,6 @@ class DownloadQueueMachine {
         }
     }
 
-    /** Lagu berjalan yang dibatalkan sudah berhenti: buang dari antrean dan sesi, hapus sisa `.part`, lanjut ke berikutnya. */
     private fun finishCancelled(
         a: Acc,
         job: DownloadJob,
@@ -649,25 +557,19 @@ class DownloadQueueMachine {
         advance(a)
     }
 
-    // ---------------------------------------------------------------- pump
-
-    /** Padanan `maybeAutoStart`. */
     private fun maybeAutoStart(a: Acc) {
         val s = a.s
         if (s.queue.any { !it.held } && s.current == null && !s.paused && s.unmetCondition == null) pump(a)
     }
 
-    /** Padanan `pump()`: bila belum ada yang berjalan, pilih lagu berikutnya atau akhiri putaran. */
     private fun pump(a: Acc) {
         if (a.s.current != null) return
         advance(a)
     }
 
-    /** Satu iterasi loop `pump`: mulai lagu berikutnya, atau keluar loop (blok `finally`). */
     private fun advance(a: Acc) {
         val s = a.s
         val wantsForced = s.queue.any { it.forced }
-        // Lagu "unduh sekarang" jalan walau dijeda dan walau syarat belum terpenuhi; yang ditahan dilewati.
         val stop = !wantsForced && (s.paused || s.queue.none { !it.held } || s.unmetCondition != null)
         if (stop) {
             exitLoop(a)
@@ -690,7 +592,6 @@ class DownloadQueueMachine {
         a.fx += QueueEffect.StartJob(job)
     }
 
-    /** Blok `finally` legacy: dijeda / menunggu syarat = notifikasi; selain itu antrean dianggap selesai. */
     private fun exitLoop(a: Acc) {
         val s = a.s
         val waiting = s.queue.size
@@ -714,8 +615,6 @@ class DownloadQueueMachine {
                     waiting = true,
                 )
             else -> {
-                // Antrean habis: jeda tidak boleh "menempel" ke unduhan berikutnya. Bila hanya tersisa lagu yang
-                // ditahan satu per satu, legacy juga berakhir di sini (sesi ditutup, lagu tetap ditahan).
                 a.s = s.copy(paused = false, restored = 0)
                 finishSession(a)
             }

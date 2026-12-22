@@ -73,10 +73,8 @@ import id.my.aurely.app.ui.together.createInviteQrBitmap
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** ID yang baru saja dipindai; dipakai sekali oleh [FriendPerson] untuk memutar animasi "ketik ID". */
 private var scannedFid: String? = null
 
-/** Kode QR teman: tab "Kode saya" dan "Pindai kode", bisa digeser. */
 @Composable
 internal fun ColumnScope.FriendQr() {
     val c = MvTheme.colors
@@ -98,7 +96,6 @@ internal fun ColumnScope.FriendQr() {
         }
     }
     HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth()) { page ->
-        // Kamera hanya hidup saat tab pindai yang tampil.
         if (page == 0) MyCode(mine) else if (pager.settledPage == 1) ScanCode()
     }
 }
@@ -150,7 +147,6 @@ private fun ScanCode() {
     var torch by remember { mutableStateOf(false) }
     var invalid by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
-    // Kamera membaca QR yang sama berkali-kali sebelum halaman berganti: cukup proses sekali.
     var done by remember { mutableStateOf(false) }
     val read: (String?) -> Unit = read@{ text ->
         if (done) return@read
@@ -199,7 +195,6 @@ private fun ScanCode() {
     }
 }
 
-/** Baca QR dari gambar galeri (diperkecil dulu supaya hemat memori). Null = tidak ada QR. */
 internal fun decodeQr(context: Context, uri: Uri): String? =
     runCatching {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -216,14 +211,12 @@ internal fun decodeQr(context: Context, uri: Uri): String? =
         ).text
     }.getOrNull()
 
-/** Hasil pindai atau tautan teman: tampilkan orangnya, permintaan baru dikirim setelah diketuk. */
 @Composable
 internal fun ColumnScope.FriendPerson(fid: String, links: List<FriendLink>) {
     val c = MvTheme.colors
     val me by Friends.me.collectAsState()
     var person by remember(fid) { mutableStateOf<Person?>(null) }
     var loaded by remember(fid) { mutableStateOf(false) }
-    // Hanya hasil pindai yang dianimasikan (bukan tautan /f/ atau ketukan dari chat).
     val reduce = MvTheme.motion.reduce
     val animate = remember(fid) { (scannedFid == fid && !reduce).also { scannedFid = null } }
     var typed by remember(fid) { mutableStateOf(0) }
@@ -249,7 +242,6 @@ internal fun ColumnScope.FriendPerson(fid: String, links: List<FriendLink>) {
         ScanReveal(fid, typed)
         return
     }
-    // Profil hasil pindai muncul pelan dari bawah.
     val appear = remember(fid) { Animatable(if (animate) 0f else 1f) }
     LaunchedEffect(fid) { appear.animateTo(1f, tween(APPEAR_MS)) }
     Column(
@@ -288,7 +280,6 @@ internal fun ColumnScope.FriendPerson(fid: String, links: List<FriendLink>) {
     }
 }
 
-/** Seperti layar "kode ditemukan" di Together: ID ditempel huruf demi huruf (dua baris), lalu tiga titik memuat. */
 @Composable
 private fun ScanReveal(
     fid: String,

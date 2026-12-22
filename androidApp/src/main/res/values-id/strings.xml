@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Listen Together / Dengar Bareng -->
     <string name="together_lobby_tab_rooms">Room</string>
     <string name="together_lobby_tab_public">Obrolan publik</string>
     <string name="together_lobby_open_room">Buka room</string>
@@ -200,7 +199,6 @@
     <string name="gate_note">Profil guest tersimpan di HP ini. Kamu bisa menyambungkan Google nanti lewat Pengaturan.</string>
     <string name="gate_continue">Lanjut</string>
     <string name="gate_back">Kembali</string>
-  <!-- Menu tahan-lama ikon aplikasi (AppShortcuts.kt) -->
   <string name="shortcut_library">Pustaka</string>
   <string name="shortcut_search">Cari</string>
   <string name="home_surprise_toast">Memutar “%s”</string>
@@ -291,7 +289,7 @@
   <string name="friends_username_hint">Username</string>
   <string name="friends_save">Simpan</string>
   <string name="friends_saved">Tersimpan.</string>
-  <string name="friends_username_invalid">Pakai 3 sampai 20 karakter: a-z, 0-9, titik, garis bawah.</string>
+  <string name="friends_username_invalid">Pakai 3 sampai 20 karakter: huruf bahasa apa pun, angka, titik, garis bawah.</string>
   <string name="friends_username_taken">Gagal menyimpan. Username mungkin sudah dipakai, atau kamu offline.</string>
   <string name="friends_public_hint">Publik: nama, foto, dan username-mu tampil di Cari teman.</string>
   <string name="friends_listening">Lagi dengerin %1$s</string>
@@ -349,4 +347,13 @@
   <string name="friends_delete_me_body">Hanya hilang di HP ini.</string>
   <string name="friends_delete_all_body">Pesan hilang dari chat kalian berdua.</string>
   <string name="friends_deleted_msg">Pesan dihapus</string>
+  <string name="collab_people">Anggota</string>
+  <string name="collab_add_person">Tambah kolaborator</string>
+  <string name="collab_owner">Pemilik</string>
+  <string name="collab_by">Playlist oleh %1$s</string>
+  <string name="collab_invite_hint">Pilih teman untuk diundang. Kolaborator bisa menambah lagu.</string>
+  <string name="collab_sent">Terkirim</string>
+  <string name="collab_history_empty">Belum ada riwayat.</string>
+  <string name="collab_copy_link">Salin link</string>
+  <string name="collab_no_friends">Belum ada teman. Tambah dulu di halaman Teman.</string>
 </resources>

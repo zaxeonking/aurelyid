@@ -6,24 +6,15 @@
 
   <uses-permission android:name="android.permission.INTERNET" />
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-  <!-- Putar di perangkat lain (DLNA/UPnP): MulticastLock sementara selama pencarian SSDP. Izin normal (otomatis diberikan). -->
   <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
-  <!-- Fase 12 [I]: layanan pemutaran foreground (tipe mediaPlayback), wake lock, notifikasi media (Android 13+).
-       <service> PlaybackService dideklarasikan di bawah (irisan 12.5). -->
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
   <uses-permission android:name="android.permission.WAKE_LOCK" />
-  <!-- Fase 16.7: unduhan di latar belakang = foreground tipe dataSync lewat WorkManager (Android 14+ butuh izin ini). -->
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-  <!-- Fase 16.6: folder "Lokal" membaca audio perangkat lewat MediaStore. Android 13+ izin audio khusus; 12 ke bawah izin
-       baca penyimpanan. Salinan ke Music/Aurely (MediaStore, berkas milik app) tidak butuh izin. -->
   <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
   <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
-  <!-- Pemutar & lirik melayang: HANYA diminta lewat layar izin Android setelah pengguna menyalakan fitur ini (Pengaturan > Pemutaran). -->
-  <!-- Fase 24.10: tombol "Pasang" di Pengaturan > Pembaruan membuka installer sistem. -->
   <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-  <!-- Pemindai QR Listen Together: diminta HANYA saat pengguna mengetuk "Scan QR code"; bingkai dianalisis di perangkat. -->
   <uses-permission android:name="android.permission.CAMERA" />
   <uses-feature android:name="android.hardware.camera" android:required="false" />
 
@@ -36,30 +27,18 @@
     android:icon="@mipmap/ic_launcher_amoled"
     android:roundIcon="@mipmap/ic_launcher_amoled"
     android:theme="@style/Theme.Aurely">
-    <!-- Fase 20: singleTask = tautan aurely:// dan ketukan notifikasi masuk lewat onNewIntent (tanpa salinan
-         Activity). configChanges = putar layar, ubah ukuran jendela (desktop/lipat/layar terbagi), mode gelap, dan
-         papan ketik fisik TIDAK membuat Activity dibuat ulang; Compose menyesuaikan sendiri. adjustResize dibutuhkan
-         imePadding() di API < 30. -->
     <activity
       android:name=".MainActivity"
       android:exported="true"
       android:launchMode="singleTask"
       android:windowSoftInputMode="adjustResize"
       android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density">
-      <!-- Pintu LAUNCHER ada di <activity-alias> MvIcon_* di bawah (ikon ikut tema), bukan di sini. -->
-      <!-- Tautan dalam: aurely://library, aurely://search?view=mood&id=x, aurely://settings/theme, dst.
-           (lihat RouteCodec). Rute hanya memilih layar; tidak ada tautan yang memicu aksi (impor, unduh, putar). -->
       <intent-filter>
         <action android:name="android.intent.action.VIEW" />
         <category android:name="android.intent.category.DEFAULT" />
         <category android:name="android.intent.category.BROWSABLE" />
         <data android:scheme="aurely" />
       </intent-filter>
-      <!-- Tautan bagikan playlist: https://aurely.my.id/p/<kode> (SHARE_WEB_BASE). autoVerify = tautan langsung
-           membuka app TANPA pilihan, tetapi baru berlaku bila web menyajikan /.well-known/assetlinks.json dengan
-           SHA-256 sertifikat penanda tangan app (lihat web-share/README). Tanpa itu tautan tetap terbuka di peramban,
-           yang punya tombol "Buka di Aurely" (aurely://p/<kode>). Hanya jalur /p/ dan /t/ yang ditangkap.
-           /t/<kode> = tautan gabung Listen Together: hanya membuka lembar Dengar bareng dengan kode terisi. -->
       <intent-filter android:autoVerify="true">
         <action android:name="android.intent.action.VIEW" />
         <category android:name="android.intent.category.DEFAULT" />
@@ -73,9 +52,6 @@
       </intent-filter>
     </activity>
 
-    <!-- Ikon peluncur ikut tema (legacy setup-android.mjs): SATU alias per preset tema kecuali `verse`, id sama dengan `LauncherIconIds`.
-         Bawaan: hanya "amoled" (hitam + logo putih, sama dengan android:icon aplikasi) yang menyala; `LauncherIcons` menyalakan alias lain
-         saat pengguna memilih "Ikon aplikasi ikut tema". `verse` tanpa alias (keputusan K3/D25-6). -->
     <activity-alias
       android:name=".MvIcon_hijau"
       android:targetActivity=".MainActivity"
@@ -272,7 +248,6 @@
       </intent-filter>
     </activity-alias>
 
-    <!-- Pembuka-ulang sesudah ikon diganti: proses sendiri supaya tetap hidup walau ROM menutup proses utama (RelaunchActivity). -->
     <activity
       android:name=".appearance.RelaunchActivity"
       android:exported="false"
@@ -282,22 +257,17 @@
       android:launchMode="singleTask"
       android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
 
-    <!-- Fase 12.5: pemutar latar belakang. Tidak diekspor: hanya PlaybackHost dan tombol notifikasi (PendingIntent
-         milik aplikasi) yang memanggilnya. Android Auto (service telusur media yang diekspor) = Fase 25. -->
     <service
       android:name=".playback.PlaybackService"
       android:exported="false"
       android:foregroundServiceType="mediaPlayback" />
 
 
-    <!-- Fase 16.7: layanan foreground milik WorkManager diberi tipe dataSync (D16-1). -->
     <service
       android:name="androidx.work.impl.foreground.SystemForegroundService"
       android:foregroundServiceType="dataSync"
       tools:node="merge" />
 
-    <!-- Tombol Jeda/Lanjutkan di notifikasi unduhan (PendingIntent milik app), tidak diekspor. -->
-    <!-- Tombol "Salin error" di notifikasi crash: hanya menghidupkan proses; AurelyApp menyalin laporannya. -->
     <receiver
       android:name=".CrashCopyReceiver"
       android:exported="false" />
@@ -306,19 +276,16 @@
       android:name=".download.DownloadActionReceiver"
       android:exported="false" />
 
-    <!-- Tombol Pulihkan/Nanti di notifikasi "cadangan punya data lebih banyak" (alur sync sesudah login). -->
     <receiver
       android:name=".sync.LoginSyncActionReceiver"
       android:exported="false" />
 
-    <!-- Tombol Terima/Tambah/Tolak di notifikasi permintaan masuk dan saran lagu Listen Together (host). -->
     <receiver
       android:name=".push.ChatNotificationReceiver"
       android:exported="false" />
     <receiver
       android:name=".together.TogetherRequestActionReceiver"
       android:exported="false" />
-    <!-- Kartu "Sedang diputar" dibagikan lewat URI berkas sementara (cache/share), bukan jalur berkas mentah. -->
     <provider
         android:name="androidx.core.content.FileProvider"
         android:authorities="${applicationId}.share"
@@ -328,7 +295,6 @@
           android:name="android.support.FILE_PROVIDER_PATHS"
           android:resource="@xml/share_paths" />
     </provider>
-    <!-- Fase 24.10: APK pembaruan diberikan ke installer sistem lewat URI sementara. -->
     <provider
         android:name="id.my.aurely.app.update.UpdateFileProvider"
         android:authorities="${applicationId}.updatefileprovider"
@@ -338,7 +304,6 @@
           android:name="android.support.FILE_PROVIDER_PATHS"
           android:resource="@xml/mv_update_file_paths" />
     </provider>
-    <!-- WorkManager dibuat saat pertama dipakai (AurelyApp : Configuration.Provider), bukan saat proses mulai. -->
     <provider
         android:name="androidx.startup.InitializationProvider"
         android:authorities="${applicationId}.androidx-startup"
@@ -349,7 +314,6 @@
           android:value="androidx.startup"
           tools:node="remove" />
     </provider>
-    <!-- Push FCM: pesan data-only dari server Aurely (VPS, /v1/together/push); lihat docs/push/README.md. -->
     <service android:name=".push.MvMessagingService" android:exported="false">
       <intent-filter>
         <action android:name="com.google.firebase.MESSAGING_EVENT" />

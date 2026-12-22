@@ -8,10 +8,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
-/**
- * [PartFile] di atas `java.io.File`. [dest] = berkas `.part`; catatan ukuran total di `<dest>.meta` (angka teks UTF-8),
- * seperti `NativeDownloader` **[K]**. Folder induk dibuat bila belum ada.
- */
 class FilePartFile(
     private val dest: File,
     private val io: CoroutineDispatcher = Dispatchers.IO,
@@ -57,7 +53,6 @@ class FilePartFile(
             try {
                 meta.writeText(total.toString(), Charsets.UTF_8)
             } catch (ignored: IOException) {
-                // Tanpa catatan, sisa .part tidak disambung lain kali (aman: mulai dari awal).
             }
         }
     }
@@ -67,7 +62,6 @@ class FilePartFile(
             try {
                 if (meta.exists() && !meta.delete()) meta.deleteOnExit()
             } catch (ignored: SecurityException) {
-                // abaikan
             }
         }
     }
@@ -97,12 +91,10 @@ class FilePartFile(
         }
 
         override suspend fun close() {
-            // Dipanggil dari blok finally, termasuk saat dibatalkan: tetap harus menutup berkas.
             withContext(io + NonCancellable) {
                 try {
                     out.close()
                 } catch (ignored: IOException) {
-                    // sudah tertutup
                 }
             }
         }

@@ -3,7 +3,6 @@ package id.my.aurely.shared.core.text
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Ekspektasi dari `encodeURIComponent` JavaScript (Node). */
 class UriEncodingTest {
     @Test
     fun matchesEncodeUriComponent() {

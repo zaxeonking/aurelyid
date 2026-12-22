@@ -2,8 +2,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
   <application>
-    <!-- Fase 19.3: galeri design system, HANYA build debug (tidak ikut rilis).
-         Buka: adb shell am start -n id.my.aurely.app.dev/id.my.aurely.app.GalleryActivity -->
     <activity
       android:name="id.my.aurely.app.GalleryActivity"
       android:exported="true"

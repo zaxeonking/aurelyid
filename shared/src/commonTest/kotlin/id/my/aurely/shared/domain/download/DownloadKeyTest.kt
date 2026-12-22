@@ -5,11 +5,6 @@ import id.my.aurely.shared.domain.track.TrackId
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/**
- * Ekspektasi dari `trackKey` legacy (`native/offline.ts`) yang dijalankan di Node [V]. Kuncinya menjadi nama berkas
- * dan kunci indeks unduhan, jadi harus SAMA dengan legacy. Kunci `tt-` untuk aksara non-Latin ada di
- * [DownloadKeyNonLatinTest] (bergantung pada `lowercase()` JVM [I]).
- */
 class DownloadKeyTest {
     private fun key(
         title: String,
@@ -31,7 +26,6 @@ class DownloadKeyTest {
     @Test
     fun localUrlsGiveLcKeys() {
         assertEquals("lc-12345", key("X", url = "local:12345"))
-        // id tak valid -> cadangan hash, bukan kunci lc-
         assertEquals("tt-377mqa", key("X", "Y", "local:12a"))
         assertEquals("tt-377mqa", key("X", "Y", "local:1234567890123456789"))
     }
@@ -50,7 +44,6 @@ class DownloadKeyTest {
     fun hashIgnoresCaseAndWhitespaceRuns() {
         assertEquals("tt-7h58dv", key("  Hello   WORLD ", " The  Band", ""))
         assertEquals(key("  Hello   WORLD ", " The  Band", ""), key("hello world ", " the band"))
-        // "|" tidak dirapikan: "a|b" dan "a | b" adalah kunci berbeda (dicek ke legacy Node).
         assertEquals("tt-1g270z7", key("hello world", "the band"))
         assertEquals("tt-453yhz", key("\uFEFFA\u00A0\u00A0B", "C"))
         assertEquals("tt-11gjbu3", key("A\tB\nC", " D "))
@@ -81,11 +74,6 @@ class DownloadKeyTest {
     }
 }
 
-/**
- * Kunci `tt-` untuk judul non-Latin. Nilainya dari V8; `String.lowercase()` JVM diharapkan sama (termasuk sigma akhir
- * Yunani dan `İ` -> `i̇`) tetapi **belum teruji [I]**. Bila tes ini gagal di JVM, kunci unduhan lama untuk judul
- * semacam itu tidak akan ditemukan: itu temuan penting, jangan "diperbaiki" dengan mengubah nilai ekspektasinya.
- */
 class DownloadKeyNonLatinTest {
     @Test
     fun matchesLegacyForNonLatinTitles() {

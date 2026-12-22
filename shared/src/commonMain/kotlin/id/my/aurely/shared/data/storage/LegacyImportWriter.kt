@@ -31,13 +31,10 @@ import id.my.aurely.shared.library.playlistNameKey
 import id.my.aurely.shared.library.songKey
 import kotlinx.coroutines.withContext
 
-/** Penanda "impor legacy sudah dijalankan" di tabel `kv` (D10-3: impor otomatis hanya sekali). */
 const val LEGACY_IMPORT_MARKER_KEY = "mv2:legacy-import:v1"
 
-/** Waktu (epoch ms) penggabungan terakhir ([LegacyImportWriter.merge]). */
 const val LEGACY_MERGE_LAST_KEY = "mv2:legacy-merge:last"
 
-/** Jumlah baris yang ditulis oleh [LegacyImportWriter.write]. */
 data class LegacyImportCounts(
     val savedPlaylists: Int,
     val userPlaylists: Int,
@@ -47,11 +44,6 @@ data class LegacyImportCounts(
     val rawKeys: Int,
 )
 
-/**
- * Jumlah yang DITAMBAHKAN oleh [LegacyImportWriter.merge] (D10-5). Yang sudah ada tidak dihitung dan tidak diubah.
- * [addedRecentPlays]/[addedPlayLog] dihitung sebelum pemangkasan batas, jadi baris yang lebih lama dari batas bisa
- * langsung terpangkas lagi. [skippedOverLimit] = entri baru yang ditolak karena batas legacy sudah penuh.
- */
 data class LegacyMergeCounts(
     val addedSavedPlaylists: Int,
     val addedUserPlaylists: Int,
@@ -60,12 +52,10 @@ data class LegacyMergeCounts(
     val addedPlayLog: Int,
     val addedRawKeys: Int,
     val skippedOverLimit: Int,
-    /** Playlist di berkas yang DITOLAK karena kembar dengan yang sudah ada (nama sama + isi hampir sama, atau sumber Spotify sama). */
     val skippedDuplicates: Int = 0,
 )
 
 sealed interface LegacyImportWrite {
-    /** Penanda sudah ada: tidak ada yang ditulis (gunakan [LegacyImportWriter.merge] untuk menambah yang baru). */
     data object AlreadyImported : LegacyImportWrite
 
     data class Written(
@@ -73,16 +63,6 @@ sealed interface LegacyImportWrite {
     ) : LegacyImportWrite
 }
 
-/**
- * Menulis [LegacyImportResult] ke basis data, SELALU dalam satu transaksi (gagal di tengah = tidak ada yang tersimpan).
- *
- * - [write]: impor pertama. Bila penanda [LEGACY_IMPORT_MARKER_KEY] sudah ada, tidak menulis apa pun.
- * - [merge] (D10-5, keputusan pemilik 12 Nov 2026): gabungkan berkas legacy ke data yang sudah ada TANPA duplikat dan
- *   TANPA mengubah/menghapus yang sudah ada; hanya menambah yang baru. Aturan per jenis ada di KDoc [merge].
- *
- * Batas legacy (30/100/1.000/20/1.500/500) ditegakkan pembaca Fase 8 untuk data impor, dan di sini untuk
- * penggabungan (karena gabungan bisa melampaui batas). Belum ditulis: indeks unduhan (Fase 16).
- */
 class LegacyImportWriter(
     private val db: AurelyDb,
     private val dispatchers: AppDispatchers,
@@ -104,23 +84,6 @@ class LegacyImportWriter(
             }
         }
 
-    /**
-     * Menggabungkan [result] ke data yang ada. Satu transaksi; idempoten (menggabung berkas yang sama dua kali
-     * menambah 0). Identitas "sudah ada":
-     *
-     * - Koleksi: `id` playlist. Yang ada TIDAK disentuh (lagu di dalamnya = cuplikan dari Spotify). Baru ditambah di
-     *   akhir selama < 30 playlist.
-     * - Playlist saya: `id` playlist. Playlist yang ada: hanya lagu BARU ([trackIdentity]) ditambah di akhir selama
-     *   < 1.000 lagu, nama/sematan/urutan tidak diubah, `updatedAt` hanya naik. Playlist baru ditambah selama < 100
-     *   ("Lagu Disukai" selalu boleh).
-     * - Baru diputar: `recentKey`; yang ada dilewati, lalu dipangkas ke 20 terbaru.
-     * - Log putar: pasangan (`at`, ID lagu); yang ada dilewati, lalu dipangkas ke 1.500 terbaru.
-     * - Pengaturan/penanda/turunan mentah: hanya kunci yang BELUM ada.
-     * - Sesi dan preferensi pemutar TIDAK disentuh: itu keadaan aplikasi baru yang sedang berjalan.
-     *
-     * Posisi/urutan baris baru = sesudah baris yang ada **[I: urutan tampil legacy untuk Koleksi/Playlist saya
-     * belum diverifikasi]**.
-     */
     suspend fun merge(
         result: LegacyImportResult,
         nowMs: Long,
@@ -136,7 +99,6 @@ class LegacyImportWriter(
         }
 
     private fun writeAll(result: LegacyImportResult): LegacyImportCounts {
-        // Restore bersih: nama kembar di dalam berkas digabung/dibuang dulu, supaya tidak ada dua playlist bernama sama.
         for ((index, saved) in uniqueSavedByName(result.savedPlaylists).withIndex()) insertSaved(saved, index.toLong())
         for ((index, p) in mergeSameNameUserPlaylists(result.userPlaylists).withIndex()) insertUserPlaylist(p, index.toLong())
         for ((index, r) in result.recentPlays.withIndex()) insertRecent(r, index.toLong())
@@ -166,7 +128,6 @@ class LegacyImportWriter(
         var raw = 0
         for (group in listOf(result.settings, result.flags, result.derived)) {
             for ((key, value) in group) {
-                // Daftar artis yang diikuti: gabung dengan yang sudah ada (jangan menimpa ikutan di aplikasi ini).
                 val existing = if (key == ARTIST_FOLLOWED_KEY || key == ARTIST_FOLLOW_SEEN_KEY) db.kvQueries.selectValue(key).executeAsOneOrNull() else null
                 val merged = existing?.let { mergeFollowKeyRaw(key, it, value) }
                 db.kvQueries.upsert(key, merged ?: value)
@@ -184,16 +145,11 @@ class LegacyImportWriter(
         )
     }
 
-    /** Koleksi dari berkas: satu per nama ([playlistNameKey]); yang pertama dipertahankan. */
     private fun uniqueSavedByName(list: List<SavedPlaylist>): List<SavedPlaylist> {
         val seen = HashSet<String>()
         return list.filter { seen.add(playlistNameKey(it.playlist.title)) }
     }
 
-    /**
-     * Playlist buatan dari berkas: yang namanya sama ([playlistNameKey]) digabung ke yang pertama (lagu kembar dibuang,
-     * maks. 1.000); bawaan ("Lagu Disukai", "Liked Podcasts") tidak disentuh selain pembuangan lagu kembar.
-     */
     private fun mergeSameNameUserPlaylists(list: List<UserPlaylist>): List<UserPlaylist> {
         val out = ArrayList<UserPlaylist>()
         val byName = HashMap<String, Int>()
@@ -215,11 +171,8 @@ class LegacyImportWriter(
         return out.map { it.copy(tracks = dedupeTracks(it.tracks).take(MAX_USER_PLAYLIST_TRACKS)) }
     }
 
-    /** Semua playlist yang sudah ada (Koleksi + Playlist saya, tanpa "Lagu Disukai") sebagai pembanding anti-kembar. */
     private fun knownPlaylists(): MutableList<KnownPlaylist> {
         val known = mutableListOf<KnownPlaylist>()
-        // Pemetaan lewat lambda (sama seperti SqlUserPlaylistRepository): tidak bergantung pada nama properti baris
-        // buatan SQLDelight (`source_id` vs `sourceId`), penyebab galat kompilasi "Unresolved reference 'sourceId'".
         val rows = db.userPlaylistQueries.selectPlaylistRows { id, name, _, _, source, _ -> Triple(id, name, source) }.executeAsList()
         for ((id, name, source) in rows) {
             if (isBuiltInPlaylistId(id)) continue
@@ -272,8 +225,6 @@ class LegacyImportWriter(
         var userTotal = mine.countPlaylists().executeAsOne()
         var addedUserPlaylists = 0
         var addedUserTracks = 0
-        // Menggabungkan [tracks] ke playlist [targetId] yang sudah ada: hanya lagu BARU (aturan [TrackDedupIndex]: id sama,
-        // atau judul+artis sama dengan durasi berdekatan) yang ditambah di akhir; nilai = jumlah yang masuk.
         fun mergeTracksInto(
             targetId: String,
             tracks: List<Track>,
@@ -307,7 +258,6 @@ class LegacyImportWriter(
                 continue
             }
             if (!isBuiltInPlaylistId(p.id)) {
-                // Playlist BERNAMA SAMA sudah ada (id beda): lagunya digabung ke sana, tidak dibuat playlist kembar.
                 val nameKey = playlistNameKey(p.name)
                 val sameName =
                     mine.selectPlaylistRows { id, name, _, _, _, _ -> id to name }.executeAsList()
@@ -360,7 +310,6 @@ class LegacyImportWriter(
             for ((key, value) in group) {
                 val existing = db.kvQueries.selectValue(key).executeAsOneOrNull()
                 if (existing != null) {
-                    // Hanya dua kunci artis yang digabung isinya; kunci lain tetap "yang sudah ada menang".
                     val merged = mergeFollowKeyRaw(key, existing, value) ?: continue
                     if (merged == existing) continue
                     db.kvQueries.upsert(key, merged)

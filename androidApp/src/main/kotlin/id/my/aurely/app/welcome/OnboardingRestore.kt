@@ -32,10 +32,6 @@ private const val PENDING_KEY = "aurely:onboarding:pending-restore"
 private const val CLOUD = "cloud"
 private const val FILE = "file"
 
-/**
- * Pemulihan cadangan cloud dari onboarding. Berjalan di scope aplikasi supaya tidak terpotong bila layar dibuat ulang.
- * Memakai jalur pulihkan yang ada (GABUNG, tanpa duplikat), jadi aman diulang bila proses mati di tengah jalan.
- */
 class OnboardingRestore(
     private val app: AurelyApp,
     private val scope: CoroutineScope,
@@ -45,7 +41,6 @@ class OnboardingRestore(
 
     private val pendingFile get() = File(app.filesDir, "onboarding_restore.json")
 
-    /** Hanya mencatat pilihan; datanya baru dimuat di layar "Menyiapkan". */
     suspend fun queueCloud() {
         app.keyValueStore.set(PENDING_KEY, CLOUD)
         mutable.value = RestoreState.Idle
@@ -64,7 +59,6 @@ class OnboardingRestore(
         withContext(Dispatchers.IO) { pendingFile.delete() }
     }
 
-    /** Menjalankan pilihan yang tertunda (bila ada) dan menunggu sampai selesai. */
     suspend fun runPending() {
         if (!hasPending()) return
         start()
@@ -92,7 +86,6 @@ class OnboardingRestore(
             if (app.keyValueStore.get(PENDING_KEY) == FILE) {
                 withContext(Dispatchers.IO) { pendingFile.readText() }
             } else {
-                // Akun tanpa cadangan bukan kegagalan: tidak ada yang perlu dimuat.
                 val info = app.cloudBackupGateway.info() ?: return RestoreState.Failed
                 if (info.latestAtMs == null) {
                     clear()
@@ -101,7 +94,6 @@ class OnboardingRestore(
                 (app.cloudBackupGateway.download() as? CloudDownloadResult.Ok)?.text ?: return RestoreState.Failed
             }
         val result = app.restoreBackup(text)
-        // Cadangan bisa membawa penanda "sambutan sudah dilewati"; onboarding di HP ini masih berjalan.
         app.keyValueStore.remove(WELCOME_DONE_KEY)
         if (result !is Outcome.Ok) return RestoreState.Failed
         val export = (parseBackupFile(text) as? Outcome.Ok)?.value

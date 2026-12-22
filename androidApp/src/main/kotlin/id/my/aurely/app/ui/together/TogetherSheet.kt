@@ -54,18 +54,11 @@ import id.my.aurely.shared.together.TogetherStatus
 import id.my.aurely.shared.together.TogetherSuggestion
 import id.my.aurely.shared.together.normalizeRoomCode
 
-/*
- * Potongan bersama untuk halaman Dengar bareng (`TogetherScreen`): kontrol host, pesan, papan klip, toast.
- * Lembar lama (dan banner di pemutar penuh) sudah dihapus; semua tampilan kini di halaman. Belum dikompilasi.
- */
-
-/** Kode tampil "ABC DEF" (dua kelompok); [normalizeRoomCode] menerima bentuk ini kembali. */
 internal fun displayRoomCode(code: String): String {
     val up = code.uppercase()
     return if (up.length == TOGETHER_ROOM_CODE_LENGTH) up.substring(0, 3) + " " + up.substring(3) else up
 }
 
-/** Tahap E, host: saklar persetujuan, permintaan gabung, dan saran lagu dari tamu. */
 @Composable
 internal fun HostControls(
     model: TogetherModel,
@@ -87,8 +80,6 @@ internal fun HostControls(
             )
         }
     }
-    // Permintaan lagu tamu. Auto-terima NYALA: hanya daftar (siapa meminta apa). MATI: yang menunggu persetujuan (Terima/Tolak)
-    // lalu yang sudah diterima.
     val live = requests.filter { it.status != TogetherRequestStatus.Denied }
     if (autoSuggest) {
         SectionLabel(stringResource(R.string.together_songreq_title, live.size))
@@ -117,7 +108,6 @@ internal fun HostControls(
     }
 }
 
-/** Popup pengaturan room (host): saklar persetujuan orang baru; perubahan langsung berlaku. */
 @Composable
 private fun HostSettingsDialog(
     model: TogetherModel,
@@ -151,7 +141,6 @@ private fun HostSettingsDialog(
                     label = stringResource(R.string.together_auto_join_label),
                     hint = stringResource(R.string.together_auto_join_hint),
                 )
-                // Tahap F: hanya host yang terverifikasi akun (centang) yang bisa menyalakan; server menolak selain itu.
                 val hostIsAccount = s.members.firstOrNull { it.id == s.you }?.acct == true
                 if (hostIsAccount || s.accountsOnly) {
                     MvSettingSwitchRow(
@@ -208,7 +197,6 @@ private fun EmptyHint(text: String) {
     )
 }
 
-/** Baris permintaan tanpa tombol (daftar saja); [accepted] menambah centang aksen di kanan. */
 @Composable
 private fun SongRequestInfoRow(sg: TogetherSuggestion, accepted: Boolean) {
     val c = MvTheme.colors
@@ -260,8 +248,6 @@ private fun DecisionRow(
     }
 }
 
-// ---------------------------------------------------------------- pesan
-
 @Composable
 internal fun endedMessage(reason: String): String =
     when (reason) {
@@ -299,7 +285,6 @@ internal fun initialsOf(name: String): String {
     return letters.joinToString("").uppercase().ifEmpty { "?" }
 }
 
-/** Kode room dari teks tempelan: seluruh teks, atau kelompok 6 karakter (boleh "ABC DEF") di dalam pesan bagikan. */
 internal fun extractRoomCode(text: String): String? {
     normalizeRoomCode(text.trim())?.let { return it }
     val candidates = Regex("""[A-Za-z0-9]{3}[ -]?[A-Za-z0-9]{3}""").findAll(text).map { it.value }.toList()
@@ -321,10 +306,6 @@ internal fun copyToClipboard(
     clipboard.setPrimaryClip(ClipData.newPlainText("Aurely room", text))
 }
 
-/**
- * Tanpa tampilan: toast untuk kejadian Dengar bareng, dipasang di pemutar penuh (menggantikan banner lama).
- * Jawaban host atas saranmu.
- */
 @Composable
 internal fun TogetherToasts(model: TogetherModel) {
     val context = LocalContext.current
@@ -337,16 +318,11 @@ internal fun TogetherToasts(model: TogetherModel) {
     }
 }
 
-/** Satu peringatan Dengar bareng untuk baris status di bawah bar seek pemutar penuh. */
 internal class TogetherNotice(
     val text: String,
     val error: Boolean,
 )
 
-/**
- * True selama kita TAMU di room: kontrol pemutar (putar/jeda, sebelumnya/berikutnya, bar progres, acak, ulang) diredupkan.
- * Aksinya juga dibuang di `PlaybackHost.dispatch`, jadi notifikasi/headset ikut terkunci.
- */
 @Composable
 internal fun rememberGuestLocked(): Boolean {
     val app = LocalContext.current.applicationContext as id.my.aurely.app.AurelyApp
@@ -354,7 +330,6 @@ internal fun rememberGuestLocked(): Boolean {
     return locked
 }
 
-/** Jumlah anggota room saat sedang di dalam room Listen Together (null = tidak di room). Untuk pil di mini player. */
 @Composable
 internal fun rememberTogetherListeners(): Int? {
     val app = LocalContext.current.applicationContext as id.my.aurely.app.AurelyApp
@@ -362,7 +337,6 @@ internal fun rememberTogetherListeners(): Int? {
     return (status as? TogetherStatus.InRoom)?.members?.size
 }
 
-/** Peringatan yang sedang berlaku (null = tidak ada): tidak sinkron (tamu), lagu tidak tersedia (tamu), koneksi lemah, menyambung ulang. */
 @Composable
 internal fun rememberTogetherNotice(model: TogetherModel): TogetherNotice? {
     val status by model.status.collectAsState()
@@ -384,10 +358,6 @@ internal fun rememberTogetherNotice(model: TogetherModel): TogetherNotice? {
     }
 }
 
-/**
- * Baris peringatan di bawah bar seek (mengganti slot "Memuat/Dijeda" selama ada peringatan): titik penanda + teks,
- * Tinggi baris diatur pemanggil (16 dp).
- */
 @Composable
 internal fun TogetherNoticeLine(notice: TogetherNotice) {
     val c = MvTheme.colors

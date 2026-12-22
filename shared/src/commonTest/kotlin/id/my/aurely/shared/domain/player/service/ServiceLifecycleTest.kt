@@ -58,7 +58,6 @@ class ServiceLifecycleTest {
         assertFalse(idle.update(10, playing = false, waitingForInterruption = true))
         assertFalse(idle.isArmed)
         assertFalse(idle.update(limit * 10, playing = false, waitingForInterruption = true))
-        // selesai menunggu: hitung dari nol di saat itu
         assertFalse(idle.update(limit * 10 + 20, playing = false, waitingForInterruption = false))
         assertFalse(idle.update(limit * 11 + 19, playing = false, waitingForInterruption = false))
         assertTrue(idle.update(limit * 11 + 20, playing = false, waitingForInterruption = false))

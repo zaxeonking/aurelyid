@@ -39,34 +39,24 @@ data class AccountAuthUi(
     val session: FirebaseAccountProfile? = null,
     val busy: Boolean = false,
     val message: String? = null,
-    /** true = [message] adalah kabar baik (popup hijau); false = galat/peringatan. Tidak bergantung pada bahasa pesan. */
     val messageOk: Boolean = false,
-    /** true selama profil (nama tersimpan di Firestore) masih dimuat: UI menunggu, jangan tampilkan nama sementara. */
     val profileLoading: Boolean = false,
-    /** Passkey untuk hapus akun: Unavailable = Worker belum siap (baris disembunyikan), NotSet = belum dibuat, Active = sudah ada. */
     val passkey: PasskeyStatus = PasskeyStatus.Unavailable,
-    /** true selama pembuatan passkey berjalan (login Google baru + sheet sistem + simpan di Worker): tombol menampilkan spinner. */
     val creatingPasskey: Boolean = false,
 )
 
 enum class PasskeyStatus { Unavailable, NotSet, Active }
 
-/** Hapus akun lewat passkey tidak bisa dilanjutkan. Pesannya ditampilkan apa adanya; tidak ada jalur cadangan lewat pemilih akun Google. */
 private class PasskeyDeleteFailure(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 class AccountAuthModel(
     private val scope: CoroutineScope,
     private val auth: FirebaseAuth,
     private val firestore: FirebaseFirestore,
-    /** Context aplikasi: dipakai mengambil pesan dari string resource (ikut bahasa perangkat). */
     private val appContext: Context,
-    /** Dipanggil setelah akun benar-benar terhapus (userId lama): bersihkan data lokal milik akun itu. */
     private val onAccountDeleted: (String) -> Unit = {},
-    /** Hapus data R2 akun (backup + avatar) dengan ID token segar. Gagal = hapus akun dibatalkan dan bisa diulang. */
     private val eraseCloudData: suspend (idToken: String) -> Unit = {},
-    /** Dipanggil sebelum data cloud dihapus (menghentikan sync supaya tidak menulis ulang dokumen di tengah penghapusan). */
     private val onBeforeDelete: () -> Unit = {},
-    /** Passkey (hapus akun tanpa login ulang Google). null/belum dikonfigurasi = alur Google lama dipakai. */
     private val passkey: PasskeyClient? = null,
 ) {
     private val state = MutableStateFlow(AccountAuthUi())
@@ -88,7 +78,6 @@ class AccountAuthModel(
         photoUrl = user.photoUrl?.toString(),
     )
 
-    /** Buang pesan yang sudah ditampilkan (popup ditutup). */
     fun consumeMessage() = state.update { it.copy(message = null, messageOk = false) }
 
     fun restore() {
@@ -102,7 +91,6 @@ class AccountAuthModel(
 
         scope.launch {
             try {
-                // Batas waktu supaya loading tidak menggantung bila jaringan macet.
                 val snapshot = kotlinx.coroutines.withTimeoutOrNull(PROFILE_TIMEOUT_MS) {
                     firestore.collection("users")
                         .document(user.uid)
@@ -130,7 +118,6 @@ class AccountAuthModel(
                     "Failed to load Firestore profile",
                     e,
                 )
-                // Gagal = pakai nama dari Firebase Auth, loading selesai.
                 state.update { it.copy(profileLoading = false) }
             }
         }
@@ -180,7 +167,6 @@ class AccountAuthModel(
                 val userRef = firestore.collection("users").document(user.uid)
                 val existing = userRef.get().await()
 
-                // Pertahankan nama yang sebelumnya diedit pengguna.
                 val savedName = existing.getString("displayName")
                     ?.takeIf { it.isNotBlank() }
 
@@ -307,8 +293,6 @@ class AccountAuthModel(
                     .set(profile, SetOptions.merge())
                     .await()
 
-                // update + copy (bukan AccountAuthUi() baru): status passkey harus dipertahankan, kalau tidak baris
-                // Passkey kembali "Unavailable" dan hilang sampai halaman dibuka ulang.
                 state.update {
                     it.copy(
                         session = profileFromUser(user, name),
@@ -339,13 +323,6 @@ class AccountAuthModel(
         }
     }
 
-    /**
-     * Hapus akun permanen, HANYA lewat passkey (tidak ada lagi pemilih akun Google): sidik jari/wajah/PIN -> Worker memeriksa
-     * tanda tangan dan memberi tiket -> data Firestore dihapus dari app -> Worker menghapus data cloud + akun Auth.
-     * Tidak ada yang dihapus sebelum tanda tangan sah. Pengguna menutup sheet passkey = batal tanpa pesan. Akun tanpa passkey,
-     * Worker belum siap, atau passkey tidak ada di HP ini = pesan di layar, akun tidak dihapus. Data lokal tidak disentuh kecuali
-     * lewat [onAccountDeleted].
-     */
     fun deleteAccount(context: Context) {
         val user = auth.currentUser
         if (user == null) {
@@ -366,7 +343,6 @@ class AccountAuthModel(
                 onAccountDeleted(uid)
                 state.value = AccountAuthUi(message = t(R.string.acct_msg_account_deleted), messageOk = true)
             } catch (e: GetCredentialCancellationException) {
-                // Pengguna menutup sheet passkey: batal tanpa pesan.
                 state.update { it.copy(busy = false) }
             } catch (e: PasskeyDeleteFailure) {
                 android.util.Log.e("AurelyAuth", "Passkey account deletion failed", e)
@@ -380,14 +356,6 @@ class AccountAuthModel(
         }
     }
 
-    /**
-     * Pastikan login Google masih "baru" (Worker menolak pendaftaran passkey bila `auth_time` > 10 menit), dengan gangguan
-     * sesedikit mungkin:
-     * 1. Login <= [RECENT_LOGIN_SKIP_S] detik lalu: tidak perlu apa-apa.
-     * 2. Login ulang diam-diam: akun Google yang sudah pernah dipakai di app ini dipilih otomatis (hanya kilasan "Masuk sebagai ...").
-     * 3. Gagal (tidak ada akun tersimpan, lebih dari satu akun, akun lain, auto-select sedang dijeda sistem): pemilih akun seperti dulu.
-     * Keamanan tetap: pembuatan passkey sendiri wajib sidik jari/wajah/PIN HP (Worker memeriksa flag UV).
-     */
     private suspend fun ensureRecentGoogleLogin(
         context: Context,
         webClientId: String,
@@ -399,7 +367,7 @@ class AccountAuthModel(
             reauthenticateWithGoogle(context, webClientId, user, silent = true)
             return
         } catch (e: GetCredentialCancellationException) {
-            throw e // pengguna menutup kilasan auto-select = batal
+            throw e
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -408,10 +376,6 @@ class AccountAuthModel(
         reauthenticateWithGoogle(context, webClientId, user, silent = false)
     }
 
-    /**
-     * Login ulang Google + `reauthenticate`. [silent] = hanya akun yang sudah pernah memberi izin ke app ini, dipilih otomatis
-     * tanpa pemilih (Credential Manager auto-select); selain itu pemilih akun penuh.
-     */
     private suspend fun reauthenticateWithGoogle(
         context: Context,
         webClientId: String,
@@ -435,14 +399,9 @@ class AccountAuthModel(
             error(t(R.string.acct_err_google_credential))
         }
         val google = GoogleIdTokenCredential.createFrom(credential.data)
-        // Akun Google lain = Firebase menolak (user mismatch); jalur diam-diam lalu jatuh ke pemilih akun.
         user.reauthenticate(GoogleAuthProvider.getCredential(google.idToken, null)).await()
     }
 
-    /**
-     * Tiket hapus akun dari Worker setelah pengguna membuka passkey. Semua kegagalan dilempar sebagai [PasskeyDeleteFailure]
-     * (pesan tampil di layar); pembatalan pengguna dilempar lagi supaya hapus akun berhenti tanpa pesan.
-     */
     private suspend fun passkeyDeleteTicket(
         context: Context,
         user: FirebaseUser,
@@ -481,17 +440,15 @@ class AccountAuthModel(
     ) {
         val uid = user.uid
         onBeforeDelete()
-        // Firestore dibersihkan selagi masih masuk; Worker menghapus akun Auth paling akhir, jadi tidak ada lagi akses klien sesudahnya.
         eraseSyncCollections(uid)
         eraseShares(uid)
         firestore.collection("users").document(uid).delete().await()
         val idToken = user.getIdToken(true).await().token
             ?: error(t(R.string.acct_err_firebase_token))
-        client.deleteAccount(idToken, ticket) // data cloud + akun Auth + passkey, semua di Worker
-        auth.signOut() // pengguna lokal sudah tidak ada di server
+        client.deleteAccount(idToken, ticket)
+        auth.signOut()
     }
 
-    /** Muat status passkey akun (menentukan baris Passkey di layar Akun). Galat jaringan = disembunyikan. */
     fun refreshPasskeyStatus() {
         val client = passkey?.takeIf { it.configured }
         val user = auth.currentUser
@@ -520,10 +477,6 @@ class AccountAuthModel(
         }
     }
 
-    /**
-     * Buat passkey untuk akun ini. Worker meminta login Google baru (<= 10 menit) supaya orang yang hanya memegang HP terbuka
-     * tidak bisa mendaftarkan passkey miliknya sendiri; [ensureRecentGoogleLogin] memenuhinya tanpa pemilih akun bila bisa.
-     */
     fun registerPasskey(
         context: Context,
         webClientId: String,
@@ -561,11 +514,6 @@ class AccountAuthModel(
         }
     }
 
-    /**
-     * Hapus semua dokumen `users/{uid}/syncPlaylists` dan `users/{uid}/syncMeta` (klien tidak bisa menghapus subkoleksi
-     * sekaligus). Dibagi per 400 dokumen per batch (batas batch Firestore 500). Dibaca dari server supaya tidak ada
-     * dokumen yang terlewat karena cache.
-     */
     private suspend fun eraseSyncCollections(uid: String) {
         val userRef = firestore.collection("users").document(uid)
         for (name in SYNC_COLLECTIONS) {
@@ -578,12 +526,6 @@ class AccountAuthModel(
         }
     }
 
-    /**
-     * Hapus semua tautan bagikan akun: dokumen publik `sharedPlaylists/{kode}` BERSAMA indeksnya `users/{uid}/shares/{kode}`
-     * (aturan Firestore menolak menghapus salah satunya saja, jadi tiap pasangan satu batch). Tanpa ini tautan akun yang
-     * dihapus tetap terbuka selamanya tanpa pemilik. Per 5 pasangan: aturan membatasi 20 pemeriksaan dokumen per batch
-     * (3 per pasangan). Dibaca dari server; aman diulang.
-     */
     private suspend fun eraseShares(uid: String) {
         val docs =
             firestore.collection("users").document(uid).collection("shares")
@@ -626,7 +568,6 @@ class AccountAuthModel(
         const val ERASE_SHARE_PAIRS = 5
         const val PROFILE_TIMEOUT_MS = 8_000L
 
-        /** Login selama ini dianggap masih baru (batas Worker 10 menit; sisa 3 menit untuk sheet passkey + kirim). */
         const val RECENT_LOGIN_SKIP_S = 7 * 60L
     }
 }

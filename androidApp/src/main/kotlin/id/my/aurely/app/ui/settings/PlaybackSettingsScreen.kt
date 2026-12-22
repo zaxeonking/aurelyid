@@ -31,7 +31,6 @@ import id.my.aurely.app.designsystem.MvTheme
 import id.my.aurely.app.ui.player.PlayerIcons
 import id.my.aurely.app.ui.search.BackPill
 
-/** Layar `/settings/playback` (legacy `PlaybackSettingsPage`): putar otomatis setelah gangguan, acak cerdas, radio otomatis, lalu bagian Lirik. */
 @Composable
 fun PlaybackSettingsScreen(
     model: PlaybackSettingsModel,
@@ -130,7 +129,6 @@ fun PlaybackSettingsScreen(
     }
 }
 
-/** Tombol tambahan notifikasi (Mode ulang, Suka, Acak). Saat sudah [MAX_NOTIFICATION_EXTRAS] terpilih, yang lain terkunci. */
 @Composable
 private fun NotificationExtrasSection(
     model: NotificationExtrasModel,
@@ -180,7 +178,6 @@ private fun NotificationExtrasSection(
     }
 }
 
-/** Saklar utama notifikasi dorongan (FCM). Mati = token dihapus dan semua langganan topik dilepas. */
 @Composable
 private fun PushSection(
     model: PushSettingsModel,

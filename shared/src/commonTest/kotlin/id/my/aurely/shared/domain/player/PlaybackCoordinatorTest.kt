@@ -31,7 +31,6 @@ class PlaybackCoordinatorTest {
                 when (effect) {
                     is PlaybackEffect.Resolve -> {
                         log += "resolve:${state.status}"
-                        // runner menjawab sinkron di tengah transisi: harus diantrekan, bukan disela
                         coordinator.dispatch(ResolverEvent.Resolved(effect.requestId, audio()))
                         log += "after-dispatch:${coordinator.state.status}"
                     }
@@ -44,7 +43,6 @@ class PlaybackCoordinatorTest {
             }
         coordinator.dispatch(UserAction.PlayQueue(tracks(2), 0))
         assertEquals(PlaybackStatus.Playing, coordinator.state.status)
-        // runner dipanggil dengan state SETELAH transisi, dan event bersarang tidak menyela runner yang sedang jalan
         assertEquals(listOf("resolve:Resolving", "after-dispatch:Resolving", "load:Loading"), log)
     }
 
@@ -76,7 +74,6 @@ class PlaybackCoordinatorTest {
         c.dispatch(ResolverEvent.Resolved(c.state.epoch, audio()))
         c.dispatch(EngineEvent.Playing(c.state.epoch))
         c.dispatch(UserAction.Stop)
-        // Stop -> Idle; Pause/Resume yang diantrekan oleh runner jatuh pada Idle dan tidak berpengaruh
         seen += c.state.status
         assertEquals(listOf(PlaybackStatus.Idle), seen)
     }

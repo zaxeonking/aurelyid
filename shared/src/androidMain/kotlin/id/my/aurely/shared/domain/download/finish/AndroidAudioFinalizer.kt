@@ -11,12 +11,6 @@ import kotlinx.coroutines.withContext
 
 private const val MAX_EMBEDDED_COVER_BYTES = 8L * 1024L * 1024L
 
-/**
- * [AudioFinalizerPort] Android (`finalizeDownload` + `DownloadQueue` langkah 5-7 **[K]**). Urutan: periksa isi ->
- * sematkan tag + sampul (usaha terbaik; gagal = berkas tetap sah tanpa tag) -> buat folder tujuan -> ganti nama
- * atomik `.part` -> berkas akhir (+ buang `<part>.meta`) -> tulis jurnal metadata (gagal = diabaikan, indeks utama
- * ada) -> salinan publik bila diminta ([publicCopy], null = tidak tersedia, dicatat sebagai galat salinan).
- */
 class AndroidAudioFinalizer(
     private val root: File,
     private val publicCopy: PublicCopyPort? = null,
@@ -59,7 +53,6 @@ class AndroidAudioFinalizer(
         val dest = resolveSafe(root, request.finalPath)
         if (part == null || dest == null) return failed("Invalid download parameters or file.")
 
-        // Isi diperiksa ulang: berkas bisa saja berubah sejak pemeriksaan pertama.
         if (sniffFile(part) == null) return Step.Stopped(FinalizeOutcome.NotAudio)
 
         var tagged = false
@@ -68,9 +61,7 @@ class AndroidAudioFinalizer(
         } catch (e: CancellationException) {
             throw e
         } catch (e: IOException) {
-            // Tag hanya pemanis: berkas tetap sah tanpa tag (berkas asal tidak tersentuh, penggantian atomik).
         } catch (e: RuntimeException) {
-            // idem
         }
 
         val parent = dest.parentFile
@@ -95,7 +86,6 @@ class AndroidAudioFinalizer(
         return if (cover == null) t else AudioTags(t.title, t.artist, t.album, cover.readBytes())
     }
 
-    /** Jurnal pemulihan `meta/<kunci>.json`, ditulis lewat `.tmp` lalu diganti atomik; gagal tidak fatal. */
     private fun writeJournal(request: FinalizeRequest) {
         val json = request.metaJson ?: return
         val file = resolveSafe(root, request.metaPath) ?: return
@@ -105,7 +95,6 @@ class AndroidAudioFinalizer(
             FileOutputStream(tmp).use { it.write(json.toByteArray(Charsets.UTF_8)) }
             moveReplace(tmp, file)
         } catch (ignored: IOException) {
-            // Metadata cadangan; indeks utama tetap ada.
         }
     }
 

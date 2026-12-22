@@ -26,11 +26,6 @@ import id.my.aurely.shared.navigation.parentOf
 import id.my.aurely.shared.navigation.path
 import id.my.aurely.shared.navigation.tabOf
 
-/**
- * Isi sementara tiap rute sampai layar aslinya dipindahkan (Home/Search/Browse = Fase 21, Library/Playlist/Riwayat =
- * Fase 22, Pemutar = 23, Unduhan/Pengaturan = 24). Menampilkan judul, jalur rute, tombol kembali ke induk, dan
- * tombol pintasan untuk menguji tumpukan navigasi di perangkat. Hapus per rute saat layarnya masuk.
- */
 @Composable
 fun RoutePlaceholder(
     route: AppRoute,

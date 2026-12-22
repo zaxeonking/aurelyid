@@ -53,11 +53,6 @@ import id.my.aurely.app.shell.titleRes
 import id.my.aurely.app.ui.home.HomeIcons
 import id.my.aurely.shared.navigation.SettingsSection
 
-/**
- * Bagian Pengaturan yang layarnya SUDAH ada. Bagian lain tetap tampil (urutan legacy) tetapi redup dan tidak bisa
- * diketuk, supaya tidak ada baris yang tampak aktif namun hanya membuka placeholder. Tambahkan bagian ke sini saat
- * layarnya masuk.
- */
 private val ImplementedSections: Set<SettingsSection> = setOf(
         SettingsSection.Downloads,
         SettingsSection.Playback,
@@ -77,7 +72,6 @@ private class HubEntry(
     val hint: Int,
 )
 
-/** Urutan dan ikon = `SettingsPage.tsx` legacy (`CATEGORIES`). */
 private val Categories =
     listOf(
         HubEntry(SettingsSection.Downloads, ShellIcons.Download, R.string.settings_hint_downloads),
@@ -96,23 +90,15 @@ private val Legal =
         HubEntry(SettingsSection.Terms, SettingsIcons.FileText, R.string.settings_hint_terms),
     )
 
-/** Diminta dari laci Beranda: buka Pengaturan lalu langsung tampilkan lembar profil (sekali pakai). */
 internal var openMyProfileRequest by androidx.compose.runtime.mutableStateOf(false)
 
-/**
- * Halaman induk `/settings` (legacy `SettingsPage`): daftar kategori + kelompok "Tentang". Tombol "Tutorial" legacy
- * BELUM ada (tutorial belum dipindahkan), jadi sengaja tidak ditampilkan.
- */
 @Composable
 fun SettingsHubScreen(
     contentPadding: PaddingValues,
     onOpen: (SettingsSection) -> Unit,
     modifier: Modifier = Modifier,
-    /** Status akun untuk kartu "Account"; kosong = kartu tampil sebagai belum masuk. */
     accounts: List<AccountRow> = emptyList(),
-    /** Dipakai kartu akun untuk login web langsung; null = kartu hanya membuka layar Akun. */
     accountModel: AccountSyncModel? = null,
-    /** Tombol Manage di layar akun terhubung: buka Pustaka > Spotify / YouTube Music. */
     onManageProvider: ((SyncProvider) -> Unit)? = null,
 ) {
     val c = MvTheme.colors
@@ -168,7 +154,6 @@ fun SettingsHubScreen(
             name = me?.name.orEmpty(),
             photoUrl = me?.photoUrl,
             localUri = me?.localAvatar,
-            // Ketuk kartu = profil lengkap dulu; ikon pensil ada di kartu di dalam profil itu (lihat di bawah).
             onEdit = null,
             onOpen = { showMyProfile = true },
             onAnimatingChange = { cardAnimating = it },
@@ -193,7 +178,6 @@ fun SettingsHubScreen(
         val (musicRows, appRows) = Categories.partition { it.section in music }
         MvSettingsGroup(Modifier.mvIn(2), stringResource(R.string.settings_group_music)) { musicRows.forEach { HubRow(it, onOpen) } }
         MvSettingsGroup(Modifier.mvIn(3), stringResource(R.string.settings_group_app)) { appRows.forEach { HubRow(it, onOpen) } }
-        // Kartu akun tepat setelah baris Pembaruan (baris terakhir Categories), sebelum grup "Tentang".
         AccountCardsSection(
             rows = accounts,
             onOpenProvider = { p -> if (accountModel != null) flowFor = p else onOpen(SettingsSection.Accounts) },
@@ -203,13 +187,11 @@ fun SettingsHubScreen(
     }
 }
 
-/** Kartu akun (foto + nama + email, atau ajakan masuk). Dipakai Pengaturan dan laci menu Beranda. */
 @Composable
 internal fun AurelyAccountEntry(
     profile: id.my.aurely.app.ui.image.AccountProfileUi?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    /** true = versi ringkas untuk laci menu (foto 40 dp, padding kecil) supaya email tidak terpotong. */
     compact: Boolean = false,
 ) {
     val c = MvTheme.colors
@@ -258,13 +240,11 @@ internal fun AurelyAccountEntry(
                 }
             }
         } else {
-            // Profil bawaan Aurely = logo aplikasi di dalam lingkaran aksen lembut.
             Box(
                 Modifier.size(avatarSize).clip(androidx.compose.foundation.shape.CircleShape)
                     .background(c.accent.copy(alpha = 0.14f)),
                 contentAlignment = Alignment.Center,
             ) {
-                // Bloub menggantikan logo di kartu tamu; tidak menangkap ketukan (seluruh kartu = masuk/daftar).
                 id.my.aurely.app.designsystem.Bloub(
                     id.my.aurely.app.designsystem.BloubMood.Idle,
                     size = if (compact) 32.dp else 48.dp,
@@ -283,7 +263,6 @@ internal fun AurelyAccountEntry(
     }
 }
 
-/** Satu baris: font mengecil bertahap (sampai 9 sp) bila teks tidak muat, supaya email panjang tidak terpotong "…". */
 @Composable
 private fun FitOneLineText(
     text: String,
@@ -312,7 +291,7 @@ private fun HubRow(
     val c = MvTheme.colors
     val ready = entry.section in ImplementedSections
     val source = remember { MutableInteractionSource() }
-    val shape = MvTheme.shapes.surface // legacy rounded-lg
+    val shape = MvTheme.shapes.surface
     Row(
         modifier =
             Modifier
@@ -335,7 +314,7 @@ private fun HubRow(
     ) {
         MvIcon(entry.icon, contentDescription = null, tint = c.ink, size = MvTheme.dims.icon)
         Column(Modifier.weight(1f)) {
-            BasicText(stringResource(entry.section.titleRes()), style = MvTheme.type.button.copy(color = c.ink)) // text-sm font-semibold
+            BasicText(stringResource(entry.section.titleRes()), style = MvTheme.type.button.copy(color = c.ink))
             BasicText(
                 stringResource(if (ready) entry.hint else R.string.settings_hint_unavailable),
                 style = MvTheme.type.caption.copy(color = c.inkMuted),

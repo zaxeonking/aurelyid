@@ -31,16 +31,6 @@ import id.my.aurely.shared.playerui.volumeIndexAt
 import kotlinx.coroutines.delay
 import java.util.Calendar
 
-/*
- * Pembaca status perangkat untuk mode ambient. Semuanya hidup HANYA selama layar ambient tersusun: penerima/callback
- * didaftarkan di DisposableEffect dan dilepas saat layar ditutup, jadi tidak ada pembaca yang tertinggal di latar.
- * ACCESS_NETWORK_STATE sudah ada di manifest; ACTION_BATTERY_CHANGED dan AudioManager tidak butuh izin.
- */
-
-// ---------------------------------------------------------------------------------------------------------------
-// Jam
-// ---------------------------------------------------------------------------------------------------------------
-
 @Stable
 class AmbientClock(val text: String, val driftTick: Long)
 
@@ -50,7 +40,6 @@ private fun readClock(context: Context): AmbientClock {
     return AmbientClock(text, System.currentTimeMillis() / AMBIENT_DRIFT_PERIOD_MS)
 }
 
-/** Jam layar (ikut format 12/24 jam sistem). Diperbarui tepat saat pergantian menit, bukan dengan polling rapat. */
 @Composable
 fun rememberAmbientClock(): AmbientClock {
     val context = LocalContext.current
@@ -64,10 +53,6 @@ fun rememberAmbientClock(): AmbientClock {
     return clock
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// Baterai
-// ---------------------------------------------------------------------------------------------------------------
-
 private fun readBattery(intent: Intent?): BatteryReading? {
     intent ?: return null
     val percent =
@@ -77,16 +62,11 @@ private fun readBattery(intent: Intent?): BatteryReading? {
         ) ?: return null
     val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN)
     val full = status == BatteryManager.BATTERY_STATUS_FULL
-    // Mengisi = status CHARGING, atau penuh tapi masih tercolok (EXTRA_PLUGGED != 0).
     val plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
     val charging = status == BatteryManager.BATTERY_STATUS_CHARGING || (full && plugged)
     return BatteryReading(percent = percent, charging = charging, full = full && plugged)
 }
 
-/**
- * Baterai real-time: `ACTION_BATTERY_CHANGED` itu sticky, jadi nilai awal langsung ada dan tiap perubahan level/colok
- * dicabut-pasang datang lewat penerima. `null` = level tidak diketahui (baterai disembunyikan).
- */
 @Composable
 fun rememberBatteryReading(): BatteryReading? {
     val context = LocalContext.current.applicationContext
@@ -98,7 +78,6 @@ fun rememberBatteryReading(): BatteryReading? {
                     reading = readBattery(intent)
                 }
             }
-        // Siaran sistem: RECEIVER_NOT_EXPORTED aman (hanya membatasi aplikasi lain). Nilai kembalian = intent sticky saat ini.
         val sticky =
             runCatching {
                 ContextCompat.registerReceiver(
@@ -114,13 +93,8 @@ fun rememberBatteryReading(): BatteryReading? {
     return reading
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// Jaringan
-// ---------------------------------------------------------------------------------------------------------------
-
 enum class NetKind { Wifi, Cellular, Ethernet, Other, Offline }
 
-/** [validated] false = tersambung tapi sistem menilai belum ada internet (portal tawanan / sinyal lemah): ikon diredupkan. */
 data class NetReading(val kind: NetKind, val validated: Boolean)
 
 private val OfflineReading = NetReading(NetKind.Offline, false)
@@ -131,7 +105,7 @@ private fun NetworkCapabilities.toReading(): NetReading {
             hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> NetKind.Wifi
             hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> NetKind.Cellular
             hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> NetKind.Ethernet
-            else -> NetKind.Other // mis. VPN tanpa transport dasar
+            else -> NetKind.Other
         }
     return NetReading(kind, hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))
 }
@@ -143,11 +117,6 @@ private fun readNet(cm: ConnectivityManager?): NetReading {
     return caps.toReading()
 }
 
-/**
- * Jenis jaringan aktif (Wi-Fi / data seluler / ...), real-time lewat callback jaringan bawaan sistem. API 24+ memakai
- * `registerDefaultNetworkCallback` (onLost = tak ada jaringan bawaan lagi); API 23 membaca ulang `activeNetwork` di tiap
- * kejadian karena callback-nya tidak membedakan jaringan bawaan.
- */
 @Composable
 fun rememberNetReading(): NetReading {
     val context = LocalContext.current.applicationContext
@@ -191,15 +160,6 @@ fun rememberNetReading(): NetReading {
     return net
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// Volume sistem
-// ---------------------------------------------------------------------------------------------------------------
-
-/**
- * Volume media sistem (`STREAM_MUSIC`): sama dengan tombol fisik dan panel volume HP, bukan gain internal mesin
- * (`EngineGain` dipakai ducking/sleep timer dan tidak boleh ditimpa dari UI). [index] mengikuti perubahan dari luar
- * (tombol fisik) lewat [refresh], dipanggil berkala oleh layar selama tidak sedang digeser.
- */
 @Stable
 class SystemVolume(private val audio: AudioManager?) {
     val max: Int = (audio?.getStreamMaxVolume(AudioManager.STREAM_MUSIC) ?: 1).coerceAtLeast(1)
@@ -214,14 +174,12 @@ class SystemVolume(private val audio: AudioManager?) {
         index = readIndex().also { if (it > 0) lastNonZero = it }
     }
 
-    /** [fraction] 0..1 dari geseran; flag 0 = tanpa panel volume sistem (layar ini punya penggesernya sendiri). */
     fun setFraction(fraction: Float) {
         val target = volumeIndexAt(fraction, max)
         runCatching { audio?.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0) }
         index = readIndex().also { if (it > 0) lastNonZero = it }
     }
 
-    /** Ketuk ikon speaker: bisukan, atau kembalikan ke volume terakhir yang bersuara. */
     fun toggleMute() {
         setFraction((if (index > 0) 0 else lastNonZero).toFloat() / max)
     }

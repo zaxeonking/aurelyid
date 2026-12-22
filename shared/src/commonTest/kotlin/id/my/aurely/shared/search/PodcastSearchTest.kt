@@ -254,7 +254,6 @@ class PodcastSearchTest {
         val e = showOf("E", "Raditya Live", "Raditya")
         val f = showOf("F", "Cerita", "Rádítya Fan")
         val input = listOf(a, b, c, d, e, f)
-        // Judul cocok (B, E) -> author cocok (A, C, F; aksen diabaikan) -> sisanya (D); urutan asli tetap per kelompok.
         assertEquals(listOf(b, e, a, c, f, d), rankPodcastShows("raditya", input))
         assertEquals(listOf(b, e, a, c, f, d), rankPodcastShows("  RÁDITYA ", input))
     }
@@ -396,9 +395,7 @@ class PodcastSearchTest {
             r.open(show)
             r.open(other)
             r.open(show)
-            // Terbaru di depan, tanpa kembar.
             assertEquals(listOf(show, other), r.state.value.recent)
-            // Mengosongkan kolom (clear) tidak menghapus "Terakhir dibuka".
             r.clear()
             assertEquals(listOf(show, other), r.state.value.recent)
             assertEquals(PodcastPhase.Idle, r.state.value.phase)

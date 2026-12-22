@@ -160,7 +160,6 @@ class DownloadFinisherTest {
     @Test
     fun unreadableDurationFallsBackToExpected() =
         runTest {
-            // Tanpa durasi terbaca: 3,6 MB / 240 dtk = 15.000 B/dtk, masih wajar.
             val (finisher, _, _) = make(files = FakeFiles(duration = null))
             assertIs<FinishOutcome.Done>(finisher.finish(request()))
         }
@@ -191,7 +190,7 @@ class DownloadFinisherTest {
 
             val (b, filesB, _) = make(finalizer = FakeFinalizer(FinalizeOutcome.Failed("rename gagal")))
             assertEquals(FinishOutcome.Failed("rename gagal"), b.finish(request()))
-            assertTrue(filesB.deleted.isEmpty()) // gagal selesai: .part dibiarkan
+            assertTrue(filesB.deleted.isEmpty())
         }
 
     @Test

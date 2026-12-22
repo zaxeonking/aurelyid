@@ -61,11 +61,9 @@ import id.my.aurely.shared.downloads.SINGLES_GROUP_ID
 import id.my.aurely.shared.downloads.removeConfirmFor
 import id.my.aurely.shared.home.RowActivity
 
-/** Keadaan tampilan daftar terunduh: kelompok yang dilipat (tahan rotasi) dan konfirmasi hapus yang sedang terbuka. */
 class DownloadedUi {
     var collapsed: Set<String> by mutableStateOf(emptySet())
 
-    /** Tidak disimpan lintas proses: dialog konfirmasi tidak boleh muncul lagi sendiri setelah proses dibuat ulang. */
     var confirm: RemoveConfirm? by mutableStateOf(null)
 
     fun toggle(id: String) {
@@ -82,15 +80,6 @@ private val DownloadedUiSaver =
         restore = { DownloadedUi().apply { collapsed = it.toSet() } },
     )
 
-/**
- * Daftar "sudah terunduh" layar Unduhan (Fase 24.3; legacy `DownloadsSection` bagian kelompok): satu kepala per playlist
- * (dilipat/dibuka, jumlah + ukuran, tombol hapus kelompok), lalu "Lagu satuan". Ketuk baris = putar kelompok itu mulai
- * dari baris tadi; tahan lama = [onRowMenu]. Hapus kelompok memakai dialog [MvConfirmDialog] (legacy: kartu di tempat,
- * **[I]** beda bentuk, isi kalimat sama).
- *
- * [coverOf] = lokasi sampul berkas lokal unduhan (null = sampul cadangan); diisi pemanggil karena folder unduhan milik
- * lapisan Android.
- */
 fun LazyListScope.downloadedItems(
     state: DownloadsScreenState,
     ui: DownloadedUi,
@@ -102,9 +91,7 @@ fun LazyListScope.downloadedItems(
     nowPlaying: DownloadsNowPlaying = DownloadsNowPlaying.None,
 ) {
     if (state.summary.count == 0) {
-        // Antrean aktif tetap tampil di bagian lain layar; "Belum ada unduhan" hanya menggantikan daftar terunduh.
         item(key = "dl-empty") { Box(mvItem()) {
-            // Legacy: `space-y-5` setelah folder Lokal (20 dp) dan ikon `Download`.
             MvEmptyState(
                 icon = LibraryIcons.Download,
                 title = stringResource(R.string.downloads_empty_title),
@@ -114,7 +101,6 @@ fun LazyListScope.downloadedItems(
          }}
         return
     }
-    // Dua bagian terpisah: unduhan playlist, lalu unduhan podcast (playlist bertanda podcast + episode satuan).
     val sections = state.sections
     sectionItems("pl", R.string.dl_section_playlists, sections.playlists, SINGLES_GROUP_ID, false, state, ui, gutter, playTracks, onRowMenu, coverOf, nowPlaying)
     sectionItems("pod", R.string.dl_section_podcasts, sections.podcasts, PODCAST_SINGLES_GROUP_ID, true, state, ui, gutter, playTracks, onRowMenu, coverOf, nowPlaying)
@@ -129,7 +115,6 @@ fun LazyListScope.downloadedItems(
     }
 }
 
-/** Satu bagian layar Unduhan (Playlist atau Podcast): kepala bagian + kelompoknya + “satuan”. Kosong = tidak tampil. */
 private fun LazyListScope.sectionItems(
     tag: String,
     titleRes: Int,
@@ -145,7 +130,6 @@ private fun LazyListScope.sectionItems(
     nowPlaying: DownloadsNowPlaying,
 ) {
     if (section.groups.isEmpty() && section.singles.isEmpty()) return
-    // Lagu yang ada di dua kelompok dihitung sekali.
     val all = (section.groups.flatMap { it.rows } + section.singles).distinctBy { it.key }
     item(key = "dl-section-$tag") { Box(mvItem()) {
         SectionHeader(titleRes, all.size, all.sumOf { it.bytes }, gutter)
@@ -221,7 +205,6 @@ private fun LazyListScope.groupItems(
                 },
             onToggle = { ui.toggle(id) },
             onRemove = {
-                // Tombol hapus yang sama menutup konfirmasi bila kelompok itu sedang dikonfirmasi (legacy).
                 ui.confirm =
                     if (ui.confirm?.groupId == id) {
                         null
@@ -232,15 +215,12 @@ private fun LazyListScope.groupItems(
         )
      }}
     if (!open) return
-    // Antrean = SELURUH kelompok itu, bukan hanya baris yang diketuk (sama dengan `player.playList(list, index)` legacy).
     val queue = rows.map { it.track }
     val isPlayingRow = nowPlaying.matcher(queue)
     items(rows.size, contentType = { "DownloadedSection:items:231" }, key = { "dl-row-$id-${rows[it].key}" }) { index -> Box(mvItem()) {
         val item = rows[index]
         val active = isPlayingRow(item.track)
-        // Lagu yang sedang diputar: ketuk baris/tombol = jeda atau lanjut (bukan mulai ulang); lainnya = putar kelompok dari baris ini.
         val onPlay = { if (active && nowPlaying.isLive) nowPlaying.toggle() else playTracks(queue, index) }
-        // Episode podcast yang videonya ikut diunduh: tandai "Video" (berkasnya di folder offline-video, dipakai pil Audio | Video di pemutar).
         val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as id.my.aurely.app.AurelyApp
         val videoChanges by app.offlineVideos.changes.collectAsState()
         val hasVideo = remember(item.key, videoChanges) { app.offlineVideos.videoIdFor(item.track)?.let(app.offlineVideos::has) == true }
@@ -253,7 +233,6 @@ private fun LazyListScope.groupItems(
             active = active,
             savedIn = rememberTrackPlaylistLabel(item.track),
             modifier = Modifier.padding(horizontal = (gutter - 8.dp).coerceAtLeast(0.dp)),
-            // Sampul berkas lokal dulu (`file://`, hanya bila berkasnya ada); tidak ada = sampul asli lagu dari jaringan; lalu gradien.
             cover = {
                 val local = remember(item.key, item.coverFileName) { coverOf(item) }
                 Box(Modifier.size(MvTheme.dims.coverRow)) {
@@ -273,10 +252,8 @@ private fun LazyListScope.groupItems(
      }}
 }
 
-/** Nama kelompok "Lagu satuan" untuk teks konfirmasi (di luar komposisi, jadi tidak bisa `stringResource`). */
 private const val SINGLES_NAME = "Single songs"
 
-/** Padanan [SINGLES_NAME] untuk bagian Podcast. */
 private const val POD_SINGLES_NAME = "Single episodes"
 
 @Composable
@@ -293,9 +270,6 @@ private fun GroupHeader(
     onRemove: () -> Unit,
 ) {
     val c = MvTheme.colors
-    // Legacy: `space-y-5` di atas kelompok (20 dp); `flex items-center gap-1` berisi tombol `gap-2 rounded-md px-1 py-1`
-    // (ikon 20, judul text-lg bold 18/28 TANPA tracking, ringkasan text-xs 12/16, chevron 20) dan tombol hapus 44 dp (ikon 20).
-    // Daftar baris menyusul `mt-1` (4 dp) hanya bila kelompok terbuka.
     val toggleSource = remember { MutableInteractionSource() }
     Row(
         Modifier.fillMaxWidth().padding(start = gutter, end = gutter, top = 20.dp, bottom = if (open) 4.dp else 0.dp),

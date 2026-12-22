@@ -1,4 +1,3 @@
-// Tes ujung-ke-ujung: server Node asli + klien WebSocket asli (memakai room.js, directory.js, public-chat.js).
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -80,7 +79,7 @@ test('kode salah ditolak dan tidak meninggalkan berkas', async () => {
   const c = connect('/v1/together/ws?code=abcdef');
   assert.equal((await c.next('err')).code, 'bad_code');
   assert.equal(await c.closed, 1008);
-  await new Promise((done) => setTimeout(done, 100)); // server menerima 'close' sedikit lebih lambat
+  await new Promise((done) => setTimeout(done, 100));
   assert.equal(existsSync(join(dataDir, 'room', 'abcdef.db')), false);
 });
 

@@ -17,15 +17,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/**
- * Sampul kustom pilihan pengguna (padanan "ganti sampul playlist" Auralys). Gambar dipotong persegi di tengah,
- * diperkecil ke [MAX_SIDE] px, disimpan sebagai JPEG di [dir]. Hasilnya alamat `file://` yang sudah dikenali
- * `CoverImage(..., allowLocal = true)`; simpan alamat itu ke kolom `cover_url` playlist.
- */
 class CustomCoverStore(
     private val dir: File,
 ) {
-    /** Salin [uri] jadi sampul untuk [key] (mis. id playlist). Mengembalikan `file://...` atau null bila gagal. */
     suspend fun import(
         context: Context,
         uri: Uri,
@@ -47,7 +41,6 @@ class CustomCoverStore(
                 val out = if (side > MAX_SIDE) Bitmap.createScaledBitmap(square, MAX_SIDE, MAX_SIDE, true) else square
                 dir.mkdirs()
                 val safe = key.replace(Regex("[^A-Za-z0-9_-]"), "_")
-                // Nama berubah tiap pilih supaya Coil tidak menyajikan gambar lama dari cache memori.
                 val dest = File(dir, "$safe-${System.currentTimeMillis()}.jpg")
                 val tmp = File(dest.path + ".tmp")
                 tmp.outputStream().use { out.compress(Bitmap.CompressFormat.JPEG, 90, it) }
@@ -59,7 +52,6 @@ class CustomCoverStore(
             }
         }
 
-    /** Hapus sampul kustom [key] (mis. saat playlist dihapus atau pengguna memilih "kembalikan sampul"). */
     fun remove(key: String) {
         val safe = key.replace(Regex("[^A-Za-z0-9_-]"), "_")
         dir.listFiles { f -> f.name.startsWith("$safe-") }?.forEach { it.delete() }
@@ -70,10 +62,6 @@ class CustomCoverStore(
     }
 }
 
-/**
- * Pemilih gambar bawaan sistem (tanpa izin). Panggil fungsi yang dikembalikan untuk membuka pemilih; [onPicked]
- * menerima `file://...` sampul baru. Contoh: `val pick = rememberCoverPicker(app.customCoverStore, id) { saveCover(id, it) }`.
- */
 @Composable
 fun rememberCoverPicker(
     store: CustomCoverStore,

@@ -63,9 +63,8 @@ class HistoryViewTest {
 
     @Test
     fun timezoneOffsetMovesDayBoundary() {
-        // 23:30 UTC = 06:30 hari berikutnya di UTC+7: sudah "hari ini" bagi pengguna yang `now`-nya 08:00 lokal.
-        val now = 10 * day + 1 * 3_600_000L // 01:00 UTC = 08:00 WIB
-        val at = 9 * day + 23 * 3_600_000L + 30 * 60_000L // 06:30 WIB hari ke-10
+        val now = 10 * day + 1 * 3_600_000L
+        val at = 9 * day + 23 * 3_600_000L + 30 * 60_000L
         val g = groupHistoryByDay(listOf(entry("a", at)), now) { 7 * 3_600_000L }
         assertEquals(0, g.single().daysAgo)
     }

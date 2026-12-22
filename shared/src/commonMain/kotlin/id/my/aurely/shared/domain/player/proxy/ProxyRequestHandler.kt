@@ -5,7 +5,6 @@ import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
-/** Tujuan tulis ke pemutar (soket pada Android). */
 interface ProxyResponseWriter {
     suspend fun writeHead(head: ProxyHead)
 
@@ -14,11 +13,6 @@ interface ProxyResponseWriter {
     suspend fun flush()
 }
 
-/**
- * Melayani SATU permintaan pemutar (`handle` legacy **[K]**) tanpa soket: urai -> buka potongan pertama -> kepala
- * -> salurkan antrean baca-depan. Pengecualian yang lolos (sumber menyerah di tengah, tulis gagal) berarti
- * "tutup koneksi ke pemutar"; pemanggil menelannya. Pembatalan menghentikan pengambil dan menutup sumber.
- */
 class ProxyRequestHandler(
     private val sources: (String) -> ProxySource?,
     private val upstreamFor: (ProxySource) -> UpstreamPort,
@@ -51,7 +45,6 @@ class ProxyRequestHandler(
         var owned = true
         try {
             val total = ProxyHttp.totalLength(opened.status, opened.contentRange, opened.contentLength)
-            // Sumber mengabaikan Range (200): lewati awal berkas sampai [start].
             if (opened.status == 200 && start > 0) skipFully(opened.body, start)
             val type = opened.contentType ?: ProxyHttp.DEFAULT_CONTENT_TYPE
             val isHead = request.method == "HEAD"
@@ -106,7 +99,6 @@ class ProxyRequestHandler(
         out.flush()
     }
 
-    /** Antrean -> pemutar; flush hanya saat antrean kosong (jangan menahan data di buffer kecil) **[K]**. */
     private suspend fun relay(
         channel: ReceiveChannel<ByteArray>,
         out: ProxyResponseWriter,
@@ -121,7 +113,7 @@ class ProxyRequestHandler(
                 out.write(result.getOrThrow())
                 continue
             }
-            result.exceptionOrNull()?.let { throw it } // sumber menyerah: isi antrean sudah habis
+            result.exceptionOrNull()?.let { throw it }
             out.flush()
             return
         }

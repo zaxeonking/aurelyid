@@ -8,7 +8,6 @@ import id.my.aurely.shared.sync.SyncLinkStore
 import id.my.aurely.shared.sync.SyncProvider
 import kotlinx.coroutines.withContext
 
-/** [SyncLinkStore] di atas tabel `remote_link` (RemoteLink.sq). Baris dengan provider/arah tak dikenal dilewati. */
 class SqlSyncLinkStore(
     private val db: AurelyDb,
     private val dispatchers: AppDispatchers,
@@ -30,7 +29,6 @@ class SqlSyncLinkStore(
         return SyncLink(localId, p, remoteId, remoteName, d, keys, lastSyncedAt)
     }
 
-    /** SQLDelight membatasi tipe hasil `Query<T : Any>`; baris tak dikenal dibungkus supaya `T` tetap non-null. */
     private class Parsed(
         val link: SyncLink?,
     )

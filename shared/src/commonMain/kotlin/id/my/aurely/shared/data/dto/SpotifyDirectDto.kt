@@ -9,13 +9,6 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlin.math.floor
 
-/**
- * Pembaca respons Spotify LANGSUNG (`plugins/spotifyImporter.ts`, irisan 9.5): halaman embed (`__NEXT_DATA__`),
- * API resmi `api.spotify.com/v1`, dan API partner (pathfinder). Murni (tanpa jaringan); semua pembaca defensif:
- * bentuk yang tak dikenal menjadi `null`/kosong, bukan galat, kecuali dinyatakan lain.
- */
-
-/** Token anonim web player. [expiresAtS] detik epoch; `null` = tidak diketahui. */
 data class SpotifyAccessToken(
     val token: String,
     val expiresAtS: Long?,
@@ -23,14 +16,12 @@ data class SpotifyAccessToken(
     override fun toString(): String = "SpotifyAccessToken(expiresAtS=$expiresAtS)"
 }
 
-/** Judul/penulis/sampul playlist (legacy `CollectionInfo`). [cover] kosong = tidak ada. */
 data class SpotifyCollectionInfo(
     val title: String,
     val author: String?,
     val cover: String,
 )
 
-/** Info satu lagu tanpa audio (legacy `TrackMeta`). [duration] teks "m:ss" atau kosong. */
 data class SpotifyTrackMetaDto(
     val title: String,
     val artist: String,
@@ -41,7 +32,6 @@ data class SpotifyTrackMetaDto(
     val spotifyUrl: String,
 )
 
-/** Satu halaman `fetchPlaylist` partner. [nextOffset] mentah dari server (`null` = tidak ada). */
 data class PartnerPageDto(
     val tracks: List<SpotifyTrackDto>,
     val itemCount: Int,
@@ -50,7 +40,6 @@ data class PartnerPageDto(
     val info: SpotifyCollectionInfo?,
 )
 
-/** Satu halaman `/v1/playlists/{id}/tracks`. [itemCount] 0 = daftar hilang/kosong (hentikan paginasi). */
 data class ApiTrackPageDto(
     val tracks: List<SpotifyTrackDto>,
     val itemCount: Int,
@@ -72,10 +61,8 @@ private fun JsonElement?.at(vararg path: Any): JsonElement? {
     return node
 }
 
-/** `asString` legacy: string TIDAK kosong setelah trim; nilai dikembalikan apa adanya (tanpa dipangkas). */
 private fun JsonElement?.nonBlank(): String? = stringOrNull()?.takeIf { it.trimJs().isNotEmpty() }
 
-/** `asNumber` legacy: angka hingga. */
 private fun JsonElement?.finite(): Double? = numberOrNull()?.takeIf { !it.isNaN() && !it.isInfinite() }
 
 private fun artistNames(
@@ -83,14 +70,12 @@ private fun artistNames(
     read: (JsonElement) -> String?,
 ): List<String> = (list as? JsonArray)?.mapNotNull { read(it) } ?: emptyList()
 
-/** `formatDurationMs` legacy: milidetik -> "m:ss"; kosong bila null atau <= 0. Pembulatan setengah naik. */
 fun formatSpotifyDurationMs(ms: Double?): String {
     if (ms == null || ms <= 0.0) return ""
     val total = floor(ms / 1000.0 + 0.5).toLong()
     return "${total / 60}:${(total % 60).toString().padStart(2, '0')}"
 }
 
-/** `splitArtistsSubtitle` legacy: NBSP dianggap koma, dipisah koma, dipangkas, yang kosong dibuang. */
 fun splitArtistsSubtitle(subtitle: String): List<String> =
     subtitle.replace('\u00a0', ',').split(',').map { it.trimJs() }.filter { it.isNotEmpty() }
 
@@ -116,9 +101,6 @@ private fun toTrack(
     )
 }
 
-/* ---------------------------------- halaman embed ---------------------------------- */
-
-/** JSON `<script id="__NEXT_DATA__">` dari HTML; `null` bila tidak ada, rusak, atau JSON `null`. */
 fun extractNextData(html: String): JsonElement? {
     val marker = html.indexOf("__NEXT_DATA__")
     if (marker < 0) return null
@@ -134,7 +116,6 @@ fun extractNextData(html: String): JsonElement? {
     }
 }
 
-// Penelusuran DFS legacy `findDeep`: tumpukan, anak terakhir diproses lebih dulu; kunci dicek berurutan per objek.
 private fun findDeep(
     root: JsonElement,
     keys: List<String>,
@@ -159,10 +140,6 @@ private val RAW_EXPIRY = Regex("\"accessTokenExpirationTimestampMs\"\\s*:\\s*(\\
 
 private fun msToSeconds(ms: Double): Long = floor(ms / 1000.0).toLong()
 
-/**
- * `tokenFromEmbedHtml` legacy. Bila `__NEXT_DATA__` terbaca tetapi tanpa token = `null` (regex mentah TIDAK dicoba);
- * regex hanya dipakai bila `__NEXT_DATA__` tidak terbaca.
- */
 fun tokenFromEmbedHtml(html: String): SpotifyAccessToken? {
     val data = extractNextData(html)
     if (data != null) {
@@ -180,18 +157,15 @@ fun tokenFromEmbedHtml(html: String): SpotifyAccessToken? {
     )
 }
 
-// findDeep 'string': string tidak kosong (tanpa trim); 'number': angka JSON apa pun.
 private fun JsonElement?.nonBlankText(): String? = stringOrNull()?.takeIf { it.isNotEmpty() }
 
 private fun JsonElement?.jsonNumberOrNull(): Double? = numberOrNull()
 
-/** Kode galat stabil halaman embed untuk [MvError.BadResponse.detail]. */
 object SpotifyEmbedParseError {
     const val UNREADABLE = "embed_unreadable"
     const val NO_ENTITY = "embed_no_entity"
 }
 
-/** `entityFromEmbedHtml` legacy: `props.pageProps.state.data.entity` harus objek. */
 fun entityFromEmbedHtml(html: String): Outcome<JsonObject, MvError.BadResponse> {
     val data =
         extractNextData(html) ?: return Outcome.Err(MvError.BadResponse(SpotifyEmbedParseError.UNREADABLE))
@@ -214,11 +188,6 @@ fun infoFromEntity(entity: JsonObject): SpotifyCollectionInfo =
 fun tracksFromEntity(entity: JsonObject): List<SpotifyTrackDto> =
     (entity["trackList"] as? JsonArray)?.mapNotNull { parseEmbedTrack(it) } ?: emptyList()
 
-/**
- * Sampul diambil dari lagu itu sendiri (album/visualIdentity/coverArt). Sengaja TIDAK ada fallback ke sampul
- * playlist: lagu tanpa sampul dibiarkan kosong (UI menampilkan sampul cadangan), bukan semua lagu memakai gambar
- * playlist.
- */
 fun parseEmbedTrack(item: JsonElement): SpotifyTrackDto? {
     val obj = item as? JsonObject ?: return null
     val artists =
@@ -242,9 +211,6 @@ fun parseEmbedTrack(item: JsonElement): SpotifyTrackDto? {
     )
 }
 
-/* ------------------------------------- API resmi ------------------------------------- */
-
-/** `parseApiTrack` legacy: objek track API; `is_local: true` dan lagu tanpa judul/id dibuang. */
 fun parseApiTrack(track: JsonElement?): SpotifyTrackDto? {
     val obj = track as? JsonObject ?: return null
     if (obj["is_local"].isJsonTrue()) return null
@@ -281,7 +247,6 @@ private fun yearOf(date: String?): Int? {
     return head.toInt().takeIf { it > 1000 }
 }
 
-/** `trackMetaFromApi` legacy (`/v1/tracks/{id}`, item `/v1/search`). */
 fun trackMetaFromApi(track: JsonElement?): SpotifyTrackMetaDto? {
     val obj = track as? JsonObject ?: return null
     val id = obj["id"].nonBlank() ?: return null
@@ -297,13 +262,11 @@ fun trackMetaFromApi(track: JsonElement?): SpotifyTrackMetaDto? {
     )
 }
 
-/** Isi `tracks.items` pencarian; `null` bila `tracks.items` bukan array (legacy: respons tak dikenal). */
 fun parseApiSearchTracks(data: JsonElement): List<SpotifyTrackMetaDto>? {
     val items = data.at("tracks", "items") as? JsonArray ?: return null
     return items.mapNotNull { trackMetaFromApi(it) }
 }
 
-/** `trackMetaFromEntity` legacy: entitas `/embed/track/{id}` (field berbeda dari API; sebisanya). */
 fun trackMetaFromEntity(
     entity: JsonObject,
     fallbackId: String,
@@ -335,9 +298,6 @@ fun trackMetaFromEntity(
     )
 }
 
-/* ------------------------------------ API partner ------------------------------------ */
-
-/** `parsePartnerTrack` legacy (`trackUnion`/`Track`). [requireId] true = tanpa id dibuang (kontrak `queryPlaylist`). */
 fun parsePartnerTrack(
     t: JsonElement?,
     requireId: Boolean = false,
@@ -360,7 +320,6 @@ fun parsePartnerTrack(
     )
 }
 
-/** `parsePartnerItem` legacy: `itemV2` berisi `Track` langsung atau `TrackResponseWrapper` -> `trackUnion`. */
 fun parsePartnerItem(item: JsonElement): SpotifyTrackDto? {
     val itemV2 = item.at("itemV2") as? JsonObject ?: return null
     val data = itemV2["data"] as? JsonObject ?: return null
@@ -374,10 +333,6 @@ fun parsePartnerItem(item: JsonElement): SpotifyTrackDto? {
     return parsePartnerTrack(union)
 }
 
-/**
- * Satu halaman `fetchPlaylist` partner; `null` bila `data.playlistV2.content` bukan objek (legacy: "struktur respons
- * partner tidak dikenal", galat yang bisa diulang).
- */
 fun parsePartnerPage(data: JsonElement): PartnerPageDto? {
     val playlist = data.at("data", "playlistV2")
     val content = playlist.at("content") as? JsonObject ?: return null
@@ -399,7 +354,6 @@ fun parsePartnerPage(data: JsonElement): PartnerPageDto? {
     )
 }
 
-/** Satu halaman `queryPlaylist` lawas (50 lagu); item tanpa id dibuang. */
 fun parsePartnerLegacyPage(data: JsonElement): ApiTrackPageDto {
     val items = data.at("data", "playlistV2", "content", "items") as? JsonArray
     if (items == null || items.isEmpty()) return ApiTrackPageDto(emptyList(), 0, null)

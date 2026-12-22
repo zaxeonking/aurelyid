@@ -9,7 +9,6 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Angka pemeriksaan berkas dan nama dari cermin Python `16-rules-mirror.py`; sisanya dari `downloads.ts`. */
 class DownloadRulesTest {
     private fun spotify(
         id: String,
@@ -227,17 +226,13 @@ class DownloadRulesTest {
     fun manualPickOnlyGuardsIntegrity() {
         assertNull(checkFile(3_000_000, null, null, free = true))
         assertNull(checkFile(3_000_000, 180, 300.0, free = true))
-        // Durasi sumber tidak dibandingkan untuk pilihan manual/podcast (dulu: ditolak setelah 100% lalu diunduh ulang).
         assertNull(checkFile(3_000_000, 180, 300.0, remote = 200.0, free = true))
-        // Berkas terpotong menurut ukuran server tetap ditolak.
         assertNotNull(checkFile(3_000_000, 180, 300.0, declared = 9_000_000, free = true))
     }
 
     @Test
     fun longPodcastToleratesSmallSourceDurationDrift() {
-        // 45 menit: durasi sumber meleset 40 dtk (1,5%) = lolos untuk podcast, tetapi tetap ditolak untuk lagu biasa.
         assertNull(checkFile(40_000_000, null, 2_740.0, remote = 2_700.0, free = true))
-        // Meleset jauh (probe VBR/metadata salah) juga lolos untuk podcast.
         assertNull(checkFile(40_000_000, null, 2_740.0, remote = 3_900.0, free = true))
         assertEquals(
             DownloadProblem(
@@ -273,9 +268,7 @@ class DownloadRulesTest {
 
     @Test
     fun lowBitratePodcastIsNotRejectedAsTooSmall() {
-        // 60 menit, 32 kbps mono (~4 KB/dtk = 14,4 MB): di bawah batas lagu 5 KB/dtk tetapi wajar untuk podcast.
         assertNull(checkFile(14_400_000, 3_600, 3_600.0, remote = 3_600.0, free = true))
-        // Lagu biasa dengan ukuran sekecil itu tetap ditolak.
         assertNotNull(checkFile(14_400_000, 3_600, 3_600.0, remote = 3_600.0, free = false))
     }
 }

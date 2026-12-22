@@ -85,7 +85,7 @@ class DeezerApiTest {
 
             assertEquals(listOf("https://api.deezer.com/artist/10/top?limit=100"), requests)
             val tracks: List<Track> = value(result)
-            assertEquals(1, tracks.size) // baris tanpa judul dibuang
+            assertEquals(1, tracks.size)
             assertEquals("dz-1", tracks[0].id.value)
             assertEquals("Art", tracks[0].artistText)
             assertEquals(185, tracks[0].durationSeconds)

@@ -2,10 +2,6 @@ package id.my.aurely.app.ui.settings
 
 import id.my.aurely.app.designsystem.mvStrokeIcon
 
-/**
- * Ikon layar Tema (padanan lucide: `Check`, `X`, `Copy`, `ClipboardPaste`, `Dices`, `BookmarkPlus`, `RotateCcw`, `Moon`, `Sun`,
- * `Smartphone`, `Sparkles`, `Sunrise`, `Wind`), jalur 24x24 bergaya garis (D19-6). Geometri dari ingatan, BELUM dilihat di perangkat.
- */
 object ThemeIcons {
     val Check = mvStrokeIcon("Check", "M20 6 L9 17 L4 12")
     val X = mvStrokeIcon("X", "M18 6 L6 18 M6 6 L18 18")

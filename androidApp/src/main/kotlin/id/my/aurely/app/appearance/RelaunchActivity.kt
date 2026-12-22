@@ -15,15 +15,6 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.window.OnBackInvokedDispatcher
 
-/**
- * Pembuka-ulang aplikasi sesudah ikon diganti (legacy `RelaunchActivity.java`). Berjalan di proses TERSENDIRI
- * (`android:process=":relaunch"`), jadi tetap hidup walau ROM menutup proses utama saat pintu peluncur berganti.
- * Dibuka SAAT aplikasi masih di depan (sistem mengizinkan); dari sini aplikasi dibuka lagi lewat ikon baru tanpa
- * bergantung pada izin "buka dari latar belakang" milik ROM. Menutup dirinya sendiri begitu selesai.
- *
- * Tampilannya layar penuh berlatar warna tema + ikon aplikasi (bukan transparan), jadi saat proses utama ditutup ROM
- * pengguna melihat aplikasi "dimulai ulang", bukan layar utama.
- */
 class RelaunchActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private var iconId: String? = null
@@ -37,7 +28,6 @@ class RelaunchActivity : Activity() {
         handler.postDelayed(::launch, FIRST_DELAY_MS)
     }
 
-    /** Latar sama dengan latar jendela MainActivity (tanpa kedipan) dan ikon aplikasi di tengah. */
     private fun showRestartScreen() {
         val bg = AppearancePrefs.savedBg(this) ?: AppearancePrefs.DEFAULT_BG
         window.setBackgroundDrawable(ColorDrawable(bg))
@@ -53,7 +43,6 @@ class RelaunchActivity : Activity() {
             logo.alpha = 0f
             logo.animate().alpha(1f).setDuration(220L).start()
         } catch (_: PackageManager.NameNotFoundException) {
-            // Tanpa ikon: layar polos berlatar tema tetap menutupi layar utama.
         } catch (_: RuntimeException) {
         }
         setContentView(root)
@@ -83,12 +72,10 @@ class RelaunchActivity : Activity() {
         }
     }
 
-    /** Alias baru belum aktif di sistem: coba lagi sebentar; menjelang habis percobaan pakai intent peluncur bawaan. */
     private fun retryOrFinish() {
         if (tries < MAX_TRIES) handler.postDelayed(::launch, RETRY_MS) else finish()
     }
 
-    /** Activity ini hanya perantara sekejap: tombol Kembali diabaikan (API 33+ lewat callback, di bawahnya lewat override). */
     private fun swallowBack() {
         if (Build.VERSION.SDK_INT >= 33) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { }
@@ -106,7 +93,6 @@ class RelaunchActivity : Activity() {
     companion object {
         const val EXTRA_ICON = "icon_id"
 
-        /** Alias baru dinyalakan ±250 ms setelah activity ini dibuka; tunggu sampai sistem selesai mengurus perubahan itu. */
         private const val FIRST_DELAY_MS = 1100L
         private const val RETRY_MS = 400L
         private const val MAX_TRIES = 6

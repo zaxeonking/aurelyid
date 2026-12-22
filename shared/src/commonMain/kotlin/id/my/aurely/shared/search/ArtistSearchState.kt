@@ -6,26 +6,18 @@ import id.my.aurely.shared.domain.catalog.Album
 import id.my.aurely.shared.domain.catalog.Artist
 import id.my.aurely.shared.domain.track.Track
 
-/** Jenis pencarian di kolom cari (legacy `SearchMode`): lagu (alur lama), artis, atau podcast (pil baru). */
 enum class SearchMode { Track, Artist, Podcast }
 
 enum class ArtistPhase { Idle, Searching, List, Loading, Songs, Error }
 
-/** Urutan lagu di halaman artis: populer (urutan sumber) atau A-Z. */
 enum class ArtistSort { Popular, Az }
 
 enum class ArtistTab { Songs, Albums }
 
 enum class LoadPhase { Idle, Loading, Ready, Error }
 
-/** Maks. artis di "Terakhir dibuka" (legacy `MAX_RECENT`). */
 const val MAX_RECENT_ARTISTS = 8
 
-/**
- * Status pencarian artis (legacy `ArtistSearchState`, `utils/artistSearchStore.ts`). Hidup selama aplikasi berjalan di
- * [ArtistSearchRunner]; hanya [recent] yang disimpan. [openedFromRecent] = legacy `openedFromRecent` (variabel modul):
- * artis dibuka dari riwayat, jadi "kembali" menuju riwayat, bukan daftar hasil.
- */
 data class ArtistSearchState(
     val mode: SearchMode = SearchMode.Track,
     val submitted: String = "",
@@ -63,7 +55,6 @@ sealed interface ArtistEvent {
         val sort: ArtistSort,
     ) : ArtistEvent
 
-    /** [cached] != null = daftar dari cache, langsung `List`. */
     data class SearchStarted(
         val query: String,
         val cached: List<Artist>?,
@@ -75,7 +66,6 @@ sealed interface ArtistEvent {
 
     data object SearchFailed : ArtistEvent
 
-    /** [cached] != null = lagu dari cache, langsung `Songs`. */
     data class Opened(
         val artist: Artist,
         val fromRecent: Boolean,
@@ -99,12 +89,10 @@ sealed interface ArtistEvent {
         val albums: List<Album>,
     ) : ArtistEvent
 
-    /** Daftar album Deezer kosong/gagal: susun dari lagu yang sudah dimuat. [failed] = gagal (bukan sekadar kosong). */
     data class AlbumsFallback(
         val failed: Boolean,
     ) : ArtistEvent
 
-    /** [songs] != null = sudah ada (album lokal atau cache) -> `Ready`; null -> `Loading`. */
     data class AlbumOpened(
         val album: Album,
         val songs: List<Track>?,
@@ -129,13 +117,11 @@ sealed interface ArtistEvent {
     data object RecentCleared : ArtistEvent
 }
 
-/** Riwayat baru: artis di depan, tanpa duplikat id, maks. [MAX_RECENT_ARTISTS]. */
 fun recentWith(
     artist: Artist,
     recent: List<Artist>,
 ): List<Artist> = (listOf(artist) + recent.filter { it.id != artist.id }).take(MAX_RECENT_ARTISTS)
 
-/** Padanan `artistSearch.*` legacy; semua aturan status ada di sini, pelari hanya menjalankan permintaan. */
 fun reduceArtistSearch(
     s: ArtistSearchState,
     e: ArtistEvent,
@@ -204,6 +190,5 @@ fun reduceArtistSearch(
         ArtistEvent.RecentCleared -> s.copy(recent = emptyList())
     }
 
-/** Daftar lagu halaman artis menurut urutan: urutan tampil = urutan putar (A-Z dengan sortir stabil, huruf/aksen diabaikan). */
 fun ArtistSearchState.sortedSongs(): List<Track> =
     if (sort == ArtistSort.Az) songs.sortedBy { normalizeSearchText(it.title) } else songs

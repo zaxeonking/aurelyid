@@ -13,13 +13,11 @@ import id.my.aurely.shared.domain.track.Track
 import id.my.aurely.shared.library.playlistNameKey
 import kotlinx.coroutines.flow.first
 
-/** Adapter [SyncLocalStore] di atas [UserPlaylistRepository] yang sudah ada. */
 class RepositorySyncLocalStore(
     private val repository: UserPlaylistRepository,
 ) : SyncLocalStore {
     override suspend fun playlist(localId: String): UserPlaylist? = repository.playlists().first().firstOrNull { it.id == localId }
 
-    /** Nama sudah dipakai playlist lain = pakai playlist itu (digabung), tidak membuat playlist kembar. */
     override suspend fun createPlaylist(name: String): AppResult<String> =
         when (val made = repository.create(name)) {
             is Outcome.Ok -> Outcome.Ok(made.value.id)

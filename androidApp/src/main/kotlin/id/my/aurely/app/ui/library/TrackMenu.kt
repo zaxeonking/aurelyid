@@ -36,14 +36,9 @@ import id.my.aurely.shared.library.TrackMenuItem
 import id.my.aurely.shared.library.trackMenuEntries
 import id.my.aurely.shared.search.PODCAST_TRACK_PREFIX
 
-/**
- * Menu lagu di detail "Playlist saya" (legacy `TrackMenuSheet`, `place = 'my-playlist'`). Dibuka dari tombol `⋯`
- * ("Opsi untuk <judul>") di baris; TAHAN LAMA di baris = memilih lagu (mode pilih), bukan menu. Isi entri = `trackMenuEntries`.
- */
 class TrackMenu internal constructor(
     private val open: (Track, UserPlaylist, Set<String>) -> Unit,
 ) {
-    /** [downloaded] = kunci unduhan selesai (untuk memblokir antrean saat offline). */
     fun show(
         track: Track,
         playlist: UserPlaylist,
@@ -58,9 +53,7 @@ fun rememberTrackMenu(
     tools: PlaylistToolsModel,
     playTracks: (List<Track>, Int) -> Unit,
     startRadio: (Track) -> Unit,
-    /** Id playlist yang ditandai podcast; playlist-nya memakai kata "episode"/"podcast" di menu. */
     podcastIds: Set<String> = emptySet(),
-    /** Bagikan lagu lewat tautan; null = entri Bagikan tidak tampil. */
     shareSong: ((Track) -> Unit)? = null,
 ): TrackMenu {
     val overlays = LocalMvOverlays.current
@@ -76,7 +69,6 @@ fun rememberTrackMenu(
     }
 }
 
-/** Podcast = ditandai di [podcastIds], atau (cadangan) tidak kosong dan semua isinya episode podcast (`ytpod:`). */
 internal fun isPodcastPlaylist(
     playlist: UserPlaylist,
     podcastIds: Set<String>,
@@ -99,7 +91,6 @@ private fun TrackMenuContent(
     dismiss: () -> Unit,
     shareSong: ((Track) -> Unit)? = null,
 ) {
-    // Pilihan manual dibaca dari penyimpanan (suspend); entri "Lepas" muncul begitu terbaca.
     val pin by produceState<id.my.aurely.shared.domain.source.ManualPick?>(null, track.id) { value = tools.currentPin(track) }
     val c = MvTheme.colors
     val inSource = playlist.tracks.any { it.id == track.id }
@@ -170,7 +161,7 @@ private fun TrackMenuContent(
                             dismiss()
                         },
                     )
-                TrackMenuItem.PlayNext -> Unit // tampil sebagai kartu di atas
+                TrackMenuItem.PlayNext -> Unit
                 TrackMenuItem.AddToQueue ->
                     MvSheetAction(
                         label = stringResource(R.string.menu_add_queue),
@@ -182,7 +173,7 @@ private fun TrackMenuContent(
                             dismiss()
                         },
                     )
-                TrackMenuItem.SaveToPlaylist -> Unit // tampil sebagai kartu di atas
+                TrackMenuItem.SaveToPlaylist -> Unit
                 TrackMenuItem.ReleasePin ->
                     MvSheetAction(
                         label = stringResource(R.string.menu_release_pin),
@@ -245,7 +236,6 @@ private fun TrackMenuContent(
                     )
             }
         }
-        // Tamu di room Dengar bareng: sarankan lagu ini, atau seluruh playlist ini, ke antrean host.
         id.my.aurely.app.ui.together.TogetherSuggestAction(listOf(track), null, dismiss)
         if (playlist.tracks.size > 1) {
             id.my.aurely.app.ui.together.TogetherSuggestAction(playlist.tracks, playlist.name, dismiss)

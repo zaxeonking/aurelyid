@@ -9,7 +9,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.longOrNull
 
-/** Lama dengar satu putaran (padanan kolom `playTime` di tabel `event` Metrolist). [key] = `recentKey` lagu. */
 data class PlayTimeEntry(
     val at: Long,
     val key: String,
@@ -19,7 +18,6 @@ data class PlayTimeEntry(
 private const val PLAYTIME_KEY = "mv2:playtime:v1"
 const val MAX_PLAYTIME_ENTRIES = 3000
 
-/** Penyimpan [PlayTimeEntry] (larik `[at, key, ms]`, terbaru di belakang, maks. [MAX_PLAYTIME_ENTRIES]). */
 class PlayTimeLog(
     private val store: KeyValueStore,
 ) {

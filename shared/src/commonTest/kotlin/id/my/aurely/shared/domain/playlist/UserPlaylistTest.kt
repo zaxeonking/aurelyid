@@ -8,7 +8,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Ekspektasi diambil dari `cleanPlaylistName`/`ensureLiked`/`trackIdentity` legacy yang dijalankan di Node. */
 class UserPlaylistTest {
     private fun track(
         id: String,

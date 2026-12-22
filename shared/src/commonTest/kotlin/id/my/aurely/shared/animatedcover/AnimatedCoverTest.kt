@@ -13,7 +13,6 @@ private class FakeClock(var now: Long = 1_000_000_000_000L) : Clock {
     override fun nowMs() = now
 }
 
-// JWT dengan payload {"iss":"AMPWebPlay","exp":4102444800} (header/tanda tangan dummy).
 private const val TEST_JWT = "eyJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJBTVBXZWJQbGF5IiwiZXhwIjo0MTAyNDQ0ODAwfQ.c2ln"
 
 class AnimatedCoverTest {
@@ -81,7 +80,7 @@ class AnimatedCoverTest {
             var calls = 0
             val repo = AnimatedCoverRepository(listOf(AnimatedCoverSource { _, _, _ -> calls++; null }), clock, missTtlMs = 1000)
             assertNull(repo.find("a", "b", "c"))
-            assertNull(repo.find("a2", "b", "c")) // album sama = kunci sama
+            assertNull(repo.find("a2", "b", "c"))
             assertEquals(1, calls)
             clock.now += 2000
             repo.find("a", "b", "c")

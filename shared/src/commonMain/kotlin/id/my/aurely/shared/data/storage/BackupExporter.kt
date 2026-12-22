@@ -22,7 +22,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/** Lagu dalam bentuk `PlaylistTrack` legacy (whitelist `toStoredTrack`): durasi "m:ss", url = tautan lagu. */
 private fun Track.toLegacyJson(): JsonObject =
     buildJsonObject {
         put("id", id.value)
@@ -82,21 +81,12 @@ private fun versioned(
         put(field, JsonArray(items))
     }.toString()
 
-/**
- * Membuat teks berkas cadangan dari data aplikasi (D10-4, D10-6): wadah `backup.ts` legacy dengan nilai berformat
- * legacy, ditambah `schema: 2`. Isi: Koleksi, Baru diputar, Playlist saya, log putar (selama kosong tidak ditulis),
- * dan semua kunci `kv` yang lolos [isBackupKey] (pengaturan, penanda, preferensi Koleksi). Sesi/prefs pemutar dan
- * unduhan tidak ikut (sama seperti legacy). "Lagu Disukai" yang masih kosong tidak ditulis.
- *
- * Hanya membuat TEKS; menulisnya ke `files/backup/` dan membuka lembar bagikan = urusan platform/UI.
- */
 class BackupExporter(
     private val library: LibraryRepository,
     private val userPlaylists: UserPlaylistRepository,
     private val playLog: PlayLogRepository,
     private val store: KeyValueStore,
     private val clock: Clock,
-    /** Pengaturan yang disimpan di luar `kv` (mis. tema di SharedPreferences). Hanya kunci yang lolos [isBackupKey] ikut. */
     private val extraItems: suspend () -> Map<String, String> = { emptyMap() },
 ) {
     suspend fun build(): AppResult<String> =

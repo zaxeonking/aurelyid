@@ -3,7 +3,6 @@ package id.my.aurely.app.ui
 import id.my.aurely.app.R
 import id.my.aurely.shared.core.error.MvError
 
-/** Teks untuk pengguna = resource UI, bukan domain (D2). `null` = tidak ada pesan ([MvError.Cancelled]). */
 fun MvError.messageResOrNull(): Int? =
     when (this) {
         MvError.Cancelled -> null

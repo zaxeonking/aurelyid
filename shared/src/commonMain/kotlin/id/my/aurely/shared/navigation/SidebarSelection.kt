@@ -1,6 +1,5 @@
 package id.my.aurely.shared.navigation
 
-/** Butir sidebar yang disorot: salah satu tab, atau salah satu pintasan di bawahnya. */
 sealed interface SidebarTarget {
     data class Tab(
         val tab: TopLevelTab,
@@ -11,11 +10,6 @@ sealed interface SidebarTarget {
     ) : SidebarTarget
 }
 
-/**
- * Tepat satu butir sidebar disorot. Pintasan menang bila rute teratas sama persis dengannya; sub-halaman
- * Pengaturan yang tidak punya pintasan sendiri menyorot pintasan "Pengaturan" polos (bila ada). Selain itu yang
- * disorot tab [selectedTab]. Tanpa aturan ini Riwayat akan menyorot Pustaka dan Riwayat sekaligus.
- */
 fun sidebarActive(
     top: AppRoute,
     selectedTab: TopLevelTab,

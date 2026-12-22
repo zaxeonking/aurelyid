@@ -3,17 +3,10 @@ package id.my.aurely.app.playback
 import android.media.audiofx.Equalizer
 import id.my.aurely.shared.equalizer.deviceLevelsMb
 
-/**
- * Efek `android.media.audiofx.Equalizer` pada sesi audio pemutar (Fase 24.9). Pita perangkat (biasanya 5) diisi dari
- * 10 pita lewat [deviceLevelsMb]. Semua panggilan aman: perangkat/ROM tanpa efek, sesi yang sudah mati, atau
- * pemasangan ganda hanya membuat [supported] false atau efek dilepas, tidak pernah melempar ke pemanggil.
- * Panggil dari satu thread (Main).
- */
 class EqualizerEngine {
     private var effect: Equalizer? = null
     private var session: Int? = null
 
-    /** false = perangkat menolak membuat efek (layar menampilkan keterangan, lagu tetap diputar). */
     var supported: Boolean = true
         private set
 
@@ -59,7 +52,6 @@ class EqualizerEngine {
         try {
             effect?.release()
         } catch (_: RuntimeException) {
-            // efek sudah dilepas sistem
         }
         effect = null
         session = null

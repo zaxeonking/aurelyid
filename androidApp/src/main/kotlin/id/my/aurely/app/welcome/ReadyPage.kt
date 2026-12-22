@@ -44,14 +44,6 @@ import id.my.aurely.app.ui.image.GUEST_AVATAR_ID
 import id.my.aurely.app.ui.image.ProfileAvatar
 import id.my.aurely.app.ui.image.rememberDisplayProfile
 
-/**
- * Layar 12 "Ready". Foto profil di tengah piringan, "Siap, [nama]", ringkasan yang benar-benar terjadi, satu tombol
- * (dipasang [OnboardingSteps]). Penanda onboarding selesai ditulis saat tombol itu ditekan, bukan di layar ini.
- *
- * Ringkasan: isi cadangan bila pemulihan di onboarding selesai di proses ini; selain itu kalimat umum per jenis
- * profil. "Playlist menyusul" hanya bila urutan peluncuran (impor data lama) belum selesai, yaitu saat Menyiapkan
- * berhenti karena batas waktu (HP lambat). Tidak ada angka yang dikarang.
- */
 @Composable
 internal fun ReadyPage(app: AurelyApp) {
     val c = MvTheme.colors
@@ -60,7 +52,6 @@ internal fun ReadyPage(app: AurelyApp) {
     val restore by app.onboardingRestore.state.collectAsState()
     val launchDone by app.startup.launch.collectAsState()
 
-    // Nama akun yang belum selesai dimuat tidak ditampilkan sementara (sama seperti layar profil).
     val name = profile?.takeIf { !it.loading }?.name
     val isGuest = profile == null || profile.userId == GUEST_AVATAR_ID
     val summary = (restore as? RestoreState.Done)?.summary
@@ -92,7 +83,6 @@ internal fun ReadyPage(app: AurelyApp) {
     Spacer(Modifier.height(8.dp))
 }
 
-/** Lingkaran aksen dengan centang yang tergambar sekali (320 ms). Kurangi gerakan: langsung penuh. */
 @Composable
 private fun CheckBadge(
     reduce: Boolean,
@@ -100,7 +90,6 @@ private fun CheckBadge(
 ) {
     val accent = MvTheme.colors.accent
     val onAccent = MvTheme.colors.onAccent
-    // Dibaca di komposisi: `MvTheme.motion` bukan lingkup suspend.
     val easing = MvTheme.motion.standard
     val progress = remember { Animatable(if (reduce) 1f else 0f) }
     LaunchedEffect(reduce) {

@@ -108,7 +108,6 @@ class SpotifyDirectApiTest {
     @Test
     fun noTokenAnywhereIsRetryableFailure() =
         runTest {
-            // Token gagal bukan galat HTTP, jadi tidak "pasti sama bila diulang" (legacy: sama).
             assertEquals(
                 Outcome.Err(MvError.BadResponse(SpotifyDirectError.FAILED)),
                 api { NOT_FOUND }.importPlaylist(PL),

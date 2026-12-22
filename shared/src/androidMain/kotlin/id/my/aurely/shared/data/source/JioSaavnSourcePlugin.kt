@@ -18,11 +18,6 @@ import java.util.concurrent.ConcurrentHashMap
 import javax.crypto.Cipher
 import javax.crypto.spec.SecretKeySpec
 
-/**
- * JioSaavn audio source. The service exposes AAC renditions; it is not a lossless source.
- * Search metadata is held only for the lifetime of this plugin instance because the media URL is derived
- * from the encrypted URL returned by the search endpoint.
- */
 class JioSaavnSourcePlugin(
     private val http: ApiHttp,
 ) : SourcePlugin {

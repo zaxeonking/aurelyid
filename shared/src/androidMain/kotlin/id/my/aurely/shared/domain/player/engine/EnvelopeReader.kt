@@ -14,7 +14,6 @@ import androidx.media3.datasource.cache.SimpleCache
 import java.nio.ByteOrder
 import kotlin.math.sqrt
 
-/** Envelope RMS (10 ms) dari lagu yang SUDAH utuh di cache pemutaran; tidak memakai jaringan. */
 @UnstableApi
 internal object EnvelopeReader {
     const val HOP_S = 0.01
@@ -84,7 +83,7 @@ internal object EnvelopeReader {
             }
             return null
         } catch (e: Exception) {
-            return null // format tak didukung / cache terhapus di tengah baca: pakai crossfade biasa
+            return null
         } finally {
             codec?.release()
             extractor.release()

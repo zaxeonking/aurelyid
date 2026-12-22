@@ -45,16 +45,10 @@ import id.my.aurely.app.designsystem.mvClickable
 import id.my.aurely.app.designsystem.mvCombinedClickable
 import id.my.aurely.app.designsystem.mvFocusRing
 
-private val ShelfWidth = 152.dp // 9,5rem
+private val ShelfWidth = 152.dp
 private val White75 = Color.White.copy(alpha = 0.75f)
 private val White80 = Color.White.copy(alpha = 0.80f)
 
-/**
- * Kartu rak persegi/artis Beranda (03 §9.3): lebar 9,5rem (152 dp; varian `sm:` 11rem belum), sampul `rounded-3xl`
- * + bayangan `shadow-lg black/40`, saat ditekan sampul membesar 1,05 (hilang bila kurangi-gerakan), judul
- * `font-display` 0,95rem bold maks. 2 baris, subjudul `text-sm` muted 1 baris. [round] = kartu artis: sampul bulat,
- * teks di tengah. Isi sampul lewat [image] (pemuatan gambar = Fase 21).
- */
 @Composable
 fun MvShelfCard(
     title: String,
@@ -62,7 +56,6 @@ fun MvShelfCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     round: Boolean = false,
-    /** Tahan lama (menu lagu); null = tidak ditangkap. */
     onLongClick: (() -> Unit)? = null,
     image: (@Composable BoxScope.() -> Unit)? = null,
 ) {
@@ -121,11 +114,6 @@ fun MvShelfCard(
     }
 }
 
-/**
- * Kartu playlist besar (hero) dan kecil: sampul penuh, gradien bawah `black/85` ke atas `black/15`, judul
- * `font-display` 1,55rem (hero) / 0,98rem, subjudul putih 75%, tombol putar coral di sudut kanan-bawah. Teks selalu
- * putih (di atas gambar), tidak mengikuti tema. Rasio 16/10 (hero) atau 1/1 **[?]** (tidak terbaca di legacy).
- */
 @Composable
 fun MvHeroPlaylistCard(
     title: String,
@@ -206,12 +194,6 @@ fun MvHeroPlaylistCard(
     }
 }
 
-/**
- * Ubin suasana (`HomeMood`): tinggi 5,25rem (84 dp), radius daun `1.4rem 0.6rem` (tetap, D19-4), gradien warna
- * [startColor] ke [endColor], gradien bawah `black/30`, judul `font-display` 1,2rem extrabold putih, subjudul 12 sp
- * putih 80% maks. 70% lebar, ilustrasi [art] di kanan-bawah (opasitas 90%). [height] null = ukuran dari [modifier]
- * (kotak tinggi 2 baris di grid Beranda, 21.4b). Grid 6x3-nya = `HomeMoods.kt`.
- */
 @Composable
 fun MvMoodTile(
     title: String,

@@ -22,37 +22,22 @@ import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
-/**
- * Tawaran "unduh videonya juga". [count] = jumlah episode yang ditawari (1 = [title] episodenya). Jawaban pengguna
- * dikirim lewat [answer]: true = unduh video, false = audio saja.
- */
 class VideoOffer(
     val title: String,
     val count: Int,
     val answer: CompletableDeferred<Boolean>,
 )
 
-/**
- * Video episode podcast untuk offline, diunduh BERSAMA audionya (lihat [VideoCompanionPort]).
- *
- * Berkas: video tersimpan `<videoId>@<kunciUnduhan>@<lebar>x<tinggi>.mp4`; video yang sudah lengkap tetapi menunggu
- * audionya `<videoId>@<kunciUnduhan>@<lebar>x<tinggi>.stage`; yang masih berjalan `<videoId>@<kunciUnduhan>.part`.
- * Kunci unduhan ikut di nama karena setelah selesai id lagu unduhan berganti jadi kunci (bukan `ytpod:` lagi).
- * Pilihan "unduh video" per kunci disimpan di `wanted.txt` supaya antrean yang dipulihkan setelah aplikasi dimatikan
- * tetap mengunduh videonya.
- */
 class OfflineVideoStore(
     private val dir: File,
     private val scope: CoroutineScope,
     private val fetchStream: suspend (videoId: String) -> YoutubeVideoStreamDto?,
     private val notify: (ok: Boolean) -> Unit,
-    /** Menunggu sampai syarat unduhan (Wi-Fi saja / sedang dicas) terpenuhi; dipanggil sebelum mengambil stream dan tiap potongan. */
     private val awaitAllowed: suspend () -> Unit = {},
 ) : VideoCompanionPort {
     private val lock = Any()
     private val changeCounter = MutableStateFlow(0)
 
-    /** Naik tiap video tersimpan/terhapus; AppRoot memakainya untuk membaca ulang id video offline. */
     val changes: StateFlow<Int> get() = changeCounter
 
     private fun files(ext: String): List<File> = dir.listFiles { f -> f.isFile && f.name.endsWith(ext) }?.toList().orEmpty()
@@ -80,7 +65,6 @@ class OfflineVideoStore(
 
     fun has(videoId: String): Boolean = find(".mp4") { it.videoId == videoId } != null
 
-    /** Id video untuk [track]: episode `ytpod:` langsung, atau episode terunduh yang videonya sudah disimpan. */
     fun videoIdFor(track: Track): String? {
         val raw = track.id.value
         if (raw.startsWith(PODCAST_TRACK_PREFIX)) return raw.removePrefix(PODCAST_TRACK_PREFIX).ifBlank { null }
@@ -88,7 +72,6 @@ class OfflineVideoStore(
         return find(".mp4") { it.key == key || it.key == raw }?.second?.videoId
     }
 
-    /** Stream lokal (file://) untuk [videoId], atau null bila belum diunduh. */
     fun streamFor(videoId: String): YoutubeVideoStreamDto? {
         val (file, p) = find(".mp4") { it.videoId == videoId } ?: return null
         return YoutubeVideoStreamDto(
@@ -100,8 +83,6 @@ class OfflineVideoStore(
             expiresAtMs = null,
         )
     }
-
-    // --- Pilihan "unduh video" per kunci ---
 
     private fun wantedFile() = File(dir, "wanted.txt")
 
@@ -125,8 +106,6 @@ class OfflineVideoStore(
         }
     }
 
-    // --- VideoCompanionPort ---
-
     override fun planFor(
         track: Track,
         key: String,
@@ -146,7 +125,6 @@ class OfflineVideoStore(
     ): VideoFetch =
         withContext(Dispatchers.IO) {
             try {
-                // Sudah lengkap dari putaran sebelumnya (mis. audio diulang): pakai lagi.
                 find(".stage") { it.videoId == videoId && it.key == key }?.let { (file, _) ->
                     progress.onProgress(file.length(), file.length())
                     return@withContext VideoFetch.Done
@@ -184,7 +162,6 @@ class OfflineVideoStore(
         val staged = find(".stage") { it.videoId == videoId && it.key == key }
         if (staged != null) {
             val (file, p) = staged
-            // Satu video per episode: yang lama (kunci lain) dibuang.
             files(".mp4").filter { f -> parse(f)?.videoId == videoId }.forEach { it.delete() }
             val target = File(dir, "$videoId@$key@${p.width}x${p.height}.mp4")
             if (file.renameTo(target)) {
@@ -207,10 +184,6 @@ class OfflineVideoStore(
         clearWanted(key)
     }
 
-    /**
-     * Video saja untuk episode yang audionya SUDAH terunduh (tidak ada pekerjaan audio): unduh, lalu simpan.
-     * Berjalan di [scope] aplikasi.
-     */
     fun downloadAlone(
         videoId: String,
         key: String,
@@ -222,7 +195,6 @@ class OfflineVideoStore(
         }
     }
 
-    /** Menulis [part] dari awal, melapor kemajuan; nilai = ukuran total bila lengkap, 0 bila gagal. */
     private suspend fun copyInChunks(
         stream: YoutubeVideoStreamDto,
         part: File,
@@ -234,7 +206,6 @@ class OfflineVideoStore(
         FileOutputStream(part).use { out ->
             val buffer = ByteArray(64 * 1024)
             while (total < 0L || offset < total) {
-                // Pindah ke data seluler di tengah unduhan (Wi-Fi saja menyala): tahan di sini, lanjut dari byte terakhir saat Wi-Fi kembali.
                 awaitAllowed()
                 val conn = URL(stream.url).openConnection() as HttpURLConnection
                 try {
@@ -245,19 +216,16 @@ class OfflineVideoStore(
                     conn.setRequestProperty("Range", "bytes=$offset-${offset + CHUNK_BYTES - 1}")
                     when (conn.responseCode) {
                         HttpURLConnection.HTTP_PARTIAL -> {
-                            // "bytes a-b/total"
                             val size = conn.getHeaderField("Content-Range")?.substringAfterLast('/')?.toLongOrNull()
                             if (size == null || size <= 0L) return 0L
                             total = size
                         }
                         HttpURLConnection.HTTP_OK -> {
-                            // Server mengabaikan Range: hanya sah bila ini awal berkas; ambil seluruhnya.
                             if (offset != 0L) return 0L
                             total = conn.contentLengthLong.takeIf { it > 0L } ?: return 0L
                         }
                         else -> return 0L
                     }
-                    // Ukuran total diketahui sejak respons pertama: persen gabungan bisa mulai tampil.
                     if (offset == 0L) progress.onProgress(0L, total)
                     val before = offset
                     conn.inputStream.use { input ->
@@ -283,11 +251,6 @@ class OfflineVideoStore(
         return if (offset == total) total else 0L
     }
 
-    /**
-     * Hapus SEMUA berkas video (.mp4, .stage, .part) milik unduhan [key] + pilihan "unduh video"-nya. Dipanggil saat
-     * unduhan dihapus pengguna, supaya videonya tidak tertinggal (sebelumnya baru dibersihkan [prune] saat aplikasi
-     * dibuka lagi, itu pun menunggu 1 hari).
-     */
     fun removeForKey(key: String) {
         dir.listFiles()?.forEach { f ->
             if (f.name == "wanted.txt" || !f.isFile) return@forEach
@@ -300,10 +263,6 @@ class OfflineVideoStore(
         changeCounter.value += 1
     }
 
-    /**
-     * Buang video yang unduhan audionya sudah tidak ada ([keepKeys] = kunci unduhan yang masih ada) dan sisa berkas
-     * sementara. Berkas yang baru (< 1 hari) dibiarkan: audionya mungkin masih antre dan belum tercatat.
-     */
     fun prune(keepKeys: Set<String>) {
         val now = System.currentTimeMillis()
         dir.listFiles()?.forEach { f ->

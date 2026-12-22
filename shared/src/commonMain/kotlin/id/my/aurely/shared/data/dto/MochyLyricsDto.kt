@@ -7,7 +7,6 @@ import id.my.aurely.shared.domain.lyrics.parseLrc
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 
-/** Satu entri lirik SimpMusic (`songTitle`, `artistName`, `durationSeconds`, `syncedLyrics`, `richSyncLyrics`). */
 internal data class SimpMusicHit(
     val title: String,
     val artist: String,
@@ -16,10 +15,6 @@ internal data class SimpMusicHit(
     val richSyncLyrics: String?,
 )
 
-/**
- * Membaca daftar hasil SimpMusic secara defensif: badan bisa berupa array, atau objek dengan `data` (array atau satu
- * objek). Entri tanpa lirik berwaktu sama sekali dibuang. Urutan dipertahankan.
- */
 internal fun parseSimpMusicHits(body: JsonElement?): List<SimpMusicHit> {
     val root = body.asObjectOrNull()?.get("data") ?: body
     val entries: List<JsonElement> =
@@ -42,11 +37,6 @@ internal fun parseSimpMusicHits(body: JsonElement?): List<SimpMusicHit> {
     }
 }
 
-/**
- * Lirik per kata format "rich sync" (array JSON `[{ts, te, l: [{c, o}], x}]`; `ts`/`te` detik dari awal lagu,
- * `o` = selisih detik kata dari `ts`, `x` = teks baris). Kata yang hanya spasi digabung ke kata sebelumnya supaya
- * barisnya tetap utuh. `null` bila bukan format ini atau tidak ada baris.
- */
 internal fun parseSimpMusicRichSync(text: String): List<LyricLine>? {
     val parsed = (parseJsonText(text) as? id.my.aurely.shared.core.result.Outcome.Ok)?.value as? JsonArray ?: return null
     val lines = ArrayList<LyricLine>(parsed.size)
@@ -67,7 +57,6 @@ internal fun parseSimpMusicRichSync(text: String): List<LyricLine>? {
                 words += LyricWord(start + offset, 0.0, c)
             }
         }
-        // Akhir kata = awal kata berikutnya; kata terakhir = akhir baris (`te`) bila ada.
         val fixed =
             words.mapIndexed { i, w ->
                 val next = words.getOrNull(i + 1)?.time ?: end
@@ -81,14 +70,12 @@ internal fun parseSimpMusicRichSync(text: String): List<LyricLine>? {
     return finalizeLines(lines.sortedBy { it.time })
 }
 
-/** Lirik SimpMusic -> baris: rich sync (per kata) dulu, kalau tidak terbaca pakai LRC biasa. */
 internal fun SimpMusicHit.toLines(): List<LyricLine>? {
     richSyncLyrics?.let { parseSimpMusicRichSync(it) }?.let { return it }
     val lrc = syncedLyrics ?: return null
     return parseLrc(lrc).takeIf { it.isNotEmpty() }?.let { finalizeLines(it) }
 }
 
-/** Kandidat pencarian lirik Kugou: [id] dan [accessKey] dipakai mengunduh; [durationMs] dari server. */
 internal data class KugouCandidate(
     val id: String,
     val accessKey: String,
@@ -107,7 +94,6 @@ internal fun parseKugouCandidates(body: JsonElement?): List<KugouCandidate> {
     }
 }
 
-/** Hash lagu pertama yang cocok dari pencarian lagu Kugou (`data.info[]`); durasi `duration` dalam DETIK. */
 internal data class KugouSong(
     val hash: String,
     val name: String,
@@ -124,6 +110,5 @@ internal fun parseKugouSongs(body: JsonElement?): List<KugouSong> {
     }
 }
 
-/** `content` unduhan Kugou (`status` 200 dan `content` string); `null` bila tidak ada. */
 internal fun parseKugouContent(body: JsonElement?): String? =
     body.asObjectOrNull()?.get("content").stringOrNull()?.takeIf { it.isNotEmpty() }

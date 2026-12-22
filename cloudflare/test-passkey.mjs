@@ -1,5 +1,3 @@
-// Tes lokal alur passkey Worker (Node 20+): `node cloudflare/test-passkey.mjs`
-// Meniru authenticator Android (CBOR, tanda tangan DER, flag UP/UV), B2, JWKS Firebase, token Google, dan Identity Toolkit.
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -18,7 +16,6 @@ const b64u = (buf) => Buffer.from(buf).toString('base64url');
 const sha256 = async (d) => new Uint8Array(await crypto.subtle.digest('SHA-256', typeof d === 'string' ? enc.encode(d) : d));
 const cat = (...p) => Buffer.concat(p.map((x) => Buffer.from(x)));
 
-/* ---------- kunci palsu: Firebase (JWKS) dan service account ---------- */
 const rsaAlg = { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' };
 const fbKeys = await crypto.subtle.generateKey(rsaAlg, true, ['sign', 'verify']);
 const fbJwk = { ...(await crypto.subtle.exportKey('jwk', fbKeys.publicKey)), kid: 'k1', alg: 'RS256', use: 'sig' };
@@ -35,8 +32,7 @@ async function idToken(uid, { authAgeSec = 30, email = `${uid}@example.com` } = 
   return `${head}.${body}.${b64u(sig)}`;
 }
 
-/* ---------- fetch palsu ---------- */
-const store = new Map(); // key B2 -> Buffer
+const store = new Map();
 const calls = { authDelete: [], tokenReq: 0 };
 let userExists = true;
 const realFetch = globalThis.fetch;
@@ -75,7 +71,6 @@ globalThis.fetch = async (input, init = {}) => {
   return realFetch(input, init);
 };
 
-/* ---------- authenticator tiruan ---------- */
 const ORIGIN = 'android:apk-key-hash:TESTHASH';
 const RP = 'aurely.my.id';
 const cbor = {
@@ -116,7 +111,7 @@ class FakeAuthenticator {
   async get(options, o = {}) {
     const clientData = enc.encode(JSON.stringify({ type: o.type ?? 'webauthn.get', challenge: o.challenge ?? options.challenge, origin: o.origin ?? ORIGIN }));
     const ad = await this.authData(o);
-    if (o.rewindCounter) { /* dipakai tes replay: counter sama dengan sebelumnya */ }
+    if (o.rewindCounter) {  }
     const signed = cat(ad, await sha256(clientData));
     let sig = Buffer.from(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, this.keys.privateKey, signed));
     if (o.tamper) sig[5] ^= 1;
@@ -124,7 +119,6 @@ class FakeAuthenticator {
   }
 }
 
-/* ---------- pemanggil ---------- */
 const env = {
   FIREBASE_PROJECT_ID: PROJECT, B2_KEY_ID: 'id', B2_APP_KEY: 'secret', B2_ENDPOINT: 's3.us-west-004.backblazeb2.com', B2_BUCKET: 'bkt',
   PASSKEY_ORIGINS: ORIGIN, FIREBASE_SERVICE_ACCOUNT: JSON.stringify({ client_email: 'sa@mv-test.iam.gserviceaccount.com', private_key: saPem }),
@@ -223,7 +217,7 @@ await t('verifikasi: passkey user lain tidak bisa dipakai untuk akun ini', async
 });
 await t('DELETE /v1/account: tanpa tiket / tiket user lain / tiket rusak = 400, data utuh', async () => {
   assert.equal((await call('DELETE', '/v1/account', alice)).status, 400);
-  const bobTicket = (await call('POST', '/v1/passkey/delete/verify', bob, { body: {} })).status; // bob tak punya passkey
+  const bobTicket = (await call('POST', '/v1/passkey/delete/verify', bob, { body: {} })).status;
   assert.notEqual(bobTicket, 200);
   const foreign = await makeToken(env, 'delete-ticket', 'bob', 300000);
   assert.equal((await call('DELETE', '/v1/account', alice, { ticket: foreign })).json.error, 'bad_token');

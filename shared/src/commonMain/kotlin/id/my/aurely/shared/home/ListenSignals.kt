@@ -13,29 +13,17 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
 
-/**
- * Sinyal "dilewati / diputar sampai habis" per artis utama, untuk [buildTasteProfile]. Dicatat dari pergantian lagu
- * di pemutar ([ListenTracker]) dan disimpan ringan di [KeyValueStore] ([ListenSignalStore]); tidak mengubah skema
- * `play_log`.
- */
 enum class ListenOutcome { Skipped, Finished, Unknown }
 
-/** Lagu yang berganti sebelum ini (mis. gagal diputar lalu lompat otomatis) bukan tanda tidak suka. */
 const val LISTEN_MIN_MS = 3_000L
 
-/** Dilewati = didengar kurang dari 30 detik DAN kurang dari 35% durasi (bila durasi diketahui). */
 const val LISTEN_SKIP_MAX_MS = 30_000L
 private const val SKIP_FRACTION = 0.35
 
-/** Selesai = didengar >= 85% durasi; waktu jauh lewat durasi (dijeda lama) tidak dihitung supaya tidak keliru. */
 private const val FINISH_FRACTION = 0.85
 private const val FINISH_MAX_OVERSHOOT = 1.5
 private const val FINISH_SLACK_MS = 15_000L
 
-/**
- * Menilai satu pemutaran dari lama dengar (jam dinding, jadi dijeda = lebih lama) dan durasi lagu. Hanya hasil yang
- * jelas yang dihitung; selebihnya [ListenOutcome.Unknown].
- */
 fun classifyListen(
     listenedMs: Long,
     durationSeconds: Int?,
@@ -52,7 +40,6 @@ fun classifyListen(
     return ListenOutcome.Unknown
 }
 
-/** Hasil satu pemutaran yang baru selesai: [startedAt] (epoch ms), [listenedMs] (jam dinding, sudah dibatasi), [outcome]. */
 data class TimedListen(
     val track: Track,
     val startedAt: Long,
@@ -60,12 +47,10 @@ data class TimedListen(
     val outcome: ListenOutcome,
 )
 
-/** Ingat lagu yang sedang jalan; saat lagu baru mulai, nilai lagu sebelumnya. Panggil dari satu urutan. */
 class ListenTracker {
     private var current: Track? = null
     private var startedAt = 0L
 
-    /** Hasil penilaian lagu SEBELUMNYA (null bila tidak ada atau belum jelas). */
     fun onStart(
         track: Track,
         nowMs: Long,
@@ -75,11 +60,6 @@ class ListenTracker {
         return done.track to done.outcome
     }
 
-    /**
-     * Seperti [onStart] tetapi juga mengembalikan lama dengar lagu SEBELUMNYA (null hanya bila belum ada lagu
-     * sebelumnya atau didengar < [LISTEN_MIN_MS], yaitu gagal putar). Lama dibatasi 1,5x durasi + 15 dtk supaya
-     * jeda panjang tidak menggelembungkan waktu dengar.
-     */
     fun onStartTimed(
         track: Track,
         nowMs: Long,
@@ -105,10 +85,6 @@ data class ArtistSignal(
 data class ListenSignals(
     val byArtist: Map<String, ArtistSignal>,
 ) {
-    /**
-     * Pengali bobot artis, 0,3..1,4. Tanpa data = 1. Dilewati dihitung 1,5x lebih berat dari selesai; data sedikit
-     * hanya menggeser sedikit (penyebut +3).
-     */
     fun multiplier(artistKey: String): Double {
         val s = byArtist[artistKey] ?: return 1.0
         val net = (s.finishes - 1.5 * s.skips) / (s.finishes + s.skips + 3.0)
@@ -124,7 +100,6 @@ private const val SIGNALS_KEY = "mv:taste:signals:k1"
 private const val MAX_SIGNAL_ARTISTS = 200
 private const val HALVE_ABOVE = 40
 
-/** Penyimpan [ListenSignals] (artis utama saja, kunci = nama ternormalisasi). Aman dipakai bersamaan. */
 class ListenSignalStore(
     private val store: KeyValueStore,
 ) {
@@ -149,7 +124,7 @@ class ListenSignalStore(
                 s /= 2
             }
             map.remove(artist)
-            map[artist] = ArtistSignal(f, s) // terbaru di belakang
+            map[artist] = ArtistSignal(f, s)
             while (map.size > MAX_SIGNAL_ARTISTS) map.remove(map.keys.first())
             store.set(SIGNALS_KEY, encode(map))
         }
@@ -168,7 +143,7 @@ class ListenSignalStore(
             }
             ListenSignals(out)
         } catch (e: IllegalArgumentException) {
-            ListenSignals.EMPTY // JSON rusak (SerializationException turunan IllegalArgumentException)
+            ListenSignals.EMPTY
         }
     }
 

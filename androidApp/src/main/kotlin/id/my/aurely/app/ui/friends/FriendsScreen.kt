@@ -1,5 +1,7 @@
 package id.my.aurely.app.ui.friends
 
+import id.my.aurely.app.designsystem.MvButtonVariant
+import id.my.aurely.app.designsystem.MvButton
 import id.my.aurely.app.designsystem.mvTap
 import id.my.aurely.app.designsystem.mvPlace
 import androidx.compose.ui.graphics.graphicsLayer
@@ -81,7 +83,6 @@ import id.my.aurely.shared.history.listenerTitleOf
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 
-/** Dipasang sekali di akar: menyalakan pendengar pertemanan dan menampilkan halaman Teman saat diminta. */
 @Composable
 fun FriendsHost() {
     val context = LocalContext.current
@@ -96,15 +97,12 @@ private fun FriendsDialog(target: String) {
     val density = LocalDensity.current
     val links by Friends.links.collectAsState()
     val chat = links.firstOrNull { it.fid == target && it.accepted }
-    // Kembali dari chat = ke daftar; dari daftar = tutup.
     val collabId = target.takeIf { it.startsWith("collab:") }?.removePrefix("collab:")
-    // Halaman yang dibuka dari daftar kembali ke asalnya; dari daftar = tutup.
     val back = {
         Friends.screen.value =
             when {
                 links.any { it.accepted && target == "person:" + it.fid } -> ""
-                target == "requests" || target == "qr" || target == "collab" || target.startsWith("person:") -> "find"
-                collabId != null -> "collab"
+                target == "requests" || target == "qr" || target.startsWith("person:") -> "find"
                 target.isNotEmpty() -> ""
                 else -> null
             }
@@ -118,7 +116,6 @@ private fun FriendsDialog(target: String) {
                 it.setDimAmount(0f)
             }
         }
-        // Jendela Dialog memakai kepadatan asli; pasang lagi kepadatan tema (ukuran UI).
         CompositionLocalProvider(LocalDensity provides density) {
             val c = MvTheme.colors
             val failed by Friends.failed.collectAsState()
@@ -135,7 +132,6 @@ private fun FriendsDialog(target: String) {
                                         "find" -> R.string.friends_find
                                         "requests" -> R.string.friends_requests
                                         "qr" -> R.string.qr_title
-                                        "collab" -> R.string.collab_title
                                         else -> R.string.friends_title
                                     },
                                 ),
@@ -169,7 +165,6 @@ private fun FriendsDialog(target: String) {
                         "qr" -> FriendQr()
                         "find" -> FindFriends(links)
                         "requests" -> Requests(links)
-                        "collab" -> CollabHome()
                         else -> FriendList(links)
                     }
                 }
@@ -197,7 +192,6 @@ private fun ColumnScope.FriendList(links: List<FriendLink>) {
     LaunchedEffect(friends.map { it.pair }) { friends.forEach { Friends.loadCleared(it.pair) } }
     val chats = friends.filter { it.lastAtMs > (cleared[it.pair] ?: 0L) }
     val listState = rememberLazyListState()
-    // Tombol cari menyingkir saat menggulir ke bawah, kembali saat ke atas.
     val fabShown = !listState.canScrollBackward || listState.lastScrolledBackward || !listState.canScrollForward
     val fab by animateFloatAsState(if (fabShown) 1f else 0f, spring(dampingRatio = 0.6f, stiffness = 420f), label = "fab")
     Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -227,7 +221,6 @@ private fun ColumnScope.FriendList(links: List<FriendLink>) {
             }
         }
         friends.firstOrNull { it.pair == held }?.let { FriendSheet(it, onDismiss = { held = null }, onRemoved = {}) }
-        // Tombol pojok kanan bawah: buka halaman cari teman. Titik = ada permintaan masuk.
         Box(
             Modifier.align(Alignment.BottomEnd).padding(20.dp).friendEnter(index = 5, scale = 0.4f).graphicsLayer {
                 translationY = (1f - fab) * 110.dp.toPx()
@@ -245,7 +238,6 @@ private fun ColumnScope.FriendList(links: List<FriendLink>) {
     }
 }
 
-/** Baris daftar chat: foto besar, nama, gelar + @username, pesan terakhir, jam dan titik belum dibaca. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ChatListRow(
@@ -414,7 +406,6 @@ private fun PersonRow(
     }
 }
 
-/** c1 = terkirim ke server, c2 redup = sampai di HP teman, c2 putih = sudah dibaca. */
 @Composable
 internal fun Ticks(atMs: Long, link: FriendLink, modifier: Modifier) {
     val c = MvTheme.colors
@@ -484,7 +475,6 @@ private fun ColumnScope.FindFriends(links: List<FriendLink>) {
         BasicText(stringResource(R.string.friends_need_account), style = MvTheme.type.body.copy(color = c.inkMuted), modifier = Modifier.padding(24.dp))
         return
     }
-    // Menunggu ketikan berhenti; jawaban lama yang datang terlambat dibuang.
     LaunchedEffect(query, me) {
         var current = true
         results = null
@@ -502,7 +492,6 @@ private fun ColumnScope.FindFriends(links: List<FriendLink>) {
     val friends = links.filter { it.accepted }.sortedBy { it.name.lowercase() }
     val q = query.trim().removePrefix("@")
     val matches = friends.filter { q.isEmpty() || it.name.lowercase().contains(q) || it.fid == q }
-    // Orang yang belum berteman hanya muncul kalau ID atau username-nya diketik persis.
     val others = if (q.isEmpty()) emptyList() else results.orEmpty().filter { p -> p.fid !in blocked && friends.none { it.fid == p.fid } }
     Box(Modifier.weight(1f).fillMaxWidth()) {
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -513,7 +502,6 @@ private fun ColumnScope.FindFriends(links: List<FriendLink>) {
                     }
                 }
                 item { MenuRow(id.my.aurely.app.ui.together.TogetherQrIcon, stringResource(R.string.qr_title)) { Friends.screen.value = "qr" } }
-                item { MenuRow(PlayerIcons.Users, stringResource(R.string.collab_title)) { Friends.screen.value = "collab" } }
                 item { me?.let { MyIdLine(it) } }
             }
             items(matches, key = { "friend:" + it.fid }) { link ->
@@ -556,7 +544,6 @@ private fun ColumnScope.FindFriends(links: List<FriendLink>) {
     }
 }
 
-/** Username dan publik/privat di profil sendiri (Pengaturan). */
 @Composable
 internal fun MyFriendProfile() {
     val c = MvTheme.colors
@@ -576,6 +563,7 @@ internal fun MyFriendProfile() {
             MvPill(
                 text = stringResource(R.string.friends_save),
                 onClick = {
+                    username = Friends.cleanUsername(username)
                     if (!Friends.isUsername(username)) {
                         status = R.string.friends_username_invalid
                     } else {
@@ -597,7 +585,6 @@ internal fun MyFriendProfile() {
     }
 }
 
-/** Tombol pertemanan di bawah kartu profil pengirim chat publik; isinya mengikuti status hubungan. */
 @Composable
 internal fun FriendAction(fid: String, name: String, photo: String?, onBlocked: () -> Unit) {
     val me by Friends.me.collectAsState()
@@ -607,25 +594,33 @@ internal fun FriendAction(fid: String, name: String, photo: String?, onBlocked: 
     if (me == null || me == fid || !Friends.isCode(fid)) return
     val link = links.firstOrNull { it.fid == fid }
     Column(Modifier.fillMaxWidth().padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            @Composable
+            fun action(label: Int, main: Boolean = true, onClick: () -> Unit) {
+                MvButton(
+                    text = stringResource(label),
+                    onClick = onClick,
+                    modifier = Modifier.weight(1f),
+                    variant = if (main) MvButtonVariant.Primary else MvButtonVariant.Secondary,
+                    large = true,
+                    horizontalPadding = 8.dp,
+                )
+            }
             when {
-                fid in blocked -> MvPill(text = stringResource(R.string.friends_unblock), onClick = { Friends.unblock(fid) })
-                link == null -> MvPill(text = stringResource(R.string.friends_add), onClick = { Friends.request(fid, name, photo) })
-                link.accepted -> MvPill(text = stringResource(R.string.friends_chat), onClick = { Friends.screen.value = fid })
+                fid in blocked -> action(R.string.friends_unblock) { Friends.unblock(fid) }
+                link == null -> action(R.string.friends_add) { Friends.request(fid, name, photo) }
+                link.accepted -> action(R.string.friends_chat) { Friends.screen.value = fid }
                 link.incoming -> {
-                    MvPill(text = stringResource(R.string.friends_accept), onClick = { Friends.accept(link) })
-                    MvPill(text = stringResource(R.string.friends_reject), onClick = { Friends.reject(link) })
+                    action(R.string.friends_accept) { Friends.accept(link) }
+                    action(R.string.friends_reject, main = false) { Friends.reject(link) }
                 }
-                else -> MvPill(text = stringResource(R.string.friends_cancel), onClick = { Friends.remove(link) })
+                else -> action(R.string.friends_cancel, main = false) { Friends.remove(link) }
             }
             if (fid !in blocked) {
-                MvPill(
-                    text = stringResource(R.string.friends_block),
-                    onClick = {
-                        Friends.block(fid, name)
-                        onBlocked()
-                    },
-                )
+                action(R.string.friends_block, main = false) {
+                    Friends.block(fid, name)
+                    onBlocked()
+                }
             }
         }
         if (failed) BasicText(stringResource(R.string.friends_failed), style = MvTheme.type.caption.copy(color = MvTheme.colors.danger))

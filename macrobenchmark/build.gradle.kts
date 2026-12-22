@@ -7,7 +7,6 @@ android {
     compileSdk = libs.versions.android.compileSdk.get().toInt()
 
     defaultConfig {
-        // Baseline Profile / macrobenchmark butuh API 28+ (tanpa root: API 33+).
         minSdk = 28
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -18,13 +17,12 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    // Aplikasi yang diuji: build "preview" (R8 aktif, bukan debuggable, id .dev) = yang dipasang ke HP.
     targetProjectPath = ":androidApp"
     experimentalProperties["android.experimental.self-instrumenting"] = true
 
     buildTypes {
         create("preview") {
-            isDebuggable = true // modul uji sendiri; yang diukur tetap aplikasi non-debuggable
+            isDebuggable = true
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += listOf("release")
         }
@@ -39,7 +37,6 @@ dependencies {
 
 androidComponents {
     beforeVariants(selector().all()) { variant ->
-        // Hanya varian "preview" yang dipakai (sama dengan build uji aplikasi).
         variant.enable = variant.buildType == "preview"
     }
 }

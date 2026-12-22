@@ -1,36 +1,23 @@
 package id.my.aurely.shared.designsystem
 
-/** Alasan sebuah berkas ditolak sebagai font (font kustom pilihan pengguna). */
 enum class SfntProblem {
-    /** Terlalu kecil untuk berisi tajuk SFNT. */
     TooShort,
 
-    /** Bukan TrueType/OpenType (magic tidak dikenal). */
     NotSfnt,
 
-    /** Koleksi `.ttc`: berisi beberapa font, Compose tidak bisa memilih salah satunya dari berkas. */
     Collection,
 
-    /** WOFF/WOFF2: terkompresi, tidak bisa dimuat langsung oleh Android. */
     WebFont,
 
-    /** Direktori tabel keluar dari batas berkas (terpotong/rusak). */
     Truncated,
 
-    /** Tabel wajib tidak ada (`head`, `cmap`, dan satu tabel kontur). */
     MissingTables,
 }
 
-/**
- * Hasil membaca tajuk font. [family] = nama keluarga dari tabel `name` (null bila tak terbaca; pemanggil memakai nama
- * berkas). [weights] = bobot yang akan didaftarkan: font variabel (ada sumbu `wght`) = bobot 400..800 yang masuk
- * rentang sumbu, font statis = satu bobot dari `OS/2.usWeightClass`.
- */
 class SfntInfo(
     val family: String?,
     val weights: List<Int>,
     val variable: Boolean,
-    /** `true` = kontur CFF (`.otf`), `false` = TrueType (`.ttf`). Menentukan ekstensi berkas salinan. */
     val cff: Boolean,
 )
 
@@ -40,13 +27,6 @@ sealed interface SfntResult {
     class Bad(val problem: SfntProblem) : SfntResult
 }
 
-/**
- * Pembaca tajuk SFNT yang hanya membaca apa yang dibutuhkan (murni, tanpa Compose/Android, jadi diuji di JVM).
- * Bukan validator penuh: tujuannya menolak berkas yang jelas bukan font atau rusak SEBELUM disalin ke penyimpanan
- * privat dan diberikan ke mesin teks; kegagalan muat yang tersisa ditangkap lapisan Android.
- *
- * Ditulis dari spesifikasi OpenType (tabel direktori, `name`, `OS/2`, `fvar`), bukan dari kode lain.
- */
 object SfntReader {
     private const val MIN_BYTES = 12
     private const val MAX_TABLES = 512
@@ -68,7 +48,7 @@ object SfntReader {
         val dirEnd = 12L + 16L * count
         if (dirEnd > bytes.size) return SfntResult.Bad(SfntProblem.Truncated)
 
-        val tables = HashMap<String, LongArray>() // tag -> [offset, length]
+        val tables = HashMap<String, LongArray>()
         for (i in 0 until count) {
             val at = 12 + 16 * i
             val offset = u32(bytes, at + 8)
@@ -92,7 +72,6 @@ object SfntReader {
         return SfntResult.Ok(SfntInfo(family = family, weights = weights, variable = axis != null, cff = cffMagic || "CFF " in tables))
     }
 
-    /** Rentang sumbu `wght` (min, maks) dibulatkan, atau null bila tidak ada sumbu bobot. */
     private fun weightAxis(
         b: ByteArray,
         table: LongArray,
@@ -117,7 +96,6 @@ object SfntReader {
         return null
     }
 
-    /** 16.16 titik tetap -> bilangan bulat terdekat (cukup untuk bobot). */
     private fun fixedToInt(raw: Int): Int = ((raw.toLong() + 0x8000L) shr 16).toInt()
 
     private fun weightClass(
@@ -129,10 +107,6 @@ object SfntReader {
         return if (w in 100..900) w else 400
     }
 
-    /**
-     * Nama keluarga: ID 16 (tipografis) lebih diutamakan daripada ID 1; platform Windows (UTF-16BE, bahasa Inggris AS
-     * didahulukan) lalu Unicode lalu Macintosh (Latin-1 kasar).
-     */
     private fun familyName(
         b: ByteArray,
         table: LongArray,

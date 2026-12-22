@@ -76,9 +76,7 @@ class SpotifyPkceTest {
         assertTrue(req.url.contains("code_challenge=challenge-of-verifier-123"))
         assertTrue(req.url.contains("state=state-xyz"))
         assertTrue(req.url.contains("redirect_uri=aurely"), "redirect_uri harus tersandi")
-        // Verifier TIDAK boleh ikut ke alamat (hanya challenge).
         assertFalse(req.url.contains("verifier-123"))
-        // Hanya izin baca/tambah playlist; tidak ada izin akun, ikuti, atau pustaka.
         assertTrue(req.url.contains("playlist-modify-private"))
         assertFalse(req.url.contains("user-"))
         assertFalse(req.url.contains("library"))
@@ -103,7 +101,6 @@ class SpotifyPkceTest {
             SpotifyPkce.parseCallback("aurely://spotify-callback?error=access_denied&state=s1", "s1"),
         )
         assertEquals(SpotifyCallback.NotACallback, SpotifyPkce.parseCallback("https://accounts.spotify.com/login", "s1"))
-        // Skema aurely lain (tautan dalam) bukan callback.
         assertEquals(SpotifyCallback.NotACallback, SpotifyPkce.parseCallback("aurely://library", "s1"))
     }
 
@@ -114,8 +111,6 @@ class SpotifyPkceTest {
         assertNull(SpotifyTokens.decode("bukan json"))
         assertNull(SpotifyTokens.decode("""{"a":"x"}"""))
     }
-
-    // --- sumber token ---
 
     private suspend fun source(
         sessions: MemorySessions,
@@ -159,7 +154,7 @@ class SpotifyPkceTest {
             val src =
                 source(
                     sessions,
-                    MutableClock(90_000L), // < 60 dtk sebelum habis -> segarkan
+                    MutableClock(90_000L),
                     reply = { HttpStatusCode.OK to """{"access_token":"baru","expires_in":3600}""" },
                     seen = seen,
                 )
@@ -167,7 +162,7 @@ class SpotifyPkceTest {
             assertEquals("refresh_token", seen.single()["grant_type"])
             assertEquals("ref-lama", seen.single()["refresh_token"])
             val stored = SpotifyTokens.decode(sessions.map.getValue(SyncProvider.Spotify))!!
-            assertEquals("ref-lama", stored.refresh) // refresh lama dipertahankan
+            assertEquals("ref-lama", stored.refresh)
             assertEquals(90_000L + 3_600_000L, stored.expiresAtMs)
         }
 

@@ -14,22 +14,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 
-/** Setelah ada versi bertanda waktu, sumber lain ditunggu sebentar supaya bisa dibandingkan (`SOURCE_GRACE_MS`). */
 const val SOURCE_GRACE_MS = 1_500L
 
-/** Anggaran total SEMUA provider kata (`TOTAL_TIMEOUT_MS`); lewat ini hasil per baris yang sudah ada dipakai. */
 const val WORD_LYRICS_TOTAL_BUDGET_MS = 7_000L
 
-/** Anggaran total mode "cari di semua sumber dulu": setelah ini hasil terbaik yang sudah masuk dipakai ([LyricsFetcher.fetchBest]). */
 const val BEST_MATCH_BUDGET_MS = 9_000L
 
-/** Anggaran seluruh pengambilan lirik YouTube Music (`BUDGET_MS` di `plugins/ytLyrics.ts`). */
 const val YT_MUSIC_LYRICS_BUDGET_MS = 7_000L
 
-/**
- * Menurunkan masukan pencarian dari lagu (`lookupContext`): awalan "Artis - " dibuang dari judul, judul dibersihkan
- * (kosong setelah dibersihkan = pakai judul tanpa awalan), artis utama, album kosong = `null`.
- */
 fun lyricsLookupFor(track: Track): LyricsLookup {
     val baseTitle = stripArtistPrefix(track.title, track.artistText)
     return LyricsLookup(
@@ -42,7 +34,6 @@ fun lyricsLookupFor(track: Track): LyricsLookup {
     )
 }
 
-/** Hasil provider kata -> hasil lirik. `duration = null`: waktu lirik dianggap cocok dengan audio (mode Exact). */
 fun wordLyricsResult(hit: WordLyricsHit): LyricsResult.Synced =
     LyricsResult.Synced(
         lines = hit.lines,
@@ -57,7 +48,6 @@ private enum class RecordSourceId { Lrclib, Netease, Ovh }
 
 private fun String?.present(): Boolean = !isNullOrEmpty()
 
-/** Menjalankan [block]; galat apa pun selain pembatalan = `null` (legacy: `.catch(() => null)`). */
 private suspend fun <T> quiet(block: suspend () -> T?): T? =
     try {
         block()
@@ -67,29 +57,6 @@ private suspend fun <T> quiet(block: suspend () -> T?): T? =
         null
     }
 
-/**
- * Orkestrasi pencarian lirik (`fetchLyrics`, `fetchWordLyrics`, `recordSourcesResult`, `fetchLegacyLyrics`,
- * `fetchFromSource` di `lyricsApi.ts` / `wordLyrics.ts`). Tidak menyentuh jaringan atau penyimpanan sendiri: semuanya
- * lewat port ([LyricRecordSource], [YtMusicLyricsSource], [WordLyricRemote], [IsrcResolver], [LyricSettings]).
- *
- * Mode baru ([LyricProviderPrefs.bestMatch]): [fetchBest] mencari di SEMUA sumber aktif bersamaan, menilai mana yang
- * persis dengan lagu, lalu memilih lewat [LyricPicker] (persis dulu, per kata diutamakan, lalu urutan prioritas).
- * Pilihan sumber per lagu (pin) tetap mengalahkan semuanya.
- *
- * Aturan yang dipertahankan dari legacy (mode lama):
- * - Pilihan sumber per lagu: HANYA sumber itu; tanpa hasil = [LyricsResult.None], tidak diam-diam pindah sumber.
- * - Otomatis: provider kata berjalan BERSAMAAN dengan rantai sumber lama; hasil kata dipakai bila [shouldPreferWord].
- *   Provider kata tidak pernah menggagalkan pencarian; galat hanya dilaporkan dari sumber lama.
- * - Rantai lama: YouTube Music dulu (kecuali prioritas Lrclib: LRCLIB/NetEase/ovh dulu, YT Music cadangan).
- * - LRCLIB/NetEase/ovh paralel; setelah ada versi bertanda waktu sisanya ditunggu [SOURCE_GRACE_MS]; galat hanya bila
- *   SEMUA sumber gagal dan tidak ada kandidat.
- * - Provider kata: urutan dan saklar dari preferensi (atau semua bila dipaksa); hasil pertama yang masuk akal DAN
- *   berwaktu kata dipakai, kalau tidak hasil per baris pertama; anggaran total [WORD_LYRICS_TOTAL_BUDGET_MS].
- *
- * Beda disengaja dari legacy: (D17-14) pembatalan = `CancellationException` korutin, bukan kode `aborted`; sumber yang
- * belum selesai saat masa tunggu habis DIBATALKAN (legacy membiarkannya selesai diam-diam); (D17-15) ISRC dan provider
- * kata tidak dijalankan sama sekali bila tidak ada provider aktif (legacy tetap mencari ISRC); hasil tidak berubah.
- */
 class LyricsFetcher(
     private val records: LyricRecordSource,
     private val yt: YtMusicLyricsSource,
@@ -97,10 +64,6 @@ class LyricsFetcher(
     private val isrc: IsrcResolver,
     private val settings: LyricSettings = DefaultLyricSettings,
 ) {
-    /**
-     * Titik masuk lirik. [selection] = [LyricSourceSelection.Saved] memakai pilihan tersimpan untuk lagu ini.
-     * `Err` hanya dari sumber lama (jaringan, waktu habis, respons buruk) dan hanya bila tidak ada hasil apa pun.
-     */
     suspend fun fetchLyrics(
         track: Track,
         selection: LyricSourceSelection = LyricSourceSelection.Saved,
@@ -136,7 +99,6 @@ class LyricsFetcher(
             }
         }
 
-    /** Satu jawaban sumber pada [fetchBest]: [offer] `null` = tidak punya lirik; [error] hanya dari sumber per baris. */
     private class Arrival(
         val origin: LyricOrigin,
         val offer: LyricOffer? = null,
@@ -144,13 +106,6 @@ class LyricsFetcher(
         val error: MvError? = null,
     )
 
-    /**
-     * Mode "cari di semua sumber dulu": setiap sumber aktif ([LyricProviderPrefs.activeSources]) dicari BERSAMAAN
-     * (setiap provider kata sendiri-sendiri, bukan berurutan). Hasil dinilai persis/mirip, dikumpulkan menurut urutan
-     * tiba, dan dipilih [LyricPicker]. Pencarian berhenti lebih awal bila hasil terbaik yang sudah ada tidak mungkin
-     * dikalahkan sumber yang masih ditunggu ([LyricPicker.canStop]); selebihnya paling lama [BEST_MATCH_BUDGET_MS].
-     * Galat dilaporkan hanya bila SEMUA sumber per baris gagal dan tidak ada lirik sama sekali.
-     */
     private suspend fun fetchBest(
         track: Track,
         lookup: LyricsLookup,
@@ -161,7 +116,6 @@ class LyricsFetcher(
             if (active.isEmpty()) return@coroutineScope Outcome.Ok(LyricsResult.None)
             val picker = LyricPicker(prefs, "${lookup.title} ${lookup.artists} ${lookup.album.orEmpty()}")
             val arrivals = Channel<Arrival>(Channel.UNLIMITED)
-            // ISRC hanya dicari bila ada provider kata aktif (D17-15), sekali untuk semua provider.
             val isrcJob =
                 if (active.any { LyricSourceOrder.isWordProvider(it) }) async { quiet { isrc.resolve(track) } } else null
             val jobs =
@@ -206,7 +160,6 @@ class LyricsFetcher(
             }
         }
 
-    /** Jawaban SATU sumber untuk [fetchBest]; tidak pernah melempar kecuali pembatalan. */
     private suspend fun sourceArrival(
         origin: LyricOrigin,
         track: Track,
@@ -219,11 +172,6 @@ class LyricsFetcher(
             else -> Arrival(origin, offer = wordOffer(origin, lookup, isrcJob?.await(), youtubeVideoIdFor(track)))
         }
 
-    /**
-     * Jawaban provider kata tidak memuat durasi, jadi hanya yang benar-benar per kata (atau subtitle dari video lagu
-     * itu sendiri) yang dianggap [MatchGrade.Exact]. Yang cuma per baris = [MatchGrade.Close]: kalah dari sumber lain
-     * yang durasinya terbukti cocok.
-     */
     private suspend fun wordOffer(
         origin: LyricOrigin,
         lookup: LyricsLookup,
@@ -246,15 +194,12 @@ class LyricsFetcher(
         val lines = found.lines
         if (!plausibleFor(lines, query.durationSeconds)) return null
         val hit = WordLyricsHit(provider, lines, lines.any { it.words.isNotEmpty() }, found.attribution)
-        // Subtitle video lagu itu sendiri = waktunya pasti sama. Provider lain: dibuktikan LyricPicker lewat sumber
-        // lain; tanpa pembanding hanya diperiksa akhir lirik vs durasi (wordTimeCheck).
         val timeMatch =
             if (provider == WordProviderId.YtSubtitle) TimeMatch.Same else wordTimeCheck(lines, query.durationSeconds)
         val grade = if (hit.wordSynced || provider == WordProviderId.YtSubtitle) MatchGrade.Exact else MatchGrade.Close
         return LyricOffer(origin, wordLyricsResult(hit), grade, durationGap = null, timeMatch = timeMatch)
     }
 
-    /** LRCLIB / NetEase / ovh: kandidat terbaik sumber ini (disaring dan diperingkat seperti biasa) beserta nilai kecocokannya. */
     private suspend fun recordArrival(
         origin: LyricOrigin,
         lookup: LyricsLookup,
@@ -291,7 +236,6 @@ class LyricsFetcher(
         }
     }
 
-    /** Lirik tab YouTube Music (video dipilih seperti biasa) beserta nilai kecocokan judul + artis + durasi videonya. */
     private suspend fun ytMusicOffer(
         track: Track,
         lookup: LyricsLookup,
@@ -324,14 +268,11 @@ class LyricsFetcher(
         )
     }
 
-    /** `fetchFromSource`: satu sumber saja (pilihan manual pengguna). */
     private suspend fun fromSource(
         track: Track,
         lookup: LyricsLookup,
         source: LyricSourceId,
     ): AppResult<LyricsResult> {
-        // Satu provider kata dipilih sendiri (LyricsPlus, lrc.red, Unison, subtitle YouTube, ...): hanya dia yang dijalankan,
-        // dipaksa (saklar "Lirik per kata" dan matinya provider itu di pengaturan diabaikan), tanpa pindah ke sumber lain.
         source.wordProvider?.let { provider ->
             val hit = quiet { wordLyrics(track, lookup, listOf(provider)) }
             return Outcome.Ok(hit?.let { wordLyricsResult(it) } ?: LyricsResult.None)
@@ -339,19 +280,16 @@ class LyricsFetcher(
         return when (source) {
             LyricSourceId.YtMusic -> Outcome.Ok(ytMusicResult(track, lookup) ?: LyricsResult.None)
             LyricSourceId.Word -> {
-                // Dipaksa: saklar "Lirik per kata" dan provider yang dimatikan diabaikan.
                 val hit = quiet { wordLyrics(track, lookup, settings.providerPrefs().order) }
                 Outcome.Ok(hit?.let { wordLyricsResult(it) } ?: LyricsResult.None)
             }
             LyricSourceId.Lrclib -> recordSources(lookup, RecordSourceId.Lrclib)
             LyricSourceId.Netease -> recordSources(lookup, RecordSourceId.Netease)
             LyricSourceId.Ovh -> recordSources(lookup, RecordSourceId.Ovh)
-            // Sudah ditangani di atas lewat wordProvider; cabang ini hanya untuk melengkapi when.
             else -> Outcome.Ok(LyricsResult.None)
         }
     }
 
-    /** `fetchLegacyLyrics`: rantai sumber lama menurut prioritas. */
     private suspend fun legacyChain(
         track: Track,
         lookup: LyricsLookup,
@@ -370,10 +308,6 @@ class LyricsFetcher(
         return others
     }
 
-    /**
-     * `ytMusicResult`: `null` = tidak ada. Catatan karakterisasi: rekaman YT Music yang LRC-nya tak terbaca dan tanpa
-     * teks biasa menghasilkan [LyricsResult.None] (bukan `null`), jadi rantai berhenti di situ, sama dengan legacy.
-     */
     private suspend fun ytMusicResult(
         track: Track,
         lookup: LyricsLookup,
@@ -398,7 +332,6 @@ class LyricsFetcher(
         )
     }
 
-    /** Video pertama yang judul+artisnya cocok dan durasinya (bila diketahui) selisih <= [MAX_DURATION_DIFF_S]. */
     private fun pickVideo(
         hits: List<YtVideoHit>,
         lookup: LyricsLookup,
@@ -410,12 +343,6 @@ class LyricsFetcher(
                 (duration == null || hitDuration == null || abs(hitDuration - duration) <= MAX_DURATION_DIFF_S)
         }
 
-    /**
-     * `recordSourcesResult`: LRCLIB, NetEase, lyrics.ovh PARALEL (atau hanya [only]). Hasil dikumpulkan menurut urutan
-     * tiba. Setelah sumber pertama yang memberi lirik bertanda waktu, sisanya ditunggu paling lama [SOURCE_GRACE_MS]
-     * lalu dibatalkan. Galat dilaporkan (galat pertama menurut urutan tiba) HANYA bila semua sumber gagal dan tidak
-     * ada kandidat.
-     */
     private suspend fun recordSources(
         lookup: LyricsLookup,
         only: RecordSourceId?,
@@ -470,11 +397,6 @@ class LyricsFetcher(
             }
         }
 
-    /**
-     * `fetchWordLyrics`: coba [providers] menurut urutan. Hasil pertama yang masuk akal DAN berwaktu kata dipakai;
-     * kalau hanya ada hasil per baris, yang pertama dikembalikan sebagai cadangan (juga bila anggaran habis di tengah).
-     * `null` = tidak ada. Tidak melempar kecuali pembatalan.
-     */
     private suspend fun wordLyrics(
         track: Track,
         lookup: LyricsLookup,
@@ -533,10 +455,6 @@ class LyricsFetcher(
         return word.youtubeCaptions(videoId, auto).getOrNull()?.let { AttributedLines(it) }
     }
 
-    /**
-     * `viaLyricsPlus`: Binimum dulu (TTML); dipakai bila terbaca DAN masuk akal, kalau tidak lanjut ke mirror
-     * LyricsPlus (klien mencoba mirror satu per satu).
-     */
     private suspend fun viaLyricsPlus(query: WordQuery): List<LyricLine>? {
         val fromBinimum = word.binimumTtml(query).getOrNull()?.let { parseTtml(it) }?.takeIf { it.isNotEmpty() }
         if (fromBinimum != null && plausibleFor(fromBinimum, query.durationSeconds)) return fromBinimum

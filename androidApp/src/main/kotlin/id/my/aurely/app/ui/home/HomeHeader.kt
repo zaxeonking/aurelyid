@@ -116,15 +116,6 @@ import id.my.aurely.shared.navigation.NavFeatures
 import id.my.aurely.shared.navigation.SearchView
 import id.my.aurely.shared.navigation.SettingsSection
 
-/**
- * Kepala Beranda (legacy `HomeHeader.tsx`): avatar (membuka laci menu), sapaan kecil di atas nama aplikasi, tombol
- * sleep timer dan lonceng; di bawahnya kolom cari kapsul (pintu ke tab Jelajah) dan tombol filter bulat.
- *
- * Dengan sengaja BELUM: sleep timer ([onSleepTimer] null = tombol disembunyikan, D21-17; lembarnya milik Fase 23),
- * titik belum dibaca di lonceng (isinya di [NotificationsScreen]),
- * serta `focus`/mode `track|artist` pada `/search` (D21-16: [AppRoute.Search] belum membawanya; 21.5).
- */
-/** Kepala Beranda dipecah dua supaya kolom cari bisa jadi `stickyHeader` sendiri: [Top] = avatar/sapaan/ikon, [Search] = kolom cari. */
 enum class HomeHeaderPart { All, Top, Search }
 
 @Composable
@@ -138,23 +129,18 @@ fun HomeHeader(
     onSleepTimer: (() -> Unit)? = null,
     onTutorial: (() -> Unit)? = null,
     part: HomeHeaderPart = HomeHeaderPart.All,
-    /** Hanya [HomeHeaderPart.Search]: kolom cari sudah menempel di tepi atas layar (melebar ke kanan, tombol filter menciut). */
     stuck: Boolean = false,
-    /** Akun yang sedang masuk: foto menggantikan ikon avatar dan nama bergantian dengan sapaan (animasi ketik). */
     profile: id.my.aurely.app.ui.image.AccountProfileUi? = null,
 ) {
     val c = MvTheme.colors
     var drawer by remember { mutableStateOf(false) }
-    // Avatar Beranda baru disembunyikan setelah foto di laci sudah tampil penuh, dan dimunculkan lagi SEBELUM laci hilang:
-    // foto laci memudar di atas avatar yang sama (tempat + ukuran persis sama), jadi tidak ada kedip kosong atau gambar dobel.
     var drawerPhotoShown by remember { mutableStateOf(false) }
     var avatarRect by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
-    // Menempel: tanpa latar (kolom cari melayang di atas isi) dan jarak atas/bawah merapat, semuanya beranimasi.
     val stuckTop by animateDpAsState(if (stuck) 12.dp else 16.dp, if (MvTheme.motion.reduce) snap() else spring(dampingRatio = 0.92f, stiffness = 420f), label = "searchTop")
     val stuckBottom by animateDpAsState(if (stuck) 8.dp else 0.dp, if (MvTheme.motion.reduce) snap() else spring(dampingRatio = 0.92f, stiffness = 420f), label = "searchBottom")
     val columnModifier =
         if (part == HomeHeaderPart.Search) {
-            Modifier.fillMaxWidth().then(modifier).padding(top = stuckTop.coerceAtLeast(0.dp), bottom = stuckBottom.coerceAtLeast(0.dp)) // pegas bisa melewati 0; padding negatif = crash
+            Modifier.fillMaxWidth().then(modifier).padding(top = stuckTop.coerceAtLeast(0.dp), bottom = stuckBottom.coerceAtLeast(0.dp))
         } else {
             modifier.fillMaxWidth()
         }
@@ -165,9 +151,7 @@ fun HomeHeader(
             Box(
                 Modifier
                     .size(maxOf(44.dp, MvTheme.dims.touch))
-                    // Saat laci terbuka, fotonya "pindah" ke panel (satu foto yang sama, ukuran + tempat sama): avatar Beranda disembunyikan.
                     .graphicsLayer { alpha = if (drawer && drawerPhotoShown) 0f else 1f }
-                    // Koordinat LAYAR (bukan root): jendela dialog laci punya titik nol sendiri, jadi keduanya harus diukur di sistem yang sama.
                     .onGloballyPositioned { avatarRect = androidx.compose.ui.geometry.Rect(it.positionOnScreen(), it.size.toSize()) }
                     .mvPressScale(avatarSource, pressedScale = 0.92f)
                     .clip(MvTheme.shapes.control)
@@ -199,7 +183,6 @@ fun HomeHeader(
                 } else {
                     BasicText(greeting, style = greetingStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                // Nama aplikasi dibuat mandiri; maskot Bloub ditempatkan setelah kolom nama di sisi kanan header.
                 Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     BasicText(
                         stringResource(R.string.app_name),
@@ -210,8 +193,6 @@ fun HomeHeader(
                     )
                 }
             }
-            // Maskot utama tetap memakai Bloub asli, dipisah dari judul agar header lebih rapi.
-            // Urutan visual: avatar + nama, maskot, lonceng, pengaturan.
             Box(
                 Modifier.size(40.dp),
                 contentAlignment = Alignment.Center,
@@ -246,7 +227,6 @@ private data class DrawerItem(val route: AppRoute, val icon: ImageVector, val la
 
 private val DrawerItems =
     listOf(
-        // Beranda, Pustaka, dan Unduhan TIDAK diulang di sini: sudah ada di navbar bawah.
         DrawerItem(AppRoute.Browse, ShellIcons.ListMusic, R.string.nav_browse, section = R.string.drawer_section_main),
         DrawerItem(AppRoute.Podcasts, HomeIcons.Mic, R.string.nav_podcasts),
         DrawerItem(AppRoute.History, ShellIcons.History, R.string.nav_history),
@@ -264,15 +244,11 @@ private const val NAV_GAP_DP = 14
 private const val NOTCH_OUT_DP = 4
 private const val NOTCH_RADIUS_DP = 17
 
-// Kaca gelap NETRAL: tidak ikut warna tema (tema hanya mewarnai ikon/teks butir aktif), teks selalu terang supaya terbaca di mode terang juga.
-// Laci/rail profil IKUT TEMA (29 Nov 2026): dulu dipatok kaca gelap #0D0D11 + teks putih di semua tema.
-// Kaca = kartu tema, teks = tinta tema, kilau/garis = veil tema (putih di tema gelap, hitam di tema terang), tepi = aksen.
 private val GlassBase: Color @Composable @androidx.compose.runtime.ReadOnlyComposable get() = MvTheme.colors.card
 private val GlassInk: Color @Composable @androidx.compose.runtime.ReadOnlyComposable get() = MvTheme.colors.ink
 private val GlassInkMuted: Color @Composable @androidx.compose.runtime.ReadOnlyComposable get() = MvTheme.colors.inkMuted
 private val GlassInkFaint: Color @Composable @androidx.compose.runtime.ReadOnlyComposable get() = MvTheme.colors.inkFaint
 
-/** Bentuk kapsul sorotan/baris: bulat penuh saat rail, sudut 16 dp saat panel lebar (animasi mengikuti [expand]). */
 private class DrawerHlShape(val expand: () -> Float) : androidx.compose.ui.graphics.Shape {
     override fun createOutline(
         size: androidx.compose.ui.geometry.Size,
@@ -286,11 +262,6 @@ private class DrawerHlShape(val expand: () -> Float) : androidx.compose.ui.graph
     }
 }
 
-/**
- * Bentuk panel laci: persegi membulat dengan LEKUKAN setengah lingkaran di tepi kanan, sejajar baris profil.
- * Tombol bulat putih (lebarkan/ciutkan) duduk di lekukan itu, jadi menyatu dengan panel dan tidak menimpa ikon.
- * Lekukan membesar bersama kemunculan tombol ([progress]).
- */
 private class DrawerPanelShape(val progress: () -> Float) : androidx.compose.ui.graphics.Shape {
     override fun createOutline(
         size: androidx.compose.ui.geometry.Size,
@@ -316,10 +287,6 @@ private class DrawerPanelShape(val progress: () -> Float) : androidx.compose.ui.
     }
 }
 
-/**
- * Menggeser isi baris supaya pusat ikon/foto TEPAT di tengah lebar baris saat rail, lalu kembali ke posisi awal
- * ([iconCenter] dari tepi kiri area isi) saat panel melebar. Jadi ikon tetap di tengah berapa pun lebar rail.
- */
 private fun Modifier.railCenter(expand: () -> Float, iconCenter: androidx.compose.ui.unit.Dp): Modifier =
     this.layout { measurable, cons ->
         val p = measurable.measure(cons)
@@ -329,11 +296,6 @@ private fun Modifier.railCenter(expand: () -> Float, iconCenter: androidx.compos
         }
     }
 
-/**
- * Efek blur di belakang jendela dialog (Android 12+): layar di belakang laci diburamkan, jadi panel kaca terlihat
- * seperti kaca buram sungguhan. Mengembalikan fungsi pengatur kekuatan blur (0..1), atau null bila tidak didukung /
- * dimatikan sistem: panel lalu memakai latar lebih pekat. Jendela laci TIDAK menutupi navbar, jadi navbar tidak ikut diburamkan.
- */
 @Suppress("NewApi")
 @Composable
 private fun rememberDrawerWindowBlur(): ((Float) -> Unit)? {
@@ -356,15 +318,6 @@ private fun rememberDrawerWindowBlur(): ((Float) -> Unit)? {
     }
 }
 
-/**
- * Laci menu profil, gaya "Glassy Sidebar" (referensi): panel kaca MELAYANG yang TURUN dari avatar profil di Beranda
- * (tinggi tumbuh ke bawah dengan pegas, menyusut balik ke avatar saat ditutup) dan berhenti dengan jarak di atas navbar.
- * Muncul pertama kali sebagai RAIL mini (ikon saja); melebar penuh lewat tombol bulat putih di tepi atau geser ke kanan,
- * menciut lagi lewat tombol / geser ke kiri (geser ke kiri saat sudah rail = tutup).
- * Susunan: akun di atas (foto + nama + email) -> label MENU -> butir menu -> garis -> butir lanjutan -> Tutorial ->
- * logo + nama Aurely di dasar. Layar di belakang digelapkan (+ blur Android 12+) KECUALI navbar: jendela laci hanya
- * setinggi layar di atas navbar. Ketuk area gelap = tutup. Pil kaca sorotan meluncur ke butir di bawah jari seperti sebelumnya.
- */
 @Suppress("NewApi")
 @Composable
 private fun HomeMenuDrawer(
@@ -380,10 +333,8 @@ private fun HomeMenuDrawer(
     val motion = MvTheme.motion
     val density = LocalDensity.current
     val anchorPx = remember { anchor }
-    // Titik nol jendela dialog di layar (diukur sendiri): posisi panel = posisi avatar di layar - titik nol ini.
     var dialogOrigin by remember { mutableStateOf(Offset.Zero) }
 
-    // Jendela laci berhenti di atas navbar (navbar tetap terang dan tidak diburamkan).
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val navInsetPx = WindowInsets.navigationBars.getBottom(density)
     val windowH =
@@ -394,21 +345,16 @@ private fun HomeMenuDrawer(
     val reservePx = with(density) { maxOf(8.dp.roundToPx(), navInsetPx) + 56.dp.roundToPx() + NAV_GAP_DP.dp.roundToPx() }
     val dialogH = (windowH - reservePx).coerceAtLeast(with(density) { 320.dp.roundToPx() })
 
-    // Posisi panel: rail sejajar avatar Beranda (foto profil di panel tepat menimpa avatar), tumbuh ke bawah.
     val railW = RAIL_WIDTH_DP.dp
-    // Foto di panel harus menimpa avatar Beranda di TEMPAT YANG SAMA: kiri-atas foto = kiri-atas avatar (tanpa clamp).
-    // Ukuran foto = ukuran avatar Beranda yang TERUKUR (px -> dp kepadatan tema); cadangan: rumus yang sama dengan avatar.
     val avatarSizeDp = if (anchorPx.width > 0f) with(density) { anchorPx.width.toDp() } else maxOf(44.dp, MvTheme.dims.touch)
     val avatarPadDp = ((railW - 20.dp - avatarSizeDp) / 2).coerceAtLeast(0.dp)
     val leftPx = anchorPx.left - dialogOrigin.x - with(density) { (10.dp + avatarPadDp).toPx() }
     val topPx = anchorPx.top - dialogOrigin.y - with(density) { (PANEL_PAD_V_DP.dp + (PROFILE_ROW_DP.dp - avatarSizeDp) / 2).toPx() }
     val leftDp = with(density) { leftPx.toDp() }
     val topDp = with(density) { topPx.toDp() }
-    // Lebar layar dalam dp TERSKALA tema (kepadatan tema = kepadatan asli x faktor ukuran UI), bukan screenWidthDp mentah.
     val screenW = (LocalConfiguration.current.screenWidthDp * ctx.resources.displayMetrics.density / density.density).dp
     val expandedW = minOf(PANEL_MAX_WIDTH_DP.dp, screenW - leftDp - 24.dp).coerceAtLeast(railW)
 
-    // Progres turun (0 = menyatu di avatar, 1 = terbuka). Isi sudah tersusun sebelum animasi mulai.
     val progress = remember { Animatable(0f) }
     val drawerScope = androidx.compose.runtime.rememberCoroutineScope()
     var closing by remember { mutableStateOf(false) }
@@ -426,7 +372,6 @@ private fun HomeMenuDrawer(
         }
     }
 
-    // Mode: MULAI sebagai rail mini (collapsed). expand: 0 = rail, 1 = penuh.
     var collapsed by remember { mutableStateOf(true) }
     val expand = remember { Animatable(0f) }
     LaunchedEffect(collapsed) {
@@ -437,7 +382,6 @@ private fun HomeMenuDrawer(
     val expandNow: () -> Float = remember { { expand.value } }
     val panelShape = remember { DrawerPanelShape { progress.value } }
 
-    // Geser kanan = lebarkan; geser kiri = ciutkan, dan bila sudah rail = tutup.
     val onSwipe: (Int) -> Unit = { dir ->
         if (dir > 0) collapsed = false else if (!collapsed) collapsed = true else close()
     }
@@ -449,22 +393,16 @@ private fun HomeMenuDrawer(
         onDismissRequest = { close() },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
-        // Jendela Dialog memasang kepadatan layar ASLI sendiri (menimpa kepadatan tema = asli x faktor ukuran UI), sehingga
-        // semua dp di dalamnya lebih kecil dari di Beranda (foto 88 px vs 99 px) dan posisinya menyusut. Pasang lagi kepadatan
-        // tema supaya foto panel = avatar Beranda (ukuran + tempat sama) dan seluruh laci mengikuti ukuran UI.
         CompositionLocalProvider(LocalDensity provides density) {
         val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
         androidx.compose.runtime.SideEffect {
             dialogWindow?.let {
-                // Animasi jendela bawaan dialog (geser/skala ~150 ms) menggeser foto laci sampai ~14 px saat buka dan ~11 px saat
-                // tutup, sehingga tidak menimpa avatar Beranda dan terlihat berkedip. Animasi laci diatur sendiri lewat [progress].
                 it.setWindowAnimations(-1)
                 it.setLayout(WindowManager.LayoutParams.MATCH_PARENT, dialogH)
                 it.setGravity(android.view.Gravity.TOP)
                 it.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
             }
         }
-        // Serah-terima foto: true begitu panel sudah cukup nyata (progress >= 0.3), false lagi saat menutup di bawah itu.
         LaunchedEffect(Unit) { snapshotFlow { progress.value >= 0.3f }.collect { onPhotoShown(it) } }
         androidx.compose.runtime.DisposableEffect(Unit) { onDispose { onPhotoShown(false) } }
         val windowBlur = rememberDrawerWindowBlur()
@@ -487,7 +425,6 @@ private fun HomeMenuDrawer(
                 ),
         ) {
             val closeSource = remember { MutableInteractionSource() }
-            // Latar tetap gelap (hanya di atas navbar karena jendela berhenti sebelum navbar).
             Box(
                 Modifier
                     .fillMaxSize()
@@ -508,7 +445,6 @@ private fun HomeMenuDrawer(
                     val label = stringResource(item.label)
                     entries += DrawerEntry(item.icon, label, item.route == current, false, item.section) { onNavigate(item.route); close() }
                 }
-                // Dengar bareng: dulu di popup avatar, sekarang butir laci (setelah Jelajah dan Podcast).
                 val togetherLabel = stringResource(R.string.together_title)
                 entries.add(
                     minOf(2, entries.size),
@@ -533,10 +469,8 @@ private fun HomeMenuDrawer(
                 val listScroll = rememberScrollState()
                 val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
                 val entriesNow = androidx.compose.runtime.rememberUpdatedState(entries)
-                // Tanpa pil sorotan: butir aktif / yang disentuh hanya ditandai lewat warna ikon.
                 val lifted = scrub.hovered >= 0 || scrub.held >= 0
 
-                // ---- Bahan kaca ----
                 val tc = MvTheme.colors
                 val baseColor = tc.card.copy(alpha = if (glass) 0.62f else 0.95f)
                 val sheen =
@@ -555,7 +489,6 @@ private fun HomeMenuDrawer(
                             1f to tc.accent.copy(alpha = 0.10f),
                         )
                     }
-                // Tepi seperti bilah nav bawah: aksen di sudut, tipis di tengah.
                 val rim =
                     remember(tc) {
                         Brush.linearGradient(
@@ -571,7 +504,6 @@ private fun HomeMenuDrawer(
                 Box {
                     Box(
                         Modifier
-                            // Memudar masuk/keluar di 30% progres pertama/terakhir: foto panel bertukar halus dengan avatar Beranda di bawahnya.
                             .graphicsLayer { alpha = (progress.value / 0.3f).coerceIn(0f, 1f) }
                             .shadow(28.dp, panelShape, clip = false, ambientColor = Color.Black.copy(alpha = 0.35f), spotColor = Color.Black.copy(alpha = 0.35f))
                             .background(baseColor, panelShape)
@@ -582,7 +514,6 @@ private fun HomeMenuDrawer(
                             .layout { measurable, cons ->
                                 val w = panelWidthPx()
                                 val pl = measurable.measure(Constraints(minWidth = w, maxWidth = w, minHeight = 0, maxHeight = cons.maxHeight))
-                                // TURUN dari avatar: tinggi tumbuh dari tinggi baris profil ke tinggi isi (pegas, sedikit melampaui).
                                 val natural = pl.height
                                 val h =
                                     if (natural <= headPx) {
@@ -600,7 +531,6 @@ private fun HomeMenuDrawer(
                                 .drawerScrubGesture(scrub, haptic, canScroll = { listScroll.maxValue > 0 }, onSwipe = onSwipe) { index -> entriesNow.value.getOrNull(index)?.onClick?.invoke() }
                                 .padding(horizontal = 10.dp, vertical = PANEL_PAD_V_DP.dp),
                         ) {
-                            // Akun DI ATAS (menimpa avatar Beranda): foto + nama + email + panah.
                             if (features.settings) {
                                 DrawerProfileRow(profile = id.my.aurely.app.ui.image.rememberDisplayProfile(), expand = expandNow, avatarSize = avatarSizeDp, startPad = avatarPadDp) {
                                     id.my.aurely.app.ui.settings.openMyProfileRequest = true
@@ -609,7 +539,6 @@ private fun HomeMenuDrawer(
                             } else {
                                 Box(Modifier.height(PROFILE_ROW_DP.dp))
                             }
-                            // Sisa isi muncul memudar + turun bersama panel.
                             val dropPx = with(density) { 22.dp.toPx() }
                             Column(
                                 Modifier
@@ -644,11 +573,8 @@ private fun HomeMenuDrawer(
                         }
                     }
 
-                    // Tombol bulat putih di tepi atas panel: lebarkan / ciutkan.
                     val toggleSource = remember { MutableInteractionSource() }
                     val toggleLabel = stringResource(if (collapsed) R.string.drawer_expand else R.string.drawer_collapse)
-                    // Posisi DIKUNCI ke lebar panel (bukan TopEnd pada Box induk): label tooltip rail melebar di luar panel dan
-                    // ikut melebarkan Box induk, sehingga tombol ini ikut bergeser kanan-kiri saat ikon digeser/disorot.
                     Box(
                         Modifier
                             .align(Alignment.TopStart)
@@ -672,7 +598,6 @@ private fun HomeMenuDrawer(
                             val h = size.height
                             val sw = 2.2.dp.toPx()
                             val ink = tc.onAccent
-                            // Mengarah ke kanan saat rail (lebarkan), ke kiri saat penuh (ciutkan).
                             drawLine(ink, Offset(w * 0.62f, h * 0.14f), Offset(w * 0.30f, h * 0.50f), sw, StrokeCap.Round)
                             drawLine(ink, Offset(w * 0.30f, h * 0.50f), Offset(w * 0.62f, h * 0.86f), sw, StrokeCap.Round)
                         }
@@ -687,7 +612,6 @@ private fun HomeMenuDrawer(
     }
 }
 
-/** Label seksi kecil (MENU); bila [showText] false atau saat rail: hanya garis pemisah tipis. */
 @Composable
 private fun DrawerSection(text: String, expand: () -> Float, showText: Boolean) {
     val c = MvTheme.colors
@@ -701,7 +625,6 @@ private fun DrawerSection(text: String, expand: () -> Float, showText: Boolean) 
                 modifier = Modifier.padding(start = 12.dp, top = 8.dp).graphicsLayer { alpha = ((expand() - 0.35f) / 0.65f).coerceIn(0f, 1f) },
             )
         }
-        // Garis: pada panel lebar sepenuh lebar (grup lanjutan) / disembunyikan di bawah label; pada rail garis pendek di tengah.
         val line = if (showText) 0f else 1f
         Box(
             Modifier
@@ -718,7 +641,6 @@ private fun DrawerSection(text: String, expand: () -> Float, showText: Boolean) 
     }
 }
 
-/** Baris akun di atas panel: foto bundar + titik hijau, nama + email, panah bawah. Saat rail hanya fotonya. */
 @Composable
 private fun DrawerProfileRow(
     profile: id.my.aurely.app.ui.image.AccountProfileUi?,
@@ -730,7 +652,6 @@ private fun DrawerProfileRow(
     val c = MvTheme.colors
     val source = remember { MutableInteractionSource() }
     val shape = remember { DrawerHlShape(expand) }
-    // Foto = avatar Beranda yang sama: ukuran dan bentuk persis sama, posisi tetap (tidak bergeser saat panel melebar).
     val avatarShape = MvTheme.shapes.control
     val name = profile?.name?.takeIf { it.isNotBlank() } ?: stringResource(R.string.drawer_account)
     Row(
@@ -745,7 +666,6 @@ private fun DrawerProfileRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // requiredSize: saat rail lebar baris hanya 48 dp, `size` biasa dijepit (jadi 44 dp, lebih kecil dari avatar Beranda).
         Box(Modifier.requiredSize(avatarSize)) {
             if (profile != null) {
                 id.my.aurely.app.ui.image.ProfileAvatar(
@@ -781,7 +701,6 @@ private fun DrawerProfileRow(
     }
 }
 
-/** Label kaca kecil di sisi kanan rail untuk butir yang sedang disentuh. Hanya tampil saat panel menciut. */
 @Composable
 private fun DrawerRailTooltip(
     scrub: DrawerScrub,
@@ -817,7 +736,6 @@ private fun DrawerRailTooltip(
     }
 }
 
-/** Geser mendatar di seluruh jendela laci (panel + latar); gulir tegak daftar dan ketuk butir tidak terganggu. */
 private fun Modifier.drawerSwipeToClose(
     state: androidx.compose.foundation.gestures.DraggableState,
     onStopped: suspend (velocity: Float) -> Unit,
@@ -830,19 +748,13 @@ private fun Modifier.drawerSwipeToClose(
 
 private class DrawerEntry(val icon: ImageVector, val label: String, val active: Boolean, val muted: Boolean, val section: Int?, val dot: Boolean = false, val onClick: () -> Unit)
 
-/** Status geser-tahan laci: butir yang sedang disorot (-1 = tidak ada) dan koordinat tiap butir (untuk pencarian butir di bawah jari). */
 private class DrawerScrub {
     var hovered by mutableStateOf(-1)
 
-    /**
-     * Butir yang TETAP disorot setelah jari dilepas (sampai laci menutup): sorotan menahan di butir yang dipilih,
-     * tidak meluncur balik ke butir aktif (mis. Beranda) selagi laci menutup.
-     */
     var held by mutableStateOf(-1)
     var panel: androidx.compose.ui.layout.LayoutCoordinates? = null
     val coords = mutableMapOf<Int, androidx.compose.ui.layout.LayoutCoordinates>()
 
-    /** Kotak butir [i] relatif ke panel (px), atau null bila belum/tidak terpasang. */
     fun rectOf(i: Int): androidx.compose.ui.geometry.Rect? {
         val panel = panel?.takeIf { it.isAttached } ?: return null
         val c = coords[i]?.takeIf { it.isAttached } ?: return null
@@ -851,7 +763,6 @@ private class DrawerScrub {
         return androidx.compose.ui.geometry.Rect(b.left - origin.x, b.top - origin.y, b.right - origin.x, b.bottom - origin.y)
     }
 
-    /** Indeks butir pada titik [p] (koordinat panel) atau -1. Dibaca saat sentuhan, jadi ikut benar setelah digulir. */
     fun indexAt(p: androidx.compose.ui.geometry.Offset): Int {
         val panel = panel?.takeIf { it.isAttached } ?: return -1
         val root = panel.positionInRoot() + p
@@ -866,11 +777,6 @@ private class DrawerScrub {
 private fun Modifier.androidxOnPanelPlaced(scrub: DrawerScrub): Modifier =
     this.onGloballyPositioned { scrub.panel = it }
 
-/**
- * Sentuh butir = langsung disorot (tanpa tahan lama); geser = sorotan mengikuti jari dari butir ke butir (getar tipis tiap pindah),
- * lepas di atas butir = [onPick] (ini juga menangani ketuk biasa). Bila daftar bisa digulir ([canScroll]) dan jari bergeser tegak
- * melewati ambang sebelum pindah butir, sentuhan dilepas ke gulir biasa. Bila daftar muat di layar, semua gerak dipakai untuk geser-pilih.
- */
 private fun Modifier.drawerScrubGesture(
     scrub: DrawerScrub,
     haptic: androidx.compose.ui.hapticfeedback.HapticFeedback,
@@ -884,7 +790,6 @@ private fun Modifier.drawerScrubGesture(
             val down = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
             val first = scrub.indexAt(down.position)
             if (first < 0) return@awaitEachGesture
-            // Langsung disorot saat disentuh (tanpa menunggu).
             scrub.held = -1
             scrub.hovered = first
             haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
@@ -895,12 +800,10 @@ private fun Modifier.drawerScrubGesture(
                 while (true) {
                     val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
                     val ch = e.changes.firstOrNull { it.id == down.id } ?: break
-                    // Daftar bisa digulir + jari menggeser tegak sebelum berpindah butir = serahkan ke gulir biasa.
                     if (canScroll() && !ch.isConsumed && scrub.hovered == first && kotlin.math.abs(ch.position.y - down.position.y) > slop && !ch.changedToUpIgnoreConsumed()) {
                         releasedToScroll = true
                         break
                     }
-                    // Geser mendatar tegas dari sentuhan awal = geser panel (kanan: lebarkan, kiri: ciutkan/tutup), bukan pilih butir.
                     val dx = ch.position.x - down.position.x
                     val dy = ch.position.y - down.position.y
                     if (scrub.hovered == first && kotlin.math.abs(dx) > slop * 3f && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.5f && !ch.changedToUpIgnoreConsumed()) {
@@ -912,7 +815,6 @@ private fun Modifier.drawerScrubGesture(
                     val up = ch.changedToUpIgnoreConsumed()
                     ch.consume()
                     if (up) {
-                        // Dilepas: pilih butir yang TERAKHIR disorot (walau jari terangkat di celah/ruang kosong).
                         picked = scrub.hovered
                         if (picked >= 0) {
                             scrub.held = picked
@@ -920,8 +822,6 @@ private fun Modifier.drawerScrubGesture(
                         }
                         break
                     }
-                    // Lengket: jari lewat di celah antar butir / ruang kosong (di bawah Pengaturan, di atas Beranda) = sorotan
-                    // TETAP di butir terakhir, tidak meluncur balik ke butir aktif.
                     val idx = scrub.indexAt(ch.position)
                     if (idx >= 0 && idx != scrub.hovered) {
                         scrub.hovered = idx
@@ -930,16 +830,11 @@ private fun Modifier.drawerScrubGesture(
                 }
             } finally {
                 scrub.hovered = -1
-                // Tanpa pilihan (dibatalkan/jadi gulir) = lepas tahanan; dengan pilihan = sorotan menahan di butir itu sampai laci tertutup.
                 scrub.held = if (releasedToScroll || swiped) -1 else picked
             }
         }
     }
 
-/**
- * Satu baris laci: tinggi 48 dp, kapsul penuh, ikon 24 dp + jarak 16 dp. Padding 12 dp membuat ikon tepat di tengah baris
- * selebar 48 dp saat panel menciut jadi rail, jadi ikon TIDAK bergeser ketika panel melebar/menciut: hanya teksnya yang memudar.
- */
 @Composable
 private fun DrawerRow(
     icon: ImageVector,
@@ -961,8 +856,6 @@ private fun DrawerRow(
             muted -> GlassInkMuted
             else -> GlassInk
         }
-    // Hanya ikon yang berwarna (aksen) untuk butir aktif / disentuh; teks tetap netral. Warna berubah halus dengan pegas.
-    // Cepat (±70 ms): tooltip rail pindah seketika ke butir di bawah jari, jadi sorotan ikon tidak boleh tertinggal pegas lambat.
     val iconTint by androidx.compose.animation.animateColorAsState(iconTarget, tween(MvTheme.motion.ms(70)), label = "drawerTint")
     val textTint = if (muted) GlassInkMuted else GlassInk
     Row(
@@ -978,7 +871,6 @@ private fun DrawerRow(
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Titik putih menempel di ikon supaya tetap terlihat saat laci diciutkan.
         Box {
             MvIcon(icon, null, tint = iconTint, size = 24.dp)
             if (dot) Box(Modifier.align(Alignment.TopEnd).size(8.dp).background(textTint, androidx.compose.foundation.shape.CircleShape))

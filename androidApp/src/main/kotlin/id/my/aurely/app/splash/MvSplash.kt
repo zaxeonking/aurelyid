@@ -45,39 +45,22 @@ import id.my.aurely.shared.theme.SplashColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/**
- * Angka splash = salinan gaya inline `index.html` legacy 0.5.54.7 (+ `SPLASH_MIN_MS` di `main.tsx`).
- *
- * TEMA: warna (latar, batang logo, nama) dikirim [MvSplashGate] lewat `SplashColors` (dihitung `splashColorsFor` dari tema
- * tersimpan, TANPA aksen ikut sampul), bukan dari `MvTheme.colors`; temanya sudah dibaca sinkron dari penyimpanan sebelum
- * komposisi pertama, jadi benar sejak frame pertama (legacy: cache `aurely:splash:v1` yang dibaca sebelum JS).
- */
 internal object SplashSpec {
-    /**
-     * Gaya splash. [SplashStyle.Combo123] = pembuka logo draw + scale/fade, penutup lingkaran membesar (gaya 3);
-     * [SplashStyle.Combo125] = pembuka yang sama, penutup logo terbang ke pojok (gaya 5); [SplashStyle.Legacy] = splash lama.
-     */
     val STYLE = SplashStyle.Combo123
 
-    /** Splash tampil minimal ini sejak komposisi pertama; "Kurangi gerakan" cukup 0,5 dtk tanpa gerakan. */
     const val MIN_VISIBLE_MS = 3400L
 
-    /** Gaya kombo: prelude Bloub 2,0 dtk + logo 2,4 dtk (ComboSpec.INTRO_MS) + sedikit tahan. */
     const val MIN_VISIBLE_COMBO_MS = 4600L
     const val MIN_VISIBLE_REDUCED_MS = 500L
 
-    /** `.splash-zoom`: 0,68 -> 1 selama 2800 ms, lalu ditahan. */
     const val ZOOM_MS = 2800f
 
-    /** Keluar: group membesar 1 -> 2,2 selama 680 ms; splash memudar 600 ms setelah jeda 80 ms. */
     const val EXIT_SCALE_MS = 680f
     const val FADE_DELAY_MS = 80f
     const val FADE_MS = 600f
 
-    /** Panjang jam keluar splash. */
     const val REVEAL_MS = 680f
 
-    /** Aplikasi masuk SESUDAH splash hilang: memudar + membesar 0,97 -> 1. */
     const val ENTER_MS = 360
 
     const val LOGO_MS = 600f
@@ -93,10 +76,8 @@ internal object SplashSpec {
     val Bar = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
     val Letter = CubicBezierEasing(0.34f, 1.56f, 0.64f, 1f)
 
-    /** Koordinat batang sebagai pecahan dari kotak logo (`.splash-logo i`): kiri, atas, lebar, tinggi. */
     class BarRect(val left: Float, val top: Float, val width: Float, val height: Float)
 
-    /** Tiga batang equalizer di dalam huruf A. */
     val Bars =
         listOf(
             BarRect(0.395f, 0.584f, 0.05f, 0.111f),
@@ -104,7 +85,6 @@ internal object SplashSpec {
             BarRect(0.555f, 0.584f, 0.05f, 0.111f),
         )
 
-    /** Huruf A: garis tebal berujung bulat, semua angka pecahan dari sisi kotak logo. */
     const val A_STROKE = 0.098f
 
     fun letterA(side: Float): Path =
@@ -117,7 +97,6 @@ internal object SplashSpec {
     val AStyle = { side: Float -> Stroke(width = side * A_STROKE, cap = StrokeCap.Round, join = StrokeJoin.Round) }
 }
 
-/** Kemajuan 0..1 (sudah di-easing) untuk gerakan yang mulai di [delayMs] dan berlangsung [durMs]; berlaku "both" CSS. */
 internal fun splashPhase(
     t: Float,
     delayMs: Float,
@@ -125,14 +104,6 @@ internal fun splashPhase(
     easing: Easing,
 ): Float = easing.transform(((t - delayMs) / durMs).coerceIn(0f, 1f))
 
-/**
- * Pembungkus aplikasi: splash tampil sendirian sampai benar-benar hilang, BARU [content] disusun lalu memudar masuk.
- * Komposisi pertama aplikasi itu berat (apalagi sesudah pasang/pembaruan); bila berjalan di balik splash, akhir
- * animasinya patah-patah. Dengan urutan ini, sendatannya jatuh di latar polos yang diam sehingga tidak terlihat.
- * Strukturnya tetap (tanpa cabang) agar state navigasi di dalam [content] tidak hilang.
- *
- * [onFinished] dipanggil setelah splash hilang DAN aplikasi selesai masuk: kerjaan berat menunggu titik ini.
- */
 @Composable
 fun MvSplashGate(
     colors: SplashColors,
@@ -140,22 +111,18 @@ fun MvSplashGate(
     content: @Composable () -> Unit,
 ) {
     val reduce = MvTheme.motion.reduce
-    // Disimpan: setelah rotasi/pemulihan proses yang sudah melewati splash, tidak diulang.
     var done by rememberSaveable { mutableStateOf(false) }
     var entered by remember { mutableStateOf(done) }
     val clock = remember { Animatable(0f) }
     val reveal = remember { Animatable(0f) }
     val enter = remember { Animatable(if (done) 1f else 0f) }
     val combo = SplashSpec.STYLE != SplashStyle.Legacy
-    // Kombo: isi aplikasi disusun DI BALIK splash saat layar diam (logo sudah selesai bergerak), supaya penutup
-    // (lingkaran / terbang) bisa memperlihatkannya; sendatan komposisi pertama jatuh di latar polos yang diam.
     var contentUp by remember { mutableStateOf(done) }
     val exitClock = remember { Animatable(0f) }
     val shownAt = remember { SystemClock.uptimeMillis() }
 
     LaunchedEffect(Unit) {
         if (done) {
-            // Rotasi / pemulihan proses yang sudah melewati splash: tetap beri tahu (idempoten di sisi penerima).
             enter.snapTo(1f)
             entered = true
             onFinished()
@@ -168,7 +135,6 @@ fun MvSplashGate(
             }
             val minMsCombo = if (reduce) SplashSpec.MIN_VISIBLE_REDUCED_MS else SplashSpec.MIN_VISIBLE_COMBO_MS
             delay((minMsCombo - (SystemClock.uptimeMillis() - shownAt)).coerceAtLeast(0L))
-            // Layar diam: susun isi aplikasi sekarang, beri dua frame, baru mulai penutup.
             enter.snapTo(1f)
             contentUp = true
             androidx.compose.runtime.withFrameNanos { }
@@ -196,9 +162,7 @@ fun MvSplashGate(
         } else {
             reveal.animateTo(SplashSpec.REVEAL_MS, tween(SplashSpec.REVEAL_MS.toInt(), easing = LinearEasing))
         }
-        // Splash hilang; isi mulai disusun di frame berikutnya.
         done = true
-        // Dua frame: komposisi berat selesai dulu, supaya animasi masuk tidak melompat.
         androidx.compose.runtime.withFrameNanos { }
         androidx.compose.runtime.withFrameNanos { }
         if (reduce) {
@@ -210,7 +174,6 @@ fun MvSplashGate(
         onFinished()
     }
 
-    // Selama splash, Kembali tidak boleh menutup aplikasi / mundur di navigasi yang belum terlihat.
     BackHandler(enabled = !done) {}
 
     Box(Modifier.fillMaxSize().background(colors.bg.toSplashColor())) {
@@ -243,7 +206,6 @@ fun MvSplashGate(
     }
 }
 
-/** Layar splash: logo 4 batang -> nama huruf per huruf -> zoom pelan; [reveal] > 0 = zoom keluar + memudar. */
 @Composable
 internal fun MvSplash(
     clock: () -> Float,
@@ -266,7 +228,6 @@ internal fun MvSplash(
                 alpha = 1f - splashPhase(reveal(), SplashSpec.FADE_DELAY_MS, SplashSpec.FADE_MS, SplashSpec.Standard)
             }
             .background(colors.bg.toSplashColor())
-            // Ketukan tidak boleh tembus ke aplikasi di baliknya.
             .pointerInput(Unit) {
                 awaitPointerEventScope {
                     while (true) awaitPointerEvent().changes.forEach { it.consume() }
@@ -354,5 +315,4 @@ private fun SplashLogo(
     }
 }
 
-/** `#RRGGBB` (sudah dijamin sah oleh `splashColorsFor`) -> [Color] buram. */
 private fun String.toSplashColor(): Color = Color(0xFF000000.toInt() or removePrefix("#").toInt(16))

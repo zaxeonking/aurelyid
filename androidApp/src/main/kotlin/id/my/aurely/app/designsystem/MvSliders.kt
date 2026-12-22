@@ -30,15 +30,6 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.random.Random
 
-/*
- * Ikon slider (SlidersHorizontal) yang hidup: tiga garis tetap lurus, titik geser (knob) di tiap garis meluncur ke posisi
- * acak, dua kali berturut-turut, lalu kembali ke tempat asal. Dipicu ketukan saja (tidak ada animasi yang berjalan terus).
- * Bentuk diam SAMA dengan `HomeIcons.SlidersHorizontal` (24x24, garis 2, ujung bulat).
- *
- * Tiap baris: garis kiri 3..(gap+d), celah selebar 4, garis kanan (gap+d+4)..21, dan knob tegak setinggi 4 di x = gap+knobOff+d.
- * [d] = pergeseran baris itu; batasnya dijaga supaya garis tidak terbalik (3 <= gap+d dan gap+d+4 <= 21).
- */
-
 private class SliderRow(val y: Float, val gap: Float, val knobOff: Float) {
     val minD get() = 3f - gap
     val maxD get() = 17f - gap
@@ -54,7 +45,6 @@ private val SLIDER_ROWS =
 private const val SLIDER_GAP = 4f
 private const val SLIDER_MIN_TRAVEL = 5f
 
-/** Tombol ikon bulat seperti [MvIconButton], tetapi ikonnya [MvSlidersGlyph] yang knob-nya bergeser acak saat diketuk. */
 @Composable
 fun MvSlidersButton(
     contentDescription: String,
@@ -84,7 +74,6 @@ fun MvSlidersButton(
     }
 }
 
-/** Ikon slider saja. Naikkan [tick] untuk menjalankan animasi (0 = awal komposisi, tidak bergerak). */
 @Composable
 fun MvSlidersGlyph(
     tick: Int,
@@ -103,7 +92,6 @@ fun MvSlidersGlyph(
         coroutineScope {
             SLIDER_ROWS.forEachIndexed { i, row ->
                 launch {
-                    // Berurutan tipis supaya tiga knob terasa lepas satu sama lain, bukan satu blok.
                     delay(i * 70L)
                     var last = offsets[i].value
                     repeat(2) {
@@ -131,7 +119,6 @@ fun MvSlidersGlyph(
             y2: Float,
         ) = drawLine(tint, Offset(x1 * s, y1 * s), Offset(x2 * s, y2 * s), strokeWidth = stroke, cap = StrokeCap.Round)
         SLIDER_ROWS.forEachIndexed { i, row ->
-            // Dibaca di fase gambar: animasi tidak memicu komposisi ulang.
             val d = offsets[i].value.coerceIn(row.minD, row.maxD)
             val gapStart = row.gap + d
             if (gapStart - 3f > 0.01f) line(3f, row.y, gapStart, row.y)

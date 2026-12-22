@@ -278,7 +278,7 @@ class RawHttpTest {
         val text = RawHttp.buildPost(url, "\"$AVT#Play\"", "<é/>").decodeToString()
         assertTrue(text.startsWith("POST /ctl HTTP/1.1\r\nHost: 192.168.1.5:49152\r\n"))
         assertTrue("SOAPAction: \"$AVT#Play\"\r\n" in text)
-        assertTrue("Content-Length: 5\r\n" in text) // "<é/>" = 5 byte UTF-8
+        assertTrue("Content-Length: 5\r\n" in text)
         assertTrue(text.endsWith("\r\n\r\n<é/>"))
     }
 

@@ -10,15 +10,6 @@ import kotlinx.serialization.json.JsonPrimitive
 
 private val JSON_NUMBER = Regex("-?(0|[1-9]\\d*)(\\.\\d+)?([eE][+-]?\\d+)?")
 
-/**
- * Padanan `JSON.parse` legacy: badan bukan JSON = `BadResponse(notJsonCode)`. JSON `null` tetap sah ([JsonNull]).
- *
- * `Json.parseToJsonElement` menerima literal TANPA TANDA KUTIP di tingkat atas (`<html>`, `oops`, `12abc` menjadi
- * `JsonLiteral`), padahal `JSON.parse` melempar; halaman galat HTML dari proxy/CDN akan lolos sebagai "JSON" dan
- * baru gagal jauh di hilir. Karena itu literal tingkat atas diperiksa ulang: hanya string bertanda kutip,
- * `true`/`false`, dan angka JSON yang sah yang diterima. SEMUA parser teks JSON di proyek ini wajib lewat sini
- * (jangan panggil `Json.parseToJsonElement` langsung untuk badan respons).
- */
 internal fun parseJsonText(
     text: String,
     notJsonCode: String = ProviderParseError.NOT_JSON,

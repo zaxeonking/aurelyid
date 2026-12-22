@@ -10,10 +10,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
-/**
- * Fixture SINTETIS meniru bentuk `aurely:library:v1` (kode `libraryStorage.ts`); data pengguna asli belum
- * tersedia (G3). Ekspektasi diambil dari fungsi parse legacy yang dijalankan di Node.
- */
 class StoredLibraryTest {
     private val pid = "37i9dQZF1DXcBWIGoYBM5M"
 
@@ -42,7 +38,7 @@ class StoredLibraryTest {
         assertEquals("Judul 0-abc", t.title)
         assertEquals(185, t.durationSeconds)
         assertEquals("https://img/x.jpg", t.coverUrl)
-        assertNull(t.isrc) // legacy juga membuang isrc saat menyimpan
+        assertNull(t.isrc)
     }
 
     @Test
@@ -79,7 +75,7 @@ class StoredLibraryTest {
         assertEquals("Mix", p.title)
         assertEquals("Ani", p.author)
         assertEquals(PlaylistKind.Remote, p.kind)
-        assertEquals(listOf("a", "b"), p.tracks.map { it.id.value }) // ID ganda dan entri rusak dibuang
+        assertEquals(listOf("a", "b"), p.tracks.map { it.id.value })
         assertEquals(1700000000000L, saved.savedAt)
     }
 

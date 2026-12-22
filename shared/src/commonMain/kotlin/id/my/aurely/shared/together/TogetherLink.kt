@@ -2,17 +2,8 @@ package id.my.aurely.shared.together
 
 import id.my.aurely.shared.share.SHARE_WEB_BASE
 
-/**
- * Tautan gabung Listen Together (tahap E butir 6): `https://aurely.my.id/t/<kode>` (halaman web `api/t.mjs`, juga
- * App Links ke app) dan `aurely://t/<kode>`. Murni. Tautan HANYA membuka lembar Dengar bareng dengan kode terisi;
- * bergabung tetap butuh ketukan pengguna (tautan tidak pernah memicu aksi sendiri).
- */
 fun togetherJoinUrl(code: String): String = "$SHARE_WEB_BASE/t/${code.lowercase()}"
 
-/**
- * Kode room dari tautan gabung, atau null. Query, fragmen, dan garis miring penutup diabaikan; huruf besar diterima.
- * Host lain ditolak (hanya situs Aurely atau skema `aurely`).
- */
 fun parseTogetherLink(raw: String): String? {
     var text = raw.trim()
     text.indexOf('#').takeIf { it >= 0 }?.let { text = text.substring(0, it) }

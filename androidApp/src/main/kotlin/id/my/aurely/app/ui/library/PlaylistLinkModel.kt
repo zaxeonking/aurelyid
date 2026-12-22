@@ -12,20 +12,17 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** Satu layanan di panel tautan sebuah playlist. [link] = null bila belum tertaut. */
 data class PlaylistLinkRow(
     val provider: SyncProvider,
     val signedIn: Boolean,
     val link: SyncLink?,
 )
 
-/** Pesan satu kali; teksnya = string resource di UI (domain hanya membawa kode). */
 sealed interface PlaylistLinkMessage {
     data class Linked(val provider: SyncProvider, val report: SyncReport) : PlaylistLinkMessage
 
     data class Unlinked(val provider: SyncProvider) : PlaylistLinkMessage
 
-    /** Hasil "Sinkron sekarang": [report].addedToRemote = lagu Aurely yang ditambahkan ke layanan. */
     data class Synced(val report: SyncReport) : PlaylistLinkMessage
 
     data class NeedsLogin(val provider: SyncProvider) : PlaylistLinkMessage
@@ -34,11 +31,9 @@ sealed interface PlaylistLinkMessage {
 
     data object Network : PlaylistLinkMessage
 
-    /** [detail] = kode galat singkat untuk diagnosis (tanpa rahasia), null bila tidak ada. */
     data class Failed(val detail: String? = null) : PlaylistLinkMessage
 }
 
-/** Mode memilih playlist remote. [refs] = null selama memuat. */
 data class PlaylistLinkPicker(
     val provider: SyncProvider,
     val refs: List<RemotePlaylistRef>? = null,
@@ -47,18 +42,11 @@ data class PlaylistLinkPicker(
 data class PlaylistLinkUi(
     val localId: String? = null,
     val rows: List<PlaylistLinkRow> = emptyList(),
-    /** Ada operasi jaringan berjalan: semua tombol dinonaktifkan. */
     val busy: Boolean = false,
     val picker: PlaylistLinkPicker? = null,
     val message: PlaylistLinkMessage? = null,
 )
 
-/**
- * Status panel "Tautkan ke Spotify/YouTube Music" di menu kartu playlist Pustaka. Logikanya ada di
- * [PlaylistLinkController] (shared, teruji); kelas ini hanya menyimpan status layar dan menjalankannya di scope
- * aplikasi, jadi operasi yang sudah dimulai tetap selesai walau sheet ditutup (aman: tautan hanya MENAMBAH lagu dan
- * pembuatan tautan ditolak bila sudah ada).
- */
 class PlaylistLinkModel(
     private val scope: CoroutineScope,
     private val controller: PlaylistLinkController,
@@ -66,7 +54,6 @@ class PlaylistLinkModel(
     private val state = MutableStateFlow(PlaylistLinkUi())
     val ui: StateFlow<PlaylistLinkUi> = state
 
-    /** Buka panel untuk playlist [localId]: muat status tautan dan status masuk tiap layanan. */
     fun open(localId: String) {
         state.value = PlaylistLinkUi(localId = localId)
         reload(localId)
@@ -85,13 +72,11 @@ class PlaylistLinkModel(
 
     fun consumeMessage() = state.update { it.copy(message = null) }
 
-    /** Buat playlist baru di layanan [provider] dari playlist ini, lalu tautkan. */
     fun exportNew(provider: SyncProvider) {
         val localId = state.value.localId ?: return
         run(localId, provider) { controller.exportNew(localId, provider) }
     }
 
-    /** Mulai memilih playlist yang sudah ada di [provider]. */
     fun startPick(provider: SyncProvider) {
         val localId = state.value.localId ?: return
         if (state.value.busy) return
@@ -118,7 +103,6 @@ class PlaylistLinkModel(
         run(localId, provider) { controller.linkExisting(localId, provider, ref) }
     }
 
-    /** Sinkron semua tautan playlist ini sekarang (dorong lagu baru ke YouTube Music / Spotify). */
     fun syncNow() {
         val localId = state.value.localId ?: return
         if (state.value.busy) return

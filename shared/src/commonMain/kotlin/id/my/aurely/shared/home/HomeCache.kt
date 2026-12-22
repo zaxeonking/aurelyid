@@ -14,7 +14,6 @@ import kotlinx.serialization.json.put
 
 private const val HOUR_MS = 3_600_000L
 
-/** Masa berlaku cache (legacy `services/homeFeed.ts`). */
 object HomeTtl {
     const val CHART = 6 * HOUR_MS
     const val RADIO = 12 * HOUR_MS
@@ -26,11 +25,6 @@ object HomeTtl {
     const val PLAYLIST = 12 * HOUR_MS
 }
 
-/**
- * Kunci cache Beranda. Awalan `mv:home:`/`mv:browse:` legacy dipertahankan, tetapi versinya `k1` (bukan `v1`):
- * bentuk data Kotlin berbeda dari TypeScript, jadi salinan legacy sengaja tidak dibaca (D21-3). Kunci legacy
- * yang tersisa tidak berbahaya dan boleh dibersihkan kemudian.
- */
 object HomeCacheKeys {
     const val CHART_TRACKS = "mv:home:chart-tracks:k1"
     const val CHART_PLAYLISTS = "mv:home:chart-playlists:k1"
@@ -57,22 +51,11 @@ object HomeCacheKeys {
 
 }
 
-/**
- * Cache dengan masa berlaku di atas [KeyValueStore] (legacy `cached()` di `services/homeFeed.ts`). Galat jaringan
- * tidak pernah dilempar: bila gagal dan ada salinan lama, salinan lama dipakai; bila tidak, hasilnya null dan bagian
- * itu tidak tampil. Salinan tidak dihapus bila kedaluwarsa (sengaja, supaya bisa jadi cadangan saat offline).
- */
 class HomeCache(
     private val store: KeyValueStore,
     private val clock: Clock,
-    /** Tempat baca, bongkar, muat, dan simpan cache. Aplikasi memberi thread latar supaya layar tidak tersendat. */
     private val context: CoroutineContext = EmptyCoroutineContext,
 ) {
-    /**
-     * [load] mengembalikan null bila GAGAL atau hasilnya kosong (legacy melempar `Error('empty')` untuk keduanya);
-     * hasil null tidak menimpa salinan lama. Alur: salinan segar -> dipakai tanpa jaringan; selain itu [load];
-     * [load] null -> salinan lama (bila ada) atau null.
-     */
     suspend fun <T : Any> cached(
         key: String,
         ttlMs: Long,
@@ -105,7 +88,6 @@ class HomeCache(
         return fresh
     }
 
-    /** (at, data) bila entri berbentuk `{at: angka, data: ...}`; selain itu null (legacy: `typeof at === 'number'`). */
     private suspend fun readEntry(key: String): Pair<Long, JsonElement>? {
         val raw = store.get(key) ?: return null
         val obj =

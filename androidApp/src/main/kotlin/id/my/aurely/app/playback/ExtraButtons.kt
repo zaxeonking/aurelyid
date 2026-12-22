@@ -5,7 +5,6 @@ import id.my.aurely.shared.domain.player.RepeatMode
 import id.my.aurely.shared.domain.player.service.NotificationExtra
 import id.my.aurely.shared.domain.player.service.NowPlaying
 
-/** Ikon + label satu tombol tambahan sesuai keadaan sekarang (mode ulang, status suka). */
 internal data class ExtraSpec(
     val icon: Int,
     val label: Int,

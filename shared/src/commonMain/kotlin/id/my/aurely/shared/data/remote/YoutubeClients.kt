@@ -3,14 +3,6 @@ package id.my.aurely.shared.data.remote
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-/**
- * Satu "klien" `youtubei/v1/player` (identitas yang dikirim ke YouTube supaya URL stream-nya langsung bisa diputar
- * tanpa PO token). Nilai persis dari `plugins/ytmusic.ts` (komentar legacy: VISIONOS = bawaan yt-dlp, tanpa JS runtime
- * dan tanpa PO token; `ANDROID` dengan `androidSdkVersion` DIHINDARI karena 403 pada Range kedua). Bukan rahasia dan
- * bukan kunci, tetapi mudah basi: pembaruan versi klien = perubahan kode.
- *
- * @property context isi tambahan `context.client` (merek perangkat, OS) selain nama/versi/UA.
- */
 class YoutubePlayerClient(
     val name: String,
     val id: String,
@@ -65,7 +57,6 @@ val YOUTUBE_ANDROID_VR =
             ),
     )
 
-/** `ANDROID` TANPA `androidSdkVersion` (legacy `ANDROID_SDKLESS`). */
 val YOUTUBE_ANDROID_SDKLESS =
     YoutubePlayerClient(
         name = "ANDROID",
@@ -90,19 +81,11 @@ val YOUTUBE_IOS =
             ),
     )
 
-/** Urutan bawaan legacy (`CLIENTS`): stream terbaik dahulu. URUTAN PENTING (lihat KDoc kelas). */
 val YOUTUBE_PLAYER_CLIENTS: List<YoutubePlayerClient> =
     listOf(YOUTUBE_VISIONOS, YOUTUBE_ANDROID_VR, YOUTUBE_ANDROID_SDKLESS, YOUTUBE_IOS)
 
-/** Jeda melewati klien yang stream-nya baru ditolak server video (legacy `REJECT_PAUSE_MS`, 10 menit). */
 const val YOUTUBE_REJECT_PAUSE_MS = 10 * 60_000L
 
-/**
- * Padanan `orderedClients`: klien yang boleh dipakai ([rejectedUntilMs] kosong atau sudah lewat dari [nowMs]) tetap
- * berurutan, lalu klien yang sedang dijeda berurutan di belakangnya (tetap dicoba bila yang lain gagal). Murni:
- * peta `User-Agent -> batas jeda` dan `markClientRejected` (hanya klien yang dikenal, jeda [YOUTUBE_REJECT_PAUSE_MS])
- * dipegang orkestrator Fase 18.
- */
 fun orderedYoutubeClients(
     rejectedUntilMs: Map<String, Long>,
     nowMs: Long,

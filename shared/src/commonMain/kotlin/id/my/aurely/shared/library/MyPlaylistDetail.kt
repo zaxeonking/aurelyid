@@ -6,21 +6,16 @@ import id.my.aurely.shared.domain.track.Track
 import id.my.aurely.shared.search.isSameSong
 import id.my.aurely.shared.search.songRef
 
-/** Satu baris lagu di detail "Playlist saya" dengan keadaan tombol naik/turun (PAR-MYPL-08). */
 data class TrackRowState(
     val index: Int,
     val track: Track,
-    /** Redup di baris pertama (screenshot #25). */
     val canMoveUp: Boolean,
-    /** Redup di baris terakhir. */
     val canMoveDown: Boolean,
 )
 
-/** Kepala halaman: label, tombol yang boleh tampil. "Lagu Disukai" tak bisa diganti nama/disematkan/dihapus. */
 data class MyPlaylistHeader(
     val name: String,
     val trackCount: Int,
-    /** `true` = label "Playlist bawaan"; `false` = "Playlist saya" (screenshot #25). */
     val builtIn: Boolean,
     val pinned: Boolean,
     val canRename: Boolean,
@@ -28,12 +23,9 @@ data class MyPlaylistHeader(
     val canDelete: Boolean,
 )
 
-/** Percabangan isi `/my/<id>` (PAR-MYPL-11). */
 sealed interface MyPlaylistBody {
-    /** "Playlist tidak ditemukan" */
     data object NotFound : MyPlaylistBody
 
-    /** "Playlist ini masih kosong" */
     data class Empty(
         val header: MyPlaylistHeader,
     ) : MyPlaylistBody
@@ -69,14 +61,8 @@ fun myPlaylistBody(
     return if (playlist.tracks.isEmpty()) MyPlaylistBody.Empty(header) else MyPlaylistBody.Tracks(header, trackRows(playlist.tracks))
 }
 
-/** Baris tombol utama di detail playlist (legacy `usePlaylistPlayback`): "Putar semua" / "Jeda" / "Lanjutkan". */
 enum class PlayButtonKind { PlayAll, Pause, Resume }
 
-/**
- * Tombol utama ikut keadaan pemutar: bila lagu aktif ada di daftar ini, memutar/memuat = "Jeda" (ketuk menjeda), dijeda =
- * "Lanjutkan" (ketuk melanjutkan, bukan dari awal). Daftar lain, pemutar berhenti/selesai/galat = "Putar semua".
- * [resumable] = ketuk memanggil play/pause, bukan memutar dari awal.
- */
 data class PlayButtonState(
     val kind: PlayButtonKind,
     val resumable: Boolean,

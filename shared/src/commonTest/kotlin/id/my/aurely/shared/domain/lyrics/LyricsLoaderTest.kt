@@ -22,10 +22,6 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/**
- * Tes `LyricsLoader` (17.5), `InMemoryLyricsCache`, dan `lyricSyncFlow`. Harapan diturunkan dari `useLyrics.ts`,
- * `lyricsCache.ts`, `useLyricTiming.ts`. Kotlin belum dikompilasi/dijalankan.
- */
 class LyricsLoaderTest {
     private fun track(
         title: String = "Hello",
@@ -333,8 +329,6 @@ class LyricsLoaderTest {
             collector.cancel()
         }
 
-    // ---- InMemoryLyricsCache (aturan `native/lyricsCache.ts`) ----
-
     private val plain = LyricsResult.Plain(listOf("a"), null, null)
 
     @Test
@@ -370,8 +364,6 @@ class LyricsLoaderTest {
             cache.save("d", "s", plain, 40)
             assertEquals(setOf("a", "c", "d"), cache.keys())
         }
-
-    // ---- lyricSyncFlow ----
 
     private fun synced(
         duration: Double?,

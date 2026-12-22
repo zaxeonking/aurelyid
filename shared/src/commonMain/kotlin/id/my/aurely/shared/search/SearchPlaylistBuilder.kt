@@ -13,7 +13,6 @@ import id.my.aurely.shared.domain.track.extractSpotifyTrackId
 import id.my.aurely.shared.domain.track.extractSpotifyTrackLink
 import id.my.aurely.shared.domain.track.isSafeHttpUrl
 
-/** Maks. lagu "Terkait" di dalam playlist hasil cari (legacy `related.slice(0, 9)`). */
 const val MAX_RELATED_IN_PLAYLIST = 9
 
 private const val MAX_SLUG_LENGTH = 60
@@ -27,21 +26,6 @@ private fun songHash(
     artist: String,
 ): String = "$url|$title|$artist".hashCode().toUInt().toString(16)
 
-/**
- * Padanan `buildSearchPlaylist` (`utils/searchPlaylist.ts`): membungkus hasil cari judul/tautan lagu menjadi
- * "playlist" berisi satu lagu ([PlaylistKind.SearchResult]) supaya tampil dan diputar lewat tampilan playlist yang
- * sama. [query] = masukan pengguna (kata kunci, atau tautan lagu yang sudah dinormalkan); disimpan di `url` supaya
- * "Muat ulang"/"Coba lagi" mengulang permintaan yang sama.
- *
- * - Judul: judul dari sumber (dipangkas JS); kosong -> "Untitled song" bila [query] tautan lagu, selain itu [query].
- * - URL lagu (wajib tidak kosong): tautan lagu yang diketik > `spotifyUrl` dari sumber (bila http/https) > tautan
- *   pencarian Spotify (tanpa ID lagu).
- * - Id playlist: `lagu-{idLagu}` untuk tautan, selain itu `cari-{slug}` (slug maks. 60, kosong -> `lagu`).
- * - Terkait: tanpa duplikat (kunci judul+artis) dan tanpa lagu yang sudah jadi hasil teratas; baris tanpa judul atau
- *   tanpa URL http(s) dibuang; id `r{indeksAsli}-{idLagu|track}`; maks. [MAX_RELATED_IN_PLAYLIST].
- *
- * Nilai ekspektasi tes diambil dengan menjalankan `buildSearchPlaylist` legacy di Node (`SearchPlaylistBuilderTest`).
- */
 fun buildSearchPlaylist(
     query: String,
     top: PlaybackMetadata,
@@ -66,7 +50,6 @@ fun buildSearchPlaylist(
 
     val topTrack =
         Track(
-            // Tanpa ID Spotify (mis. hasil YouTube Music) semua lagu dulu berid "0-track" dan saling tertukar audionya.
             id =
                 if (extractSpotifyTrackId(url) != null) {
                     playlistTrackId(0, url)

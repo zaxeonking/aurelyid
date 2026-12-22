@@ -52,7 +52,6 @@ class DeezerSimilarTrackSourceTest {
 
             val titles = source(handler = handler).similarTo(seed()).map { it.title }
 
-            // 101: genre +2 dan tempo +1; 102: tempo +1; 103: tidak ada.
             assertEquals(listOf("T101", "T102", "T103"), titles)
         }
 

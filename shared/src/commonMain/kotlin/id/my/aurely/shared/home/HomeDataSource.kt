@@ -10,13 +10,8 @@ import id.my.aurely.shared.domain.catalog.PlaylistHit
 import id.my.aurely.shared.domain.catalog.PlaylistHitWithTracks
 import id.my.aurely.shared.domain.track.Track
 
-/**
- * Permintaan jaringan yang dipakai [HomeFeedService] (legacy `services/artistApi.ts`, semuanya dari Deezer). Antarmuka
- * kecil supaya layanan dan pelari bisa dites tanpa jaringan; implementasi produksi: [DeezerHomeSource].
- */
 interface HomeDataSource {
     suspend fun chartTracks(limit: Int): AppResult<List<Track>>
-
 
     suspend fun artistRadio(
         artistId: String,
@@ -29,7 +24,6 @@ interface HomeDataSource {
 
     suspend fun genres(): AppResult<List<Genre>>
 
-    /** Daftar genre untuk tab Jelajah; [genres] tetap milik Deezer (dipakai personalisasi). */
     suspend fun browseGenres(): AppResult<List<Genre>> = genres()
 
     suspend fun genreTracks(
@@ -58,22 +52,16 @@ interface HomeDataSource {
 
     suspend fun playlistDetail(playlistId: String): AppResult<PlaylistHitWithTracks?>
 
-    /**
-     * Id genre Deezer untuk satu artis, lewat album salah satu lagunya ([sampleTitle]): Deezer tidak memberi genre per
-     * artis. Kosong = tidak ketemu. Bawaan kosong supaya sumber lain/palsu tidak wajib mengisinya.
-     */
     suspend fun artistGenreIds(
         artist: String,
         sampleTitle: String,
     ): AppResult<List<Long>> = Outcome.Ok(emptyList())
 }
 
-/** [HomeDataSource] di atas [DeezerApi] (9.3/9.3b). */
 class DeezerHomeSource(
     private val api: DeezerApi,
 ) : HomeDataSource {
     override suspend fun chartTracks(limit: Int) = api.chartTracks(limit)
-
 
     override suspend fun artistRadio(
         artistId: String,

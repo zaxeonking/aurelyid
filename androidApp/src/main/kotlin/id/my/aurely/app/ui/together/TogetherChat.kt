@@ -1,5 +1,7 @@
 package id.my.aurely.app.ui.together
 
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.foundation.gestures.scrollBy
 import id.my.aurely.shared.history.listenerTitleOf
 import id.my.aurely.shared.history.listenerScore
 import id.my.aurely.app.ui.image.tint
@@ -114,14 +116,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-/*
- * Chat Dengar bareng: panel Chat room (di halaman room) dan panel Chat publik (tab lobi + tab di halaman room) memakai
- * komponen yang sama: gelembung dengan kutipan balasan, kartu tautan, kartu undangan room (tombol Gabung), gambar yang baru
- * dimuat setelah diketuk, dan balas lewat GESER ke kanan atau menu tekan-lama (Balas, Salin, Laporkan, Blokir). Balasan butuh
- * id pesan (`mid`) dari server; baris tanpa `mid` (server room lama) tidak menampilkan aksi balas/laporkan. Pesan beruntun dari
- * satu pengirim dikelompokkan, dan tombol panah-bawah + lencana muncul saat daftar tidak di dasar. Laporkan/Blokir hanya di chat publik.
- */
-
 private val ReplyIcon = mvStrokeIcon("Reply", "M9 17 L4 12 L9 7 M4 12 H14 A6 6 0 0 1 20 18 V19")
 private val LinkIcon =
     mvStrokeIcon(
@@ -150,10 +144,6 @@ private val HeadphonesIcon =
     )
 private val ImageIcon = mvStrokeIcon("Image", "M5 3 H19 A2 2 0 0 1 21 5 V19 A2 2 0 0 1 19 21 H5 A2 2 0 0 1 3 19 V5 A2 2 0 0 1 5 3 Z M3 16 L8 11 L13 16 L16 13 L21 18")
 
-/**
- * Isi panel Chat room di halaman room. Hanya anggota berakun yang bisa menulis; tamu membaca dan melihat petunjuk.
- * Yang dibisukan host melihat catatan. Panel ini terbuka selama tampil: pesan baru tidak menambah hitungan belum dibaca.
- */
 @Composable
 internal fun RoomChatPanel(
     model: TogetherModel,
@@ -204,21 +194,12 @@ internal fun RoomChatPanel(
             }
         }
     }
-    // Yang dibalas hilang dari riwayat (terpangkas): lepas pilihan supaya tidak mengirim balasan ke pesan yang tidak ada.
     LaunchedEffect(lines, replyTo) {
         val target = replyTo
         if (target != null && lines.none { it.mid == target.mid }) replyTo = null
     }
 }
 
-/**
- * Isi panel Chat publik. Tersambung selama panel tampil (mulai di komposisi, putus saat hilang). Tamu membaca saja;
- * akun terverifikasi server boleh menulis. Dipakai di tab lobi dan di tab "Chat publik" halaman room.
- *
- * Tekan-lama di pesan membuka menu (Balas, Salin, Laporkan, Blokir). Blokir menyembunyikan semua pesan pengirimnya di
- * perangkat ini (tersimpan); Laporkan mengirim `report` ke server lalu menyembunyikan pesan itu. [canJoinRooms] = false
- * di halaman room: kartu undangan room tidak menawarkan "Gabung" selagi kita sudah ada di sebuah room.
- */
 @Composable
 internal fun PublicChatPanel(
     model: TogetherModel,
@@ -235,7 +216,6 @@ internal fun PublicChatPanel(
     var notice by remember { mutableStateOf<String?>(null) }
     var profileFor by remember { mutableStateOf<TogetherChatMessage?>(null) }
     val profiles by model.publicProfiles.collectAsState()
-    // Pesan orang yang diblokir dan pesan yang baru dilaporkan disembunyikan di perangkat ini.
     val lines =
         remember(allLines, blocked, hiddenMids) {
             allLines.filter { it.fromId !in blocked && (it.mid.isEmpty() || it.mid !in hiddenMids) }
@@ -249,7 +229,6 @@ internal fun PublicChatPanel(
             model.stopPublicChat()
         }
     }
-    // Kartu undangan room menampilkan judul/host/jumlah pendengar dari direktori room publik: segarkan selagi layar tampil.
     LaunchedEffect(model) {
         while (true) {
             model.refreshPublicRooms()
@@ -347,7 +326,6 @@ internal fun PublicChatPanel(
                 }
         }
     }
-    // Kartu profil layar penuh untuk pengirim yang fotonya diketuk. Menutup sendiri bila sambungan putus (profil diminta lewat soket).
     profileFor?.let { target ->
         PublicProfileSheet(
             line = target,
@@ -364,7 +342,6 @@ private const val ROOMS_REFRESH_MS = 20_000L
 private const val NOTICE_REPORTED = "reported"
 private const val NOTICE_REPORT_ACCOUNT = "report_account"
 
-/** Petunjuk singkat di atas kolom tulis; null = tidak ada. `need_account` dari server tidak perlu (tamu sudah melihat petunjuk akun). */
 @Composable
 private fun noticeText(code: String?): String? =
     when (code) {
@@ -385,7 +362,6 @@ private fun publicFailureText(failure: String?): Int =
         else -> R.string.together_public_failed
     }
 
-/** "411 people online" di tengah; bila ada yang diblokir, satu baris kecil dengan "Buka semua blokir". */
 @Composable
 private fun PublicChatHeader(
     online: Int,
@@ -418,14 +394,6 @@ private fun PublicChatHeader(
     }
 }
 
-/**
- * Daftar pesan, terlama di atas. Pesan beruntun dari pengirim yang sama (jeda < 5 menit) dikelompokkan: nama hanya di
- * pesan pertama kelompok, foto profil hanya di pesan terakhir. Menggulir ke pesan terbaru bila kita sedang di dasar
- * daftar atau pesan itu milik kita; kalau tidak, daftar dibiarkan dan tombol panah-bawah menampilkan jumlah pesan baru.
- * Mengetuk kutipan balasan menggulir ke pesan aslinya bila masih ada. [hostId] = id host (nama berwarna aksen); null =
- * tidak ada penanda host. [onReport]/[onBlock] null = menu tidak menawarkannya; [onJoinRoom] null = kartu undangan room
- * tanpa tombol Gabung.
- */
 @Composable
 private fun ChatLines(
     lines: List<TogetherChatMessage>,
@@ -438,7 +406,6 @@ private fun ChatLines(
     onJoinRoom: ((String) -> Unit)? = null,
     onReport: ((TogetherChatMessage) -> Unit)? = null,
     onBlock: ((TogetherChatMessage) -> Unit)? = null,
-    /** Ketuk foto pengirim: buka kartu profilnya (chat publik). null = foto tidak bisa diketuk. */
     onOpenProfile: ((TogetherChatMessage) -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
@@ -452,7 +419,6 @@ private fun ChatLines(
     var unseen by remember { mutableStateOf(0) }
     var knownLast by remember { mutableStateOf(lines.lastOrNull()?.let { it.n to it.mid }) }
     var knownSize by remember { mutableStateOf(lines.size) }
-    // Pertama tampil: langsung ke pesan terbaru (tanpa animasi).
     LaunchedEffect(Unit) {
         if (lines.isNotEmpty()) listState.scrollToItem(lines.lastIndex)
     }
@@ -463,7 +429,6 @@ private fun ChatLines(
         knownSize = lines.size
         if (lines.isEmpty() || prevLast == knownLast) return@LaunchedEffect
         val prevIndex = if (prevLast == null) -1 else lines.indexOfLast { it.n == prevLast.first && it.mid == prevLast.second }
-        // Yang baru = baris sesudah pesan terakhir yang tadi diketahui. Tidak ketemu (terpangkas / disembunyikan): hitung selisih ukuran.
         val added =
             when {
                 prevIndex >= 0 -> lines.size - 1 - prevIndex
@@ -481,7 +446,21 @@ private fun ChatLines(
     LaunchedEffect(atBottom) {
         if (atBottom) unseen = 0
     }
-    PublishMyPoints()
+    val selfInfo = rememberSelfInfo()
+    val selfPhoto = id.my.aurely.app.ui.image.rememberAccountProfile()?.localAvatar
+    LaunchedEffect(listState) {
+        var height = 0
+        var atEnd = true
+        snapshotFlow { listState.layoutInfo.viewportSize.height to !listState.canScrollForward }.collect { (now, end) ->
+            val before = height
+            height = now
+            when {
+                before == 0 || now == before -> atEnd = end
+                atEnd -> listState.scrollBy(100_000f)
+                now < before -> listState.scrollBy((before - now).toFloat())
+            }
+        }
+    }
     Box(modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
@@ -505,6 +484,8 @@ private fun ChatLines(
                 ChatBubble(
                     line = line,
                     mine = line.fromId == you,
+                    selfInfo = selfInfo,
+                    selfPhoto = selfPhoto,
                     host = hostId != null && line.fromId == hostId,
                     firstOfGroup = first,
                     lastOfGroup = last,
@@ -540,10 +521,8 @@ private fun ChatLines(
     }
 }
 
-/** Pesan beruntun dari pengirim yang sama dengan jeda lebih dari ini tidak lagi dikelompokkan. */
 private const val GROUP_GAP_MS = 5 * 60_000L
 
-/** Tombol panah-bawah di sudut kanan-bawah daftar; lencana kecil di pojok kanan-atas = jumlah pesan baru yang belum terlihat. */
 @Composable
 internal fun ScrollToLatestButton(
     count: Int,
@@ -603,19 +582,15 @@ private fun ChatFooterHint(text: String) {
     )
 }
 
-/** Jarak geser (dp) agar lepas = membalas. */
 private const val SWIPE_REPLY_DP = 56
 
-/**
- * Satu pesan. Geser ke kanan = balas (ikon balas muncul dari kiri, getar singkat saat melewati ambang); tekan-lama = menu
- * (Balas, Salin, Laporkan, Blokir). Balas hanya untuk baris yang punya `mid`. Lampiran: gambar (dimuat setelah diketuk),
- * kartu undangan room (tautan gabung Aurely) atau kartu tautan. Pesan yang hanya berisi emoji tampil besar tanpa gelembung.
- */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ChatBubble(
     line: TogetherChatMessage,
     mine: Boolean,
+    selfInfo: Pair<String?, Int?>,
+    selfPhoto: String?,
     host: Boolean,
     firstOfGroup: Boolean,
     lastOfGroup: Boolean,
@@ -641,18 +616,15 @@ private fun ChatBubble(
     var armed by remember { mutableStateOf(false) }
     val thresholdPx = with(LocalDensity.current) { SWIPE_REPLY_DP.dp.toPx() }
     val emojiOnly = remember(line) { isEmojiOnly(line) }
-    // Pesan orang lain selalu bergelembung karena memuat nama dan gelar.
-    val bare = emojiOnly && mine
     val infos by Friends.infos.collectAsState()
     val signedIn by Friends.me.collectAsState()
     LaunchedEffect(line.fromId, signedIn) { if (!mine) Friends.requestInfo(line.fromId) }
-    val info = infos[line.fromId]
+    val info = if (mine) selfInfo else infos[line.fromId]
     val time = DateFormat.format("HH:mm", line.tsMs).toString()
     val shape =
         remember(mine, lastOfGroup) {
             val big = 16.dp
             val small = 5.dp
-            // Urutan: kiri-atas, kanan-atas, kanan-bawah, kiri-bawah. Sudut yang menghadap foto/tepi mengecil di pesan terakhir kelompok.
             if (mine) RoundedCornerShape(big, big, if (lastOfGroup) small else big, big) else RoundedCornerShape(big, big, big, if (lastOfGroup) small else big)
         }
     val optionsLabel = stringResource(R.string.together_chat_message_options)
@@ -670,7 +642,6 @@ private fun ChatBubble(
                     onDragCancel = { scope.launch { animate(drag, 0f) { v, _ -> drag = v } } },
                     onHorizontalDrag = { change, dx ->
                         change.consume()
-                        // Hanya ke kanan, dengan sedikit hambatan; berhenti di 1,6x ambang.
                         drag = (drag + dx * 0.55f).coerceIn(0f, thresholdPx * 1.6f)
                         if (!armed && drag >= thresholdPx) {
                             armed = true
@@ -689,7 +660,7 @@ private fun ChatBubble(
     val bubbleModifier =
         Modifier
             .widthIn(max = 280.dp)
-            .let { if (bare) it else it.clip(shape).background(if (mine) c.accent.copy(alpha = 0.22f) else c.veil(0.08f)) }
+            .clip(shape).background(if (mine) c.accent.copy(alpha = 0.22f) else c.veil(0.08f))
             .let {
                 if (hasMenu) {
                     it.combinedClickable(
@@ -705,7 +676,7 @@ private fun ChatBubble(
                 } else {
                     it
                 }
-            }.let { if (bare) it else it.padding(horizontal = 12.dp, vertical = 7.dp) }
+            }.padding(horizontal = 12.dp, vertical = 7.dp)
 
     Box(modifier.fillMaxWidth().then(swipe)) {
         if (canReply) {
@@ -726,15 +697,10 @@ private fun ChatBubble(
                     onQuoteClick,
                     onJoinRoom,
                     bubbleModifier,
-                    header =
-                        if (mine) {
-                            null
-                        } else {
-                            { SenderHeader(line.name, info?.first, info?.second, host, onAvatarClick) { menuOpen = true } }
-                        },
+                    header = { SenderHeader(line.name, info?.first, info?.second, host, if (mine) null else onAvatarClick) { menuOpen = true } },
                 )
             }
-            if (!mine) TimeLabel(time)
+            if (mine) ChatAvatar(line, localUri = selfPhoto) else TimeLabel(time)
         }
     }
 
@@ -756,7 +722,6 @@ private fun ChatBubble(
             onReport = if (!mine && canReply) onReport else null,
             onBlock = if (!mine) onBlock else null,
             preview = {
-                // Salinan gelembung tanpa aksi ketuk, di atas menu.
                 val plain =
                     Modifier
                         .widthIn(max = 280.dp)
@@ -768,7 +733,6 @@ private fun ChatBubble(
     }
 }
 
-/** Isi gelembung: kutipan balasan, teks (besar bila hanya emoji), lalu lampiran. [modifier] membawa bentuk, latar, dan padding. */
 @Composable
 private fun BubbleBody(
     line: TogetherChatMessage,
@@ -815,7 +779,6 @@ private fun BubbleBody(
     }
 }
 
-/** Nama, @username, dan gelar pengirim, sama seperti di chat pribadi. */
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
 private fun SenderHeader(name: String, username: String?, points: Int?, host: Boolean, onOpen: (() -> Unit)?, onLongClick: () -> Unit) {
@@ -839,16 +802,17 @@ private fun SenderHeader(name: String, username: String?, points: Int?, host: Bo
     }
 }
 
-/** Kirim poin gelarku supaya pengirim lain bisa melihat gelarku. */
 @Composable
-private fun PublishMyPoints() {
+private fun rememberSelfInfo(): Pair<String?, Int?> {
     val own = rememberOwnProfile("", null)
     val signedIn by Friends.me.collectAsState()
+    val profile by Friends.profile.collectAsState()
     val points = listenerScore(own.libSongs, own.totalPlays)
     LaunchedEffect(points, signedIn) { if (points > 0) Friends.publishPoints(points) }
+    val username = signedIn?.let { Friends.shownUsername(it, profile?.username) }
+    return username to points
 }
 
-/** Hanya emoji (maks. 16 karakter), tanpa balasan/lampiran: tampil besar tanpa gelembung. */
 private fun isEmojiOnly(line: TogetherChatMessage): Boolean {
     if (line.attachment != null || line.reply != null) return false
     val t = line.text.trim()
@@ -858,7 +822,6 @@ private fun isEmojiOnly(line: TogetherChatMessage): Boolean {
     }
 }
 
-/** Lingkaran berisi panah balas yang muncul dari tepi kiri saat gelembung digeser; membesar dan menebal sampai ambang tercapai. */
 @Composable
 internal fun SwipeReplyIcon(
     progress: Float,
@@ -880,10 +843,6 @@ internal fun SwipeReplyIcon(
     }
 }
 
-/**
- * Menu tekan-lama: latar diburamkan (Android 12+) dan digelapkan, salinan gelembung di atas, lalu kartu aksi. Aksi yang null
- * tidak ditampilkan. Blokir berwarna merah. Mengetuk di luar menutup.
- */
 @Composable
 internal fun ChatMessageMenu(
     mine: Boolean,
@@ -973,11 +932,6 @@ private fun MenuRow(
     }
 }
 
-/**
- * Kartu undangan room di dalam pesan (tautan gabung Aurely): judul, host, dan jumlah pendengar dari direktori room
- * publik bila room itu terdaftar di sana; kalau tidak, hanya kode room. Tombol Gabung hanya bila [onJoin] ada. Tautan itu sendiri
- * tidak pernah memicu apa pun: gabung selalu lewat ketukan pada tombol.
- */
 @Composable
 private fun ChatRoomCard(
     code: String,
@@ -1013,7 +967,6 @@ private fun ChatRoomCard(
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 BasicText(title, style = MvTheme.type.bodyMedium.copy(color = c.ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                // Lagu yang sedang diputar (dari direktori; bisa tertinggal sampai host mengirim pembaruan lagi), lalu host dan pendengar.
                 room?.nowPlaying?.let { playing ->
                     BasicText(playing, style = MvTheme.type.caption.copy(color = c.ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -1039,21 +992,20 @@ private fun ChatRoomCard(
     }
 }
 
-/** Foto profil pengirim 32 dp; tanpa foto: ikon avatar pilihannya, atau inisial nama. Inisial tampil dulu selagi foto dimuat. */
 @Composable
 private fun ChatAvatar(
     line: TogetherChatMessage,
     modifier: Modifier = Modifier,
-    /** Ketuk = buka kartu profil. null = tidak bisa diketuk. */
     onClick: (() -> Unit)? = null,
+    localUri: String? = null,
 ) {
     val c = MvTheme.colors
     val photo = line.avatar
     val openLabel = stringResource(R.string.together_profile_open, line.name)
     val tap = if (onClick != null) Modifier.mvTap(0.9f, onClickLabel = openLabel, onClick = onClick) else Modifier
     Box(modifier.size(32.dp).clip(CircleShape).background(c.veil(0.12f)).then(tap), contentAlignment = Alignment.Center) {
-        if (photo != null) {
-            ProfileAvatar(photoUrl = photo, name = line.name, size = 32.dp, description = line.name)
+        if (photo != null || localUri != null) {
+            ProfileAvatar(photoUrl = photo, name = line.name, size = 32.dp, description = line.name, localUri = localUri)
         } else {
             AvatarFace(
                 face = line.face,
@@ -1066,7 +1018,6 @@ private fun ChatAvatar(
     }
 }
 
-/** Kutipan pesan yang dibalas, di dalam gelembung: garis aksen di kiri, nama, lalu teks satu-dua baris. */
 @Composable
 internal fun ReplyQuote(
     name: String,
@@ -1099,7 +1050,6 @@ internal fun ReplyQuote(
     }
 }
 
-/** Kartu tautan: ikon, domain, dan alamat; mengetuk membuka tautan di peramban. Tautan tidak dimuat/pratinjau otomatis. */
 @Composable
 private fun ChatLinkCard(url: String) {
     val c = MvTheme.colors
@@ -1131,10 +1081,6 @@ private fun ChatLinkCard(url: String) {
     }
 }
 
-/**
- * Gambar kiriman orang lain TIDAK dimuat otomatis (menghemat data dan tidak membocorkan IP ke server asing): kotak pengganti
- * bertuliskan domainnya; baru setelah diketuk gambar diunduh. Gagal = kotak kembali dengan pesan, ketuk membuka tautan.
- */
 @Composable
 private fun ChatImage(
     key: String,
@@ -1198,14 +1144,9 @@ private fun openChatUrl(
     try {
         handler.openUri(url)
     } catch (_: Exception) {
-        // Tidak ada peramban / tautan tidak terbaca: abaikan, tidak ada yang bisa dilakukan.
     }
 }
 
-/**
- * Kolom tulis. [replyTo] != null menampilkan bilah "Membalas ..." di atasnya (X = batalkan). [onSend] menerima teks dan `mid`
- * yang dibalas (null = bukan balasan); true = terkirim (kolom dikosongkan dan balasan dilepas).
- */
 @Composable
 private fun ChatInput(
     replyTo: TogetherChatMessage?,
@@ -1288,15 +1229,10 @@ private fun ChatInput(
                     .semantics { contentDescription = sendLabel },
                 contentAlignment = Alignment.Center,
             ) {
-                // Panah kiri diputar 90 derajat = panah ke atas (kirim), sama dengan kolom tulis sebelumnya.
                 MvIcon(SearchIcons.ArrowLeft, contentDescription = null, tint = if (ready) c.ink else c.inkMuted, modifier = Modifier.graphicsLayer { rotationZ = 90f })
             }
         }
     }
 }
 
-/**
- * Batas ketikan di kolom: teks (300) + ruang untuk satu tautan https (maks. 500 karakter) yang dipisah dari teks saat dikirim
- * (`splitChatLink`), supaya menempel tautan panjang tidak terpotong di tengah.
- */
 private const val CHAT_INPUT_MAX = TOGETHER_MAX_CHAT + 520

@@ -27,7 +27,6 @@ class FullPlayerGestureTest {
 
     @Test
     fun slowShortPullStaysFull() {
-        // 100 px / 800 = 0,125 -> progres 0,875 >= 0,8.
         assertEquals(FullDragRelease.Stay(0f), drag().pull(100f, stepMs = 100, rest = 200))
     }
 
@@ -39,7 +38,6 @@ class FullPlayerGestureTest {
 
     @Test
     fun lightFlickDownCloses() {
-        // 80 px dalam 4 x 8 ms (2,5 px/ms): progres 0,9 - momentum 0,18 * 3,1 < 0,8.
         val r = drag().pull(80f, steps = 4, stepMs = 8)
         assertIs<FullDragRelease.Close>(r)
         assertTrue(r.velocity < 0f)
@@ -97,7 +95,6 @@ class FullPlayerGestureTest {
     fun claimStartsFromCurrentProgressWithoutJump() {
         val d = drag()
         d.down(0f, 0f, 0, false, false)
-        // Lapisan masih naik di 0,6: klaim di y=20 tidak melompat; 80 px lagi turun = -0,1.
         val first = d.move(0f, 20f, 10, 0.6f, true) as FullDragFrame.Drag
         assertEquals(0.6f, first.progress, 0.0001f)
         val next = d.move(0f, 100f, 20, 0.6f, true) as FullDragFrame.Drag
@@ -111,7 +108,6 @@ class FullPlayerGestureTest {
         val frames = (1..30).map { d.move(0f, it * 40f, it * 100L, 1f, true) as FullDragFrame.Drag }
         assertEquals(1, frames.count { it.haptic })
         assertEquals(0f, frames.last().progress)
-        // Menarik ke atas lagi dari dalam seretan menaikkan progres kembali (tidak diabaikan).
         val up = d.move(0f, 300f, 4000, 1f, true) as FullDragFrame.Drag
         assertTrue(up.progress > 0f)
     }
@@ -124,7 +120,6 @@ class FullPlayerGestureTest {
         assertEquals(8f, fullItemReveal(0.5f, 0).offsetY, 0.0001f)
         assertEquals(1f, fullItemReveal(0.71f, 0).t)
         assertEquals(0f, fullItemReveal(0.71f, 0).offsetY)
-        // item ke-2 mulai di 0,4
         assertEquals(0f, fullItemReveal(0.4f, 2).t)
         assertTrue(fullItemReveal(0.6f, 0).t > fullItemReveal(0.6f, 3).t)
     }
@@ -132,10 +127,10 @@ class FullPlayerGestureTest {
     @Test
     fun backgroundSheetRadiusAndOffset() {
         assertEquals(0f, fullBgAlpha(0f))
-        assertEquals(0.875f, fullBgAlpha(0.05f), 0.0001f) // ease-out: setengah jalan sudah hampir pekat
+        assertEquals(0.875f, fullBgAlpha(0.05f), 0.0001f)
         assertEquals(1f, fullBgAlpha(0.10f))
         assertEquals(1f, fullBgAlpha(0.18f))
-        assertTrue(fullBgAlpha(0.02f) < fullBgAlpha(0.04f)) // tetap naik terus
+        assertTrue(fullBgAlpha(0.02f) < fullBgAlpha(0.04f))
         assertEquals(28f, fullSheetRadius(0.5f))
         assertEquals(28f, fullSheetRadius(0.96f))
         assertEquals(14f, fullSheetRadius(0.985f))
@@ -153,7 +148,6 @@ class FullPlayerGestureTest {
         val start = coverFlight(0f, mini, full, sheetY = 800f)
         assertEquals(0.16f, start.scale, 0.0001f)
         assertEquals(-24f, start.dx)
-        // posisi layar = full.top + sheetY + dy = mini.top
         assertEquals(700f, 120f + 800f + start.dy)
         val end = coverFlight(1f, mini, full, sheetY = 0f)
         assertEquals(1f, end.scale)

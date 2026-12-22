@@ -4,7 +4,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** Padanan `parseDuration(formatDurationMs(x))` legacy (Math.round: setengah naik). */
 class SecondsFromMillisTest {
     @Test
     fun roundsHalfUpToSeconds() {

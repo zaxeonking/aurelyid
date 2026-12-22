@@ -43,7 +43,6 @@ import id.my.aurely.shared.legal.LEGAL_CONTACT_URL
 import id.my.aurely.shared.legal.LegalBlock
 import id.my.aurely.shared.legal.LegalDoc
 
-/** Layar `/settings/privacy` dan `/settings/terms` (legacy `LegalPage` + `LegalDocument`, nada aplikasi). */
 @Composable
 fun LegalScreen(
     doc: LegalDoc,
@@ -68,11 +67,11 @@ fun LegalScreen(
                 ),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        BackPill(stringResource(R.string.nav_settings), onUp, Modifier.pinOnScroll(scroll).padding(bottom = 8.dp), pinned = true) // legacy mb-4 (16) = 8 + spacedBy 8
+        BackPill(stringResource(R.string.nav_settings), onUp, Modifier.pinOnScroll(scroll).padding(bottom = 8.dp), pinned = true)
         BasicText(doc.title, style = MvTheme.type.pageTitle.copy(color = c.ink), modifier = Modifier.mvIn(0).semantics { heading() })
         BasicText(
             stringResource(R.string.legal_updated, doc.updated),
-            style = MvTheme.type.body.copy(color = c.inkMuted), // legacy `text-sm`
+            style = MvTheme.type.body.copy(color = c.inkMuted),
             modifier = Modifier.mvIn(1),
         )
         BasicText(doc.intro, style = body, modifier = Modifier.mvIn(2).padding(top = 16.dp))
@@ -80,9 +79,9 @@ fun LegalScreen(
             BasicText(
                 section.title,
                 style = MvTheme.type.sectionTitle.copy(color = c.ink),
-                modifier = Modifier.mvIn(3 + sectionIndex).padding(top = 32.dp).semantics { heading() }, // legacy mt-10 (40) = 32 + spacedBy 8
+                modifier = Modifier.mvIn(3 + sectionIndex).padding(top = 32.dp).semantics { heading() },
             )
-            Column(Modifier.mvIn(3 + sectionIndex), verticalArrangement = Arrangement.spacedBy(12.dp)) { // legacy mt-2 = spacedBy 8
+            Column(Modifier.mvIn(3 + sectionIndex), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 section.body.forEach { block ->
                     when (block) {
                         is LegalBlock.Paragraph -> BasicText(block.text, style = body)
@@ -99,7 +98,7 @@ fun LegalScreen(
                 }
             }
         }
-        val shape = MvTheme.shapes.surface // legacy rounded-lg
+        val shape = MvTheme.shapes.surface
         val uri = LocalUriHandler.current
         Column(
             modifier = Modifier.mvIn(3 + doc.sections.size).padding(top = 32.dp).fillMaxWidth().clip(shape).mvSurface(MvSurfaceRole.Card, shape).padding(horizontal = 20.dp, vertical = 16.dp),
@@ -113,7 +112,6 @@ fun LegalScreen(
             )
         }
     }
-    // Gaya 8 (progress bar): sejauh mana dokumen sudah dibaca.
     MvScrollProgressBar(
         progress = { scroll.mvProgress() },
         color = c.accent,

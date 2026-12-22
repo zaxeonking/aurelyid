@@ -4,7 +4,6 @@ import id.my.aurely.shared.domain.history.PlayLogEntry
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Ekspektasi dari salinan harfiah `splitArtists` + `topArtists` legacy yang dijalankan di Node (21.3). */
 class TopArtistsTest {
     private val log =
         listOf("Tulus", "Tulus, Raisa", "Raisa", " Tulus ,, Hindia", "Hindia", "", "Raisa, Tulus", "Noah", "Tulus")

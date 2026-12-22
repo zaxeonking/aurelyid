@@ -12,11 +12,6 @@ import id.my.aurely.app.appearance.AppearancePrefs
 import id.my.aurely.app.notify.LiveUpdate
 import id.my.aurely.shared.domain.player.service.NowPlaying
 
-/**
- * Live Update "Memuat lagu…" (Android 16+): notifikasi terpisah dari notifikasi media (yang bergaya MediaStyle dan tidak
- * bisa dipromosikan), dipasang hanya saat lagu sedang dimuat dan dicabut begitu mulai bunyi. Muncul setelah
- * [SHOW_DELAY_MS] supaya pemuatan singkat tidak membuat chip berkedip. Di bawah API 36: tidak berbuat apa-apa.
- */
 internal class LoadingLiveUpdate(
     private val context: Context,
     private val handler: Handler,
@@ -34,7 +29,7 @@ internal class LoadingLiveUpdate(
         }
         latest = now
         if (shownKey != null) {
-            if (shownKey != now.trackKey) post(now) // pindah lagu saat masih memuat: judul ikut berganti
+            if (shownKey != now.trackKey) post(now)
             return
         }
         if (pending != null) return
@@ -67,8 +62,6 @@ internal class LoadingLiveUpdate(
     }
 
     private fun post(now: NowPlaying) {
-        // Dipanggil dari Handler utama dan dari kolektor status pemutar: pengecualian apa pun di sini membuat aplikasi
-        // berhenti (mis. ROM Android 16 yang menolak ProgressStyle/promosi). Chip "Memuat" hanya pemanis: gagal = matikan.
         try {
             postUnsafe(now)
         } catch (e: Throwable) {

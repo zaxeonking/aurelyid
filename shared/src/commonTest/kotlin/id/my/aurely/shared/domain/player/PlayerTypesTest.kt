@@ -8,18 +8,11 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/**
- * Ekspektasi `isOrderUsable`, `isValidIndex`, dan pemangkasan `savePlayerQueue` diambil dari kode legacy yang
- * dijalankan di Node [V] (`playerQueue.ts`, `playerSession.ts`). `PlaybackStatus.isActive`, siklus ulang, dan
- * `PlaybackState.hasConsistentQueue` adalah turunan langsung dari definisi legacy / tambahan baru (lihat KDoc).
- */
 class PlayerTypesTest {
     private fun track(i: Int) =
         Track(TrackId("t$i"), "T$i", "A", "", 60, null, "https://x/$i", null)
 
     private fun tracks(n: Int) = List(n) { track(it) }
-
-    // --- status & ulang ---
 
     @Test
     fun activeStatusesMatchLegacyList() {
@@ -58,8 +51,6 @@ class PlayerTypesTest {
         assertEquals(7, QueueAddResult.entries.size)
     }
 
-    // --- crossfade ---
-
     @Test
     fun crossfadeOptionsAndDefault() {
         assertEquals(listOf(0, 3, 5, 8, 12), CROSSFADE_OPTIONS_S)
@@ -74,8 +65,6 @@ class PlayerTypesTest {
         assertEquals(0, sanitizeCrossfadeSeconds(-1))
         assertEquals(0, sanitizeCrossfadeSeconds(13))
     }
-
-    // --- isValidIndex / isOrderUsable [V] ---
 
     @Test
     fun isValidIndexMatchesLegacy() {
@@ -99,11 +88,8 @@ class PlayerTypesTest {
 
     @Test
     fun isOrderUsableDoesNotCheckPermutation() {
-        // Legacy: hanya panjang + memuat indeks. [0, 0, 1] lolos (pembaca sesi yang menolak duplikat).
         assertTrue(isOrderUsable(listOf(0, 0, 1), 3, 1))
     }
-
-    // --- pemangkasan simpan [V] ---
 
     @Test
     fun shortQueueIsKeptAsIs() {
@@ -142,7 +128,6 @@ class PlayerTypesTest {
         assertEquals(last, w.queue.last().id.value)
         assertEquals(newIndex, w.index)
         assertNull(w.shuffleOrder, "urutan acak dibuang")
-        // Lagu aktif tetap lagu yang sama.
         assertEquals("t$index", w.queue[w.index].id.value)
     }
 
@@ -157,8 +142,6 @@ class PlayerTypesTest {
         assertWindow(1000, 10, "t0", "t499", 10)
         assertWindow(600, 300, "t50", "t549", 250)
     }
-
-    // --- PlaybackState (tipe data) ---
 
     @Test
     fun initialStateMatchesLegacyInitialState() {

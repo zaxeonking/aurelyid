@@ -38,35 +38,20 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-/** Selang baca posisi untuk baris lirik mini. Dibaca dari posisi HIDUP pemain (bukan tick mesin 250 ms), tiap 33 ms supaya baris berganti lebih responsif tanpa polling per frame. */
 private const val MINI_POSITION_TICK_MS = 33L
 
-/** Baris tanpa teks / belum ada baris aktif (intro): tanda nada, sama dengan layar lirik. */
 internal const val NO_LINE = "♪"
 
-/**
- * Isi strip lirik kartu mini (padanan `LyricLine.tsx` legacy). Dua bentuk:
- * - [Text]: satu baris teks biasa. Bila lebih lebar dari strip, menggulir ke samping (berhenti sebentar tiap gulir).
- * - [Words]: baris berwaktu dengan sorotan menyapu per kata (per huruf, tepi lembut). Bila lebih lebar dari strip,
- *   digeser supaya kata yang sedang dinyanyikan tetap di tengah.
- */
 @Immutable
 sealed interface MiniLyric {
-    /** Terisi hanya untuk sumber yang mewajibkan kredit di tiap tampilan lirik (Unison). */
     val credit: LyricCredit?
 
-    /** [dim] true = keterangan/placeholder (mencari, tidak ada, intro), warna redup. */
     data class Text(
         val text: String,
         val dim: Boolean = false,
         override val credit: LyricCredit? = null,
     ) : MiniLyric
 
-    /**
-     * [words] = kata baris aktif (waktu ASLI dari sumber, atau perkiraan dari panjang kata untuk LRC biasa).
-     * [now] = waktu lirik saat ini (detik; sudah termasuk penyelarasan manual dan [LEAD_S]), dibaca tiap FRAME oleh
-     * strip (`KaraokeText`), bukan lewat komposisi.
-     */
     data class Words(
         val words: List<LyricWord>,
         val now: () -> Double,
@@ -74,16 +59,6 @@ sealed interface MiniLyric {
     ) : MiniLyric
 }
 
-/**
- * Isi baris lirik untuk mini player. SELALU bernilai (tidak pernah null) selama mini player tampil, supaya baris
- * lirik di kartu selalu ada dan tinggi kartu tidak melompat: baris aktif (dengan sorotan per kata bila berwaktu),
- * kalau tidak keterangan singkat (mencari / tidak ditemukan / instrumental / galat), dan tanda nada saat intro.
- *
- * Memakai sumber yang sama dengan layar lirik ([LyricsHost.state], `lyricSyncFlow`, penyelarasan manual per lagu),
- * sehingga baris di sini selalu sama dengan yang tersorot di pemutar penuh. Hanya mengeluarkan nilai saat baris
- * berganti, jadi kartu tidak dikomposisi ulang tiap pembacaan posisi. [enabled] false (mini player tidak tampil)
- * menghentikan pembacaan posisi dan pemuatan lirik.
- */
 @Composable
 fun rememberMiniLyricLine(
     host: PlaybackHost,
@@ -92,10 +67,6 @@ fun rememberMiniLyricLine(
     enabled: Boolean,
 ): MiniLyric = rememberMiniLyricState(host, lyrics, track, enabled).value
 
-/**
- * Sama seperti [rememberMiniLyricLine] tetapi mengembalikan [State]: baris lirik berganti tiap beberapa detik, dan membaca
- * nilainya di akar aplikasi menyusun ulang seluruh shell. Baca `.value` di komposable daun (mini player / pemutar penuh).
- */
 @Composable
 fun rememberMiniLyricState(
     host: PlaybackHost,
@@ -117,7 +88,6 @@ fun rememberMiniLyricState(
     }.collectAsState(initial = if (enabled && track != null) MiniLyric.Text(texts.loading, dim = true) else idle)
 }
 
-/** Keterangan pengganti baris lirik (sudah diterjemahkan), dibaca di komposisi lalu dipakai aliran. */
 internal data class MiniLyricTexts(
     val loading: String,
     val none: String,
@@ -126,7 +96,6 @@ internal data class MiniLyricTexts(
     val offline: String,
 )
 
-/** Jam sapuan: waktu lirik = posisi audio (diskalakan bila mode Scaled) + penyelarasan + [LEAD_S], seperti `KaraokeWords`. */
 internal class SweepClock(
     host: PlaybackHost,
 ) {
@@ -179,11 +148,6 @@ private fun miniLyricFlow(
         }
     }.distinctUntilChanged()
 
-/**
- * Padanan `SyncedLine` legacy: tanpa baris aktif / baris kosong = tanda nada redup; mode Estimated (waktu baris tak
- * bisa dipercaya) = teks biasa tanpa sorotan kata; selain itu sapuan per kata, memakai waktu kata ASLI bila ada dan
- * perkiraan dari panjang kata bila tidak (`wordsFor`, batas atas = waktu baris berikutnya).
- */
 internal fun syncedLine(
     frame: LyricFrame,
     clock: SweepClock,

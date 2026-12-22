@@ -118,33 +118,17 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withPermit
 
-
-
-/** Posisi ATAS baris aktif di layar, pecahan tinggi daftar (gaya Apple Music: sepertiga atas, bukan tengah). */
 private const val ANCHOR_FRACTION = 0.30f
 
-/** Blur per langkah jarak dari baris aktif (dp), batasnya, dan jeda sebelum daftar kembali mengikuti lagu. */
 private const val BLUR_STEP_DP = 0.9f
 private const val BLUR_MAX_DP = 0f
 
 private const val BROWSE_RESUME_MS = 2500L
 
-/** true saat pemutar penuh menyembunyikan kontrolnya (lirik dibiarkan). */
 val LocalLyricsImmersive = androidx.compose.runtime.compositionLocalOf { false }
 
-/**
- * Diisi pemutar penuh: true selama scrim dropdown sumber lirik terlihat (terbuka atau sedang memudar). Pemutar melepas
- * `clipToBounds` pada area sampul/lirik saat itu, supaya redup scrim menyatu ke tepi layar, bukan terpotong jadi kotak.
- */
 val LocalLyricsScrimActive = androidx.compose.runtime.compositionLocalOf<androidx.compose.runtime.MutableState<Boolean>?> { null }
 
-/**
- * Layar lirik (Fase 23.5, PAR-LYR-*), padanan `LyricsPanel.tsx`. Keadaan (memuat/galat/kosong/instrumental/polos/
- * berwaktu), sorotan baris, mode exact/scaled/estimated, selaras manual, dan sapuan kata datang dari `domain/lyrics`
- * + `playerui/LyricsScreenLogic`; di sini hanya terjemahan ke Compose. Sapuan kata mewarnai per HURUF dengan tepi lembut
- * (`KaraokeText`, sama dengan kartu mini dan `KaraokeWords` legacy): digambar tiap frame dari posisi audio HIDUP
- * (`PlaybackHost.livePositionSeconds`), kata yang sedang disorot membesar + terangkat, dengan glow yang mengikuti sapuan.
- */
 @Composable
 fun MvLyricsPanel(
     host: PlaybackHost,
@@ -164,8 +148,6 @@ fun MvLyricsPanel(
         value = lyrics.pin(track)
         lyrics.settings.changes.collect { value = lyrics.pin(track) }
     }
-    // "Translate this whole session": lagu yang diputar diterjemahkan otomatis begitu liriknya siap, memakai pilihan
-    // terakhir di sheet terjemahan. Dijalankan ulang saat lagu atau pilihan berubah; "Show original" tidak memicunya lagi.
     val appContext = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(appContext) { LyricsTranslationPreferences.load(appContext) }
     val tOptions by LyricsTranslationPreferences.options.collectAsState()
@@ -178,7 +160,6 @@ fun MvLyricsPanel(
         }
     }
     val playing = host.snapshot.collectAsState().value.state.status == PlaybackStatus.Playing
-    // Pill sumber hanya muncul setelah diminta lewat menu titik tiga "Lyrics source"; tombol Close di bawahnya menyembunyikannya lagi.
     var sourceShown by remember { mutableStateOf(false) }
     val reserve by androidx.compose.animation.core.animateDpAsState(
         if (sourceShown) SOURCE_PILL_RESERVE else 0.dp,
@@ -186,7 +167,6 @@ fun MvLyricsPanel(
         label = "sourceReserve",
     )
     Box(modifier.fillMaxSize()) {
-        // Pegas 0,9 sedikit membal: saat menutup `reserve` melewati 0 ke negatif, dan padding negatif melempar IllegalArgumentException.
         Box(Modifier.fillMaxSize().padding(top = reserve.coerceAtLeast(0.dp))) {
             Body(host, lyrics, track, displayState, pin, playing)
         }
@@ -210,7 +190,6 @@ internal class SourceOption(val id: LyricSourceId, val label: String, val hint: 
 internal fun sourceOptions(): List<SourceOption> =
     listOf(
         SourceOption(LyricSourceId.YtMusic, stringResource(R.string.lyric_src_yt), stringResource(R.string.lyric_src_yt_hint)),
-        // Setiap provider kata punya barisnya sendiri, urutan sama dengan urutan bawaan pencarian (LyricSourceOrder.Default).
         SourceOption(LyricSourceId.LyricsPlus, "LyricsPlus", stringResource(R.string.lyric_src_lyricsplus_hint)),
         SourceOption(LyricSourceId.BetterLyrics, "BetterLyrics", stringResource(R.string.lyric_src_betterlyrics_hint)),
         SourceOption(LyricSourceId.LrcRed, "lrc.red", stringResource(R.string.lyric_src_lrcred_hint)),
@@ -223,11 +202,9 @@ internal fun sourceOptions(): List<SourceOption> =
         SourceOption(LyricSourceId.Ovh, "lyrics.ovh", stringResource(R.string.lyric_src_ovh_hint)),
         SourceOption(LyricSourceId.YtSubtitle, stringResource(R.string.lyric_src_ytsubtitle), stringResource(R.string.lyric_src_ytsubtitle_hint)),
         SourceOption(LyricSourceId.YtAutoCaption, stringResource(R.string.lyric_src_ytauto), stringResource(R.string.lyric_src_ytauto_hint)),
-        // Pilihan lama "semua provider kata": hanya ikut tampil di sheet bila lagu ini masih memakainya.
         SourceOption(LyricSourceId.Word, stringResource(R.string.lyric_src_word), stringResource(R.string.lyric_src_word_hint)),
     )
 
-/** Aksi menu titik tiga: menutup menu lalu membuka dropdown sumber di pill atas layar lirik. */
 @Composable
 fun LyricsSourceMenuAction(
     lyrics: LyricsHost,
@@ -238,7 +215,6 @@ fun LyricsSourceMenuAction(
         label = stringResource(R.string.lyric_source_title),
         icon = PlayerIcons.Layers,
         onClick = {
-            // Tunggu menu induk selesai menutup, baru minta pill membuka dropdown.
             overlays.dismissTop { LyricsSourceUi.requestOpen() }
         },
     )
@@ -276,7 +252,7 @@ private fun Body(
                     stringResource(if (state.offline) R.string.lyric_error_offline else R.string.lyric_error),
                     style = msg,
                 )
-                MvButton(stringResource(R.string.action_retry), lyrics::retry, variant = MvButtonVariant.Secondary, minHeight = 40.dp) // legacy h-10
+                MvButton(stringResource(R.string.action_retry), lyrics::retry, variant = MvButtonVariant.Secondary, minHeight = 40.dp)
             }
         is LyricsState.Ready ->
             when (val r = state.result) {
@@ -299,7 +275,6 @@ private fun Body(
     }
 }
 
-// Ukuran lirik sama dengan Mochy: `LyricsFontSize` 32 sp, `LyricsLineHeight` 40 sp, `BackingVocalFontSize` 21 sp, `BackingVocalLineHeight` 26 sp.
 private const val LYRIC_MAIN_SP = 32f
 private const val LYRIC_MAIN_LINE_SP = 40f
 private const val LYRIC_BACKING_SP = 21f
@@ -348,8 +323,6 @@ private fun SyncedLyrics(
         -1,
     )
     val scope = rememberCoroutineScope()
-    // Diagnostik: mode waktu yang dipakai tiap lagu (Exact = apa adanya, Scaled = diskalakan rasio durasi). Bila lirik
-    // telat/maju makin jauh seiring lagu, cari baris ini di logcat (tag MvLyrics) dan lihat mode + rasionya.
     LaunchedEffect(f.timing, result.source) {
         android.util.Log.i(
             "MvLyrics",
@@ -357,7 +330,6 @@ private fun SyncedLyrics(
                 "durasiAudio=${host.state.durationSeconds} durasiLirik=${f.version.duration}",
         )
     }
-    // Diagnostik: baris aktif tepat di baris TERAKHIR dalam 15 detik pertama hampir pasti data waktu / durasi yang salah.
     LaunchedEffect(f.activeLine, f.timing.mode) {
         val n = f.version.lines.size
         val pos = host.livePositionSeconds()
@@ -370,7 +342,6 @@ private fun SyncedLyrics(
             )
         }
     }
-    // Jam halus: waktu sapuan dimajukan per frame dan ditarik pelan ke posisi pemain (tanpa undak/patah).
     val clock = remember(host) { smoothLyricClock(host) }
     val audioDuration = host.state.durationSeconds
     val seekable = audioDuration != null && audioDuration > 0.0
@@ -380,8 +351,6 @@ private fun SyncedLyrics(
         lines = f.version.lines,
         active = f.activeLine,
         header = {
-            // Petunjuk "Lirik tidak pas?" dan kontrol Lambat/Pas/Cepat sengaja dihapus; hanya catatan mode
-            // Estimated/Scaled (info penting soal waktu lirik) yang tetap tampil.
             when (header) {
                 is LyricHeader.Estimated -> Header(stringResource(R.string.lyric_note_estimated, header.audioSeconds, header.lyricSeconds))
                 is LyricHeader.Scaled -> Header(stringResource(R.string.lyric_note_scaled))
@@ -391,12 +360,10 @@ private fun SyncedLyrics(
         credit = lyricCredit(result.source, result.wordSynced, result.attribution),
         timing = timing,
         playing = playing,
-        // Sapuan dibaca tiap frame dari posisi hidup (+ LEAD_S seperti `KaraokeWords` legacy dan kartu mini).
         nowLyric = { lyricTime(clock.read(), timing) + offset + LEAD_S },
         onSeek = { t ->
             lyricSeekSeconds(t, offset, timing, seekable)?.let { host.dispatch(UserAction.Seek(it)) }
         },
-        // Tekan-lama baris dulu menyimpan offset diam-diam (tanpa UI untuk meresetnya): dimatikan.
         onCalibrate = null,
         seekEnabled = seekable && timing.mode != TimingMode.Estimated,
     )
@@ -406,7 +373,7 @@ private fun SyncedLyrics(
 private fun Header(text: String) {
     BasicText(
         text,
-        style = MvTheme.type.micro.copy(color = MvTheme.colors.inkFaint, textAlign = TextAlign.Start), // legacy text-[11px] leading-snug
+        style = MvTheme.type.micro.copy(color = MvTheme.colors.inkFaint, textAlign = TextAlign.Start),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
     )
 }
@@ -427,18 +394,18 @@ private fun OffsetControls(
         }
     Row(
         Modifier.fillMaxWidth().padding(top = 8.dp).semantics { contentDescription = "" },
-        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally), // legacy gap-x-3
+        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
-            Modifier.clip(CircleShape).background(c.raised.copy(alpha = 0.7f)).padding(2.dp), // legacy rounded-full bg-raised/70 p-0.5
+            Modifier.clip(CircleShape).background(c.raised.copy(alpha = 0.7f)).padding(2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             NudgeButton(stringResource(R.string.lyric_slower)) { onNudge(-1) }
             BasicText(
                 labelText,
-                style = MvTheme.type.tabular.copy(fontSize = 11.sp, lineHeight = 15.sp, color = c.inkMuted, textAlign = TextAlign.Center), // legacy text-[11px]
-                modifier = Modifier.widthIn(min = 60.dp), // legacy min-w-[3.75rem]
+                style = MvTheme.type.tabular.copy(fontSize = 11.sp, lineHeight = 15.sp, color = c.inkMuted, textAlign = TextAlign.Center),
+                modifier = Modifier.widthIn(min = 60.dp),
             )
             NudgeButton(stringResource(R.string.lyric_faster)) { onNudge(1) }
         }
@@ -452,7 +419,6 @@ private fun OffsetControls(
     }
 }
 
-/** Legacy `nudgeBtn`: `h-8 min-w-[4.75rem] rounded-full px-3 text-xs font-semibold`. */
 @Composable
 private fun NudgeButton(
     text: String,
@@ -471,7 +437,6 @@ private fun NudgeButton(
     }
 }
 
-/** Dua baris duet dianggap satu pasangan bila vokalnya tumpang tindih dan identitas penyanyinya berbeda. */
 private fun isConcurrentDuetPair(first: LyricLine, second: LyricLine): Boolean {
     val firstAgent = first.agent?.takeIf(String::isNotBlank) ?: return false
     val secondAgent = second.agent?.takeIf(String::isNotBlank) ?: return false
@@ -501,7 +466,6 @@ private fun LineList(
     val japanese = remember(lines) { lines.any { hasKana(it.text) } }
     val listState = rememberLazyListState()
     val reduce = MvTheme.motion.reduce
-    // Pengguna sedang (atau baru saja) menggulir sendiri: blur dimatikan supaya terbaca dan gulir otomatis ditahan.
     val dragged by listState.interactionSource.collectIsDraggedAsState()
     var browsing by remember { mutableStateOf(false) }
     LaunchedEffect(dragged) {
@@ -518,18 +482,12 @@ private fun LineList(
         val stagger = remember(lines) { LyricStagger(lines.size + 2) }
         LaunchedEffect(stagger) { stagger.run() }
 
-        // Selisih (px) antara sisi ATAS item [target] dan posisi jangkar di layar, dari tata letak NYATA; null bila
-        // item di luar layar. Posisi layar sebuah item = offset - viewportStartOffset (contentPadding sudah termasuk).
         fun distanceTo(target: Int): Float? {
             val info = listState.layoutInfo
             val item = info.visibleItemsInfo.firstOrNull { it.index == target } ?: return null
             return item.offset - info.viewportStartOffset - heightPx * ANCHOR_FRACTION
         }
 
-        // Baris jangkar naik ke posisi jangkar tiap baris aktif berganti; item 0 = kepala catatan. Padanan
-        // `scrollTo({ behavior: 'smooth' })` legacy: satu kurva mulus; gulir yang belum selesai dibatalkan dan yang baru
-        // menyambung dari posisi sekarang. Selama pengguna menggulir sendiri, gulir otomatis ditahan; begitu selesai
-        // (`browsing` kembali false) efek ini berjalan lagi dan daftar kembali ke baris aktif.
         LaunchedEffect(anchor, lines, browsing) {
             if (anchor < 0 || browsing) return@LaunchedEffect
             val target = anchor + 1
@@ -537,7 +495,6 @@ private fun LineList(
             firstScroll = false
             var d = distanceTo(target)
             if (d == null) {
-                // Baris di luar layar (lompat jauh): taruh dekat dulu, lalu ukur ulang.
                 listState.scrollToItem(target)
                 d = distanceTo(target) ?: return@LaunchedEffect
                 listState.scrollBy(d)
@@ -547,8 +504,6 @@ private fun LineList(
                 listState.scrollBy(d)
             } else {
                 stagger.anchor = target
-                // Lewat scroll { } (bukan dispatchRawDelta): memegang mutex gulir, jadi gulir baru / sentuhan pengguna
-                // membatalkan yang lama dengan bersih, dan hanya jarak yang BENAR-BENAR terpakai yang dihitung.
                 listState.scroll {
                     var previous = 0f
                     animate(0f, d, animationSpec = tween(LYRIC_SCROLL_MS, easing = LyricScrollEasing)) { value, _ ->
@@ -563,8 +518,6 @@ private fun LineList(
                 }
             }
         }
-        // Tinggi daftar berubah (masuk/keluar lirik layar penuh, ~500 ms): baris aktif dijaga di posisi jangkar tiap
-        // frame, tanpa animasi (legacy `ResizeObserver` -> `centerAnchor('auto')`).
         LaunchedEffect(heightPx) {
             if (anchor < 0 || firstScroll || browsing) return@LaunchedEffect
             val d = distanceTo(anchor + 1) ?: return@LaunchedEffect
@@ -573,10 +526,8 @@ private fun LineList(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().fadeEdges(),
-            // Atas sebesar jarak jangkar, bawah sisanya: baris pertama dan terakhir pun bisa naik ke jangkar.
             contentPadding =
                 PaddingValues(
-                    // Jarak samping sudah diberi pemutar penuh, jadi lirik sejajar dengan judul lagu.
                     start = 0.dp,
                     end = 0.dp,
                     top = maxHeight * ANCHOR_FRACTION,
@@ -586,7 +537,6 @@ private fun LineList(
             item {
                 Column(Modifier.padding(top = 36.dp, bottom = 12.dp)) {
                     header()
-                    // Intro panjang tanpa vokal: titik hitung mundur sebelum baris pertama.
                     val firstTime = lines.firstOrNull()?.time ?: 0.0
                     if (active < 0 && timing.mode != TimingMode.Estimated && firstTime >= LYRIC_GAP_MIN_S) {
                         LyricInterludeDots(0.0, firstTime, nowLyric, c.ink)
@@ -595,9 +545,7 @@ private fun LineList(
             }
             itemsIndexed(lines, key = { i, _ -> i }, contentType = { _, _ -> "lyric-line" }) { i, line ->
                 val st = lyricRowState(i, active, parent)
-                // Makin jauh dari baris aktif makin kabur; baris aktif (dan induknya) tajam.
                 val distance = if (st == LyricRowState.Active || browsing) 0 else kotlin.math.abs(i - anchor).coerceAtLeast(1)
-                // Jeda instrumen sesudah baris ini (hanya bila akhir barisnya diketahui).
                 val sungEnd = line.end ?: line.words.lastOrNull()?.end
                 val nextTime = lines.getOrNull(i + 1)?.time
                 val gap = sungEnd != null && nextTime != null && nextTime - sungEnd >= LYRIC_GAP_MIN_S
@@ -654,7 +602,6 @@ private fun LineList(
     }
 }
 
-/** Tepi atas dan bawah daftar memudar halus ke transparan (lirik menghilang pelan di balik header/pemutar). */
 private fun Modifier.fadeEdges(): Modifier =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
         .drawWithContent {
@@ -665,7 +612,6 @@ private fun Modifier.fadeEdges(): Modifier =
             )
         }
 
-/** Kredit sumber; bagian yang punya tautan digarisbawahi dan bisa diketuk. Dipakai juga oleh mode ambient. */
 @Composable
 internal fun LyricCreditFooter(
     credit: id.my.aurely.shared.playerui.LyricCredit?,
@@ -673,7 +619,7 @@ internal fun LyricCreditFooter(
     textAlign: TextAlign = TextAlign.Start,
 ) {
     val uri = LocalUriHandler.current
-    val style = MvTheme.type.micro.copy(color = MvTheme.colors.inkFaint, textAlign = textAlign) // legacy text-[11px]
+    val style = MvTheme.type.micro.copy(color = MvTheme.colors.inkFaint, textAlign = textAlign)
 
     @Composable
     fun Part(
@@ -721,7 +667,6 @@ private fun creditText(c: id.my.aurely.shared.playerui.LyricCredit): String {
     return stringResource(if (c.perWord && c.origin != LyricOrigin.Unison) R.string.lyric_credit_word else R.string.lyric_credit, name)
 }
 
-/** `v1` kiri, `v2` kanan, `v1000` (bersama) dan vokal latar di tengah; selain itu kiri. */
 private fun lyricLineAlign(line: LyricLine): TextAlign =
     when {
         line.background -> TextAlign.Center
@@ -751,7 +696,6 @@ private fun LyricRow(
     val c = MvTheme.colors
     val bg = line.background
     val active = state == LyricRowState.Active
-    // Gaya Apple Music: baris aktif pekat, semua baris lain abu-abu yang sama (juga kata yang belum tersapu).
     val rest =
         when (state) {
             LyricRowState.Active -> if (bg) c.ink.copy(alpha = 0.8f) else c.ink
@@ -762,26 +706,19 @@ private fun LyricRow(
     val restAnim by androidx.compose.animation.animateColorAsState(rest, tween(ms, easing = ease), label = "lyricColor")
     val blurTarget = if (MvTheme.motion.reduce) 0.dp else (BLUR_STEP_DP * distance).coerceAtMost(BLUR_MAX_DP).dp
     val blur = animateDpAsState(blurTarget, if (ms == 0) snap() else spring(dampingRatio = 1f, stiffness = 420f), label = "lyricBlur")
-    // Ukuran huruf tata letak sama untuk aktif dan tidak, supaya titik lipatan baris tidak berubah saat di-zoom;
-    // baris yang tidak aktif hanya dikecilkan secara visual (setara 28 sp).
     val textScale = 1f
     val scale = animateFloatAsState(restScale * textScale, if (ms == 0) snap() else spring(dampingRatio = 0.9f, stiffness = 300f), label = "lyricScale")
-    // Baris aktif dibuat lebih dominan seperti referensi layar lirik; baris sekitar tetap cukup besar untuk konteks.
-    // Ukuran disamakan dengan Mochy (LyricsGlowLine): baris utama 32 sp / tinggi baris 40 sp, vokal latar 21 sp / 26 sp.
     val size = if (bg) LYRIC_BACKING_SP.sp else LYRIC_MAIN_SP.sp
     val lineHeightSp = if (bg) LYRIC_BACKING_LINE_SP.sp else LYRIC_MAIN_LINE_SP.sp
     val weight = if (bg) FontWeight.SemiBold else FontWeight.Bold
-    // Penempatan per vokal seperti Mochy.
     val align = lyricLineAlign(line)
     val mainStyle = MvTheme.type.body.copy(fontSize = size, lineHeight = lineHeightSp, fontWeight = weight, textAlign = align)
     val romanStyle = MvTheme.type.body.copy(color = c.ink.copy(alpha = 0.55f), lineHeight = 1.375.em, textAlign = align)
     Column(
         Modifier
             .fillMaxWidth()
-            // Blur dibaca di fase layer (bukan komposisi), jadi animasinya tidak menyusun ulang baris. Hanya API 31+.
             .graphicsLayer {
                 val px = blur.value.toPx()
-                // Membesar dari sisi tempat baris menempel, jadi tepinya tidak bergeser.
                 val pivot =
                     when (align) {
                         TextAlign.End -> 1f
@@ -800,14 +737,10 @@ private fun LyricRow(
             .semantics { if (active) contentDescription = line.text },
     ) {
         var textLayout by remember(line) { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
-        // Romaji otomatis (kuromoji) di bawah tiap kata untuk baris Jepang yang sumbernya tidak membawa romanisasi;
-        // ikut sakelar "Show Romanization". Romanisasi dari sumber lirik tetap diutamakan (digambar di bawah).
         val autoRomaji = !bg && scriptOptions.showRomanization && line.transliteration.isNullOrEmpty() && remember(line) { hasKana(line.text) }
-        // Tiap baris (juga lipatan) diberi ruang untuk romaji, supaya tidak menimpa huruf Jepang di bawahnya.
         val textStyle = if (autoRomaji) mainStyle.copy(lineHeight = 1.85.em) else mainStyle
         val romajiMod = rememberRomajiModifier(autoRomaji, textLayout, c.ink.copy(alpha = 0.55f))
         if (sweep) {
-            // Sapuan halus per frame (lihat KaraokeText): kata yang belum tersapu abu-abu, yang sudah pekat.
             KaraokeText(
                 words = line.words,
                 now = nowLyric,

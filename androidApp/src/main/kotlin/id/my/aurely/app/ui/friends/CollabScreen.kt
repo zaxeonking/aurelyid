@@ -38,31 +38,6 @@ import id.my.aurely.app.friends.shownStreak
 import id.my.aurely.app.ui.image.ProfileAvatar
 
 @Composable
-internal fun ColumnScope.CollabHome() {
-    val c = MvTheme.colors
-    val lists by Collabs.lists.collectAsState()
-    val pending by Collabs.pending.collectAsState()
-    LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (lists.isEmpty()) {
-            item { BasicText(stringResource(R.string.collab_empty), style = MvTheme.type.body.copy(color = c.inkMuted)) }
-        }
-        pending?.let { id ->
-            item { MvPill(text = stringResource(R.string.collab_pending), onClick = { Friends.screen.value = "collab:$id" }) }
-        }
-        items(lists, key = { it.id }) { list ->
-            Column(
-                Modifier.fillMaxWidth().clip(MvTheme.shapes.card).background(c.veil(0.08f))
-                    .clickable { Friends.screen.value = "collab:${list.id}" }.padding(14.dp),
-            ) {
-                val fire = shownStreak(list.streak, list.streakDay)
-                BasicText(list.name + if (fire > 0) "  \uD83D\uDD25 $fire" else "", style = MvTheme.type.bodyMedium.copy(color = c.ink))
-                BasicText(list.members.joinToString { list.names[it].orEmpty() }, style = MvTheme.type.caption.copy(color = c.inkMuted), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-    }
-}
-
-@Composable
 internal fun ColumnScope.CollabDetail(id: String) {
     val c = MvTheme.colors
     val current by Collabs.open.collectAsState()
@@ -80,7 +55,6 @@ internal fun ColumnScope.CollabDetail(id: String) {
     if (me !in list.members) Invitation(list) else Inside(list, me.orEmpty())
 }
 
-/** Belum anggota: wajib berteman dengan pemilik dulu, lalu tombol Gabung muncul sendiri. */
 @Composable
 private fun Invitation(list: CollabList) {
     val c = MvTheme.colors
@@ -138,7 +112,7 @@ private fun ColumnScope.Inside(list: CollabList, mine: String) {
                 },
             )
             links.filter { it.accepted && it.fid !in list.members }.take(5).forEach { friend ->
-                MvPill(text = stringResource(R.string.collab_send_to, friend.name), onClick = { Friends.sendCollab(friend, list); inviting = false })
+                MvPill(text = stringResource(R.string.collab_send_to, friend.name), onClick = { Friends.sendCollab(friend, list.id, list.name); inviting = false })
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -179,7 +153,7 @@ private fun ColumnScope.Inside(list: CollabList, mine: String) {
             item {
                 MvPill(
                     text = stringResource(if (list.owner == mine) R.string.collab_delete else R.string.collab_leave),
-                    onClick = { Collabs.leave(list); Friends.screen.value = "collab" },
+                    onClick = { Collabs.leave(list); Friends.screen.value = "" },
                 )
             }
         }

@@ -29,14 +29,8 @@ private const val MAX_SCRIPTS = 8
 private val JWT = Regex("""eyJ[A-Za-z0-9\-_=]+\.[A-Za-z0-9\-_=]+\.[A-Za-z0-9\-_=]+""")
 private val json = Json { ignoreUnknownKeys = true }
 
-/** Urutan pilihan `editorialVideo`: persegi dulu (pas sampul), lalu tinggi 3:4. */
 private val APPLE_MOTION_KEYS = listOf("motionSquareVideo1x1", "motionDetailSquare", "motionTallVideo3x4", "motionDetailTall")
 
-/**
- * Token pengembang yang dipakai pemutar web music.apple.com. Dibaca dari skrip halaman web publik (JWT di bundel
- * `index-*.js`), TIDAK ditanam di kode: token berganti dan itu kredensial milik Apple. Di-cache sampai kedaluwarsa
- * (klaim `exp`). Ini jalur tidak resmi; bila Apple mengubah halamannya, hasilnya null dan fitur diam-diam mati.
- */
 class AppleTokenProvider(
     private val http: ApiHttp,
     private val clock: Clock,
@@ -55,8 +49,6 @@ class AppleTokenProvider(
         }
 
     private suspend fun fetch(): Pair<String, Long>? {
-        // Halaman bisa berubah: coba dua halaman awal, dan beberapa skrip `/assets/*.js` (bundel `index-*` lebih dulu),
-        // bukan hanya skrip pertama. Skrip absolut (CDN lain) dipakai apa adanya.
         for (path in listOf("/us/browse", "/")) {
             val page = (http.getText("$WEB_BASE$path", TIMEOUT_MS) as? Outcome.Ok)?.value ?: continue
             val scripts =
@@ -71,7 +63,6 @@ class AppleTokenProvider(
                 val js = (http.getText(url, TIMEOUT_MS) as? Outcome.Ok)?.value ?: continue
                 for (m in JWT.findAll(js)) {
                     val payload = decodePayload(m.value) ?: continue
-                    // Token pemutar web membawa `iss` dan `exp`; abaikan JWT lain yang kebetulan ada di bundel.
                     if (payload["iss"]?.jsonPrimitive?.contentOrNull == null) continue
                     val exp = payload["exp"]?.jsonPrimitive?.contentOrNull?.toLongOrNull()
                     val expMs = if (exp != null) exp * 1000 else clock.nowMs() + TOKEN_FALLBACK_TTL_MS
@@ -91,12 +82,6 @@ class AppleTokenProvider(
         }.getOrNull()
 }
 
-/**
- * Sampul bergerak Apple Music (`editorialVideo` album, video persegi HLS). Alur: cari album (artis + album/judul),
- * pilih yang namanya cocok, ambil `albums/{id}?extend=editorialVideo`, pakai `motionSquareVideo1x1` lalu
- * `motionDetailSquare`. Varian tinggi 3:4 (`motionTallVideo3x4`, `motionDetailTall`, cara Auralys) hanya cadangan bila album
- * tak punya yang persegi; pemutar memangkas tengah sesuai ukuran video asli.
- */
 class AppleAnimatedCoverSource(
     private val http: ApiHttp,
     private val tokens: AppleTokenProvider,
@@ -131,7 +116,6 @@ class AppleAnimatedCoverSource(
         return AnimatedCover(url, "apple")
     }
 
-    /** GET + JSON; 401/403 memicu satu kali ambil-ulang token. Galat lain = null (tidak melempar). */
     private suspend fun getJson(url: String): JsonElement? {
         for (attempt in 0..1) {
             val token = tokens.token(forceRefresh = attempt == 1) ?: return null

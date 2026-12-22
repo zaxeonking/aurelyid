@@ -2,27 +2,20 @@ package id.my.aurely.shared.data.dto
 
 import kotlinx.serialization.json.JsonElement
 
-/** Satu baris iTunes (`ItunesRow`): bisa artis (`wrapperType` "artist"/`musicArtist`) atau lagu ("track"). */
 data class ItunesRowDto(
     val wrapperType: String?,
-    /** ID bila "truthy" (angka != 0). */
     val artistId: String?,
     val artistName: String?,
-    /** Angka (termasuk 0) atau string apa adanya (`??`). */
     val trackId: String?,
     val trackName: String?,
     val collectionName: String?,
     val trackTimeMillis: Double?,
     val artworkUrl100: String?,
     val trackViewUrl: String?,
-    /** `podcast-episode` / `music-video` / `song`; null bila tidak ada. */
     val kind: String? = null,
-    /** Cuplikan resmi (lagu 30 dtk; klip video musik). BUKAN audio penuh. */
     val previewUrl: String? = null,
-    /** Berkas audio PENUH episode podcast (dari umpan RSS acara). */
     val episodeUrl: String? = null,
     val artworkUrl600: String? = null,
-    /** ID acara podcast (baris `entity=podcast`) atau ID acara induk (baris episode). */
     val collectionId: String? = null,
 )
 

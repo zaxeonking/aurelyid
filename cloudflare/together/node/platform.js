@@ -1,12 +1,9 @@
-// Tiruan secukupnya untuk bagian Durable Objects yang dipakai src/: storage SQL, alarm, soket, dan RPC antar-objek.
-// Satu objek = satu berkas SQLite di <dataDir>/<kelas>/<nama>.db.
 import { mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 const NativeResponse = globalThis.Response;
 
-// Response bawaan Node menolak status 101 (dipakai src/ untuk menerima WebSocket).
 class UpgradeResponse extends NativeResponse {
   constructor(body, init = {}) {
     if (init?.status !== 101) {
@@ -20,7 +17,6 @@ class UpgradeResponse extends NativeResponse {
 
 const logError = (where) => (e) => console.error(where, e);
 
-/** Soket sisi server. Kirim/tutup sebelum koneksi asli terpasang ditampung dulu. */
 class ServerSocket {
   owner = null;
   ws = null;
@@ -50,7 +46,7 @@ class ServerSocket {
     this.ws = ws;
     ws.isAlive = true;
     ws.on('pong', () => { ws.isAlive = true; });
-    ws.on('error', () => {}); // 'close' selalu menyusul
+    ws.on('error', () => {});
     ws.on('message', (data, isBinary) => {
       ws.isAlive = true;
       const message = isBinary ? data : data.toString('utf8');
@@ -67,14 +63,12 @@ class ServerSocket {
     this.run((obj) => obj.webSocketClose(this));
   }
 
-  /** Kejadian dari satu soket dijalankan berurutan (hello selesai dulu, baru chat). */
   run(fn) {
     const owner = this.owner;
     this.chain = this.chain.then(() => owner.call(fn)).catch(logError('ws'));
   }
 }
 
-/** Satu "Durable Object": instance kelas, database, soket, alarm. */
 class Cell {
   sockets = new Set();
   timer = null;
@@ -110,7 +104,7 @@ class Cell {
         },
       },
       blockConcurrencyWhile: (fn) => fn().catch(logError('init')),
-      setWebSocketAutoResponse: () => {}, // ping/pong ditangani ServerSocket
+      setWebSocketAutoResponse: () => {},
       acceptWebSocket: (socket) => {
         socket.owner = this;
         this.sockets.add(socket);
@@ -152,7 +146,6 @@ class Cell {
     }
   }
 
-  /** Buang objek kosong (mis. kode room asal tebak) beserta berkasnya. */
   evictIfEmpty() {
     if (!this.ns.evict || this.host.stopping || this.busy || this.sockets.size || this.ns.cells.get(this.name) !== this) return;
     if (this.alarmTime() !== null) return;

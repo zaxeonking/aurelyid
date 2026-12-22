@@ -4,14 +4,13 @@ const MAX_ROOMS = 100;
 const MAX_AGE_MS = 90_000;
 const clean = (value, max) => typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, max) : '';
 
-/** Indeks penemuan room publik. Tidak menyimpan token, uid, atau daftar anggota. */
 export class PublicRoomDirectory extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     ctx.blockConcurrencyWhile(async () => {
       ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS public_rooms (code TEXT PRIMARY KEY, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', host TEXT NOT NULL, listeners INTEGER NOT NULL, cover TEXT, updated_at INTEGER NOT NULL)");
-      try { ctx.storage.sql.exec('ALTER TABLE public_rooms ADD COLUMN cover TEXT'); } catch { /* kolom sudah ada */ }
-      try { ctx.storage.sql.exec('ALTER TABLE public_rooms ADD COLUMN now_playing TEXT'); } catch { /* kolom sudah ada */ }
+      try { ctx.storage.sql.exec('ALTER TABLE public_rooms ADD COLUMN cover TEXT'); } catch {  }
+      try { ctx.storage.sql.exec('ALTER TABLE public_rooms ADD COLUMN now_playing TEXT'); } catch {  }
     });
   }
 
@@ -26,8 +25,7 @@ export class PublicRoomDirectory extends DurableObject {
     try {
       const parsed = new URL(input?.cover);
       if (parsed.protocol === 'https:' && parsed.hostname && !parsed.username && !parsed.password) cover = parsed.href.slice(0, 2048);
-    } catch { /* tanpa cover */ }
-    // Lagu yang sedang diputar saat host terakhir mengirim pembaruan; baris ini tidak ikut berubah sampai pembaruan berikutnya.
+    } catch {  }
     const nowPlaying = clean(input?.nowPlaying, 120);
     const updatedAt = Date.now();
     this.ctx.storage.sql.exec(

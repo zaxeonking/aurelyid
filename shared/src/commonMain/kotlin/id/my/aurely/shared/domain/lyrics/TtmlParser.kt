@@ -4,23 +4,6 @@ import id.my.aurely.shared.core.text.collapseJsWhitespace
 import id.my.aurely.shared.core.text.isJsWhitespace
 import id.my.aurely.shared.core.text.trimJs
 
-/**
- * Parser TTML (Timed Text Markup Language) untuk lirik per kata / per baris: format BetterLyrics, Binimum, dan lirik
- * gaya Apple Music (`utils/ttml.ts`). Tanpa parser XML (pemindai token kecil seperti legacy) supaya sama di semua
- * target dan tahan terhadap XML yang tidak rapi.
- *
- * - `<p begin end ttm:agent="v1">` = satu baris; `<span begin end>` di dalamnya = satu kata / suku kata.
- * - `<span ttm:role="x-bg">` = vokal latar: jadi baris tersendiri (`background = true`) dengan penyanyi yang sama.
- * - TTML per baris (tanpa span bertanda waktu) tetap menghasilkan baris biasa tanpa kata.
- *
- * Perilaku legacy yang sengaja dipertahankan (T11): hanya `begin`/`end` yang dibaca (tanpa `dur`), waktu dianggap
- * absolut (tidak relatif terhadap induk), nilai `agent` disimpan MENTAH (huruf besar/kecil tidak diubah, beda dari
- * LyricsPlus yang menurunkan hurufnya), `>` di dalam nilai atribut memutus tag, dan `<` yang bukan tag diabaikan.
- *
- * Beda dari legacy (D17-11): entitas numerik di luar rentang titik kode (mis. `&#1114112;`) membuat legacy melempar
- * `RangeError` sehingga SELURUH TTML dibuang oleh pemanggil. Di sini entitas itu dibiarkan apa adanya dan sisa
- * TTML tetap dibaca.
- */
 private const val WS = "\\t\\n\\u000B\\u000C\\r \\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF"
 
 private val COMMENT = Regex("<!--[\\s\\S]*?-->")
@@ -31,10 +14,6 @@ private val NAMED_ENTITIES = mapOf("amp" to "&", "lt" to "<", "gt" to ">", "quot
 
 private const val MAX_CODE_POINT = 0x10FFFFL
 
-/**
- * Satu titik kode sebagai string (pasangan pengganti bila perlu); `null` bila di luar rentang.
- * Surrogat tunggal lolos, seperti JS.
- */
 private fun codePointString(codePoint: Long?): String? {
     if (codePoint == null || codePoint < 0 || codePoint > MAX_CODE_POINT) return null
     val cp = codePoint.toInt()
@@ -60,11 +39,6 @@ private val CLOCK_S = Regex("([0-9]+(?:\\.[0-9]+)?)s", RegexOption.IGNORE_CASE)
 private val CLOCK_HMS = Regex("(?:([0-9]+):)?([0-9]+):([0-9]+(?:[.,][0-9]+)?)")
 private val CLOCK_PLAIN = Regex("[0-9]+(?:\\.[0-9]+)?")
 
-/**
- * `"1:02.345"`, `"00:01:02.345"`, `"62.345s"`, `"62345ms"`, `"62.5"` -> detik. `null` bila tidak dikenali.
- * Tanpa validasi rentang (`"1:60"` = 120). Koma hanya sebagai pecahan detik pada bentuk bertitik dua (`"1:02,5"`).
- * Angka selain ASCII (mis. fullwidth) tidak dikenali. Hanya spasi JS di tepi yang dipangkas (U+0085 tidak).
- */
 fun parseClock(value: String?): Double? {
     if (value.isNullOrEmpty()) return null
     val v = value.trimJs()
@@ -77,7 +51,6 @@ fun parseClock(value: String?): Double? {
     return if (CLOCK_PLAIN.matches(v)) v.toDouble() else null
 }
 
-/** Nama atribut boleh berawalan namespace (`ttm:agent`), dicocokkan persis di akhir; tanda kutip ganda atau tunggal. */
 private fun attrRegex(name: String): Regex =
     Regex("(?:^|[$WS])(?:[A-Za-z0-9_-]+:)?$name[$WS]*=[$WS]*(?:\"([^\"]*)\"|'([^']*)')", RegexOption.IGNORE_CASE)
 
@@ -111,7 +84,6 @@ private fun List<WordBuf>.toWords(): List<LyricWord> = map { LyricWord(time = it
 
 private fun String.trimEndJs(): String = trimEnd { it.isJsWhitespace() }
 
-/** Keadaan pemindai TTML; satu instans per panggilan [parseTtml]. Nama mengikuti variabel `parseTtml` legacy. */
 private class TtmlReader {
     val lines = ArrayList<LyricLine>()
     var paraOpen = false
@@ -134,7 +106,6 @@ private class TtmlReader {
         (if (insideBg) bgWords else words).add(word)
     }
 
-    /** Spasi antar-span jadi spasi di ujung kata sebelumnya (dalam latar: kata latar sebelumnya). */
     fun pushSpaceToLast() {
         val last = (if (insideBackground()) bgWords else words).lastOrNull() ?: return
         if (last.text.isEmpty() || !last.text.last().isJsWhitespace()) last.text += " "
@@ -142,7 +113,6 @@ private class TtmlReader {
 
     fun flushPara() {
         if (!paraOpen) return
-        // Spasi pemisah di ujung baris (mis. newline sebelum blok vokal latar) bukan bagian kata terakhir.
         words.lastOrNull()?.let { it.text = it.text.trimEndJs() }
         bgWords.lastOrNull()?.let { it.text = it.text.trimEndJs() }
         val mainRaw = if (words.isNotEmpty()) words.joinToString("") { it.text } else bareText
@@ -179,11 +149,11 @@ private class TtmlReader {
         val blank = decoded.trimJs().isEmpty()
         val timed = spans.lastOrNull { it.begin != null }
         if (timed != null && (!blank || timed.text.isNotEmpty())) {
-            timed.text += decoded // isi kata
+            timed.text += decoded
         } else if (blank) {
             if (words.isNotEmpty() || bgWords.isNotEmpty()) pushSpaceToLast() else pendingSpace = true
         } else if (!insideBackground()) {
-            bareText += (if (pendingSpace) " " else "") + decoded // TTML per baris: teks langsung di <p>
+            bareText += (if (pendingSpace) " " else "") + decoded
             pendingSpace = false
         }
     }
@@ -224,10 +194,6 @@ private class TtmlReader {
     }
 }
 
-/**
- * Padanan `parseTtml`: TTML -> baris terurut menurut waktu (stabil) dan sudah [finalizeLines]. XML kosong atau tanpa
- * `<p>` = daftar kosong. Tidak pernah melempar (lihat D17-11 untuk satu-satunya beda dari legacy).
- */
 fun parseTtml(xml: String): List<LyricLine> {
     val reader = TtmlReader()
     for (match in TOKEN.findAll(COMMENT.replace(xml, ""))) {

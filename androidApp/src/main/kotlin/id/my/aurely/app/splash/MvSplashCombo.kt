@@ -46,35 +46,24 @@ import id.my.aurely.app.designsystem.MvTheme
 import id.my.aurely.shared.theme.SplashColors
 import kotlin.math.hypot
 
-/**
- * Gaya splash. [Legacy] = splash lama (logo 4 batang -> nama -> zoom). Dua lainnya = kombo dari video "App Launch":
- * pembuka SAMA (gaya 1 Scale + fade + gaya 2 Logo draw), penutup berbeda:
- *  - [Combo123]: gaya 3 Circular reveal (lingkaran aksen membesar dari logo, lalu lingkaran terbuka dari pojok kiri atas).
- *  - [Combo125]: gaya 5 Shared element (nama memudar, logo mengecil dan terbang ke pojok kiri atas, splash memudar).
- */
 enum class SplashStyle { Legacy, Combo123, Combo125 }
 
-/** Angka waktu (ms). Semua tebakan dari video; sesuaikan di perangkat. */
 internal object ComboSpec {
-    // Pembuka (jam `clock`, 0..INTRO_MS)
-    const val OUTLINE_MS = 700f // gaya 2: garis kotak logo digambar
-    const val BARS_START_MS = 450f // gaya 2: garis batang digambar
+    const val OUTLINE_MS = 700f
+    const val BARS_START_MS = 450f
     const val BARS_MS = 650f
     const val BARS_STAGGER_MS = 90f
-    const val FILL_START_MS = 1050f // gaya 2: isi mengalir penuh
+    const val FILL_START_MS = 1050f
     const val FILL_MS = 420f
-    const val POP_START_MS = 1050f // gaya 1: logo membesar + overshoot
+    const val POP_START_MS = 1050f
     const val POP_MS = 700f
-    const val LETTER_START_MS = 1250f // gaya 1: nama naik + memudar masuk, huruf per huruf
+    const val LETTER_START_MS = 1250f
     const val LETTER_MS = 640f
     const val LETTER_STAGGER_MS = 55f
-    // Prelude Bloub (lompat -> bingung -> meluncur ke atas), lihat SplashBloub.kt. Logo mulai saat Bloub sudah hampir hilang;
-    // Bloub jatuh ke atas logo di BloubIntro.FALL_START_MS.
     const val LOGO_START_MS = 1900f
     const val LOGO_INTRO_MS = 2400f
     const val INTRO_MS = LOGO_START_MS + LOGO_INTRO_MS
 
-    // Penutup 123 (jam `exit`)
     const val FLOOD_MS = 440f
     const val FADE_OUT_START_MS = 520f
     const val FADE_OUT_MS = 80f
@@ -82,7 +71,6 @@ internal object ComboSpec {
     const val HOLE_MS = 520f
     const val EXIT_123_MS = 1120f
 
-    // Penutup 125
     const val WORD_FADE_MS = 240f
     const val FLY_START_MS = 180f
     const val FLY_MS = 560f
@@ -114,12 +102,9 @@ internal fun MvSplashCombo(
     val density = LocalDensity.current
     val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     var tileCenter by remember { mutableStateOf(Offset.Unspecified) }
-    // Jam logo: berjalan setelah prelude Bloub (nilai negatif = belum mulai; splashPhase menjepitnya ke 0).
     val logoClock: () -> Float = { clock() - ComboSpec.LOGO_START_MS }
 
-    // 0..1: seberapa jauh lingkaran aksen sudah membanjir (logo + nama berbalik warna mengikutinya).
     val flood: () -> Float = { if (circular) splashPhase(exit(), 0f, ComboSpec.FLOOD_MS, SplashSpec.Standard) else 0f }
-    // Isi (logo + nama) memudar tepat sebelum lingkaran terbuka (123).
     val contentFade: () -> Float = {
         if (circular) 1f - splashPhase(exit(), ComboSpec.FADE_OUT_START_MS, ComboSpec.FADE_OUT_MS, SplashSpec.Standard) else 1f
     }
@@ -127,7 +112,6 @@ internal fun MvSplashCombo(
     Box(
         Modifier
             .fillMaxSize()
-            // Offscreen: lubang lingkaran (BlendMode.Clear) hanya menghapus lapisan splash, bukan aplikasi di baliknya.
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .pointerInput(Unit) {
                 awaitPointerEventScope {
@@ -137,7 +121,6 @@ internal fun MvSplashCombo(
             .clearAndSetSemantics { },
         contentAlignment = Alignment.Center,
     ) {
-        // Latar + banjir aksen.
         Canvas(Modifier.fillMaxSize()) {
             val bgAlpha = if (circular) 1f else 1f - splashPhase(exit(), ComboSpec.BG_FADE_START_MS, ComboSpec.BG_FADE_MS, SplashSpec.Standard)
             drawRect(bg, alpha = bgAlpha)
@@ -171,8 +154,6 @@ internal fun MvSplashCombo(
             ComboWordmark(logoClock, exit, style, ink, bg, flood, contentFade)
         }
 
-        // Bloub: melompat masuk, bingung, meluncur ke atas; setelah logo terbentuk jatuh dan duduk di atas logo.
-        // Warna berbalik mengikuti banjir aksen (seperti nama), memudar bersama isi di penutup.
         Canvas(
             Modifier
                 .fillMaxSize()
@@ -191,13 +172,11 @@ internal fun MvSplashCombo(
             )
         }
 
-        // Lubang lingkaran (123): membuka dari dekat pojok kiri atas, memperlihatkan aplikasi di baliknya.
         if (circular) {
             Canvas(Modifier.fillMaxSize()) {
                 val h = splashPhase(exit(), ComboSpec.HOLE_START_MS, ComboSpec.HOLE_MS, SplashSpec.Zoom)
                 if (h > 0f) {
                     val origin = Offset((CORNER_GUTTER + FLY_TARGET_SIZE / 2).toPx(), (topInset + 16.dp + FLY_TARGET_SIZE / 2).toPx())
-                    // Jari-jari akhir = jarak terjauh dari titik asal ke sudut layar.
                     val far = hypot(maxOf(origin.x, size.width - origin.x), maxOf(origin.y, size.height - origin.y))
                     drawCircle(Color.Black, radius = far * h, center = origin, blendMode = BlendMode.Clear)
                 }
@@ -222,14 +201,11 @@ private fun ComboTile(
     Canvas(
         Modifier
             .size(TILE_SIZE)
-            // Diukur SEBELUM graphicsLayer di bawah, jadi pusatnya = posisi diam (tanpa skala/terbang).
             .onGloballyPositioned { c -> onCenter(c.positionInRoot() + Offset(c.size.width / 2f, c.size.height / 2f)) }
             .graphicsLayer {
-                // Gaya 1: logo membesar dengan overshoot saat isi mengalir.
                 val pop = lerp(0.88f, 1f, splashPhase(clock(), ComboSpec.POP_START_MS, ComboSpec.POP_MS, SplashSpec.Letter))
                 var s = pop
                 if (style == SplashStyle.Combo125 && tileCenter.isSpecified) {
-                    // Gaya 5: terbang ke pojok kiri atas sambil mengecil.
                     val p = splashPhase(exit(), ComboSpec.FLY_START_MS, ComboSpec.FLY_MS, SplashSpec.Zoom)
                     translationX = (flyTarget.x - tileCenter.x) * p
                     translationY = (flyTarget.y - tileCenter.y) * p
@@ -269,12 +245,10 @@ private fun ComboTile(
                 onDrawBehind {
                     val t = clock()
                     val inv = flood()
-                    // Isi mengalir: kotak jadi aksen, batang jadi warna latar (seperti ikon aplikasi). Saat banjir, berbalik.
                     val fill = splashPhase(t, ComboSpec.FILL_START_MS, ComboSpec.FILL_MS, SplashSpec.Standard)
                     val tileColor = lerpColor(accent, bg, inv)
                     val barColor = lerpColor(bg, accent, inv)
 
-                    // Gaya 2: garis kotak digambar.
                     val outline = splashPhase(t, 0f, ComboSpec.OUTLINE_MS, SplashSpec.Standard)
                     if (fill < 1f && outline > 0f) {
                         segment.reset()
@@ -283,7 +257,6 @@ private fun ComboTile(
                     }
                     if (fill > 0f) drawPath(tilePath, tileColor, alpha = fill)
 
-                    // Huruf A ditarik seperti pena; warnanya ikut berbalik saat kotak terisi.
                     val drawn = splashPhase(t, ComboSpec.BARS_START_MS, ComboSpec.BARS_MS, SplashSpec.Bar)
                     if (drawn > 0f) {
                         segment.reset()
@@ -291,7 +264,6 @@ private fun ComboTile(
                         drawPath(segment, lerpColor(accent, barColor, fill), style = letterStyle)
                     }
 
-                    // Gaya 2: garis batang digambar satu per satu, lalu terisi.
                     barPaths.forEachIndexed { i, path ->
                         val p = splashPhase(t, ComboSpec.BARS_START_MS + i * ComboSpec.BARS_STAGGER_MS, ComboSpec.BARS_MS, SplashSpec.Bar)
                         if (fill < 1f && p > 0f) {
@@ -333,7 +305,6 @@ private fun ComboWordmark(
         },
     ) {
         "Aurely".forEachIndexed { i, ch ->
-            // Warna berbalik (ink -> latar) mengikuti banjir aksen: dua lapis teks, ink memudar keluar dan latar memudar masuk.
             Box {
                 BasicText(
                     text = ch.toString(),

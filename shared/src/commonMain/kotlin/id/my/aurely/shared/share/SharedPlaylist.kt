@@ -15,26 +15,21 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 
-/** Batas yang SAMA dengan SQL (`share_check_payload`); server tetap penentu akhir. */
 const val MAX_SHARE_TRACKS: Int = MAX_USER_PLAYLIST_TRACKS
 const val MAX_SHARE_PAYLOAD_CHARS: Int = 400_000
 private const val MAX_TEXT = 200
 private const val MAX_URL = 500
 
-/** Satu lagu di tautan bagikan. Tanpa id internal: penerima membuat id sendiri. */
 data class SharedTrack(
     val title: String,
     val artist: String,
     val album: String,
     val durationSeconds: Int?,
     val coverUrl: String?,
-    /** Tautan lagu Spotify (kunci utama pencarian audio di penerima). */
     val url: String?,
     val isrc: String?,
-    /** Hanya episode podcast: id `ytpod:...` (tidak bisa dicari lewat tautan Spotify). */
     val ref: String?,
 ) {
-    /** [fallbackId] dipakai bila lagu bukan episode podcast. */
     fun toTrack(fallbackId: TrackId): Track =
         Track(
             id = if (ref != null) TrackId(ref) else fallbackId,
@@ -53,11 +48,9 @@ data class SharedPlaylist(
     val tracks: List<SharedTrack>,
 )
 
-/** Hasil menyiapkan playlist untuk dibagikan; [skippedLocal] = lagu berkas perangkat (tidak bisa dibagikan). */
 data class SharePrepared(
     val playlist: SharedPlaylist,
     val skippedLocal: Int,
-    /** True bila daftar dipotong karena melewati batas jumlah/ukuran. */
     val truncated: Boolean,
 )
 
@@ -68,7 +61,6 @@ private fun clip(
 
 private fun Track.isLocal(): Boolean = externalUrl?.startsWith("local:") == true
 
-/** Lagu dengan [Track.id] bukan podcast dan tanpa tautan Spotify tetap ikut (penerima mencari lewat judul + artis). */
 private fun Track.toShared(): SharedTrack =
     SharedTrack(
         title = clip(title.trim(), MAX_TEXT),
@@ -81,10 +73,6 @@ private fun Track.toShared(): SharedTrack =
         ref = id.value.takeIf { it.startsWith(PODCAST_TRACK_PREFIX) && it.length <= MAX_TEXT },
     )
 
-/**
- * Menyiapkan playlist: nama dibersihkan ([cleanPlaylistName]), lagu berkas perangkat dibuang, daftar dipotong ke batas
- * jumlah dan ukuran. Null bila nama kosong atau tidak ada lagu yang bisa dibagikan.
- */
 fun prepareForShare(
     name: String,
     tracks: List<Track>,
@@ -109,7 +97,6 @@ fun prepareForShare(
     return SharePrepared(SharedPlaylist(title, kept), skippedLocal, truncated)
 }
 
-/** Kunci pendek untuk menghemat ukuran: t judul, a artis, al album, d durasi, c sampul, u tautan, i isrc, r ref. */
 internal fun SharedTrack.toJson(): JsonObject =
     buildJsonObject {
         put("t", title)
@@ -126,10 +113,6 @@ fun SharedPlaylist.tracksJson(): JsonArray = JsonArray(tracks.map { it.toJson() 
 
 private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it !is JsonNull && it.isString }?.contentOrNull
 
-/**
- * Membaca [tracks] dari server. Null bila bukan array, kosong, melewati batas jumlah, atau ada lagu tanpa judul
- * (data rusak ditolak seluruhnya, bukan ditebak).
- */
 fun parseSharedPlaylist(
     title: String,
     tracks: JsonElement?,

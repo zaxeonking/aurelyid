@@ -35,16 +35,9 @@ private const val HOUR_CHECK_MS = 60_000L
 
 private fun currentHourOfDay(): Int = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
 
-private val MoodRowHeight = 84.dp // 5,25rem
-private val MoodArtMax = 136.dp // `max-h-[8.5rem]`
+private val MoodRowHeight = 84.dp
+private val MoodArtMax = 136.dp
 
-/**
- * "Pilih suasanamu" (legacy `HomeMood.tsx`): grid 6 kolom x 3 baris tinggi 84 dp, jarak 10 dp; lebar kotak 4/2/2/2/2
- * dan satu kotak tinggi, ditempatkan oleh `placeMoodGrid` (aliran baris CSS). Ketuk = buka daftar lagu suasana itu di
- * tab Jelajah (`AppRoute.Search(Mood, id)`), jalur yang sama dengan kotak suasana di sana.
- *
- * Kotak masuk bergantian (`mv-in`, ~70 ms per kotak). Belum: varian `sm:` (baris 6,5rem).
- */
 @Composable
 fun HomeMoods(
     onNavigate: (AppRoute) -> Unit,
@@ -52,8 +45,6 @@ fun HomeMoods(
     modifier: Modifier = Modifier,
     taste: TasteProfile = TasteProfile.EMPTY,
 ) {
-    // Suasana mengikuti jam dan selera. Jam diperiksa tiap menit (murah) sehingga kotak ikut berganti saat jam
-    // berubah walau Beranda dibiarkan terbuka, dan menyusul bila perangkat sempat tidur melewati pergantian jam.
     var hour by remember { mutableIntStateOf(currentHourOfDay()) }
     LaunchedEffect(Unit) {
         while (true) {

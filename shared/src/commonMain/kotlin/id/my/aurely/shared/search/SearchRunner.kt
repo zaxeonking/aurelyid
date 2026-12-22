@@ -23,25 +23,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 
-/**
- * Pelari pencarian/impor (legacy `PlaylistContext.tsx`: `loadPlaylist`, `retry`, `reset`, `restorePlaylist`).
- * Reducer murni [reduceSearch] memegang SEMUA aturan status; kelas ini hanya menjalankan permintaan dan
- * menyuapkan hasilnya sebagai [SearchEvent].
- *
- * - Tiap [submit] membatalkan `Job` lama DAN menaikkan `requestId` (D21-2): hasil terlambat dibuang reducer
- *   walaupun pembatalan `Job` terlambat.
- * - Judul: "Terkait" dicari BERSAMAAN dengan hasil teratas; hasil teratas tampil lebih dulu, "Terkait" menyusul
- *   (PAR-SRCH-03) dan tidak pernah menjadi galat.
- * - Tautan lagu: satu lagu. Tautan playlist: divalidasi dulu (`invalid_url`), lalu dimuat dan DISIMPAN sebagai
- *   playlist terakhir ([LastPlaylistStore]) hanya bila permintaannya masih yang terbaru.
- * - Pembatalan ([MvError.Cancelled]) bukan galat dan tidak tampil.
- *
- * Tidak aman lintas thread untuk pemanggilan metodenya: panggil dari satu thread (UI). [scope] sebaiknya milik layar
- * atau aplikasi dengan `SupervisorJob`; pembatalan scope menghentikan permintaan yang berjalan.
- *
- * Lagu "Terkait" disimpan di [SearchState.related] (tunggal, D21-8); `result.related` dari pelari SELALU kosong.
- * Pakai [resultWithRelated] bila butuh playlist utuh (mis. mencampur ke antrean, PAR-SRCH-09).
- */
 class SearchRunner(
     private val scope: CoroutineScope,
     private val source: SearchSource,
@@ -53,10 +34,6 @@ class SearchRunner(
 
     private var job: Job? = null
 
-    /**
-     * Mulai permintaan dari isi kolom cari. Mengembalikan false (tanpa mengubah apa pun) bila kolom kosong; validasi
-     * pesan "Ketik judul lagu..." milik tampilan.
-     */
     fun submit(text: String): Boolean {
         val parsed = classifyImportInput(text)
         val kind = parsed.kindOrNull() ?: return false
@@ -71,7 +48,6 @@ class SearchRunner(
         return true
     }
 
-    /** "Coba lagi": hanya bila status galat yang boleh diulang; selain itu tidak melakukan apa-apa. */
     fun retry() {
         val current = mutableState.value
         val kind = current.kind ?: return
@@ -79,17 +55,12 @@ class SearchRunner(
         start(kind, current.input)
     }
 
-    /** Kosongkan (kembali ke jelajah): batalkan permintaan, hapus playlist terakhir (legacy `reset`). */
     fun clear() {
         cancelRunning()
         mutableState.update { reduceSearch(it, SearchEvent.Clear) }
         scope.launchGuarded(logger) { lastPlaylist.clear() }
     }
 
-    /**
-     * Pulihkan playlist terakhir saat aplikasi dibuka: tampil sebagai hasil tetapi BUKAN "dibuka" (jelajah tetap
-     * tampil) dan tidak ditambah otomatis. Diabaikan bila sementara itu pengguna sudah meminta/menghapus sesuatu.
-     */
     fun restoreLast() {
         val startedAt = mutableState.value.requestId
         scope.launchGuarded(logger) {
@@ -104,15 +75,8 @@ class SearchRunner(
         }
     }
 
-    /**
-     * Tampilkan playlist yang sudah ada di perangkat (mis. dari Koleksi) tanpa memanggil API (legacy
-     * `restorePlaylist`) dan MEMBUKA hasilnya di tab Cari (legacy `searchResults.set(true)`). Playlist dengan id yang
-     * sama dengan yang sedang tampil dibiarkan; permintaan yang berjalan (milik playlist lain) dibatalkan supaya
-     * tidak menimpa pilihan ini.
-     */
     fun restore(playlist: RemotePlaylist) {
         if (mutableState.value.result?.id == playlist.id) {
-            // Legacy `handleOpen`: `searchResults.set(true)` tetap dijalankan walau playlist sudah aktif.
             mutableState.update { if (it.opened) it else it.copy(openedByUser = true) }
             return
         }
@@ -191,7 +155,6 @@ class SearchRunner(
         requestId: Long,
         input: String,
     ) {
-        // Apple Music / YouTube Music: tautan dikenali dulu; host-nya benar tetapi bentuknya tak didukung = galat jelas.
         parseMusicLink(input)?.let { link ->
             when (val result = source.fetchLink(link)) {
                 is Outcome.Err -> fail(requestId, result.error)
@@ -216,7 +179,6 @@ class SearchRunner(
                 when (val result = source.fetchPlaylist(target)) {
                     is Outcome.Err -> fail(requestId, result.error)
                     is Outcome.Ok -> {
-                        // Legacy: yang sudah dibatalkan tidak disimpan dan tidak tampil.
                         if (mutableState.value.requestId != requestId) return
                         lastPlaylist.save(result.value)
                         loaded(requestId, result.value)
@@ -250,5 +212,4 @@ class SearchRunner(
     }
 }
 
-/** Playlist hasil UTUH: [SearchState.result] ditambah [SearchState.related] (mis. untuk mencampur ke antrean). */
 fun SearchState<RemotePlaylist>.resultWithRelated(): RemotePlaylist? = result?.copy(related = related)

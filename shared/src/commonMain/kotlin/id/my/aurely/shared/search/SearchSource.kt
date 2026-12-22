@@ -25,52 +25,30 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 
-/**
- * Sumber data untuk [SearchRunner] (D21-1: pemetaan jenis masukan -> API). Antarmuka kecil supaya pelari bisa dites
- * tanpa jaringan; satu-satunya implementasi produksi adalah [SpotifySearchSource].
- */
 interface SearchSource {
-    /** Hasil teratas pencarian judul (legacy `searchTrackByTitle`). */
     suspend fun searchTop(query: String): AppResult<PlaybackMetadata>
 
-    /** Info satu lagu dari tautan Spotify yang sudah dinormalkan (legacy `searchTrackByLink`). */
     suspend fun trackByLink(url: String): AppResult<PlaybackMetadata>
 
-    /** Playlist dari tautan yang SUDAH divalidasi (legacy `fetchPlaylist`). */
     suspend fun fetchPlaylist(target: PlaylistUrlValidation.Valid): AppResult<RemotePlaylist>
 
-    /** Lagu "Terkait" (legacy `searchRelatedTracks`); gagal = daftar kosong, tidak pernah galat. */
     suspend fun related(query: String): List<PlaybackMetadata>
 
-    /**
-     * Isi tautan Apple Music / YouTube Music (playlist, album, artis, lagu). Bawaan: [MvError.Unsupported] supaya
-     * sumber lain (mis. tiruan di tes) tidak wajib mengimplementasikannya.
-     */
     suspend fun fetchLink(link: ImportLink): AppResult<RemotePlaylist> = Outcome.Err(MvError.Unsupported)
 }
 
-/**
- * [SearchSource] di atas [SpotifySourceApi] (Spotify langsung + nexadev sebagai cadangan; sudah ditulis di 9.5).
- *
- * [deezer] (opsional) = cadangan BARU (beda dari legacy): token anonim Spotify sering ditolak, jadi tanpa ini hasil
- * judul hanya satu lagu dan "Terkait" kosong. Dengan [deezer]: hasil teratas jatuh ke Deezer bila Spotify DAN nexadev
- * gagal, dan "Terkait" jatuh ke daftar lagu Deezer bila Spotify kosong.
- */
 class SpotifySearchSource(
     private val api: SpotifySourceApi,
     private val deezer: DeezerApi? = null,
     private val oembed: SpotifyOembedCovers? = null,
     private val apple: AppleMusicLinkApi? = null,
     private val youtube: YoutubeMusicLinkApi? = null,
-    /** Sumber utama pencarian judul (satu permintaan untuk hasil teratas + "Terkait"); null = rantai lama saja. */
     private val youtubeSearch: YoutubeApi? = null,
 ) : SearchSource {
     private val songsLock = Mutex()
 
-    /** Hasil per kata kunci selama aplikasi hidup, paling banyak [SONGS_CACHE_MAX]. */
     private val songsCache = LinkedHashMap<String, List<PlaybackMetadata>>()
 
-    /** `searchTop` dan `related` berjalan bersamaan: kunci ini membuat keduanya berbagi satu permintaan. */
     private suspend fun youtubeSongs(query: String): List<PlaybackMetadata> {
         val api = youtubeSearch ?: return emptyList()
         val key = query.trim().lowercase()
@@ -109,12 +87,10 @@ class SpotifySearchSource(
         val result = api.fetchPlaylist(target)
         if (result !is Outcome.Ok) return result
         var playlist = result.value
-        // Sampul per lagu: nexadev dulu (cocok lewat ID lagu), Deezer hanya untuk sisa yang masih kosong.
         if (playlist.tracks.any { it.coverUrl.isNullOrBlank() }) {
             playlist = applyCovers(playlist, api.coversViaNexa(target))
         }
         if (oembed != null) {
-            // oEmbed Spotify (cocok lewat ID lagu) dulu: pasti benar; Deezer (tebakan judul+artis) hanya untuk sisanya.
             val ids = playlist.tracks.filter { it.coverUrl.isNullOrBlank() }.mapNotNull { it.externalUrl?.let(::extractSpotifyTrackId) }
             if (ids.isNotEmpty()) playlist = applyCovers(playlist, oembed.trackCovers(ids))
         }
@@ -141,9 +117,7 @@ private fun YoutubeHitDto.toMetadata(): PlaybackMetadata =
         album = album,
         durationSeconds = durationSec?.toInt(),
         year = null,
-        // Thumbnail hasil cari kecil (120 px); minta ukuran yang layak untuk sampul.
         coverUrl = cover.replace(SMALL_THUMBNAIL, "=w544-h544").ifBlank { null },
-        // Tautan wajib ada: "Terkait" membuang lagu tanpa tautan.
         spotifyUrl = "$YOUTUBE_MUSIC_ORIGIN/watch?v=$id",
     )
 
@@ -158,10 +132,6 @@ private fun Track.toMetadata(): PlaybackMetadata =
         spotifyUrl = externalUrl,
     )
 
-/**
- * Mengisi sampul lagu yang kosong dari [covers] (kunci = ID lagu Spotify). Sampul yang sudah ada tidak disentuh.
- * Sampul playlist ikut terisi dari lagu pertama yang punya sampul bila sebelumnya kosong.
- */
 private fun applyCovers(
     playlist: RemotePlaylist,
     covers: Map<String, String>,
@@ -183,17 +153,9 @@ private fun applyCovers(
     return playlist.copy(tracks = tracks, coverUrl = cover)
 }
 
-/** Paling banyak lagu tanpa sampul yang dicarikan sampulnya per playlist, dan berapa pencarian yang berjalan bersamaan. */
 private const val COVER_FILL_MAX = 200
 private const val COVER_FILL_PARALLEL = 5
 
-/**
- * Sumber playlist Spotify (halaman embed / cadangan nexadev) sering tidak membawa sampul per lagu, jadi di Koleksi
- * semuanya jatuh ke sampul cadangan. Pencarian satuan punya sampul karena datang dari katalog Deezer; di sini lagu
- * yang sampulnya kosong dicarikan di Deezer dengan "artis judul". Hanya dipakai bila judul DAN artis hasilnya cocok
- * (jangan sampai salah gambar); yang tidak cocok/gagal dibiarkan kosong. Sampul playlist ikut terisi dari lagu
- * pertama yang ketemu bila sebelumnya kosong. Tidak pernah menggagalkan impor.
- */
 private suspend fun fillMissingCovers(
     playlist: RemotePlaylist,
     deezer: DeezerApi,

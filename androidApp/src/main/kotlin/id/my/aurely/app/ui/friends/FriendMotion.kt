@@ -28,10 +28,6 @@ import androidx.compose.ui.unit.dp
 import id.my.aurely.app.designsystem.MvTheme
 import kotlinx.coroutines.delay
 
-/**
- * Muncul dengan pegas: geser ([x]/[y] dp), membesar dari [scale], dan memudar masuk. [index] memberi jeda bertingkat.
- * Hanya graphicsLayer (tanpa ukur ulang), dan diam bila animasi dikurangi.
- */
 @Composable
 internal fun Modifier.friendEnter(
     index: Int = 0,
@@ -59,7 +55,6 @@ internal fun Modifier.friendEnter(
     }
 }
 
-/** Baris yang keluar dari tepi daftar mengecil dan meredup mengikuti gulir. */
 @Composable
 internal fun Modifier.friendScrollFx(state: LazyListState, key: Any): Modifier {
     if (MvTheme.motion.reduce) return this
@@ -76,7 +71,6 @@ internal fun Modifier.friendScrollFx(state: LazyListState, key: Any): Modifier {
     }
 }
 
-/** Denyut pelan untuk titik penanda. */
 @Composable
 internal fun Modifier.friendPulse(): Modifier {
     if (MvTheme.motion.reduce) return this
@@ -88,7 +82,6 @@ internal fun Modifier.friendPulse(): Modifier {
     }
 }
 
-/** Gelembung tiga titik yang melompat bergantian: teman sedang mengetik. */
 @Composable
 internal fun TypingDots() {
     val c = MvTheme.colors
@@ -104,7 +97,6 @@ internal fun TypingDots() {
                 Modifier
                     .size(8.dp)
                     .graphicsLayer {
-                        // Tiap titik tertinggal sedikit; naik-turun di paruh pertama gilirannya, lalu diam.
                         val p = (t - i * 0.15f + 1f) % 1f
                         val up = if (reduce || p > 0.5f) 0f else kotlin.math.sin(p * 2f * Math.PI.toFloat())
                         translationY = -5.dp.toPx() * up

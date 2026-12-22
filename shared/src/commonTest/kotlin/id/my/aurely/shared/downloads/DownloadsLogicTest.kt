@@ -18,7 +18,6 @@ import kotlin.test.assertTrue
 
 private fun track(n: Int) = Track(TrackId("t$n"), "Lagu $n", "Artis $n", "", 200, null, "https://open.spotify.com/track/sp$n", null)
 
-/** Kunci unduhan untuk [track] = `sp-sp<n>` (tautan Spotify, `downloadKeyOf`). */
 private fun dl(
     n: Int,
     bytes: Long = 1_000L,
@@ -252,7 +251,6 @@ class CurrentRowTest {
         assertTrue(isCurrentRow(row, "sp-sp1", track(1)))
         assertFalse(isCurrentRow(row, "sp-sp1", track(2)))
         assertFalse(isCurrentRow(row, "sp-sp1", null))
-        // Lagu yang sama dari sumber lain (id dan tautan beda, judul + artis sama).
         val other = Track(TrackId("zz"), "Lagu 1", "Artis 1", "", null, null, "https://example.test/x", null)
         assertTrue(isCurrentRow(row, "sp-sp1", other))
     }

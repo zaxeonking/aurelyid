@@ -10,21 +10,12 @@ import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.max
 
-/*
- * Layar lirik (PAR-LYR-*), port `LyricsPanel.tsx`. Sorotan dan waktu sudah di `domain/lyrics` (Fase 17); di sini
- * keputusan tampilan yang bisa dites: keadaan baris, jangkar gulir, sisi duet, label penyelarasan, tahan-untuk-selaraskan,
- * loncat ke baris, rentang isi karaoke, dan teks catatan/kredit.
- */
-
-/** Baris isi terlama dianggap sepanjang ini bila baris berikutnya jauh (jeda instrumental). */
 const val LYRIC_FILL_MAX_S: Double = 7.0
 
-/** Tahan baris = "baris ini yang sedang dinyanyikan": dikurangi waktu tahan (0,45) + reaksi. */
 const val LYRIC_CALIBRATE_LAG_S: Double = 0.75
 
 enum class LyricRowState { Active, Past, Next }
 
-/** Vokal latar menempel pada baris induknya (baris utama sebelumnya): ia ikut menyala dan jadi jangkar gulir. */
 fun lyricParentIndex(
     lines: List<LyricLine>,
     active: Int,
@@ -55,16 +46,13 @@ fun lyricRowState(
 
 enum class LyricSide { Center, Left, Right }
 
-/** Duet: bila >= 2 penyanyi berbeda, penyanyi pertama rata kiri dan yang lain rata kanan; selain itu tengah. */
 fun lyricSides(lines: List<LyricLine>): List<LyricSide> {
-    // Baris tanpa tanda penyanyi dihitung sebagai suara utama (aturan Mochy).
     val lead = lines.filter { !it.background }.map { it.agent ?: "v1" }
     if (lead.distinct().size < 2) return lines.map { LyricSide.Center }
     val main = lead.first()
     return lines.map { if ((it.agent ?: "v1") != main) LyricSide.Right else LyricSide.Left }
 }
 
-/** Isi karaoke: [start]..[end] (waktu lirik) hanya untuk baris aktif/induknya yang bertanda waktu. */
 data class LyricFillSpan(
     val start: Double,
     val end: Double,
@@ -78,7 +66,6 @@ fun lyricFillSpan(
     return LyricFillSpan(start, lines.getOrNull(index + 1)?.time ?: (start + LYRIC_FILL_MAX_S))
 }
 
-/** Sapuan per kata hanya bila ada waktu kata ASLI dan waktu lirik persis cocok dengan audio (tidak menebak). */
 fun lyricSweepAllowed(
     line: LyricLine,
     timing: LyricTiming,
@@ -89,7 +76,6 @@ fun lyricRomanSweepAllowed(
     timing: LyricTiming,
 ): Boolean = timing.mode == TimingMode.Exact && line.transliterationWords.isNotEmpty() && !line.transliteration.isNullOrEmpty()
 
-/** Label penyelarasan: nol = "Pas"; selain itu tanda + detik satu desimal. */
 data class OffsetLabel(
     val zero: Boolean,
     val positive: Boolean,
@@ -101,7 +87,6 @@ fun offsetLabel(offset: Double): OffsetLabel {
     return OffsetLabel(zero = tenths == 0, positive = offset > 0, tenths = tenths)
 }
 
-/** Teks "1,5" (koma desimal Indonesia) dari persepuluhan. */
 fun tenthsText(tenths: Int): String = "${tenths / 10},${tenths % 10}"
 
 fun nudgeOffset(
@@ -109,7 +94,6 @@ fun nudgeOffset(
     deltaSteps: Int,
 ): Double = LyricOffset.clamp(offset + deltaSteps * LyricOffset.STEP_S)
 
-/** Tahan baris: null pada mode perkiraan (tak ada waktu baris yang bisa dipercaya) atau baris tanpa waktu. */
 fun calibratedOffset(
     timing: LyricTiming,
     lineTime: Double?,
@@ -119,7 +103,6 @@ fun calibratedOffset(
     return LyricOffset.clamp(lineTime + LYRIC_CALIBRATE_LAG_S - currentLyricTime)
 }
 
-/** Ketuk baris = loncat; waktu lirik dikembalikan ke waktu audio. Null bila tak bisa di-seek atau mode perkiraan. */
 fun lyricSeekSeconds(
     lineTime: Double,
     offset: Double,
@@ -130,9 +113,7 @@ fun lyricSeekSeconds(
     return max(0.0, (lineTime - offset) * (if (timing.mode == TimingMode.Scaled) timing.ratio else 1.0))
 }
 
-/** Catatan di atas daftar. */
 sealed interface LyricHeader {
-    /** Mode perkiraan: hanya catatan (tanpa kontrol selaras). */
     data class Estimated(
         val audioSeconds: Int,
         val lyricSeconds: Int,
@@ -144,7 +125,6 @@ sealed interface LyricHeader {
 
     data object Hint : LyricHeader
 
-    /** Lirik biasa tanpa waktu. */
     data object PlainEstimate : LyricHeader
 }
 
@@ -161,10 +141,8 @@ fun lyricHeader(
         TimingMode.Exact -> LyricHeader.Hint
     }
 
-/** Kontrol selaras tampil kecuali pada mode perkiraan. */
 fun showOffsetControls(timing: LyricTiming): Boolean = timing.mode != TimingMode.Estimated
 
-/** Kredit di ujung daftar: null = teks bawaan "LRCLIB / NetEase" (hasil cache lama tanpa sumber). */
 data class LyricCredit(
     val origin: LyricOrigin,
     val perWord: Boolean,
@@ -177,8 +155,6 @@ fun lyricCredit(
     attribution: LyricAttribution? = null,
 ): LyricCredit? = origin?.let { LyricCredit(it, wordSynced, attribution) }
 
-/** Teks yang dipakai baris: baris kosong tampil "♪". */
 fun lyricDisplayText(text: String): String = text.ifEmpty { "♪" }
 
-/** Pita sumber di sudut: ada pilihan tersimpan = aksen. */
 fun sourceChipHighlighted(pinned: Boolean): Boolean = pinned

@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Dibuat oleh scripts/gen-icon-variants.py -->
 <resources>
     <color name="mv_icon_bg_hijau">#121212</color>
     <color name="mv_icon_bg_biru">#0E1420</color>

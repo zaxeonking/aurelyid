@@ -32,7 +32,6 @@ import id.my.aurely.app.ui.image.ProfileAvatar
 import id.my.aurely.app.ui.player.PlayerIcons
 import id.my.aurely.shared.domain.track.Track
 
-/** Baris "Kirim ke teman" di menu titik tiga lagu. Tidak tampil untuk lagu lokal atau bila belum punya teman. */
 @Composable
 internal fun SendToFriendAction(track: Track, dismiss: () -> Unit) {
     val links by Friends.links.collectAsState()
@@ -49,7 +48,6 @@ internal fun SendToFriendAction(track: Track, dismiss: () -> Unit) {
     )
 }
 
-/** Daftar teman dengan satu tombol per orang; sesudah diketuk berubah jadi "Terkirim". */
 @Composable
 internal fun FriendPicker(action: String, onPick: (FriendLink) -> Unit) {
     val c = MvTheme.colors

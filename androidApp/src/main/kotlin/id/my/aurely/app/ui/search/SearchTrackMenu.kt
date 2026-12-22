@@ -43,11 +43,6 @@ import id.my.aurely.shared.library.TrackMenuItem
 import id.my.aurely.shared.library.trackMenuEntries
 import id.my.aurely.shared.domain.track.Track
 
-/**
- * Menu lagu untuk baris hasil Cari (legacy `TrackMenuSheet`, `fromSearch = true`). Entri: Putar sekarang, Putar
- * berikutnya, Tambah ke antrean (selalu boleh, PAR-SRCH-09), Simpan ke playlist saya (sheet pilih-playlist), Radio.
- * Entri terakhir: "Unduh untuk offline" (Fase 24). Belum: "Lepas pilihan manual" (butuh pembacaan pin per lagu di layar Cari) **[?]**.
- */
 @Composable
 fun rememberSearchTrackMenu(
     model: SearchModel,
@@ -55,14 +50,11 @@ fun rememberSearchTrackMenu(
     playTracks: (List<Track>, Int) -> Unit,
     startRadio: (Track) -> Unit,
     onNotice: (LibraryNotice) -> Unit,
-    /** Sematan Speed dial Beranda; null = entri "Sematkan" tidak ada. */
     speedDial: SpeedDialPins? = null,
-    /** Bagikan lagu lewat tautan; null = entri Bagikan tidak tampil. */
     shareSong: ((Track) -> Unit)? = null,
 ): (Track) -> Unit {
     val overlays = LocalMvOverlays.current
     val title = stringResource(R.string.menu_options_for, "").trim()
-    // Lembar menu ditutup begitu entri dipilih; kerja sematan harus hidup lebih lama darinya.
     val menuScope = rememberCoroutineScope()
     return remember(overlays, model, sheets, playTracks, startRadio, onNotice, title, speedDial, menuScope, shareSong) {
         { track ->
@@ -148,7 +140,7 @@ private fun SearchTrackMenuContent(
                             dismiss()
                         },
                     )
-                TrackMenuItem.PlayNext -> Unit // tampil sebagai kartu di atas
+                TrackMenuItem.PlayNext -> Unit
                 TrackMenuItem.AddToQueue ->
                     MvSheetAction(
                         label = stringResource(R.string.menu_add_queue),
@@ -160,7 +152,7 @@ private fun SearchTrackMenuContent(
                             dismiss()
                         },
                     )
-                TrackMenuItem.SaveToPlaylist -> Unit // tampil sebagai kartu di atas
+                TrackMenuItem.SaveToPlaylist -> Unit
                 TrackMenuItem.StartRadio ->
                     MvSheetAction(
                         label = stringResource(if (isPodcast) R.string.menu_pod_radio else R.string.menu_radio),
@@ -181,11 +173,9 @@ private fun SearchTrackMenuContent(
                             dismiss()
                         },
                     )
-                // Tidak pernah dihasilkan untuk baris Cari (bukan playlist asal, tanpa pin yang dibaca).
                 else -> Unit
             }
         }
-        // Tahap E: tamu di room Dengar bareng bisa menyarankan lagu ke antrean host (host yang menyetujui).
         val togetherModel = (LocalContext.current.applicationContext as id.my.aurely.app.AurelyApp).togetherModel
         val togetherStatus by togetherModel.status.collectAsState()
         val togetherAsGuest = (togetherStatus as? id.my.aurely.shared.together.TogetherStatus.InRoom)?.role == id.my.aurely.shared.together.TogetherRole.Guest

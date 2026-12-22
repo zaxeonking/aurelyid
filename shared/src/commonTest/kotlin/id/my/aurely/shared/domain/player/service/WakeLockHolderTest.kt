@@ -17,7 +17,7 @@ class WakeLockHolderTest {
         override val isHeld: Boolean
             get() {
                 val e = expiresAt
-                if (held && e != null && clock() >= e) held = false // dilepas sistem setelah batas waktu
+                if (held && e != null && clock() >= e) held = false
                 return held
             }
 
@@ -88,7 +88,7 @@ class WakeLockHolderTest {
     fun holdExpiresAndIsReleasedOnNextRefresh() {
         holder.holdFor(2_000L)
         now += 2_000L
-        assertFalse(port.isHeld) // sistem melepasnya
+        assertFalse(port.isHeld)
         holder.refresh()
         assertFalse(port.isHeld)
         assertEquals(1, port.releases)
@@ -100,7 +100,7 @@ class WakeLockHolderTest {
         holder.holdFor(1_000L)
         assertEquals(listOf(10_000L), port.acquires)
         now += 4_000L
-        holder.holdFor(10_000L) // sisa 6 dtk -> diperpanjang sampai now + 10 dtk
+        holder.holdFor(10_000L)
         assertEquals(listOf(10_000L, 10_000L), port.acquires)
     }
 
@@ -138,7 +138,7 @@ class WakeLockHolderTest {
         assertFalse(port.isHeld)
         now += 10_000L
         holder.refresh()
-        assertEquals(1, port.acquires.size) // hanya acquire saat memutar; hold tidak pernah mengambil kunci
-        assertEquals(1, port.releases) // dan satu release oleh releaseAll
+        assertEquals(1, port.acquires.size)
+        assertEquals(1, port.releases)
     }
 }

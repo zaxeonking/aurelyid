@@ -21,7 +21,7 @@ class FollowedArtistsSyncTest {
         assertEquals(1, m.added)
         assertEquals(1, m.skipped)
         assertEquals(listOf("spotify:def", "1"), m.list.map { it.artist.id })
-        assertEquals("1", m.list.first { it.artist.name == "Tulus" }.artist.id) // id lokal tidak berubah
+        assertEquals("1", m.list.first { it.artist.name == "Tulus" }.artist.id)
         assertEquals("pic", m.list.first { it.artist.name == "Tulus" }.artist.pictureUrl)
         assertTrue("spotify:abc" in m.seen)
     }
@@ -51,7 +51,6 @@ class FollowedArtistsSyncTest {
         assertEquals(1, after.size)
         assertEquals("1", after.single().artist.id)
         assertEquals(1000L, after.single().followedAtMs)
-        // satu ketukan berhenti mengikuti membuang entrinya walau id-nya beda sumber
         assertEquals(0, toggleFollow(synced, tulusDeezer, 6000).list.size)
     }
 
@@ -73,7 +72,7 @@ class FollowedArtistsSyncTest {
                 listOf(FollowedArtist(tulusSpotify, 5), FollowedArtist(raisaSpotify, 7)),
             )
         val merged = FollowedArtistStore.parse(mergeFollowKeyRaw(ARTIST_FOLLOWED_KEY, mine, backup))
-        assertEquals(listOf("1", "spotify:def"), merged.map { it.artist.id }) // Tulus tidak dobel; Raisa ikut
+        assertEquals(listOf("1", "spotify:def"), merged.map { it.artist.id })
         assertEquals(12L, merged.first().artist.fans)
     }
 

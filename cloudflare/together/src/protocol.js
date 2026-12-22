@@ -1,7 +1,3 @@
-// Listen Together v1: validasi pesan sisi server. Cerminan `TogetherProtocol.kt` (batas HARUS sama).
-// Murni: tanpa akses jaringan/penyimpanan, bisa diuji dengan `node --test`. Ditulis sendiri; bukan turunan Metrolist (GPL-3.0).
-// Catatan: docs/catatan/CATATAN-listen-together.md bagian 5.
-
 import { MAX_TOKEN_CHARS } from './auth.js';
 
 export const PROTOCOL_VERSION = 1;
@@ -9,26 +5,17 @@ export const MAX_MESSAGE_CHARS = 16000;
 export const MAX_QUEUE = 100;
 export const MAX_MEMBERS = 8;
 export const MAX_NAME = 24;
-export const MAX_ROOM_TITLE = 80; // nama room (titik kode); cerminan TOGETHER_MAX_ROOM_TITLE di klien
-export const MAX_CHAT = 300; // karakter (titik kode) per pesan obrolan
-export const MAX_MID = 40; // panjang id pesan obrolan (dibuat server)
-export const MAX_QUOTE = 80; // kutipan balasan (titik kode)
-// Reaksi pesan: daftar tetap (cerminan TOGETHER_REACTIONS di klien). Selain ini ditolak.
+export const MAX_ROOM_TITLE = 80;
+export const MAX_CHAT = 300;
+export const MAX_MID = 40;
+export const MAX_QUOTE = 80;
 export const REACTIONS = ['\u{1F44D}', '\u2764\uFE0F', '\u{1F602}', '\u{1F62E}', '\u{1F622}', '\u{1F525}'];
 export const ROOM_CODE_LENGTH = 6;
-// Kemampuan (capability): klien menyebut yang dipahaminya di `hello.caps`, server menyebut miliknya di `welcome.caps`.
-// Fitur opsional hanya dipakai bila kedua sisi punya, jadi klien/server lama tetap bekerja tanpa menunggu atau menjatuhkan pesan.
-//   ready   = tamu mengirim `ready`, server meneruskannya ke host (mulai bareng)
-//   hs      = `state.hs` (cap jam host)
-//   vol     = `state.vol` (volume host, 0-100)
-//   restart = klien paham `restarting` dan kode tutup 1012
 export const SERVER_CAPS = ['ready', 'hs', 'vol', 'restart'];
 export const MAX_CAPS = 8;
 const CAP_PATTERN = /^[a-z0-9_]{1,16}$/;
-// Tahap E: antrean tamu yang menunggu persetujuan host, dan panjang id saran lagu (dibuat klien).
 export const MAX_PENDING = 4;
 export const MAX_SID = 40;
-// Saran playlist: satu pesan boleh membawa beberapa lagu. Cerminan TOGETHER_MAX_SUGGEST_TRACKS / _LABEL di klien.
 export const MAX_SUGGEST_TRACKS = 25;
 export const MAX_SUGGEST_LABEL = 60;
 const MAX_FACE = 16;
@@ -36,7 +23,6 @@ const MAX_FACE = 16;
 const MAX_TEXT = 200;
 const MAX_URL = 500;
 const MAX_ID = 200;
-// Sama dengan alfabet kode bagikan (ShareCode.kt): tanpa i, l, o, 0, 1.
 export const ROOM_CODE_ALPHABET = '23456789abcdefghjkmnpqrstuvwxyz';
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -44,7 +30,6 @@ const clip = (s, n) => (s.length > n ? s.slice(0, n) : s);
 const isInt = (v) => typeof v === 'number' && Number.isInteger(v);
 const httpsUrl = (v) => (typeof v === 'string' && v.startsWith('https://') && v.length <= MAX_URL ? v : undefined);
 
-/** Kode dari pengguna -> kode baku, atau null. */
 export function normalizeRoomCode(input) {
   if (typeof input !== 'string') return null;
   const code = input.toLowerCase().replace(/[ -]/g, '');
@@ -53,10 +38,9 @@ export function normalizeRoomCode(input) {
   return code;
 }
 
-/** Kode baru. `randomBytes` disuntik (di Worker: crypto.getRandomValues) supaya bisa diuji. Tanpa bias modulo. */
 export function newRoomCode(randomBytes) {
-  const n = ROOM_CODE_ALPHABET.length; // 31
-  const limit = 256 - (256 % n); // buang byte >= limit agar merata
+  const n = ROOM_CODE_ALPHABET.length;
+  const limit = 256 - (256 % n);
   let out = '';
   while (out.length < ROOM_CODE_LENGTH) {
     for (const b of randomBytes(16)) {
@@ -67,7 +51,6 @@ export function newRoomCode(randomBytes) {
   return out;
 }
 
-/** Daftar kemampuan dari klien: hanya teks pendek huruf kecil/angka/garis bawah, tanpa kembar, maks. MAX_CAPS. Selain itu diabaikan (bukan galat). */
 export function cleanCaps(raw) {
   if (!Array.isArray(raw)) return [];
   const out = [];
@@ -78,7 +61,6 @@ export function cleanCaps(raw) {
   return out;
 }
 
-/** Nama tampil: kontrol dibuang, spasi dirapikan, maks. 24; null bila kosong. */
 export function cleanMemberName(raw) {
   if (typeof raw !== 'string') return null;
   let s = '';
@@ -91,7 +73,6 @@ export function cleanMemberName(raw) {
   return tidy.length > MAX_NAME ? tidy.slice(0, MAX_NAME).trimEnd() : tidy;
 }
 
-/** Nama room: kontrol dibuang, spasi dirapikan, maks. MAX_ROOM_TITLE. Kosong = '' (nama bawaan). */
 export function cleanRoomTitle(raw) {
   if (typeof raw !== 'string') return '';
   let s = '';
@@ -103,7 +84,6 @@ export function cleanRoomTitle(raw) {
   return chars.length > MAX_ROOM_TITLE ? chars.slice(0, MAX_ROOM_TITLE).join('').trimEnd() : chars.join('');
 }
 
-/** Teks obrolan: karakter kontrol (termasuk baris baru) jadi spasi, spasi berulang dirapikan, maks. [MAX_CHAT] titik kode. Kosong = null. */
 export function cleanChatText(raw) {
   if (typeof raw !== 'string' || raw.length > MAX_CHAT * 4) return null;
   let s = '';
@@ -119,12 +99,6 @@ export function cleanChatText(raw) {
 
 const IMAGE_PATH = /\.(?:jpe?g|png|gif|webp|avif)$/i;
 
-/**
- * Tautan di pesan obrolan. Hanya https, tanpa spasi/kontrol, tanpa userinfo (`https://bank.com@jahat.com`), host wajib ada, maks. MAX_URL.
- * Jenis (`image` bila jalur berakhiran ekstensi gambar, selain itu `link`) ditentukan SERVER, bukan klien. Server TIDAK mengambil
- * tautannya; klien yang memuat, dan hanya setelah penerima mengetuk (supaya alamat IP anggota tidak bocor ke pengirim tautan).
- * Hasil: { k, url } atau null.
- */
 export function cleanChatLink(raw) {
   if (typeof raw !== 'string' || raw.length === 0 || raw.length > MAX_URL || !raw.startsWith('https://')) return null;
   for (const ch of raw) {
@@ -143,16 +117,11 @@ export function cleanChatLink(raw) {
   return { k: IMAGE_PATH.test(u.pathname) ? 'image' : 'link', url };
 }
 
-/**
- * Wajah/avatar anggota tanpa akun: SATU emoji (boleh urutan ZWJ/variasi/warna kulit), maks. 16 unit. Selain emoji = null.
- * Tidak ada foto di server: lampiran soket dibatasi 2 KB dan server tanpa penyimpanan; foto profil asli = tahap F (`avatar` URL).
- */
 export function cleanFace(raw) {
   if (typeof raw !== 'string' || raw.length === 0 || raw.length > MAX_FACE) return null;
   return /^(?:\p{Extended_Pictographic}|\u200d|\ufe0f|[\u{1F3FB}-\u{1F3FF}])+$/u.test(raw) ? raw : null;
 }
 
-/** Lagu yang valid, atau null (seluruh pesan ditolak bila satu lagu rusak). Tidak pernah membawa URL audio. */
 export function parseTrack(t) {
   if (!isObj(t)) return null;
   if (typeof t.id !== 'string' || !t.id.trim() || t.id.length > MAX_ID) return null;
@@ -170,7 +139,6 @@ export function parseTrack(t) {
   return out;
 }
 
-/** State dari host. Hasil TANPA `s` (server yang memberi stempel). Null bila ada bagian wajib yang rusak. */
 export function parseState(m) {
   if (!isObj(m)) return null;
   if (!isInt(m.seq) || m.seq < 0) return null;
@@ -197,20 +165,13 @@ export function parseState(m) {
     if (out.queue && m.index >= out.queue.length) return null;
     out.index = m.index;
   }
-  // `hs` = jam server menurut HOST saat posisi diambil (kompensasi latency kirim host). Hanya angka bulat; keabsahan dinilai penerima.
   if (isInt(m.hs) && m.hs > 0) out.hs = m.hs;
-  // `vol` = volume host 0-100 (persen). Di luar rentang = diabaikan (state tetap sah).
   if (isInt(m.vol) && m.vol >= 0 && m.vol <= 100) out.vol = m.vol;
   if (typeof m.repeat === 'string' && m.repeat.length <= 8) out.repeat = m.repeat;
   if (typeof m.shuffle === 'boolean') out.shuffle = m.shuffle;
   return out;
 }
 
-/**
- * Membaca satu pesan klien. Hasil: { ok: true, msg } atau { ok: false, code } dengan code = `too_big` | `bad_msg` | `version`.
- * Pesan `hello` dijaga ketat; `idToken` (tahap F) hanya diteruskan sebagai teks <= MAX_TOKEN_CHARS: yang memverifikasinya `room.js`
- * (async, lewat `auth.js`), bukan di sini. `deviceId` tidak boleh memuat ':' (awalan `u:` dipakai server untuk kunci akun).
- */
 export function parseClientMessage(text) {
   if (typeof text !== 'string') return { ok: false, code: 'bad_msg' };
   if (text.length > MAX_MESSAGE_CHARS) return { ok: false, code: 'too_big' };
@@ -228,7 +189,6 @@ export function parseClientMessage(text) {
       const msg = { t: 'hello', name: cleanMemberName(m.name) ?? 'Tamu', deviceId: m.deviceId };
       if (typeof m.hostToken === 'string' && m.hostToken.length > 0 && m.hostToken.length <= 200) msg.hostToken = m.hostToken;
       if (typeof m.idToken === 'string' && m.idToken.length > 0) {
-        // Terlalu panjang = pasti bukan token Firebase: ditolak sebagai gagal login, bukan diam-diam dianggap tamu.
         if (m.idToken.length > MAX_TOKEN_CHARS) return { ok: false, code: 'auth' };
         msg.idToken = m.idToken;
       }
@@ -247,20 +207,15 @@ export function parseClientMessage(text) {
     }
     case 'bye':
       return { ok: true, msg: { t: 'bye' } };
-    // Tamu selesai memuat lagu `tid` (siap diputar). Server hanya meneruskannya ke host (mulai bareng).
     case 'ready': {
       if (typeof m.tid !== 'string' || !m.tid || m.tid.length > MAX_ID) return { ok: false, code: 'bad_msg' };
       return { ok: true, msg: { t: 'ready', tid: m.tid } };
     }
-    // ---- tahap E ----
     case 'settings': {
-      // Sebagian bidang boleh hilang (klien lama hanya mengirim `approval`); minimal satu harus ada.
       if (m.approval !== undefined && typeof m.approval !== 'boolean') return { ok: false, code: 'bad_msg' };
       if (m.accountsOnly !== undefined && typeof m.accountsOnly !== 'boolean') return { ok: false, code: 'bad_msg' };
       if (m.chat !== undefined && typeof m.chat !== 'boolean') return { ok: false, code: 'bad_msg' };
-      // Nama room dan tampil-di-Active-rooms bisa diubah host setelah room dibuat. Nama kosong = kembali ke nama bawaan.
       if (m.isPublic !== undefined && typeof m.isPublic !== 'boolean') return { ok: false, code: 'bad_msg' };
-      // Dua izin tamu (kontrol musik / request lagu) bisa diubah host kapan saja, tidak hanya saat room dibuat.
       if (m.guestControl !== undefined && typeof m.guestControl !== 'boolean') return { ok: false, code: 'bad_msg' };
       if (m.guestRequests !== undefined && typeof m.guestRequests !== 'boolean') return { ok: false, code: 'bad_msg' };
       if (m.title !== undefined && (typeof m.title !== 'string' || m.title.length > MAX_ROOM_TITLE * 4)) return { ok: false, code: 'bad_msg' };
@@ -279,11 +234,9 @@ export function parseClientMessage(text) {
         },
       };
     }
-    // Host meminta kode room baru (kode lama berhenti berlaku). Tidak membawa data.
     case 'newcode':
       return { ok: true, msg: { t: 'newcode' } };
     case 'chat': {
-      // Teks boleh kosong bila ada tautan/gambar. Teks berlebih ditolak (bukan dipotong diam-diam bersama tautan).
       if (m.text !== undefined && (typeof m.text !== 'string' || m.text.length > MAX_CHAT * 4)) return { ok: false, code: 'bad_msg' };
       const text = typeof m.text === 'string' ? cleanChatText(m.text) ?? '' : '';
       let att = null;
@@ -296,7 +249,6 @@ export function parseClientMessage(text) {
       if (m.reply !== undefined && m.reply !== null && !reply) return { ok: false, code: 'bad_msg' };
       return { ok: true, msg: { t: 'chat', text, ...(att ? { att } : {}), ...(reply ? { reply } : {}) } };
     }
-    // Lapor pesan (chat publik): hanya `mid`; isi pesan dicari server dari riwayatnya sendiri (klien tidak bisa memalsukan isi laporan).
     case 'report': {
       const mid = messageRef(m.mid);
       if (!mid) return { ok: false, code: 'bad_msg' };
@@ -325,10 +277,8 @@ export function parseClientMessage(text) {
     case 'suggest': {
       const sid = suggestionId(m.sid);
       const track = parseTrack(m.track);
-      // Lagu lokal tidak berguna bagi host lain: ditolak sejak di pintu.
       if (!sid || !track || track.local) return { ok: false, code: 'bad_msg' };
       const out = { t: 'suggest', sid, track };
-      // Saran playlist: `tracks` memuat semua lagu (termasuk yang pertama). Elemen rusak/lokal/kembar dilewati.
       if (Array.isArray(m.tracks)) {
         const more = [];
         for (const raw of m.tracks) {
@@ -356,7 +306,6 @@ export function parseClientMessage(text) {
       if (!sid || !to || typeof m.accept !== 'boolean') return { ok: false, code: 'bad_msg' };
       return { ok: true, msg: { t: 'suggest_reply', sid, to, accept: m.accept } };
     }
-    // Profil publik: akun mengirim ringkasan miliknya sendiri; `pget` meminta profil anggota lain (id tampilan dari pesan obrolan).
     case 'profile':
       return { ok: true, msg: { t: 'profile', ...cleanProfileSummary(m) } };
     case 'pget': {
@@ -369,17 +318,13 @@ export function parseClientMessage(text) {
   }
 }
 
-
-// ---- Profil publik (chat publik): ringkasan kebiasaan dengar yang dikirim akun SENDIRI untuk ditampilkan di kartu profilnya ----
 export const MAX_PROFILE_SONGS = 5;
 export const MAX_PROFILE_ARTISTS = 8;
 const MAX_PROFILE_HANDLE = 24;
 const nonNegInt = (v, max) => (isInt(v) && v >= 0 ? Math.min(v, max) : 0);
 const PERSONAS = new Set(['Newcomer', 'Loyalist', 'NightOwl', 'EarlyBird', 'Repeater', 'Explorer', 'Balanced']);
-/** Deret bilangan berpanjang TEPAT [len] (jam 24, hari 7); selain itu kosong. */
 const series = (v, len) => (Array.isArray(v) && v.length === len ? v.map((x) => nonNegInt(x, 1_000_000)) : []);
 
-/** @handle: huruf kecil, angka, titik, garis bawah (maks. 24). Selain itu dibuang; kosong = null. */
 export function cleanHandle(raw) {
   if (typeof raw !== 'string') return null;
   const h = raw.toLowerCase().replace(/^@+/, '').replace(/[^a-z0-9._]/g, '').slice(0, MAX_PROFILE_HANDLE);
@@ -396,10 +341,6 @@ const cleanLabel = (v, n) => {
   return clip(out.replace(/ {2,}/g, ' ').trim(), n);
 };
 
-/**
- * Ringkasan profil dari klien (`profile`): bilangan bulat tak negatif dan daftar pendek. Tidak ada URL audio; hanya sampul/foto https.
- * Elemen rusak dilewati (tidak menggagalkan pesan). Hasil tidak memuat `t`.
- */
 export function cleanProfileSummary(m) {
   const songs = [];
   if (Array.isArray(m.songs)) {
@@ -445,22 +386,18 @@ export function cleanProfileSummary(m) {
   };
 }
 
-/** Rujukan ke anggota (id dari server): string tak kosong, tidak panjang. Null bila rusak. */
 function memberRef(v) {
   return typeof v === 'string' && v.length > 0 && v.length <= MAX_ID ? v : null;
 }
 
-/** Id pesan obrolan (dibuat server): string tak kosong, maks. MAX_MID. Null bila rusak. */
 function messageRef(v) {
   return typeof v === 'string' && v.length > 0 && v.length <= MAX_MID ? v : null;
 }
 
-/** Id saran lagu buatan klien (dipakai mencocokkan jawaban host). Null bila rusak. */
 function suggestionId(v) {
   return typeof v === 'string' && v.length > 0 && v.length <= MAX_SID ? v : null;
 }
 
-/** Anggota untuk daftar (`welcome`/`members`). `acct` = true hanya bila ID token Firebase anggota lolos verifikasi (tahap F). */
 export const publicMember = (m, muted = false) => ({
   id: m.id,
   name: m.name,

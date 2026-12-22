@@ -22,12 +22,6 @@ import androidx.compose.ui.unit.dp
 import id.my.aurely.app.designsystem.MvTheme
 import kotlinx.coroutines.delay
 
-/**
- * Teks yang bergantian antar [texts] dengan animasi ketik: teks pertama langsung tampil utuh, ditahan [holdMs],
- * dihapus huruf demi huruf, lalu teks berikutnya diketik; berulang terus. Kursor tipis hanya tampak saat mengetik/
- * menghapus. Bila hanya satu teks atau "kurangi gerakan" aktif, tidak ada animasi huruf (ganti teks langsung).
- * TalkBack membaca semua teks sekaligus, bukan huruf demi huruf.
- */
 @Composable
 fun AlternatingTypeText(
     texts: List<String>,

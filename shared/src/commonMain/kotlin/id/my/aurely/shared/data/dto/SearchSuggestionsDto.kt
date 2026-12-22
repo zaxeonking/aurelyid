@@ -5,7 +5,6 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 
-/** Jumlah saran bawaan (legacy `options.limit ?? 8`). */
 const val DEFAULT_SUGGESTION_LIMIT = 8
 
 private const val MUSICBRAINZ_MIN_SCORE = 60
@@ -13,19 +12,12 @@ private const val MUSICBRAINZ_MIN_SCORE = 60
 private fun JsonElement?.orElse(other: () -> JsonElement?): JsonElement? =
     if (this == null || this is JsonNull) other() else this
 
-/** `runs[].text` (hanya yang string) digabung lalu `trim()`; `runs` bukan array = `null`. */
 private fun suggestionText(renderer: JsonElement?): String? {
     val suggestion = renderer.asObjectOrNull()?.get("suggestion").asObjectOrNull()
     val runs = suggestion?.get("runs") as? JsonArray ?: return null
     return runs.joinToString("") { run -> run.asObjectOrNull()?.get("text").stringOrNull() ?: "" }.trimJs()
 }
 
-/**
- * Padanan `parseYtmSuggestions` (`plugins/suggestions.ts`): hanya bagian PERTAMA `contents`
- * (`searchSuggestionsSectionRenderer.contents`) yang dibaca; tiap butir memakai `searchSuggestionRenderer`, kalau
- * tidak ada `historySuggestionRenderer` (riwayat pencarian akun ikut menjadi saran). Teks kosong dan duplikat
- * persis (peka huruf besar/kecil) dilewati; berhenti di [limit].
- */
 fun parseYtmSuggestions(
     body: JsonElement?,
     limit: Int = DEFAULT_SUGGESTION_LIMIT,
@@ -45,10 +37,6 @@ fun parseYtmSuggestions(
     return out
 }
 
-/**
- * Padanan `parseItunesSuggestions`: "judul artis" dari `results[].trackName` + `artistName` (di-`trim()`), tanpa
- * duplikat (tak peka huruf besar/kecil); butir tanpa judul dilewati.
- */
 fun parseItunesSuggestions(
     body: JsonElement?,
     limit: Int = DEFAULT_SUGGESTION_LIMIT,
@@ -82,10 +70,6 @@ private fun creditText(credit: List<JsonElement>): String =
         }.joinToString("")
         .trimJs()
 
-/**
- * Padanan `parseMusicBrainzSuggestions`: "judul artis" dari `recordings[]` (`title` + `artist-credit`, gabung
- * `name` + `joinphrase`), tanpa duplikat. `score` angka < 60 dibuang (tanpa `score` tetap lolos).
- */
 fun parseMusicBrainzSuggestions(
     body: JsonElement?,
     limit: Int = DEFAULT_SUGGESTION_LIMIT,
@@ -110,10 +94,6 @@ fun parseMusicBrainzSuggestions(
 
 private const val LUCENE_SPECIAL = "+-&|!(){}[]^\"~*?:\\/"
 
-/**
- * Padanan `escapeLucene`: beri `\` di depan karakter khusus Lucene supaya judul seperti `Hello: (Live)` tidak
- * ditolak MusicBrainz (HTTP 400).
- */
 fun escapeLucene(text: String): String {
     val out = StringBuilder(text.length + 8)
     for (ch in text) {
@@ -123,10 +103,6 @@ fun escapeLucene(text: String): String {
     return out.toString()
 }
 
-/**
- * Padanan `mergeSuggestions`: gabungkan daftar berurutan tanpa duplikat (tak peka huruf besar/kecil), tanpa yang
- * sama dengan [query], dan tanpa teks kosong; tiap teks di-`trim()`; berhenti di [limit].
- */
 fun mergeSuggestions(
     lists: List<List<String>>,
     query: String,

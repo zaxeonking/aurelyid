@@ -55,16 +55,10 @@ import id.my.aurely.shared.domain.track.formatDuration
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/**
- * Sheet sekunder pemutar (Fase 23.1): Sleep timer, Kecepatan putar, Crossfade. Padanan `SleepTimerSheet.tsx`,
- * `SpeedSheet.tsx`, `CrossfadeSheet.tsx`. Dipanggil dari mana saja (kepala Beranda sekarang; pemutar penuh 23.x).
- * Pilihan menutup sheet; Kembali dan scrim menutup lewat `MvOverlayHost`.
- */
 class PlayerSheets internal constructor(
     private val overlays: MvOverlayController,
     private val host: PlaybackHost,
     private val titles: Titles,
-    /** Malas: model Listen Together baru dibuat saat lembarnya pertama kali dibuka. */
     private val togetherModel: () -> id.my.aurely.app.together.TogetherModel,
 ) {
     internal class Titles(
@@ -84,18 +78,12 @@ class PlayerSheets internal constructor(
         overlays.showSheet(titles.speed) { dismiss -> SpeedContent(host, dismiss) }
     }
 
-    /**
-     * Sheet "Pengaturan suara" (tombol garis tiga pemutar penuh): Crossfade, Equalizer, Mode ambient, Kecepatan putar.
-     * [openEqualizer] menutup pemutar penuh lalu membuka Pengaturan > Equalizer (disambung di AppRoot).
-     * Entri ketiga (Kecepatan) adalah tebakan; ganti bila rancangan menyebut yang lain. Belum dikompilasi.
-     */
     fun sound(openEqualizer: () -> Unit) {
         overlays.showSheet(titles.sound) { dismiss ->
             SoundContent(host, this, openEqualizer, dismiss)
         }
     }
 
-    /** Sheet "Putar di perangkat lain" (tombol Cast pemutar penuh): cari, pilih, atau kembali ke ponsel. */
     fun streamInfo() {
         overlays.showSheet(titles.streamInfo) { dismiss -> StreamInfoContent(host, dismiss) }
     }
@@ -104,14 +92,12 @@ class PlayerSheets internal constructor(
         overlays.showSheet(titles.cast) { dismiss -> CastDeviceContent(host.castSettingsModel, togetherModel().inSession, dismiss) }
     }
 
-    /** Kontrol sekunder yang dipindahkan dari toolbar agar area pemutar tetap ringkas. */
     fun moreControls(openEqualizer: () -> Unit, openAmbient: () -> Unit = {}) {
         overlays.showSheet(titles.sound) { dismiss ->
             MorePlayerControlsContent(host, this, openEqualizer, openAmbient, dismiss)
         }
     }
 
-    /** Hanya bila perangkat mendukung (legacy menyembunyikan tombolnya bila tidak). */
     fun crossfade() {
         overlays.showSheet(titles.crossfade) { dismiss -> CrossfadeContent(host, dismiss) }
     }
@@ -239,7 +225,6 @@ private fun SheetHeading(
     }
 }
 
-/** `mm:ss` dari sisa detik; sama dengan `formatTime` legacy. */
 private fun clock(seconds: Int): String = formatDuration(seconds.toDouble())
 
 @Composable
@@ -406,14 +391,12 @@ private fun CrossfadeContent(
 @Composable
 private fun CastDeviceContent(
     model: id.my.aurely.app.cast.CastSettingsModel,
-    /** Selama Dengar bareng, memilih perangkat lain dikunci (v1 tidak mendukung keduanya bersamaan). */
     togetherActive: Boolean,
     dismiss: () -> Unit,
 ) {
     val c = MvTheme.colors
     val ui by model.ui.collectAsState()
     val active = ui.cast.device
-    // Cari otomatis saat sheet dibuka pertama kali (4 dtk); pilihan tersimpan sudah tampil di daftar.
     LaunchedEffect(Unit) { if (!ui.scannedOnce) model.search() }
     SheetHeading(
         stringResource(R.string.cast_title),

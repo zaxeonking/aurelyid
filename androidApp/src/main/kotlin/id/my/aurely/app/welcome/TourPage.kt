@@ -52,7 +52,6 @@ import id.my.aurely.app.designsystem.MvTheme
 import id.my.aurely.app.shell.ShellIcons
 import id.my.aurely.app.ui.image.CoverImage
 
-/** Tutorial 3 langkah: hanya gestur yang benar-benar ada di pemutar. */
 @Composable
 internal fun TourPage(onDone: () -> Unit) {
     val c = MvTheme.colors

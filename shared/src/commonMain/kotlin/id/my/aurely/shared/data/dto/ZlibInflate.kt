@@ -1,15 +1,8 @@
 package id.my.aurely.shared.data.dto
 
-/**
- * Dekompresi zlib (RFC 1950 + DEFLATE RFC 1951) murni Kotlin, supaya `commonMain` tetap bebas tipe platform.
- * Dipakai membuka KRC Kugou. Mengembalikan `null` bila data rusak/terpotong; tidak pernah melempar.
- * Checksum Adler-32 tidak diperiksa (data berasal dari server yang sudah kita percaya bentuknya, hasil rusak
- * akan gagal di parser KRC).
- */
 internal fun zlibInflateOrNull(input: ByteArray): ByteArray? {
     if (input.size < 3) return null
     return try {
-        // Dua byte pertama = header zlib (CMF, FLG).
         InflateRun(input, 2).run()
     } catch (e: IllegalStateException) {
         null

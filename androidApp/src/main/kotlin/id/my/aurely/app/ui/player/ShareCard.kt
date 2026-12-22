@@ -41,12 +41,6 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
-/**
- * Kartu "Sedang diputar" (Fase 23.6, `shareCard.ts`): PNG 9:16 digambar di perangkat. Susunan dan pemecahan teks ada di
- * `shared/playerui/ShareCardLayout.kt` (dites); di sini hanya Canvas, pemuatan sampul, dan lembar bagikan.
- * Desain (Nov 2026): latar = sampul diperbesar + diburamkan, panel kaca berisi sampul + judul/artis rata kiri, merek di
- * bawah. Aksen = warna rata-rata sampul; font = Typeface sistem (font runtime Bricolage/DM Sans tidak dimuat di Canvas).
- */
 suspend fun shareNowPlayingCard(
     context: Context,
     track: Track,
@@ -67,7 +61,6 @@ suspend fun shareNowPlayingCard(
         label = label,
     )
 
-/** Gambar kartu (poster) untuk pratinjau di sheet bagikan: desain yang sama dengan yang dikirim. */
 suspend fun buildCardBitmap(
     cardTitle: String,
     cardSubtitle: String,
@@ -80,7 +73,6 @@ suspend fun buildCardBitmap(
         renderCard(cardTitle, cardSubtitle, seed, loadCover(coverUrl), label, brand)
     }
 
-/** Render lalu bagikan kartu lewat menu bagikan sistem (lagu dan playlist memakai desain yang sama). */
 suspend fun shareCardImage(
     context: Context,
     cardTitle: String,
@@ -91,7 +83,6 @@ suspend fun shareCardImage(
     chooserTitle: String,
     brand: String,
     label: String,
-    /** Teks yang ikut terkirim bersama gambar (biasanya pesan + tautan bagikan); null = gambar saja. */
     caption: String? = null,
 ): Boolean =
     withContext(Dispatchers.IO) {
@@ -99,7 +90,6 @@ suspend fun shareCardImage(
             val cover = loadCover(coverUrl)
             val bitmap = renderCard(cardTitle, cardSubtitle, seed, cover, label, brand)
             val dir = File(context.cacheDir, "share").apply { mkdirs() }
-            // Berkas lama dibuang: tanpa itu cache bisa membengkak, dan nama unik mencegah gambar lama muncul.
             dir.listFiles()?.forEach { it.delete() }
             val file = File(dir, cardFileName(System.currentTimeMillis()))
             file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -109,7 +99,6 @@ suspend fun shareCardImage(
                     type = "image/png"
                     putExtra(Intent.EXTRA_STREAM, uri)
                     putExtra(Intent.EXTRA_TITLE, shareTitle)
-                    // Poster + tautan sekaligus: aplikasi tujuan yang mendukung akan memakai keterangan ini bersama gambar.
                     if (!caption.isNullOrBlank()) putExtra(Intent.EXTRA_TEXT, caption)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
@@ -138,7 +127,6 @@ internal fun averageColor(b: Bitmap): Int {
     return c
 }
 
-/** Box blur 3 lintasan (mendekati Gaussian) pada bitmap kecil; murni CPU supaya jalan di minSdk 23 (tanpa RenderEffect). */
 private fun boxBlur(
     bmp: Bitmap,
     radius: Int,
@@ -184,10 +172,6 @@ private fun boxBlur(
     bmp.setPixels(src, 0, w, 0, 0, w, h)
 }
 
-/**
- * Latar kartu: sampul dipotong-tengah ke rasio kartu, diperbesar [CARD_BG_ZOOM], disaturasi sedikit, diburamkan di
- * resolusi 1/10 lalu direntangkan penuh (blur murah tapi halus). Tanpa sampul: gradien warna cadangan.
- */
 internal fun backdrop(
     cover: Bitmap?,
     fromColor: Int,
@@ -235,7 +219,6 @@ private fun renderCard(
     val bg = backdrop(cover, fb.from.toInt(), fb.to.toInt())
     c.drawBitmap(bg, 0f, 0f, null)
     bg.recycle()
-    // Peredam: lapisan gelap rata + gradien ke bawah, supaya teks putih selalu terbaca di sampul terang.
     c.drawColor(Color.argb(70, 0, 0, 0))
     c.drawRect(
         0f, 0f, CARD_W.toFloat(), CARD_H.toFloat(),
@@ -273,10 +256,8 @@ private fun renderCard(
             cardSubtitle,
         )
 
-    // Penanda atas (kiri sejajar panel).
     c.drawText(label, CARD_PANEL_X.toFloat() + 8f, 250f, text(34f, "sans-serif-medium", Color.argb(200, 255, 255, 255), 0.18f))
 
-    // Panel kaca.
     val panel = RectF(CARD_PANEL_X.toFloat(), CARD_PANEL_Y.toFloat(), (CARD_PANEL_X + CARD_PANEL_W).toFloat(), layout.panelBottom.toFloat())
     val pr = CARD_PANEL_RADIUS.toFloat()
     c.drawRoundRect(
@@ -298,7 +279,6 @@ private fun renderCard(
         },
     )
 
-    // Sampul.
     val cx = CARD_COVER_X.toFloat()
     val cy = CARD_COVER_Y.toFloat()
     val rect = RectF(cx, cy, cx + CARD_COVER, cy + CARD_COVER)
@@ -324,12 +304,10 @@ private fun renderCard(
     }
     c.restore()
 
-    // Teks (rata kiri, sejajar tepi sampul).
     val tx = cx
     layout.titleLines.forEachIndexed { i, line -> c.drawText(line, tx, layout.titleBaselines[i].toFloat(), titlePaint) }
     c.drawText(layout.artist, tx, layout.artistBaseline.toFloat(), artistPaint)
 
-    // Merek: tanda equalizer kecil (warna aksen sampul, dicerahkan) + nama, di bawah panel.
     val brandY = CARD_H - 130f
     val bright = brighten(accent)
     val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bright }
@@ -343,7 +321,6 @@ private fun renderCard(
     return bmp
 }
 
-/** Warna aksen dinaikkan kecerahannya (rata-rata sampul sering kusam); tetap satu rona. */
 internal fun brighten(color: Int): Int {
     val hsv = FloatArray(3)
     Color.colorToHSV(color, hsv)

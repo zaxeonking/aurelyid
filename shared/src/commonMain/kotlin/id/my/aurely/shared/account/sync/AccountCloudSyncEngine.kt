@@ -25,17 +25,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.*
 
-/**
- * First-login merge + automatic-cycle primitive. Sejak Langkah 4 (6.1.1) penghapusan ikut tersinkron: playlist lewat
- * batu nisan (`deleted = true` di cloud), lagu dan artis lewat perbandingan tiga arah lokal / cloud / snapshot unggahan
- * terakhir. Tidak ada DELETE dokumen ke cloud.
- * `my-liked` and `my-liked-podcasts` are ordinary canonical playlists; `mv_liked_tracks` stays unused in V1
- * to avoid representing the same liked track twice.
- */
-/** Tahap sync untuk tampilan progres (popup login, bar atas, notifikasi). */
 enum class SyncStep { ReadCloud, Merge, UploadPlaylists, UploadOthers, Finish }
 
-/** [fraction] 0..1 untuk seluruh siklus sync. */
 data class SyncProgress(val step: SyncStep, val fraction: Float)
 
 class AccountCloudSyncEngine(
@@ -45,12 +36,9 @@ class AccountCloudSyncEngine(
     private val settingsStore: KeyValueStore,
     private val userId: suspend () -> String?,
     private val nowMs: () -> Long,
-    /** Sync log pemutaran (Listening Recap); null = tidak ikut sync. */
     private val playLogSync: PlayLogCloudSync? = null,
-    /** Dipanggil bila sync mengubah tanda podcast/album di perangkat ini. */
     private val onMarksChanged: suspend () -> Unit = {},
 ) {
-    /** Satu siklus pada satu waktu (worker latar dan alur login tidak boleh berjalan bersamaan). */
     private val lock = Mutex()
 
     suspend fun syncOnce(onProgress: ((SyncProgress) -> Unit)? = null): AppResult<AccountCloudSyncReport> =
@@ -93,16 +81,11 @@ class AccountCloudSyncEngine(
         var removedPlaylists = 0
         var removedTracks = 0
 
-        // Langkah 4 (penghapusan lintas perangkat). [snapshot] = isi yang terakhir BERHASIL diunggah perangkat ini
-        // (per uid). Tanpa snapshot (perangkat/akun baru) = gabung aditif seperti V1. Cloud kosong padahal snapshot
-        // berisi = data cloud direset: snapshot diabaikan supaya data lokal tidak ikut terhapus.
         val snapshot = readSnapshot(uid)?.takeUnless { cloudPlaylists.isEmpty() && it.playlists.isNotEmpty() }
         val tombstoned = cloudPlaylists.filter { it.boolean("deleted") == true }.mapNotNull { it.string("playlist_id") }
         val livePlaylists = cloudPlaylists.filter { it.boolean("deleted") != true }
         val toTombstone = linkedSetOf<String>()
 
-        // Batu nisan dari perangkat lain: hapus salinan lokal. Kecuali playlist lokal itu TIDAK ada di snapshot
-        // (dibuat ulang / Urungkan sesudah dihapus): lokal menang dan batu nisan ditimpa saat unggah.
         for (id in tombstoned) {
             if (isBuiltInPlaylistId(id)) continue
             if (playlists.playlists().first().none { it.id == id }) continue
@@ -113,14 +96,12 @@ class AccountCloudSyncEngine(
             }
         }
 
-        // Merge cloud -> local. Existing local playlist IDs win metadata; missing tracks are appended by identity.
         for (remote in livePlaylists.sortedByDescending { it.int("position") }) {
             val id = remote.string("playlist_id") ?: continue
             val incomingTracks = tracksByPlaylist[id].orEmpty().sortedBy { it.int("position") }.mapNotNull(::trackFromCloud)
             val current = playlists.playlists().first().firstOrNull { it.id == id }
             if (current == null) {
                 if (!isBuiltInPlaylistId(id) && snapshot != null && id in snapshot.playlists) {
-                    // Pernah tersinkron lalu tidak ada lagi di sini = dihapus di perangkat ini: pasang batu nisan.
                     toTombstone += id
                     continue
                 }
@@ -147,20 +128,17 @@ class AccountCloudSyncEngine(
                                 is Outcome.Err -> return result
                             }
                         }
-                        is Outcome.Err -> Unit // Name/limit conflict: retain cloud copy; never overwrite another local list.
+                        is Outcome.Err -> Unit
                     }
                 }
             } else {
                 val snapTracks = snapshot?.playlists?.get(id)
                 val known = current.tracks.mapTo(hashSetOf(), ::trackIdentity)
-                // Lagu cloud yang tidak ada di sini tetapi ADA di snapshot = dibuang di perangkat ini: jangan ditambah lagi.
                 val missing = incomingTracks.filter { val k = trackIdentity(it); k !in known && (snapTracks == null || k !in snapTracks) }
                 if (missing.isNotEmpty()) when (val result = playlists.addTracks(id, missing)) {
                     is Outcome.Ok -> importedTracks += result.value.added
                     is Outcome.Err -> return result
                 }
-                // Lagu lokal yang ada di snapshot tetapi hilang dari cloud = dibuang di perangkat lain: buang juga di sini.
-                // Hanya bila dokumen cloud benar-benar memuat daftar lagu (bukan metadata yang lagunya belum terunggah).
                 if (snapTracks != null && remote.boolean("tracks_known") != false) {
                     val cloudKeys = incomingTracks.mapTo(hashSetOf(), ::trackIdentity)
                     val gone = current.tracks
@@ -169,14 +147,12 @@ class AccountCloudSyncEngine(
                         .distinct()
                     if (gone.isNotEmpty()) when (val result = playlists.removeTracks(id, gone)) {
                         is Outcome.Ok -> removedTracks += result.value
-                        is Outcome.Err -> Unit // Missing: sudah terhapus lewat jalan lain.
+                        is Outcome.Err -> Unit
                     }
                 }
             }
         }
 
-        // Merge followed artists by the app's canonical ID/name identity, preserving the local follow timestamp.
-        // Sama dengan lagu: snapshot membedakan "batal ikuti di sini" dari "batal ikuti di perangkat lain".
         val localFollowed = followedArtists.read()
         val remoteFollowed = cloudArtists.mapNotNull(::artistFromCloud)
         val snapArtists = snapshot?.artists
@@ -192,7 +168,6 @@ class AccountCloudSyncEngine(
         if (mergedFollowed != localFollowed) followedArtists.write(mergedFollowed)
 
         report(SyncStep.Merge, 0.40f)
-        // Upload the merged snapshot. The liked playlists remain in mv_playlists/mv_playlist_tracks.
         val mergedPlaylists = playlists.playlists().first()
         val playlistRows = buildJsonArray {
             mergedPlaylists.forEachIndexed { index, p ->
@@ -211,7 +186,6 @@ class AccountCloudSyncEngine(
             }
         }
         report(SyncStep.UploadPlaylists, 0.42f)
-        // Kegagalan unggah TIDAK menghentikan siklus: sisanya tetap diunggah, lalu galat dilaporkan di akhir (tanpa snapshot).
         var uploadFailure: MvError? = null
         when (val r = api.upsertPlaylists(playlistRows)) { is Outcome.Err -> uploadFailure = r.error; is Outcome.Ok -> Unit }
 
@@ -248,17 +222,12 @@ class AccountCloudSyncEngine(
         }
         when (val r = api.upsertFollowedArtists(artistRows)) { is Outcome.Err -> return r; is Outcome.Ok -> Unit }
 
-        // Only a strict allowlist of non-secret preferences is synced. Initial merge prefers cloud when present;
-        // later cycles detect which side changed since the last successful merge. Concurrent edits prefer local.
         val settingsResult = mergeSettings(uid, cloudSettings)
         if (settingsResult is Outcome.Err) return settingsResult
         report(SyncStep.Finish, 0.95f)
-        // Ada playlist yang gagal terunggah: snapshot TIDAK ditulis (isinya akan dibaca sebagai "sudah tersinkron").
         val failed = uploadFailure
         if (failed != null) return Outcome.Err(failed)
 
-        // Snapshot = PERSIS yang barusan diunggah (bukan baca ulang lokal): perubahan lokal yang terjadi sesudah unggah
-        // tidak boleh masuk snapshot, kalau tidak siklus berikutnya mengira itu dihapus di perangkat lain.
         val snapshotResult = writeSnapshot(
             uid,
             SyncSnapshot(
@@ -268,7 +237,6 @@ class AccountCloudSyncEngine(
         )
         if (snapshotResult is Outcome.Err) return snapshotResult
 
-        // Log pemutaran (Listening Recap) menyusul sesudah playlist: kegagalannya dilaporkan, tetapi playlist sudah aman.
         playLogSync?.let {
             when (val r = it.sync(uid)) {
                 is Outcome.Err -> return r
@@ -314,7 +282,6 @@ class AccountCloudSyncEngine(
             }
             if (winner != null) winners[key] = winner
         }
-        // Tanda podcast/album digabung per id, bukan "satu nilai menang" seperti pengaturan.
         val markBases = linkedMapOf<String, String>()
         var marksChanged = false
         for ((key, parse) in MARK_SETTINGS) {
@@ -351,7 +318,6 @@ class AccountCloudSyncEngine(
             is Outcome.Err -> return result
             is Outcome.Ok -> Unit
         }
-        // Dasar gabungan baru disimpan hanya sesudah unggah berhasil.
         for ((key, value) in markBases) {
             when (val result = settingsStore.set(key, value)) {
                 is Outcome.Err -> return result
@@ -382,7 +348,6 @@ class AccountCloudSyncEngine(
         return settingsStore.set(snapshotKey(uid), o.toString())
     }
 
-    /** Kunci "artis yang sama" untuk snapshot: nama (lintas sumber, sama seperti `followedWith`), atau id bila nama kosong. */
     private fun artistKey(a: Artist): String = artistNameKey(a.name).ifEmpty { "id:" + a.id }
 
     private fun snapshotKey(uid: String) = "$SNAPSHOT_KEY_PREFIX$uid"
@@ -412,7 +377,6 @@ class AccountCloudSyncEngine(
     private companion object {
         const val SETTINGS_SNAPSHOT_KEY = "mv:account-sync:settings-snapshot:v1"
         const val SNAPSHOT_KEY_PREFIX = "mv:account-sync:snapshot:v1:"
-        /** Awalan `mv2:` di luar daftar cadangan: dasar gabungan tidak boleh pindah lewat Backup. */
         const val MARKS_BASE_PREFIX = "mv2:account-marks-base:v1:"
         val MARK_SETTINGS: Map<String, (String?) -> Set<String>> = mapOf(
             PODCAST_PLAYLISTS_KEY to ::parsePodcastIds,

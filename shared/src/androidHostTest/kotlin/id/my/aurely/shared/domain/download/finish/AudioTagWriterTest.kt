@@ -10,10 +10,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/**
- * Menulis MP3/M4A sintetis ke berkas sementara, menyematkan tag, lalu membaca balik. Logikanya dicocokkan dengan
- * cermin Python (`16-5-tag-mirror.py`); Kotlin sendiri BELUM dikompilasi/dijalankan.
- */
 class AudioTagWriterTest {
     private val temps = mutableListOf<File>()
 
@@ -41,7 +37,6 @@ class AudioTagWriterTest {
 
     private fun int32(v: Int) = ByteBuffer.allocate(4).putInt(v).array()
 
-    /** ftyp + moov(trak/mdia/minf/stbl/stco -> mdat) + mdat. Offset stco menunjuk awal isi mdat. */
     private fun syntheticMp4(
         audio: ByteArray,
         withUdta: Boolean = false,
@@ -59,7 +54,6 @@ class AudioTagWriterTest {
         return ftyp + moov(mdatStart + 8) + box("mdat", audio)
     }
 
-    /** Offset chunk pertama di `stco` berkas [mp4]; -1 bila tak ada. */
     private fun firstChunkOffset(mp4: ByteArray): Int {
         for (i in 0 until mp4.size - 16) {
             if (String(mp4, i, 4, Charsets.ISO_8859_1) == "stco") return ByteBuffer.wrap(mp4, i + 12, 4).int

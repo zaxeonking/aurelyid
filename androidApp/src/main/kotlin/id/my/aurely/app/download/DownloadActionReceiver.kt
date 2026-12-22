@@ -7,10 +7,6 @@ import id.my.aurely.app.AurelyApp
 import id.my.aurely.shared.domain.download.QueueAction
 import kotlinx.coroutines.launch
 
-/**
- * Tombol Jeda/Lanjutkan di notifikasi. Proses mungkin baru dihidupkan (notifikasi ringkasan bertahan setelah proses
- * mati): `start()` memulihkan antrean dulu (idempoten), baru aksinya dikirim.
- */
 class DownloadActionReceiver : BroadcastReceiver() {
     override fun onReceive(
         context: Context,

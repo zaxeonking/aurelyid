@@ -10,10 +10,6 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/**
- * Cookie sesi dienkripsi AES-GCM dengan kunci di Android Keystore (tidak bisa diekspor), lalu disimpan di
- * SharedPreferences. Tidak ikut cadangan: tambahkan `mv_sync_session` ke aturan pengecualian backup di manifest.
- */
 class AndroidAccountSessionStore(
     context: Context,
 ) : AccountSessionStore {
@@ -43,7 +39,6 @@ class AndroidAccountSessionStore(
             cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, iv))
             String(cipher.doFinal(raw, IV_LEN, raw.size - IV_LEN), Charsets.UTF_8)
         } catch (e: Exception) {
-            // Kunci hilang / data rusak: anggap belum login.
             prefs.edit().remove(provider.key).apply()
             null
         }

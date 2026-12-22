@@ -22,12 +22,10 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 
-/** Jumlah lembar bawah yang terbuka (latar mengecil) dan bilah atas lain yang menahan judul ringkas. */
 object MvChromeCounters {
     var sheets by mutableIntStateOf(0)
     var titleBlockers by mutableIntStateOf(0)
 
-    /** 0..1, diisi `MvOverlayHost`: kehadiran sheet teratas (masuk/keluar + seretan jari). Menggerakkan efek card stack halaman. */
     var sheetProgress by mutableFloatStateOf(0f)
 }
 
@@ -49,11 +47,6 @@ fun MvBlockCompactTitle() {
     }
 }
 
-/**
- * Card stack (gaya iOS): halaman di belakang sheet mengecil 8%, turun sedikit dari tepi atas, dan sudutnya membulat.
- * Besarnya MENGIKUTI posisi sheet dan jari ([MvChromeCounters.sheetProgress]); lembar lain (mis. antrean) memakai
- * penghitung [MvChromeCounters.sheets] dengan pegas.
- */
 @Composable
 fun Modifier.mvRecede(): Modifier {
     val reduce = MvTheme.motion.reduce
@@ -74,7 +67,6 @@ fun Modifier.mvRecede(): Modifier {
     }
 }
 
-/** Judul ringkas yang muncul saat judul besar halaman tergulir keluar (pegas `MochyMotion.Header`). */
 @Composable
 fun MvCompactTitle(title: String?, scrolled: Boolean, modifier: Modifier = Modifier) {
     val show = title != null && scrolled && MvChromeCounters.titleBlockers == 0

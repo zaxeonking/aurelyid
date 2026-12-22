@@ -23,10 +23,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-/** Hari dalam WIB; sama dengan hitungan di firestore.rules. */
 fun streakDay(nowMs: Long = System.currentTimeMillis()): Long = (nowMs + 25_200_000L) / 86_400_000L
 
-/** Streak baru tampil setelah 3 hari, dan padam bila sehari penuh terlewat. */
 fun shownStreak(count: Long, day: Long): Long = if (count >= 3 && day >= streakDay() - 1) count else 0
 
 data class CollabList(
@@ -45,7 +43,6 @@ data class CollabTrack(val key: String, val by: String, val data: String, val at
 
 data class CollabPlay(val id: String, val by: String, val title: String, val atMs: Long)
 
-/** Playlist kolaborasi: `collabs/{id}` dengan subkoleksi `tracks` dan `plays` (lihat firestore.rules). */
 object Collabs {
     private const val TAG = "MvCollab"
     const val LINK_BASE = "https://aurely.my.id/c/"
@@ -53,11 +50,9 @@ object Collabs {
     private val ID_RE = Regex("^[A-Za-z0-9]{20}$")
 
     val lists = MutableStateFlow<List<CollabList>>(emptyList())
-    /** Playlist yang sedang dibuka (bisa belum jadi anggota: undangan). */
     val open = MutableStateFlow<CollabList?>(null)
     val tracks = MutableStateFlow<List<CollabTrack>>(emptyList())
     val plays = MutableStateFlow<List<CollabPlay>>(emptyList())
-    /** Undangan dari tautan/chat yang belum diterima. */
     val pending = MutableStateFlow<String?>(null)
 
     private var app: AurelyApp? = null
@@ -86,13 +81,11 @@ object Collabs {
         return id.takeIf { ID_RE.matches(it) }
     }
 
-    /** Dipanggil Friends tiap akun berganti. */
     fun onAccount(app: AurelyApp, fid: String?) {
         this.app = app
         listsReg?.remove()
         close()
         lists.value = emptyList()
-        // Undangan dari tautan bisa tiba sebelum app siap: simpan yang sudah ada di memori.
         setPending(pending.value ?: prefs()?.getString("pending_collab", null))
         if (fid == null) return
         listsReg =
@@ -131,7 +124,7 @@ object Collabs {
         )
     }
 
-    fun create(name: String, onId: (String) -> Unit = {}, onSaved: () -> Unit = {}) {
+    fun create(name: String, openAfter: Boolean = true, onId: (String) -> Unit = {}, onSaved: () -> Unit = {}) {
         val mine = Friends.me.value ?: return
         val clean = name.trim().take(60).ifEmpty { return }
         val ref = col().document()
@@ -149,7 +142,7 @@ object Collabs {
                 "streakDay" to 0L,
             ),
         ).addOnSuccessListener { onSaved() }.addOnFailureListener(::fail)
-        Friends.screen.value = "collab:${ref.id}"
+        if (openAfter) Friends.screen.value = "collab:${ref.id}"
     }
 
     fun show(id: String) {
@@ -160,7 +153,6 @@ object Collabs {
                 val list = snap?.let(::parse)
                 open.value = list
                 val mine = Friends.me.value
-                // Tunggu server mengakui keanggotaan sebelum membaca isi.
                 if (list != null && mine in list.members && tracksReg == null && snap?.metadata?.hasPendingWrites() == false) {
                     if (pending.value == id) setPending(null)
                     listenInside(id)
@@ -222,7 +214,6 @@ object Collabs {
         MessageDigest.getInstance("SHA-256").digest(Mirror.key(track).toByteArray())
             .joinToString("") { "%02x".format(it.toInt() and 0xff) }.take(20)
 
-    /** false = tidak ada lagu yang bisa ditambahkan. */
     fun addCurrent(list: CollabList): Boolean {
         val mine = Friends.me.value ?: return false
         val track = app?.playbackHost?.snapshot?.value?.state?.currentTrack ?: return false
@@ -251,7 +242,6 @@ object Collabs {
         if (index in queue.indices) app?.playbackHost?.dispatch(UserAction.PlayQueue(queue, index))
     }
 
-    /** Pemilik: hapus playlist. Anggota lain: keluar. */
     fun leave(list: CollabList) {
         val mine = Friends.me.value ?: return
         val doc = col().document(list.id)
@@ -275,7 +265,6 @@ object Collabs {
         }
     }
 
-    /** Lagu dari playlist bareng yang didengar >= 30 detik dicatat di riwayat dan dihitung untuk streak. */
     private fun watchPlayback() {
         if (listening) return
         val host = app?.playbackHost ?: return

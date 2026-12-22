@@ -13,7 +13,6 @@ import kotlin.test.assertTrue
 
 private fun json(text: String): JsonElement = Json.parseToJsonElement(text)
 
-/** Baris YouTube Music: [meta] = isi kolom kedua (runs digabung). */
 private fun songRow(
     id: String = "vid1",
     title: String = "Title",
@@ -43,7 +42,6 @@ private fun videoRow(
 private fun videoBody(vararg rows: String) = json("""{"contents":[{"items":[${rows.joinToString(",")}]}]}""")
 
 class YoutubeDtoTest {
-    // ---- pencarian YouTube Music ----
 
     @Test
     fun musicHitReadsSongRow() {
@@ -79,9 +77,7 @@ class YoutubeDtoTest {
 
         assertEquals("ovl", parseYoutubeMusicHits(body("")).single().id)
         assertEquals("ovl", parseYoutubeMusicHits(body(""""playlistItemData":{"videoId":null},""")).single().id)
-        // String kosong BUKAN "tidak ada" (`??` JS): tidak jatuh ke overlay, hit dibuang.
         assertTrue(parseYoutubeMusicHits(body(""""playlistItemData":{"videoId":""},""")).isEmpty())
-        // Angka juga tidak jatuh ke overlay.
         assertTrue(parseYoutubeMusicHits(body(""""playlistItemData":{"videoId":123},""")).isEmpty())
     }
 
@@ -105,8 +101,6 @@ class YoutubeDtoTest {
         assertTrue(parseYoutubeMusicHits(null).isEmpty())
         assertTrue(parseYoutubeMusicHits(json("[]")).isEmpty())
     }
-
-    // ---- pencarian YouTube (video) ----
 
     @Test
     fun videoHitReadsDurationOwnerAndCover() {
@@ -140,8 +134,6 @@ class YoutubeDtoTest {
         val simple = videoRow(owner = """{"simpleText":"Simple"}""")
         assertEquals("Simple", parseYoutubeVideoHits(videoBody(simple)).single().artist)
     }
-
-    // ---- stream ----
 
     private fun fmt(
         mime: String = "audio/webm; codecs=\\\"opus\\\"",
@@ -221,7 +213,6 @@ class YoutubeDtoTest {
         assertEquals(-3.5, streams(player(listOf(two), config = config)).single().loudnessDb)
         assertEquals(2.0, streams(player(listOf(two))).single().loudnessDb)
         assertNull(streams(player(listOf(fmt(extra = ",\"loudnessDb\":\"x\"")))).single().loudnessDb)
-        // `Number(null)` JS = 0: loudnessDb null di config dihitung 0 dan MENANG atas format.
         val nullConfig = """"playerConfig":{"audioConfig":{"loudnessDb":null}},"""
         assertEquals(0.0, streams(player(listOf(two), config = nullConfig)).single().loudnessDb)
         val text = """"playerConfig":{"audioConfig":{"loudnessDb":"-4.25"}},"""
@@ -259,8 +250,6 @@ class YoutubeDtoTest {
         assertFalse("secret.test" in text)
     }
 
-    // ---- visitorData ----
-
     @Test
     fun visitorDataIsReadFromNestedArrayAfterGuardPrefix() {
         val payload = """[[0,1,[[[0,0,0,0,0,0,0,0,0,0,0,0,0,"VISITOR123"]]]]]"""
@@ -275,8 +264,6 @@ class YoutubeDtoTest {
         assertNull(parseYoutubeVisitorData("not json"))
         assertNull(parseYoutubeVisitorData("[]"))
     }
-
-    // ---- lirik ----
 
     @Test
     fun lyricsBrowseIdFindsMplytAnywhere() {
@@ -322,7 +309,6 @@ class YoutubeDtoTest {
     @Test
     fun timedLyricsNeedAtLeastThreeUsableRows() {
         assertNull(parseYoutubeTimedLyricsToLrc(timed("a" to "0", "b" to "1230")))
-        // Baris tanpa waktu berhingga dilewati: "x" dan undefined dibuang, null dihitung 0.
         val body = timed("a" to "0", "b" to "null", "c" to "\"x\"", "d" to "100")
         assertEquals("[00:00.00]a\n[00:00.00]b\n[00:00.10]d", parseYoutubeTimedLyricsToLrc(body))
         assertNull(parseYoutubeTimedLyricsToLrc(json("""{"timedLyricsData":null}""")))
@@ -331,15 +317,12 @@ class YoutubeDtoTest {
 
     @Test
     fun lrcStampRoundsLikeToFixedOnTheExactBinaryValue() {
-        // Nilai ini dibandingkan dengan Node pada `ytLyricsParse.ts` asli (lihat 09 §4i).
         val body = timed("a" to "48815", "b" to "883505", "c" to "113145", "d" to "59999", "e" to "3600000")
         assertEquals(
             "[00:48.81]a\n[14:43.50]b\n[01:53.14]c\n[00:60.00]d\n[60:00.00]e",
             parseYoutubeTimedLyricsToLrc(body),
         )
     }
-
-    // ---- pembantu ----
 
     @Test
     fun parseJsonTextRejectsBareLiteralsThatJsonParseWouldThrowOn() {
@@ -376,8 +359,6 @@ class YoutubeDtoTest {
         assertTrue(json("{}").jsNumber().isNaN())
     }
 
-    // ---- stream video (mode Video pemutar) ----
-
     private fun vfmt(
         mime: String,
         height: Int,
@@ -407,7 +388,6 @@ class YoutubeDtoTest {
                     ),
             )
         val out = videoStreams(body)
-        // Yang muat batas 480 p dahulu (tertinggi dahulu), baru yang lebih tinggi.
         assertEquals(listOf(480, 360, 720, 1080), out.map { it.height })
         assertTrue(out.all { it.userAgent == "UA-V" && it.mime.startsWith("video/mp4") })
         assertEquals(1_700_000_000_000L, out.first().expiresAtMs)
@@ -431,11 +411,9 @@ class YoutubeDtoTest {
         val all = videoStreams(body)
         val top = all.first().withLowerSteps(all)
         assertEquals(480, top.height)
-        // 240 p di bawah batas bawah, 720 p lebih besar: hanya 360 p (avc1 didahulukan, satu saja).
         assertEquals(listOf(360), top.lowerSteps.map { it.height })
         assertTrue(top.lowerSteps.single().mime.contains("avc1"))
         assertTrue(top.lowerSteps.all { it.lowerSteps.isEmpty() })
-        // Yang sudah paling kecil tak punya langkah turun.
         val smallest = all.first { it.height == 360 }
         assertTrue(smallest.withLowerSteps(all).lowerSteps.isEmpty())
     }

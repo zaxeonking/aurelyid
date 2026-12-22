@@ -7,18 +7,15 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 
-/** Satu lagu mentah dari `/api/spotifypl` setelah divalidasi (legacy `SpotifyApiTrack`). */
 data class SpotifyTrackDto(
     val cover: String,
     val title: String,
     val artists: String,
     val album: String,
-    /** Teks "m:ss" apa adanya. */
     val duration: String,
     val url: String,
 )
 
-/** Respons `/api/spotifypl` yang valid (`status` true). */
 data class SpotifyPlaylistDto(
     val author: String?,
     val title: String,
@@ -26,11 +23,6 @@ data class SpotifyPlaylistDto(
     val tracks: List<SpotifyTrackDto>,
 )
 
-/**
- * Kode galat stabil untuk [MvError.BadResponse.detail]. Sengaja bukan pesan server: legacy memotong pesan server
- * sampai 200 karakter dan menampilkannya, tetapi pesan bebas bisa memuat data tak terduga; teks untuk pengguna
- * dibuat di UI dari kode ini (D2).
- */
 object SpotifyPlaylistParseError {
     const val NOT_OBJECT = "not_object"
     const val MISSING_STATUS = "missing_status"
@@ -57,10 +49,6 @@ private fun parseTrack(raw: JsonElement): SpotifyTrackDto? {
     )
 }
 
-/**
- * Padanan `parsePlaylistResponse` (`services/spotifyApi.ts`). Lagu tidak valid dibuang diam-diam, tetapi bila
- * ada lagu dan SEMUANYA tidak valid -> galat. `isrc` tidak dibaca (legacy juga membuangnya di parseTrack).
- */
 fun parseSpotifyPlaylistResponse(body: JsonElement): Outcome<SpotifyPlaylistDto, MvError.BadResponse> {
     fun fail(code: String) = Outcome.Err(MvError.BadResponse(code))
 
@@ -89,7 +77,6 @@ fun parseSpotifyPlaylistResponse(body: JsonElement): Outcome<SpotifyPlaylistDto,
     )
 }
 
-/** Versi teks: JSON tidak valid -> `not_json`. (`SerializationException` adalah turunan `IllegalArgumentException`.) */
 fun parseSpotifyPlaylistResponse(body: String): Outcome<SpotifyPlaylistDto, MvError.BadResponse> {
     val element =
         when (val parsed = parseJsonText(body, SpotifyPlaylistParseError.NOT_JSON)) {

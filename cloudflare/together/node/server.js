@@ -1,6 +1,5 @@
-// Server dengar bareng + chat untuk VPS. Aturan aplikasi tetap di ../src (sama dengan versi Cloudflare).
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer, STATUS_CODES } from 'node:http';
 import { register } from 'node:module';
 import { join, resolve } from 'node:path';
@@ -10,7 +9,8 @@ import { WebSocketServer } from 'ws';
 import { createHost, installGlobals } from './platform.js';
 import { createPusher, sameSecret } from './push.js';
 import { createShareStore } from './share.js';
-import { createFriends } from './friends.js';
+import { createFriends, fidOf } from './friends.js';
+import { handleAdmin } from './admin.js';
 import backupWorker from './backup-worker.js';
 
 register('./loader.js', import.meta.url);
@@ -22,7 +22,6 @@ const { handleRequest, MAX_CREATE_BODY_BYTES } = await import('../src/router.js'
 const { LIMITS } = await import('../src/room-logic.js');
 const { verifyFirebaseIdToken } = await import('../src/auth.js');
 
-/** Pengganti binding rate limit: 3 room per menit per IP. */
 function rateLimiter(limit, periodMs) {
   const hits = new Map();
   return {
@@ -36,10 +35,6 @@ function rateLimiter(limit, periodMs) {
   };
 }
 
-/**
- * Sesudah restart semua soket hilang. Tandai host sebagai "baru putus" supaya room yang ditinggalkan ditutup sesudah
- * masa tunggu biasa, bukan menggantung sampai umur maksimum.
- */
 function markHostsAway(file) {
   const db = new DatabaseSync(file);
   try {
@@ -58,10 +53,17 @@ function markHostsAway(file) {
   }
 }
 
-/** Rute cadangan cloud, foto profil, dan akun (Backblaze B2). Logikanya = backup-worker.js (sama dengan Worker Cloudflare). */
+function imageType(b) {
+  if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
+  if (b.toString('latin1', 0, 4) === 'GIF8') return 'image/gif';
+  if (b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP') return 'image/webp';
+  if (b.toString('latin1', 1, 4) === 'PNG') return 'image/png';
+  return null;
+}
+const MAX_PUBLIC_AVATAR = 6 * 1024 * 1024;
+
 const BACKUP_ROUTE = /^\/v1\/(backup|backup\/info|avatar|account-data|account|passkey\/[a-z/]+)$/;
 
-/** null bila B2 belum diisi: rute di atas lalu tidak aktif dan jatuh ke router dengar bareng (404). */
 function backupEnvFrom(vars, accountFile) {
   const need = ['B2_ENDPOINT', 'B2_BUCKET', 'B2_KEY_ID', 'B2_APP_KEY'];
   if (need.some((k) => !vars[k])) return null;
@@ -69,10 +71,9 @@ function backupEnvFrom(vars, accountFile) {
   for (const k of [...need, 'B2_REGION', 'ALLOWED_ORIGINS', 'MAX_BACKUP_BYTES', 'MAX_AVATAR_BYTES', 'PASSKEY_ORIGINS', 'PASSKEY_RP_ID', 'PASSKEY_SECRET']) {
     if (vars[k]) env[k] = vars[k];
   }
-  // Hapus akun dan passkey butuh service account Firebase (peran Authentication Admin); berkas yang sama dengan push.
   try {
     env.FIREBASE_SERVICE_ACCOUNT = vars.FIREBASE_SERVICE_ACCOUNT || readFileSync(vars.FIREBASE_SERVICE_ACCOUNT_FILE || accountFile, 'utf8');
-  } catch { /* tanpa itu hanya passkey/hapus akun yang nonaktif */ }
+  } catch {  }
   return env;
 }
 
@@ -85,7 +86,6 @@ export async function start({ port = 8787, host: bind = '127.0.0.1', dataDir = '
     PUSH_SECRET: vars.PUSH_SECRET ?? '',
     CREATE_LIMITER: rateLimiter(3, 60_000),
   };
-  // Push: aktif bila berkas service account Firebase ada. Room memanggil jalur /v1/together/push di server ini sendiri.
   let pusher = null;
   let friends = null;
   const accountFile = vars.FCM_SERVICE_ACCOUNT_FILE || '/etc/together-fcm.json';
@@ -105,7 +105,6 @@ export async function start({ port = 8787, host: bind = '127.0.0.1', dataDir = '
   env.DIRECTORY = platform.namespace('directory', PublicRoomDirectory);
   env.PCHAT = platform.namespace('pchat', PublicChat);
 
-  // Muat room tersimpan supaya alarmnya terpasang lagi.
   for (const name of env.ROOM.storedNames()) {
     markHostsAway(join(env.ROOM.dir, `${encodeURIComponent(name)}.db`));
     env.ROOM.cell(name).evictIfEmpty();
@@ -129,17 +128,66 @@ export async function start({ port = 8787, host: bind = '127.0.0.1', dataDir = '
   const invHits = new Map();
   const publicUrl = vars.PUBLIC_URL?.replace(/\/+$/, '');
 
+  const avatarDir = join(resolve(dataDir), 'avatars');
+  mkdirSync(avatarDir, { recursive: true });
+  const avatarHits = new Map();
+  const blocked = (uid) => (env.BLOCKED_UIDS ?? '').split(',').includes(uid);
+  const avatarUrl = (uid) => {
+    if (blocked(uid)) return null;
+    const fid = fidOf(uid);
+    try {
+      const version = Math.floor(statSync(join(avatarDir, fid)).mtimeMs).toString(36);
+      return `${publicUrl ?? 'https://api.aurely.my.id'}/v1/avatar/p/${fid}?v=${version}`;
+    } catch {
+      return null;
+    }
+  };
+  globalThis.aurelyAvatarUrl = avatarUrl;
+
+  async function handleAvatar(req, res, fid) {
+    const reply = (status, obj) => res.writeHead(status, { 'content-type': 'application/json', connection: 'close' }).end(JSON.stringify(obj));
+    if (fid) {
+      if (req.method !== 'GET') return reply(405, { error: 'method_not_allowed' });
+      let data;
+      try { data = readFileSync(join(avatarDir, fid)); } catch { return reply(404, { error: 'not_found' }); }
+      res.writeHead(200, { 'content-type': imageType(data) ?? 'application/octet-stream', 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff' });
+      return res.end(data);
+    }
+    if (req.method !== 'PUT' && req.method !== 'DELETE') return reply(405, { error: 'method_not_allowed' });
+    const uid = await uidOf(req);
+    if (!uid || blocked(uid)) return reply(401, { error: 'unauthorized' });
+    const file = join(avatarDir, fidOf(uid));
+    if (req.method === 'DELETE') {
+      rmSync(file, { force: true });
+      return reply(200, { ok: true });
+    }
+    if (avatarHits.size > 5000) avatarHits.clear();
+    let hit = avatarHits.get(uid);
+    if (!hit || Date.now() - hit.start >= 3_600_000) avatarHits.set(uid, (hit = { start: Date.now(), count: 0 }));
+    if (++hit.count > 10) return reply(429, { error: 'rate' });
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of req) {
+      size += chunk.length;
+      if (size > MAX_PUBLIC_AVATAR) return reply(413, { error: 'too_large' });
+      chunks.push(chunk);
+    }
+    const data = Buffer.concat(chunks);
+    if (!imageType(data)) return reply(415, { error: 'unsupported_image' });
+    writeFileSync(`${file}.tmp`, data);
+    renameSync(`${file}.tmp`, file);
+    return reply(200, { url: avatarUrl(uid) });
+  }
+
   async function dispatch(req, body) {
     const headers = new Headers();
     for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string' && !k.startsWith(':')) headers.set(k, v);
-    // Server hanya mendengarkan localhost; X-Real-IP diisi nginx (menimpa kiriman klien).
     headers.set('CF-Connecting-IP', req.headers['x-real-ip'] ?? req.socket.remoteAddress ?? 'unknown');
     if (headers.get('upgrade')?.toLowerCase() === 'websocket') headers.set('upgrade', 'websocket');
     const url = new URL(req.url.replace(/^\/+/, '/'), publicUrl ?? `http://${req.headers.host ?? 'localhost'}`);
     return handleRequest(new Request(url, { method: req.method, headers, body }), env, { hits, invHits });
   }
 
-  /** Badan dibaca penuh (maks. sesuai batas Worker + sedikit sisa), lalu diserahkan ke backup-worker.js. */
   async function uidOf(req) {
     const token = /^Bearer\s+(.+)$/i.exec(req.headers.authorization ?? '')?.[1];
     if (!token || !env.FIREBASE_PROJECT_ID) return null;
@@ -163,12 +211,14 @@ export async function start({ port = 8787, host: bind = '127.0.0.1', dataDir = '
     for (const [k, v] of Object.entries(req.headers)) {
       if (typeof v === 'string' && !k.startsWith(':') && !['host', 'connection', 'content-length', 'transfer-encoding'].includes(k)) headers.set(k, v);
     }
-    // Pengganti pemeriksaan Content-Length di Worker: ukuran sebenarnya sudah dibatasi di atas.
     if (size) headers.set('content-length', String(size));
     const url = new URL(req.url.replace(/^\/+/, '/'), publicUrl ?? `http://${req.headers.host ?? 'localhost'}`);
     const body = size ? Buffer.concat(chunks) : undefined;
     const out = await backupWorker.fetch(new Request(url, { method: req.method, headers, body }), backupEnv);
-    // Akun/data akun terhapus: pertemanan, chat, username, dan daftar publik ikut dibuang.
+    if (req.method === 'DELETE' && out.ok && /^\/v1\/(account|account-data)$/.test(url.pathname)) {
+      const uid = await uidOf(req);
+      if (uid) rmSync(join(avatarDir, fidOf(uid)), { force: true });
+    }
     if (friends && req.method === 'DELETE' && out.ok && /^\/v1\/(account|account-data)$/.test(url.pathname)) {
       const uid = await uidOf(req);
       if (uid) await friends.cleanup(uid).catch((e) => console.error('friends cleanup', e.message));
@@ -179,11 +229,13 @@ export async function start({ port = 8787, host: bind = '127.0.0.1', dataDir = '
 
   const server = createServer(async (req, res) => {
     try {
+      if ((req.url ?? '').startsWith('/v1/together/admin/')) return await handleAdmin(req, res, { uidOf, pusher, vars });
+      const avatar = /^\/v1\/avatar\/p(?:\/([0-9a-f]{12}))?$/.exec((req.url ?? '').split('?')[0]);
+      if (avatar) return await handleAvatar(req, res, avatar[1]);
       if (backupEnv && BACKUP_ROUTE.test((req.url ?? '').split('?')[0])) return await handleBackup(req, res);
       let body;
       const sharePath = /^\/v1\/together\/share\/(save|get|update|revoke)$/.exec((req.url ?? '').split('?')[0]);
       if (sharePath) {
-        // Bagikan tanpa akun: GET /get?code=... atau POST JSON (maks. 400k, sama dengan batas nginx).
         let raw = '';
         if (req.method === 'POST') {
           const chunks = [];
@@ -201,7 +253,7 @@ export async function start({ port = 8787, host: bind = '127.0.0.1', dataDir = '
         let input = {};
         try {
           input = req.method === 'POST' ? JSON.parse(raw || '{}') : Object.fromEntries(new URL(req.url, 'http://x').searchParams);
-        } catch { /* badan rusak: diperlakukan kosong, jadi ditolak validasi */ }
+        } catch {  }
         const ip = req.headers['x-real-ip'] ?? req.socket.remoteAddress ?? 'unknown';
         const out = shares.handle(sharePath[1], input, String(ip));
         res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(out));
@@ -280,7 +332,6 @@ export async function start({ port = 8787, host: bind = '127.0.0.1', dataDir = '
     }
   });
 
-  // Putuskan koneksi mati (ponsel kehilangan sinyal tanpa menutup soket).
   const heartbeat = setInterval(() => {
     for (const ws of wss.clients) {
       if (!ws.isAlive) ws.terminate();

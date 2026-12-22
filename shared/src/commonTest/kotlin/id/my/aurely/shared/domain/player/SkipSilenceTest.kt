@@ -35,7 +35,7 @@ class SkipSilenceTest {
             val store = InMemoryKeyValueStore()
             val applied = mutableListOf<Boolean>()
             val c = SkipSilenceController(store) { applied += it }
-            c.set(false) // sama dengan awal
+            c.set(false)
             assertEquals(emptyList(), applied)
             c.set(true)
             assertEquals(listOf(true), applied)

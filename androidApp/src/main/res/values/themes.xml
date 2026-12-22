@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Tema jendela aplikasi (sebelum Compose menggambar). Latar = mv_splash_bg (sama dengan legacy) supaya tidak ada
-         kedipan putih saat dibuka. Warna tema pilihan pengguna ditangani Compose (MvTheme), bukan di sini. -->
     <style name="Theme.Aurely" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/mv_splash_bg</item>
     </style>

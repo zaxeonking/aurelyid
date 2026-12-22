@@ -5,7 +5,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Ekspektasi dari `engineSettings.ts` (`autoResume !== false`), dibaca dari kode legacy **[K]**; belum dijalankan. */
 class StoredEngineSettingsTest {
     @Test
     fun keyMatchesLegacy() {

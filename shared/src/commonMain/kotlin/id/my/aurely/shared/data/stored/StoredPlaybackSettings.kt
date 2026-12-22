@@ -5,10 +5,8 @@ import id.my.aurely.shared.data.dto.asObjectOrNull
 import id.my.aurely.shared.data.dto.parseJsonText
 import kotlinx.serialization.json.JsonPrimitive
 
-/** Kunci legacy `smartShuffle.ts`: teks JSON `{on}`. */
 const val SMART_SHUFFLE_KEY: String = "aurely:smart-shuffle:v1"
 
-/** Kunci legacy `radio.ts`: teks JSON `{auto}`. */
 const val RADIO_SETTINGS_KEY: String = "aurely:radio:v1"
 
 private fun boolField(
@@ -20,20 +18,16 @@ private fun boolField(
     return parsed.asObjectOrNull()?.get(field) as? JsonPrimitive
 }
 
-/** Bawaan MENYALA (diubah dari legacy): data kosong/rusak = nyala; hanya JSON `false` sungguhan yang mematikan. */
 fun readSmartShuffle(raw: String?): Boolean {
     val value = boolField(raw, "on") ?: return true
     return value.isString || value.content != "false"
 }
 
-/** Padanan `loadAuto()` radio: bawaan MENYALA; hanya JSON `false` yang mematikan (`auto !== false`). */
 fun readRadioAuto(raw: String?): Boolean {
     val value = boolField(raw, "auto") ?: return true
     return value.isString || value.content != "false"
 }
 
-/** Padanan `setRadioAuto()` legacy: `writeJson(KEY, { auto })`. */
 fun radioAutoText(enabled: Boolean): String = "{\"auto\":$enabled}"
 
-/** Padanan `setSmartShuffle()` legacy: teks JSON `{on}`. */
 fun smartShuffleText(on: Boolean): String = "{\"on\":$on}"

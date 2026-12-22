@@ -125,7 +125,6 @@ class DeviceStoredAudioTest {
     fun fileTooSmallForTheRequestedDurationIsCorrupt() =
         runTest {
             val repo = repo(downloadOf())
-            // 200 dtk x 5000 B/dtk = 1.000.000 B minimum; 500 KB jelas cuplikan.
             val files = FakeFiles(state = StoredFileState.Present("file:///x", 500_000L))
             assertNull(stored(repo, files).downloaded(track))
             assertTrue(repo.downloads().first().isEmpty())
@@ -136,7 +135,6 @@ class DeviceStoredAudioTest {
         runTest {
             val repo = repo(downloadOf())
             val files = FakeFiles(state = StoredFileState.Present("file:///x", 500_000L))
-            // Lagu diminta tanpa durasi: pakai 200 dtk milik unduhan -> tetap dinilai cuplikan.
             assertNull(stored(repo, files).downloaded(track.copy(durationSeconds = null)))
         }
 

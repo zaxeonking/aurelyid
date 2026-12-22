@@ -18,7 +18,6 @@ class QueuePanelLogicTest {
         assertEquals(MainButton(MainButtonKind.Retry, MainButtonLabel.Replay, false), describeMainButton(PlaybackStatus.Ended))
         assertEquals(MainButton(MainButtonKind.Retry, MainButtonLabel.Retry, false), describeMainButton(PlaybackStatus.Error))
         assertEquals(MainButton(MainButtonKind.Play, MainButtonLabel.Play, true), describeMainButton(PlaybackStatus.Idle))
-        // Setiap status punya jawaban (tidak ada yang terlewat).
         PlaybackStatus.entries.forEach { describeMainButton(it) }
     }
 
@@ -43,21 +42,18 @@ class QueuePanelLogicTest {
     @Test
     fun reorderTargetRoundsAndClamps() {
         assertEquals(2, reorderTarget(2, 20f, 60f, 6))
-        assertEquals(3, reorderTarget(2, 30f, 60f, 6)) // 0,5 dibulatkan ke atas
+        assertEquals(3, reorderTarget(2, 30f, 60f, 6))
         assertEquals(3, reorderTarget(2, 89f, 60f, 6))
         assertEquals(0, reorderTarget(2, -500f, 60f, 6))
         assertEquals(5, reorderTarget(2, 5000f, 60f, 6))
         assertEquals(1, reorderTarget(2, -61f, 60f, 6))
-        // tinggi belum terukur = 60
         assertEquals(3, reorderTarget(2, 61f, 0f, 6))
         assertEquals(0, reorderTarget(0, 100f, 60f, 0))
     }
 
     @Test
     fun rowsShiftToMakeRoom() {
-        // dari 1 ke 3: baris 2 dan 3 naik; lainnya diam
         assertEquals(listOf(0f, 0f, -60f, -60f, 0f), (0..4).map { rowShift(it, 1, 3, 60f) })
-        // dari 3 ke 1: baris 1 dan 2 turun
         assertEquals(listOf(0f, 60f, 60f, 0f, 0f), (0..4).map { rowShift(it, 3, 1, 60f) })
         assertEquals(listOf(0f, 0f, 0f), (0..2).map { rowShift(it, 1, 1, 60f) })
     }
@@ -71,7 +67,6 @@ class QueuePanelLogicTest {
         assertEquals(-6, autoScrollStep(28f, 400f))
         assertEquals(12, autoScrollStep(400f, 0f))
         assertEquals(1, autoScrollStep(400f, 55f))
-        // atas lebih diutamakan bila keduanya dekat (area sangat pendek)
         assertEquals(-ceil12(10f), autoScrollStep(10f, 10f))
     }
 
@@ -79,17 +74,14 @@ class QueuePanelLogicTest {
 
     @Test
     fun releaseComputesMoveAndSettleOffset() {
-        // diseret 130 dp ke bawah dari posisi 1, tinggi 60: tujuan 3 (130/60=2,17 -> 2)
         val r = reorderRelease(1, 130f, 60f, 6, commit = true)
         assertEquals(1 to 3, r.move)
         assertEquals(10f, r.settleOffset, 0.001f)
         assertEquals(3, r.settleIndex)
-        // dibatalkan: tidak pindah, meluncur kembali dari posisi jari
         val c = reorderRelease(1, 130f, 60f, 6, commit = false)
         assertNull(c.move)
         assertEquals(130f, c.settleOffset, 0.001f)
         assertEquals(1, c.settleIndex)
-        // lepas di slot sendiri
         assertNull(reorderRelease(2, 10f, 60f, 6, true).move)
     }
 

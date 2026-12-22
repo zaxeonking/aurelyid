@@ -45,16 +45,10 @@ import id.my.aurely.shared.boost.boostDbFromFraction
 import id.my.aurely.shared.boost.boostFractionOf
 import id.my.aurely.shared.boost.isHighBoost
 
-/** Teks status boost: "Mati" atau "+6 dB". */
 @Composable
 fun boostStatusText(db: Int): String =
     if (db <= 0) stringResource(R.string.boost_status_off) else stringResource(R.string.boost_status_on, db)
 
-/**
- * Penggeser volume boost bertahap 1 dB (0..[BOOST_MAX_DB]): ketuk = loncat, geser = ubah langsung. Dipakai bersama oleh
- * sheet pemutar penuh dan mode ambient; [tint] = warna isi/jempol, [trackColor] = alur kosong. Aksesibilitas lewat
- * `progressBarRangeInfo` + `setProgress` (TalkBack bisa menaikkan/menurunkan).
- */
 @Composable
 fun BoostSlider(
     db: Int,
@@ -126,10 +120,6 @@ fun BoostSlider(
     }
 }
 
-/**
- * Blok volume boost di sheet "Pengaturan suara" pemutar penuh: judul + nilai, penggeser, dan catatan/peringatan.
- * Nilai sama dengan mode ambient (satu `host.volumeBoost`).
- */
 @Composable
 fun VolumeBoostSection(host: PlaybackHost) {
     val c = MvTheme.colors
@@ -161,13 +151,11 @@ fun VolumeBoostSection(host: PlaybackHost) {
     }
 }
 
-/** Volume output = volume media HP (sama dengan tombol fisik). */
 @Composable
 fun VolumeOutputSection() {
     val c = MvTheme.colors
     val volume = rememberSystemVolume()
     var drag by remember { mutableStateOf<Float?>(null) }
-    // Ikuti tombol volume fisik selagi sheet terbuka.
     androidx.compose.runtime.LaunchedEffect(volume) {
         while (true) {
             if (drag == null) volume.refresh()

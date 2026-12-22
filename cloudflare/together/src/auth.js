@@ -1,14 +1,9 @@
-// Listen Together tahap F: verifikasi ID token Firebase (RS256) untuk login opsional. Tidak butuh service account atau rahasia:
-// hanya kunci publik Google (JWKS) dan ID proyek. Logika klaim sama dengan `verifyFirebaseClaims` di `cloudflare/dashboard-worker.js`
-// (iss/aud = proyek, exp, iat, sub), ditambah penyegaran JWKS bila `kid` tidak dikenal (kunci Google berganti berkala).
-// Catatan: docs/catatan/CATATAN-listen-together.md bagian 17.4 dan 31.
-
 const JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
-const JWKS_TTL_MS = 3_600_000; // 1 jam
-const JWKS_MIN_REFETCH_MS = 60_000; // `kid` asing tidak boleh memicu unduh ulang lebih sering dari ini
-export const MAX_TOKEN_CHARS = 4096; // ID token Firebase ~1 KB; selebihnya pasti bukan token
+const JWKS_TTL_MS = 3_600_000;
+const JWKS_MIN_REFETCH_MS = 60_000;
+export const MAX_TOKEN_CHARS = 4096;
 const MAX_UID = 128;
-const MAX_PICTURE = 300; // lampiran soket DO dibatasi 2 KB; foto Google biasanya ~100-150 karakter
+const MAX_PICTURE = 300;
 const CLOCK_SKEW_SEC = 300;
 
 const enc = new TextEncoder();
@@ -28,7 +23,6 @@ function b64urlToJson(s) {
 let jwksCache = { keys: null, at: 0 };
 
 async function defaultFetchJwks() {
-  // `cf` hanya dikenal Workers (diabaikan di Node): biarkan tepi Cloudflare menyimpan JWKS selama 1 jam juga.
   const res = await fetch(JWKS_URL, { cf: { cacheTtl: 3600, cacheEverything: true } });
   if (!res.ok) throw new Error('jwks_fetch_failed');
   const body = await res.json();
@@ -36,7 +30,6 @@ async function defaultFetchJwks() {
   return body.keys;
 }
 
-/** Kunci untuk `kid`. Cache 1 jam; `kid` tak dikenal -> satu kali unduh ulang (paling sering tiap 60 dtk). */
 async function findKey(kid, fetchJwks, nowMs) {
   const fresh = jwksCache.keys && nowMs - jwksCache.at < JWKS_TTL_MS;
   if (fresh) {
@@ -48,7 +41,6 @@ async function findKey(kid, fetchJwks, nowMs) {
   return jwksCache.keys.find((k) => k.kid === kid) ?? null;
 }
 
-/** Hanya untuk tes/diagnosis: kosongkan cache JWKS. */
 export function resetJwksCache() {
   jwksCache = { keys: null, at: 0 };
 }
@@ -64,12 +56,6 @@ const cleanText = (v, max) => {
   return t && t.length <= max ? t : undefined;
 };
 
-/**
- * Memverifikasi ID token Firebase. Mengembalikan `{ uid, name?, picture? }` atau melempar Error (kode pendek di `message`:
- * `malformed`, `bad_header`, `unknown_kid`, `bad_signature`, `bad_claims`, `expired`, `bad_iat`, `invalid_subject`, `jwks_*`).
- * `picture` hanya dikembalikan bila URL https yang cukup pendek (dari token, jadi tidak bisa dipalsukan klien).
- * @param {{fetchJwks?: () => Promise<object[]>, now?: number}} opts disuntik supaya bisa diuji di Node.
- */
 export async function verifyFirebaseIdToken(token, projectId, { fetchJwks = defaultFetchJwks, now = Date.now() } = {}) {
   if (typeof token !== 'string' || token.length === 0 || token.length > MAX_TOKEN_CHARS) throw new Error('malformed');
   if (typeof projectId !== 'string' || !projectId) throw new Error('no_project');
@@ -107,5 +93,7 @@ export async function verifyFirebaseIdToken(token, projectId, { fetchJwks = defa
   if (name) out.name = name;
   const picture = cleanText(payload.picture, MAX_PICTURE);
   if (picture?.startsWith('https://')) out.picture = picture;
+  const custom = globalThis.aurelyAvatarUrl?.(uid);
+  if (custom) out.picture = custom;
   return out;
 }

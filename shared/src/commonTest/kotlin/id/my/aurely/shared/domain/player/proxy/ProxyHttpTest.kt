@@ -12,7 +12,7 @@ class ProxyHttpTest {
         assertEquals(ProxyRange(0, null), ProxyHttp.parseRange("bytes=0-"))
         assertEquals(ProxyRange(100, 199), ProxyHttp.parseRange("bytes=100-199"))
         assertEquals(ProxyRange(0, 99), ProxyHttp.parseRange("bytes=0-99,200-299"))
-        assertNull(ProxyHttp.parseRange("bytes=-500")) // sufiks = tanpa Range [K]
+        assertNull(ProxyHttp.parseRange("bytes=-500"))
         assertNull(ProxyHttp.parseRange(null))
         assertNull(ProxyHttp.parseRange(""))
         assertNull(ProxyHttp.parseRange("bytes=99999999999999999999-"))

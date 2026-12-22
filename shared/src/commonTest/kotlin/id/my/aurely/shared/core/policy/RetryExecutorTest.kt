@@ -26,7 +26,7 @@ class RetryExecutorTest {
                 }
             assertEquals(Outcome.Ok("ok"), result)
             assertEquals(listOf(1, 2, 3), attempts)
-            assertEquals(300L, currentTime) // 100 + 200
+            assertEquals(300L, currentTime)
         }
 
     @Test
@@ -39,8 +39,8 @@ class RetryExecutorTest {
                     Outcome.Err(network)
                 }
             assertEquals(Outcome.Err(network), result)
-            assertEquals(4, calls) // 1 percobaan + 3 coba-ulang
-            assertEquals(550L, currentTime) // 100 + 200 + 250 (dibatasi)
+            assertEquals(4, calls)
+            assertEquals(550L, currentTime)
         }
 
     @Test

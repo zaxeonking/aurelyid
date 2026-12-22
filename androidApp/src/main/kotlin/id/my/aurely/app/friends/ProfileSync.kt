@@ -18,10 +18,6 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
-/*
- * Ringkasan profil tiap akun di `profiles/{ID}`: dikirim otomatis saat app dibuka dan tiap datanya berubah, tanpa perlu membuka
- * chat apa pun. Isinya nama, foto, poin gelar, dan ringkasan dengar (angka + lagu/artis teratas), bukan riwayat lengkap.
- */
 private const val TAG = "ProfileSync"
 private const val RESEND_DELAY_MS = 60_000L
 
@@ -30,11 +26,10 @@ private fun profileDoc(fid: String) = AurelyFirebase.firestore.collection("profi
 internal suspend fun syncOwnProfile(app: AurelyApp) {
     val installedAt = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).firstInstallTime }.getOrDefault(0L)
     var sent: String? = null
-    combine(Friends.me, app.playLogRepository.entries(), app.userPlaylistRepository.playlistsShared) { fid, log, lists ->
+    combine(Friends.me, app.playLogRepository.entries(), app.userPlaylistRepository.playlistsShared, Friends.customPhoto) { fid, log, lists, _ ->
         Triple(fid, log, lists)
     }.collectLatest { (fid, log, lists) ->
         if (fid == null) return@collectLatest
-        // Kiriman pertama cepat; perubahan berikutnya dikumpulkan supaya tidak menulis terus-menerus.
         delay(if (sent == null) 2_000L else RESEND_DELAY_MS)
         val name = Friends.myName()
         val photo = Friends.myPhoto()
@@ -81,7 +76,6 @@ internal suspend fun syncOwnProfile(app: AurelyApp) {
     }
 }
 
-/** Data profil [fid] yang sudah dikirim HP-nya. Null = belum pernah terkirim atau gagal dibaca. */
 internal data class StoredProfile(val name: String, val photo: String?, val points: Int, val profile: PublicProfile)
 
 internal fun loadProfile(fid: String, done: (StoredProfile?) -> Unit) {

@@ -28,12 +28,6 @@ internal const val KUGOU_SEARCH_BASE_URL = "https://mobilecdn.kugou.com"
 
 private val JSON_HEADERS = mapOf("Accept" to "application/json")
 
-/**
- * Provider lirik per kata yang diambil dari daftar provider Mochy: SimpMusic (rich sync per kata, cadangan LRC) dan
- * Kugou (KRC per kata). Sama seperti [WordLyricsApi]: pihak ketiga tidak resmi, batas 4 dtk per permintaan, tanpa
- * coba-ulang, 404 / `null` = "tidak ada" (`Ok(null)`), galat jaringan = `Err`. Host bisa diganti lewat konstruktor
- * (basis kosong = provider mati, `Unsupported`) bila alamatnya berubah.
- */
 class MochyLyricsApi(
     private val http: ApiHttp,
     simpMusicBaseUrl: String = SIMPMUSIC_BASE_URL,
@@ -44,10 +38,6 @@ class MochyLyricsApi(
     private val kugouBase = kugouLyricsBaseUrl.trim().trimEnd('/')
     private val kugouSearchBase = kugouSearchBaseUrl.trim().trimEnd('/')
 
-    /**
-     * SimpMusic: cari lewat judul + artis, ambil entri pertama yang judul/artisnya cocok dan durasinya selisih
-     * <= [MAX_DURATION_DIFF_S] (bila keduanya diketahui); entri yang punya rich sync didahulukan.
-     */
     suspend fun simpMusicLines(query: WordLyricsQuery): AppResult<List<LyricLine>?> {
         if (query.title.isEmpty()) return Outcome.Ok(null)
         if (simpBase.isEmpty()) return Outcome.Err(MvError.Unsupported)
@@ -69,10 +59,6 @@ class MochyLyricsApi(
         return Outcome.Ok(null)
     }
 
-    /**
-     * Kugou: cari kandidat lirik (kata kunci "artis - judul"; bila kosong, cari hash lagu dulu lewat pencarian lagu
-     * lalu cari lirik dengan hash itu), unduh KRC kandidat pertama yang cocok, buka (base64, XOR, zlib) dan parse.
-     */
     suspend fun kugouLines(query: WordLyricsQuery): AppResult<List<LyricLine>?> {
         if (query.title.isEmpty()) return Outcome.Ok(null)
         if (kugouBase.isEmpty()) return Outcome.Err(MvError.Unsupported)
@@ -150,7 +136,6 @@ class MochyLyricsApi(
         wanted: Double?,
     ): Boolean = hit == null || wanted == null || abs(hit - wanted) <= MAX_DURATION_DIFF_S
 
-    /** 404 -> `Ok(null)`; JSON `null` -> `Ok(null)`; badan bukan JSON -> `BadResponse("not_json")`. */
     private suspend fun getJson(url: String): AppResult<JsonElement?> =
         when (val result = http.getText(url, WORD_LYRICS_TIMEOUTS.perRequestMs, JSON_HEADERS)) {
             is Outcome.Err ->

@@ -54,15 +54,10 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** Label piringan: aksen -> ungu. */
 private val Violet = Color(0xFF7C5CFF)
 private val VinylCore = Color(0xFF0E0B14)
 private val VinylSheen = Color(0xFF241C33)
 
-/**
- * Halaman pertama: maskot di atas, di belakangnya titik yang mengalir dan kata raksasa yang berjalan bolak-balik arah,
- * sapaan + ajakan rata tengah di bawah. Tanpa tombol: seluruh layar bisa diketuk (diatur pemanggil).
- */
 @Composable
 internal fun HelloPage(
     viewportWidth: Dp,
@@ -74,7 +69,6 @@ internal fun HelloPage(
     val pageHeight = maxOf(viewportHeight - 32.dp, 480.dp)
     val centered = title.copy(textAlign = TextAlign.Center)
 
-    // Dibaca hanya di fase gambar / graphicsLayer, jadi tiap frame tidak menyusun ulang halaman.
     val loop = rememberInfiniteTransition(label = "hello")
     val still = remember { mutableFloatStateOf(0f) }
 
@@ -97,7 +91,6 @@ internal fun HelloPage(
     val pulse = cycle(2200, "pulse")
 
     Box(Modifier.fillMaxWidth().height(pageHeight)) {
-        // Latar selebar layar (menembus jarak tepi 24 dp milik pemanggil).
         Box(Modifier.requiredSize(viewportWidth, pageHeight).clipToBounds()) {
             DriftingDots(c.ink.copy(alpha = 0.07f), drift)
             Reveal(delayMs = 0) {
@@ -110,7 +103,6 @@ internal fun HelloPage(
             }
         }
 
-        // Kotak gambar punya ruang kosong di kiri-kanan, jadi boleh lebih lebar dari layar.
         val mascotHeight = minOf(viewportWidth * 1.55f, pageHeight * 0.76f)
         Box(Modifier.align(Alignment.TopCenter).padding(top = pageHeight * 0.015f)) {
             Reveal(delayMs = 100) {
@@ -124,8 +116,6 @@ internal fun HelloPage(
             }
         }
 
-        // Bloub kecil di pojok kanan atas (ruang kosong di samping kepala maskot): berkedip, mengambang pelan.
-        // Karakter utama tetap maskot; Bloub hanya pelengkap.
         Box(
             Modifier
                 .align(Alignment.TopEnd)
@@ -181,7 +171,6 @@ internal fun HelloPage(
                     )
                     BasicText(
                         stringResource(R.string.ob_hello_tap),
-                        // Berdenyut pelan: 1 -> 0,45 -> 1.
                         modifier = Modifier.graphicsLayer { alpha = 0.725f + 0.275f * cos(pulse.value * 2f * PI.toFloat()) },
                         style = MvTheme.type.body.copy(color = c.inkMuted, textAlign = TextAlign.Center),
                     )
@@ -191,7 +180,6 @@ internal fun HelloPage(
     }
 }
 
-/** Latar titik yang turun pelan; satu putaran = satu jarak titik, jadi sambungannya tak terlihat. */
 @Composable
 private fun DriftingDots(
     color: Color,
@@ -200,7 +188,6 @@ private fun DriftingDots(
     Spacer(
         Modifier.fillMaxSize().drawWithCache {
             val gap = 18.dp.toPx()
-            // Disimpan dulu: di dalam buildList, `size` berarti ukuran daftar, bukan ukuran gambar.
             val area = size
             val points =
                 buildList {
@@ -223,7 +210,6 @@ private fun DriftingDots(
     )
 }
 
-/** Satu baris kata berulang yang berjalan tanpa putus. [direction] -1 = ke kiri, 1 = ke kanan. */
 @Composable
 private fun MarqueeWord(
     word: String,
@@ -244,7 +230,6 @@ private fun MarqueeWord(
     }
 }
 
-/** Piringan hitam: badan gelap, alur halus, kilap menyapu, tepi, label gradasi aksen -> ungu berlogo empat batang, lubang. */
 internal fun DrawScope.drawVinyl(
     accent: Color,
     labelEnd: Color = Violet,
@@ -281,7 +266,6 @@ internal fun DrawScope.drawVinyl(
         center,
     )
     drawCircle(Color.White.copy(alpha = 0.30f), lr * 0.78f, center, style = Stroke(1f))
-    // Logo empat batang di label (sama dengan logo header).
     val barW = lr * 0.13f
     val gap = lr * 0.09f
     val heights = floatArrayOf(0.5f, 0.9f, 0.65f, 0.38f)

@@ -4,7 +4,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** Ekspektasi dari salinan harfiah `group()` di `BrowsePage.tsx` legacy, dijalankan di Node (`21-5-golden.mjs`). */
 class BrowseGroupsTest {
     private val tracks =
         listOf(

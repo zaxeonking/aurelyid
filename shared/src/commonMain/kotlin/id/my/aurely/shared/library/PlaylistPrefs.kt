@@ -9,28 +9,17 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.put
 
-/** Kunci legacy `aurely:playlist-prefs:v1` dipertahankan (diimpor sebagai `Setting`). */
 const val PLAYLIST_PREFS_KEY = "aurely:playlist-prefs:v1"
 
-/**
- * Preferensi Playlist (legacy `playlistPrefs.ts`). [autoAddOpened] bawaan MATI: playlist Spotify yang baru dibuka
- * langsung dibuat sebagai playlist. [confirmMove] bawaan NYALA: minta konfirmasi sebelum memindahkan lagu.
- */
 data class PlaylistPrefs(
     val autoAddOpened: Boolean = false,
     val confirmMove: Boolean = true,
 )
 
-/** Saklar "Tambah otomatis saat playlist dibuka" (`setPrefs({ autoAddOpened: !prefs.autoAddOpened })` legacy). */
 fun PlaylistPrefs.toggleAutoAdd(): PlaylistPrefs = copy(autoAddOpened = !autoAddOpened)
 
-/** Saklar "Tanya dulu sebelum memindahkan lagu" (`setPrefs({ confirmMove: !prefs.confirmMove })` legacy). */
 fun PlaylistPrefs.toggleConfirmMove(): PlaylistPrefs = copy(confirmMove = !confirmMove)
 
-/**
- * Padanan `load()` legacy: bukan objek = bawaan; `autoAddOpened` hanya `true` sungguhan yang menyalakan;
- * `confirmMove` hanya `false` sungguhan yang mematikan (string "true"/"false" diabaikan).
- */
 fun parsePlaylistPrefs(raw: String?): PlaylistPrefs {
     if (raw == null) return PlaylistPrefs()
     val obj =
@@ -52,7 +41,6 @@ fun encodePlaylistPrefs(prefs: PlaylistPrefs): String =
         put("confirmMove", prefs.confirmMove)
     }.toString()
 
-/** Preferensi Playlist di [KeyValueStore]. Bacaan rusak = bawaan; tulis gagal dikembalikan, tidak dilempar. */
 class PlaylistPrefsStore(
     private val store: KeyValueStore,
 ) {

@@ -100,23 +100,14 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.delay
 
-/** Ikon kecil "QR" (tiga sudut pemindai + titik data) untuk tombol Scan. */
 internal val TogetherQrIcon =
     mvStrokeIcon(
         "TogetherQr",
         "M4 4 H10 V10 H4 Z M14 4 H20 V10 H14 Z M4 14 H10 V20 H4 Z M14 14 H16 V16 H14 Z M18 14 H20 V16 H18 Z M14 18 H16 V20 H14 Z M18 18 H20 V20 H18 Z",
     )
 
-/** Kode room dari isi QR: tautan undangan Aurely atau kode 6 karakter apa adanya. Isi lain (QR acak) = null. */
 internal fun roomCodeFromQr(text: String): String? = parseTogetherLink(text) ?: normalizeRoomCode(text.trim())
 
-/**
- * Layar penuh pemindai QR Listen Together dengan tampilan sendiri (bukan pemindai sistem). Dua tahap dalam SATU dialog:
- *  1. [joiningCode] == null: kamera + bingkai sudut + garis pindai. Bila QR berisi kode room, [onScanned] dipanggil sekali.
- *  2. [joiningCode] != null: kamera sudah mati, layar baru menempelkan kode huruf demi huruf + tiga titik memuat.
- *     Yang benar-benar masuk ke room adalah pemanggil (lihat `StartPage`); dialog hilang sendiri saat halaman berganti.
- * Bingkai kamera hanya dianalisis di perangkat (ZXing), tidak disimpan/diunggah.
- */
 @Composable
 internal fun TogetherQrJoinDialog(
     joiningCode: String?,
@@ -134,8 +125,6 @@ internal fun TogetherQrJoinDialog(
         }
     }
 }
-
-// ============================================================================================ tahap 1: pemindai
 
 @Composable
 private fun ScannerStage(
@@ -157,7 +146,6 @@ private fun ScannerStage(
     var torchOn by remember { mutableStateOf(false) }
     var invalidUntil by remember { mutableStateOf(0L) }
     var now by remember { mutableStateOf(SystemClock.elapsedRealtime()) }
-    // Satu kali saja: bingkai berikutnya yang masih memuat QR yang sama tidak memanggil lagi.
     val done = remember { AtomicBoolean(false) }
 
     val handleText: (String) -> Unit = handle@{ text ->
@@ -173,12 +161,10 @@ private fun ScannerStage(
             if (t >= invalidUntil) invalidUntil = t + INVALID_HINT_MS
         }
     }
-    // QR dari galeri: gambar tanpa QR diteruskan sebagai teks kosong supaya muncul petunjuk "bukan QR room".
     val gallery =
         rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
             if (uri != null) handleText(decodeQr(context, uri).orEmpty())
         }
-    // Petunjuk "bukan QR room" hilang sendiri.
     LaunchedEffect(invalidUntil) {
         if (invalidUntil == 0L) return@LaunchedEffect
         now = SystemClock.elapsedRealtime()
@@ -197,7 +183,6 @@ private fun ScannerStage(
         }
         ScanOverlay(active = granted && !cameraFailed)
 
-        // ---- bilah atas: tutup (kiri) + flash (kanan)
         Row(
             Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -223,7 +208,6 @@ private fun ScannerStage(
             }
         }
 
-        // ---- teks bawah / keadaan khusus
         Column(
             Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 24.dp, vertical = 40.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -284,7 +268,6 @@ private fun ScannerChip(
     ) { content() }
 }
 
-/** Latar gelap berlubang (bingkai), empat sudut tebal, dan garis pindai yang naik-turun. Sengaja beda dari bingkai persegi biasa. */
 @Composable
 internal fun ScanOverlay(active: Boolean) {
     val reduce = MvTheme.motion.reduce
@@ -310,7 +293,6 @@ internal fun ScanOverlay(active: Boolean) {
             drawRect(Color.Black.copy(alpha = 0.58f))
             drawRoundRect(Color.Black, Offset(left, top), Size(side, side), CornerRadius(radius), blendMode = BlendMode.Clear)
 
-            // Empat sudut: satu bentuk sudut kiri-atas diputar 90° berkali-kali mengelilingi pusat bingkai.
             val len = 40.dp.toPx()
             val stroke = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round)
             val corner =
@@ -337,8 +319,6 @@ internal fun ScanOverlay(active: Boolean) {
         }
     }
 }
-
-// ========================================================================================== kamera (CameraX)
 
 @Composable
 internal fun CameraPreview(
@@ -408,7 +388,6 @@ private fun Context.findComponentActivity(): ComponentActivity? {
     return null
 }
 
-/** Membaca bidang kecerahan (Y) tiap bingkai dan menerjemahkannya dengan ZXing (hanya QR). Dibatasi ~6 bingkai/dtk. */
 private class QrAnalyzer(
     private val onText: (String) -> Unit,
 ) : ImageAnalysis.Analyzer {
@@ -440,7 +419,6 @@ private class QrAnalyzer(
             val text = reader.decodeWithState(BinaryBitmap(HybridBinarizer(source))).text
             if (!text.isNullOrBlank()) onText(text)
         } catch (_: Exception) {
-            // NotFoundException / ChecksumException / FormatException: bingkai ini tidak memuat QR yang terbaca.
         } finally {
             reader.reset()
             image.close()
@@ -448,9 +426,6 @@ private class QrAnalyzer(
     }
 }
 
-// ====================================================================================== tahap 2: tempel + memuat
-
-/** Layar baru setelah QR terbaca: kode "ditempel" huruf demi huruf, lalu tiga titik memuat sampai masuk ke room. */
 @Composable
 private fun JoiningStage(
     code: String,

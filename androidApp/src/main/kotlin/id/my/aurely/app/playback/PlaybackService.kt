@@ -37,26 +37,12 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/**
- * Layanan foreground pemutaran (Fase 12, irisan 12.5; `foregroundServiceType = mediaPlayback`). TIDAK memegang
- * state dan tidak memutar audio: semuanya milik [PlaybackHost] (coordinator Fase 11 + mesin Media3). Layanan hanya
- * (1) menjaga proses tetap hidup di latar belakang, (2) menampilkan notifikasi + `MediaSession` dari
- * `PlaybackHost.nowPlaying()`, dan (3) meneruskan tombol (notifikasi, layar kunci, headset) sebagai `UserAction`.
- *
- * Umur hidup: dinyalakan `PlaybackHost` saat MEMUTAR; berhenti saat state `Idle` (tombol Tutup, geser,
- * `UserAction.Stop`, menyerah menunggu gangguan), setelah dijeda [IdleStop] (60 mnt, tidak berjalan selama menunggu
- * gangguan selesai), atau saat aplikasi digeser dari recent apps dalam keadaan dijeda ([onTaskRemoved], D12-15).
- * Pemulihan sesi setelah proses mati = `PlaybackHost.restoreSession` (12.6).
- *
- * Semua berjalan di thread utama (dispatcher coordinator, D12-5).
- */
 class PlaybackService : Service() {
     private val host: PlaybackHost get() = (application as AurelyApp).playbackHost
     private val handler = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val covers by lazy { CoverLoader(applicationContext) }
 
-    /** Batas 60 mnt dijeda (12.6; legacy `idleStop`). Diperiksa ticker 1 dtk. */
     private val idle = IdleStop()
 
     private lateinit var notifications: PlaybackNotifications
@@ -68,24 +54,15 @@ class PlaybackService : Service() {
     private var cover: Bitmap? = null
     private var lastRenderedPositionMs = -1L
 
-    /** Pramuat sampul lagu berikutnya: sumber sampul per lagu (untuk [CoverLoader.peek] sinkron) + penanda antrean. */
     private var prefetchJob: Job? = null
     private var prefetchSignature: Triple<Int?, Int, Int>? = null
     private val coverSources = HashMap<String, String>()
 
-    /** Tombol tambahan pilihan pengguna (Pengaturan > Pemutaran) dan identitas lagu di Lagu Disukai. */
     private var extras: List<NotificationExtra> = emptyList()
     private var likedKeys: Set<String> = emptySet()
 
-    /** Terakhir terlihat terganggu (`elapsedRealtime`); dasar jendela geser 3 menit (`ACTION_SWIPED`). */
     private var lastInterruptedAt: Long? = null
     private var stopped = false
-
-    /**
-     * Pratinjau lirik (opt-in): baris tersinkron saat ini, hanya saat sakelar hidup DAN perangkat terkunci / layar mati.
-     * Hanya mengganti teks notifikasi; `MediaSession` tidak disentuh (metadata TIDAK dibangun ulang per baris), dan
-     * notifikasi sudah digambar ulang tiap detik oleh ticker, jadi tidak ada `notify` tambahan.
-     */
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -97,7 +74,6 @@ class PlaybackService : Service() {
         val mediaSession = PlaybackMediaSession(this, MediaControls())
         session = mediaSession
         extras = (application as AurelyApp).notificationExtrasModel.extras.value
-        // Wajib: begitu startForegroundService() dipanggil, startForeground() harus menyusul segera.
         startInForeground(notifications.build(currentNow(), null, mediaSession.token, extras))
         noisy = NoisyOutputWatcher(this) { host.dispatch(SystemEvent.BecameNoisy) }.also { it.start() }
         scope.launch {
@@ -114,15 +90,12 @@ class PlaybackService : Service() {
             }
         }
         scope.launch {
-            // Hanya identitas lagu disukai yang dibutuhkan: pakai himpunan yang sudah disediakan repositori,
-            // bukan seluruh playlist beserta semua lagunya.
             app.userPlaylistRepository.likedIdentities.distinctUntilChanged().collect { keys ->
                 likedKeys = keys
                 if (NotificationExtra.Like in extras) render()
             }
         }
         scope.launch {
-            // ROM yang tidak menggerakkan bilah progres sendiri (ColorOS/MIUI) butuh pembaruan tiap detik **[K]**.
             while (isActive) {
                 host.onTick()
                 val now = host.nowPlaying()
@@ -157,14 +130,9 @@ class PlaybackService : Service() {
             PlaybackActions.SWIPED -> if (!handleSwipe()) return START_NOT_STICKY
             else -> Unit
         }
-        // Pemutaran ikut proses aplikasi; bila proses mati, layanan sendirian tidak berguna (pemulihan = 12.6).
         return START_NOT_STICKY
     }
 
-    /**
-     * Aplikasi digeser dari recent apps: selalu jeda lalu hentikan layanan, sesi tidak dihapus (D12-15 diubah jadi
-     * perilaku legacy atas permintaan pemilik; sebelumnya yang sedang memutar dibiarkan lanjut).
-     */
     override fun onTaskRemoved(rootIntent: Intent?) {
         val now = host.nowPlaying()
         if (taskRemovedActionOf(now.playing, host.isWaitingForInterruption) == TaskRemovedAction.PauseAndStop) {
@@ -175,17 +143,11 @@ class PlaybackService : Service() {
     }
 
     override fun onDestroy() {
-        // Dimatikan sistem tanpa lewat shutdown(): hentikan audio dengan JEDA (sesi tersimpan dipertahankan; Stop
-        // akan menghapusnya). Legacy menyimpan sesi lalu melepas pemain di sini **[K]**.
         if (!stopped) host.dispatchSystem(UserAction.Pause)
         shutdown()
         super.onDestroy()
     }
 
-    /**
-     * Notifikasi disingkirkan. Terganggu atau baru saja terganggu = pasang ulang (dua kali: ROM kadang menyingkirkannya
-     * dua kali) agar lagu bisa lanjut sendiri; selain itu = hentikan pemutar. Mengembalikan false bila berhenti.
-     */
     private fun handleSwipe(): Boolean {
         val now = host.nowPlaying()
         val since = lastInterruptedAt?.let { SystemClock.elapsedRealtime() - it }
@@ -199,7 +161,6 @@ class PlaybackService : Service() {
         return false
     }
 
-    /** Dijeda terlalu lama: hanya layanan yang berhenti; antrean dan posisi tetap (sesi tersimpan, Putar = lanjut). */
     private fun stopForIdle() {
         shutdown()
     }
@@ -210,21 +171,18 @@ class PlaybackService : Service() {
         startInForeground(notifications.build(now, cover, session?.token, extras))
     }
 
-    /** [NowPlaying] dari mesin + status suka (mesin tidak tahu Lagu Disukai). */
     private fun currentNow(): NowPlaying {
         val now = host.nowPlaying()
         val track = host.state.playback.currentTrack ?: return now
         return now.copy(liked = trackIdentity(track) in likedKeys)
     }
 
-    /** Suka / batal suka lagu aktif; notifikasi digambar ulang lewat aliran Lagu Disukai. */
     private fun toggleLikeCurrent() {
         val track = host.state.playback.currentTrack ?: return
         val repo = (application as AurelyApp).userPlaylistRepository
         scope.launch { repo.toggleLike(track) }
     }
 
-    /** Perbarui sesi dan notifikasi dari state terbaru; tanpa lagu = berhenti. */
     private fun render() {
         if (stopped) return
         val now = currentNow()
@@ -239,8 +197,6 @@ class PlaybackService : Service() {
             loadCover(now)
         }
         lastRenderedPositionMs = now.positionMs
-        // Sebelumnya selalu tampil supaya tombol tidak bergeser saat Acak menjadikan lagu ini urutan pertama
-        // (tanpa lagu sebelumnya, tombolnya mengulang lagu dari awal).
         val shown = now.copy(hasPrevious = true)
         session?.update(shown, notifications.artistLine(shown), cover ?: notifications.defaultCover(), extras)
         notifications.notify(notifications.build(shown, cover, session?.token, extras))
@@ -251,30 +207,23 @@ class PlaybackService : Service() {
         coverJob?.cancel()
         val key = now.trackKey
         val url = now.coverUrl?.takeIf { it.isNotEmpty() }
-        // Sudah dipramuat / pernah dimuat: tampil SEKETIKA di render yang sama dengan ganti lagu (tanpa menunggu jaringan).
         (coverSources[key] ?: url)?.let { covers.peek(it) }?.let {
             cover = it
             return
         }
         coverJob =
             scope.launch {
-                // Urutan: sampul LOKAL (unduhan / folder Lokal) -> memo/disk -> jaringan (diulang sekali). Lokal dulu
-                // karena tanpa jaringan; jaringan hanya cadangan.
                 val bitmap =
                     withContext(Dispatchers.IO) {
                         localCoverSource(key)?.let { covers.load(it) }
                             ?: url?.let { covers.peekCached(it) ?: covers.load(it) }
                     } ?: return@launch
-                if (stopped || key != coverKey) return@launch // sudah pindah lagu
+                if (stopped || key != coverKey) return@launch
                 cover = bitmap
                 render()
             }
     }
 
-    /**
-     * Unduh duluan sampul lagu aktif + 2 lagu berikutnya (urutan putar, acak ikut) selagi sinyal bagus, supaya saat
-     * lagu berganti di sinyal lag sampulnya sudah ada di memo/disk. Hanya jalan saat antrean / posisi lagu berubah.
-     */
     private fun prefetchUpcomingCovers() {
         if (stopped) return
         val pb = host.state.playback
@@ -297,7 +246,6 @@ class PlaybackService : Service() {
                     coverSources[key] = source
                     withContext(Dispatchers.IO) { covers.prefetch(source) }
                 }
-                // Buang pemetaan lama agar tidak membengkak (memo sendiri sudah dibatasi 16).
                 if (coverSources.size > MAX_COVER_SOURCES) {
                     val keep = targets.map { it.id.value }.toSet()
                     coverSources.keys.retainAll(keep)
@@ -305,7 +253,6 @@ class PlaybackService : Service() {
             }
     }
 
-    /** `file://` sampul unduhan, atau jalur sampul lagu folder Lokal; null bila lagu bukan keduanya / tak punya sampul. */
     private suspend fun localCoverSource(key: String): String? {
         val app = application as AurelyApp
         if (key.startsWith(LOCAL_KEY_PREFIX)) {
@@ -317,9 +264,6 @@ class PlaybackService : Service() {
     }
 
     private fun startInForeground(notification: Notification) {
-        // HyperOS/MIUI (dan Android 12+ umumnya) bisa menolak foreground service dari latar belakang
-        // (ForegroundServiceStartNotAllowedException) atau melempar SecurityException. Jangan sampai app crash:
-        // audio tetap jalan selama proses hidup, hanya tanpa notifikasi foreground.
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 startForeground(
@@ -335,7 +279,6 @@ class PlaybackService : Service() {
         }
     }
 
-    /** Idempoten. Layanan berhenti; state pemutar TIDAK diubah di sini (pemanggil mengirim `Stop` bila perlu). */
     private fun shutdown() {
         if (stopped) return
         stopped = true
@@ -357,7 +300,6 @@ class PlaybackService : Service() {
         stopSelf()
     }
 
-    /** Tombol layar kunci / headset / Bluetooth -> `UserAction` (padanan callback `MediaSession` legacy). */
     private inner class MediaControls : PlaybackMediaSession.Controls {
         override fun play() = host.dispatch(UserAction.Resume)
 

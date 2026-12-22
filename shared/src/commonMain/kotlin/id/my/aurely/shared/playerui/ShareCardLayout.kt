@@ -1,13 +1,8 @@
 package id.my.aurely.shared.playerui
 
-/*
- * Kartu "Sedang diputar" (PAR-FULL-?, `shareCard.ts`): PNG 9:16. Penggambaran = Android Canvas; di sini hanya ukuran,
- * pemecahan teks (pengukur disuntikkan, jadi bisa dites) dan susunan vertikal.
- */
 const val CARD_W: Int = 1080
 const val CARD_H: Int = 1920
 
-/** Panel kaca di tengah: sampul + teks. Latar kartu = sampul diperbesar lalu diburamkan (digambar di `ShareCard.kt`). */
 const val CARD_PANEL_X: Int = 90
 const val CARD_PANEL_Y: Int = 320
 const val CARD_PANEL_W: Int = 900
@@ -26,15 +21,10 @@ const val CARD_TITLE_MAX_LINES: Int = 2
 const val CARD_COVER_TIMEOUT_MS: Int = 8_000
 const val CARD_FILE_PREFIX: String = "now-playing"
 
-/** Pengukur lebar teks (px) untuk gaya yang sedang dipakai. */
 fun interface TextMeasure {
     fun width(text: String): Float
 }
 
-/**
- * Memecah [text] menjadi paling banyak [maxLines] baris selebar [maxWidth]; sisa dipotong dengan "…". Sama dengan `wrap`
- * legacy: kata terlalu panjang tetap di barisnya sendiri lalu dipotong.
- */
 fun wrapCardText(
     measure: TextMeasure,
     text: String,
@@ -73,7 +63,6 @@ fun wrapCardText(
     return lines.take(maxLines)
 }
 
-/** Posisi vertikal blok teks: baris judul, baris artis (huruf kapital), dan tepi bawah panel kaca (ikut jumlah baris). */
 data class CardTextLayout(
     val titleLines: List<String>,
     val titleBaselines: List<Int>,
@@ -96,10 +85,8 @@ fun layoutCardText(
     return CardTextLayout(lines, baselines, artistBase, artist, artistBase + CARD_PANEL_BOTTOM_PAD)
 }
 
-/** Nama berkas unik tiap kali: nama tetap membuat aplikasi tujuan menampilkan gambar lama dari cache URI. */
 fun cardFileName(nowMs: Long): String = "$CARD_FILE_PREFIX-$nowMs.png"
 
-/** Hanya sampul http(s) yang dimuat (`isSafeHttpUrl`). */
 fun isSafeCoverUrl(url: String?): Boolean {
     if (url.isNullOrBlank()) return false
     val u = url.trim().lowercase()

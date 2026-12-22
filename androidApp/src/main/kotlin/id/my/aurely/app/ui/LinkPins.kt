@@ -20,10 +20,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
-/**
- * Penyemat playlist/artis/album ke Speed dial Beranda. Kerjanya jalan di scope aplikasi, jadi tetap selesai walau
- * lembar menu/halaman pemanggilnya sudah ditutup.
- */
 class LinkPinController(
     private val links: SpeedDialLinks,
     private val scope: CoroutineScope,
@@ -41,10 +37,8 @@ class LinkPinController(
     }
 }
 
-/** Dipasang sekali di `AppRoot`; null = tombol sematkan tidak tampil (pratinjau/galeri). */
 val LocalLinkPins = staticCompositionLocalOf<LinkPinController?> { null }
 
-/** Status sematan [link] + aksi ganti, atau null bila tidak ada pengontrol. */
 class LinkPinState(
     val pinned: Boolean,
     val toggle: () -> Unit,
@@ -71,7 +65,6 @@ fun rememberLinkPin(link: PinnedLink): LinkPinState? {
     }
 }
 
-/** Tombol kecil "Sematkan ke Speed dial" / "Lepas dari Speed dial" untuk halaman artis dan album/playlist. */
 @Composable
 fun PinToSpeedDialButton(
     link: PinnedLink,

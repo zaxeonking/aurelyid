@@ -50,7 +50,6 @@ import id.my.aurely.shared.search.PodcastShow
 import id.my.aurely.shared.search.buildSearchIndex
 import id.my.aurely.shared.search.filterSearchIndex
 
-/** Episode per halaman di daftar acara (Sebelumnya / Berikutnya). */
 const val PODCAST_PAGE_SIZE = 40
 
 @Composable
@@ -68,7 +67,6 @@ private fun PodcastRow(
     )
 }
 
-/** Gelembung acara untuk "Terakhir dibuka" (sama dengan [ArtistBubble]; sampul persegi membulat, bukan lingkaran). */
 @Composable
 private fun PodcastBubble(
     show: PodcastShow,
@@ -100,10 +98,6 @@ private fun PodcastBubble(
     }
 }
 
-/**
- * Lingkungan baris episode: tanpa geser/menu lagu (rows = null) dan memutar lewat [onPlayEpisodes] supaya video episode
- * dipasang dulu sebagai pilihan manual. Dipakai daftar episode acara DAN bagian "Episode" hasil cari.
- */
 private fun podcastEnv(
     env: SearchEnv,
     onPlayEpisodes: (List<Track>, Int) -> Unit,
@@ -118,12 +112,6 @@ private fun podcastEnv(
     rows = null,
 )
 
-/**
- * Panel pil Podcast di Jelajah (pola sama dengan `artistPanelItems`): Idle = petunjuk; Searching = kerangka; List =
- * acara hasil cari (+ bagian "Episode" bila judul episode cocok, maks. ~10, ketuk = putar); acara terbuka =
- * episodenya (ketuk = putar, dengan video episode dipasang persis lewat [onPlayEpisodes]). Semua keputusan status ada
- * di [PodcastSearchRunner]; fungsi ini hanya menggambar.
- */
 fun LazyListScope.podcastPanelItems(
     state: PodcastSearchState,
     runner: PodcastSearchRunner,
@@ -131,10 +119,8 @@ fun LazyListScope.podcastPanelItems(
     onPlayEpisodes: (List<Track>, Int) -> Unit,
     onBack: () -> Unit = {},
     onSaveToPodcasts: (List<Track>) -> Unit = {},
-    /** Halaman daftar episode yang sedang tampil (mulai 0); [PODCAST_PAGE_SIZE] episode per halaman. */
     page: Int = 0,
     onPageChange: (Int) -> Unit = {},
-    /** Kolom cari episode (di bawah "Save to Podcasts"): menyaring judul episode; antrean tetap SEMUA episode. */
     filter: String = "",
     onFilterChange: (String) -> Unit = {},
 ) {
@@ -143,7 +129,6 @@ fun LazyListScope.podcastPanelItems(
         when (state.phase) {
             PodcastPhase.Idle ->
                 if (state.recent.isNotEmpty()) {
-                    // "Terakhir dibuka": acara yang pernah dibuka, sama seperti baris artis di mode Artis.
                     item(key = "podcast:recent") { Box(mvItem()) {
                         Column {
                             Row(
@@ -216,7 +201,6 @@ fun LazyListScope.podcastPanelItems(
         return
     }
 
-    // Tombol Kembali ada di stickyHeader kolom cari (SearchScreen.backSpec), bukan di sini, supaya ikut menempel saat digulir.
     item(key = "podcast:header") { Box(mvItem()) {
         Box(Modifier.padding(horizontal = env.gutter)) {
             PodcastHero(selected, episodeCount = if (state.phase == PodcastPhase.Episodes) state.episodes.size else 0)
@@ -256,7 +240,6 @@ fun LazyListScope.podcastPanelItems(
                         )
                     }
                 }}
-                // Disaring: entri membawa indeks aslinya, jadi antrean tetap SEMUA episode dan memutar dari hasil saringan terus berlanjut.
                 val matched = filterSearchIndex(buildSearchIndex(episodes, includeAlbum = false), filter)
                 if (matched.isEmpty()) {
                     item(key = "podcast:nomatch") { Box(mvItem()) {

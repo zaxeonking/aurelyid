@@ -47,12 +47,6 @@ import id.my.aurely.shared.designsystem.ThemeSettings
 import id.my.aurely.shared.designsystem.contrastRatio
 import id.my.aurely.shared.domain.player.RepeatMode
 
-/**
- * Galeri design system (Fase 19.3): semua token dan komponen dalam satu layar, dengan kontrol untuk mengganti tema,
- * permukaan, sudut, skala UI, cahaya latar, dan kurangi-gerakan. Dipakai sebagai alat uji visual di perangkat
- * (tiga skala, gelap/terang, 16 preset) dan sebagai contoh pemakaian. Pasang di puncak pohon; ia memasang
- * [MvTheme]-nya sendiri.
- */
 @Composable
 fun DesignSystemGallery() {
     var settings by remember { mutableStateOf(ThemeSettings()) }

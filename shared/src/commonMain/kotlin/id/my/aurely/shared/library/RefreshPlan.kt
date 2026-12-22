@@ -13,14 +13,8 @@ import id.my.aurely.shared.domain.track.PlaylistUrlValidation
 import id.my.aurely.shared.domain.track.Track
 import id.my.aurely.shared.domain.track.validateSpotifyPlaylistUrl
 
-/** Awalan tautan playlist Spotify yang dibentuk dari [UserPlaylist.sourceId]. */
 const val SPOTIFY_PLAYLIST_URL_PREFIX = "https://open.spotify.com/playlist/"
 
-/**
- * Sumber "Segarkan dari Spotify" untuk playlist [playlist] (PAR-MYPL-09): `sourceId` (ID playlist Spotify asal yang
- * dicatat oleh "Unduh semua") dijadikan tautan lalu divalidasi. Null bila playlist tidak punya sumber, ID-nya tidak
- * lolos validasi, atau ini "Lagu Disukai" (bawaan, tidak punya sumber).
- */
 fun refreshSourceOf(playlist: UserPlaylist): PlaylistUrlValidation.Valid? {
     if (isBuiltInPlaylistId(playlist.id)) return null
     val source = playlist.sourceId?.trimJs()?.takeIf { it.isNotEmpty() } ?: return null
@@ -28,11 +22,6 @@ fun refreshSourceOf(playlist: UserPlaylist): PlaylistUrlValidation.Valid? {
     return valid?.takeIf { it.playlistId == source }
 }
 
-/**
- * Rencana segarkan: [fresh] = lagu dari Spotify yang belum ada di playlist (identitas sama dengan [trackIdentity],
- * urutan Spotify dipertahankan, ganda di Spotify dibuang). [totalOnSpotify] = jumlah lagu yang dikembalikan Spotify
- * (**[?]** D22-17: legacy bisa menghitung setelah dedup).
- */
 data class RefreshPlan(
     val fresh: List<Track>,
     val totalOnSpotify: Int,
@@ -51,10 +40,6 @@ fun planRefresh(
     return RefreshPlan(fresh = fresh, totalOnSpotify = fetched.size)
 }
 
-/**
- * Pesan setelah segarkan. Tidak ada lagu baru, atau semuanya ditolak repositori sebagai ganda (`added` = 0), dihitung
- * "sudah yang terbaru". Lagu yang terlewat karena batas 1.000 tidak dilaporkan terpisah (D22-18 **[?]**).
- */
 fun refreshNotice(
     plan: RefreshPlan,
     result: BulkAddResult?,
@@ -63,10 +48,6 @@ fun refreshNotice(
     return if (added > 0) LibraryNotice.RefreshAdded(added) else LibraryNotice.RefreshUpToDate(plan.totalOnSpotify)
 }
 
-/**
- * Galat saat segarkan. Galat penyimpanan memakai teksnya sendiri; pembatalan = null (tidak ada pesan); selain itu
- * "Server sedang bermasalah. Coba lagi." (PAR-MYPL-09).
- */
 fun refreshErrorNotice(error: MvError): LibraryNotice? =
     when (error) {
         MvError.Cancelled -> null
@@ -74,17 +55,11 @@ fun refreshErrorNotice(error: MvError): LibraryNotice? =
         else -> LibraryNotice.ServerProblem
     }
 
-/**
- * Menjalankan "Segarkan dari Spotify": ambil playlist sumber, tambahkan hanya lagu yang belum ada. Port berupa fungsi
- * supaya bisa dites tanpa jaringan atau basis data. Tidak pernah melempar kecuali pembatalan coroutine.
- */
 class PlaylistRefresher(
     private val fetch: suspend (PlaylistUrlValidation.Valid) -> AppResult<RemotePlaylist>,
     private val add: suspend (playlistId: String, tracks: List<Track>) -> AppResult<BulkAddResult>,
-    /** Opsional: isi sampul lagu yang SUDAH ada di playlist tetapi sampulnya kosong (identitas -> URL sampul). */
     private val fillCovers: (suspend (playlistId: String, covers: Map<String, String>) -> Unit)? = null,
 ) {
-    /** Null = dibatalkan (tampilan tidak menampilkan apa pun). */
     suspend fun refresh(playlist: UserPlaylist): LibraryNotice? {
         val source = refreshSourceOf(playlist) ?: return LibraryNotice.Generic
         val remote =
