@@ -50,8 +50,11 @@ object PushPayloadParser {
         return PushPayload(type, title, body, route, uid, room)
     }
 
+    const val OFFICIAL_ROUTE = "aurely://official"
+
     fun isSafeRoute(raw: String): Boolean {
         if (raw.length > 512) return false
+        if (raw == OFFICIAL_ROUTE) return true
         if (friendRoute.matches(raw)) return true
         return RouteCodec.parse(raw) != null && raw.startsWith("${RouteCodec.SCHEME}://", ignoreCase = true) ||
             parseShareLink(raw) != null ||

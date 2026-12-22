@@ -1,3 +1,7 @@
+Aurely 6.1.1
+
+Kirim saran, ulasan, atau laporan bug langsung dari Pengaturan. Kalau sudah masuk akun, balasannya muncul di halaman yang sama.
+
 Aurely 6.1.0
 
 Playlist bareng sekarang diatur langsung dari halaman playlist: tombol + untuk tambah kolaborator dan kirim undangan ke teman. Setelah ada kolaborator muncul tanda api, dan menu titik tiga punya Riwayat. Menu playlist bareng di halaman Teman dihapus.

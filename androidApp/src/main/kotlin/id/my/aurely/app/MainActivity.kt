@@ -66,6 +66,9 @@ class MainActivity : ComponentActivity() {
         intent.getStringExtra(id.my.aurely.app.push.PushNotifier.EXTRA_FRIEND)
             ?.takeIf { id.my.aurely.app.friends.Friends.isCode(it) }
             ?.let { id.my.aurely.app.friends.Friends.screen.value = it }
+        if (intent.action == id.my.aurely.app.push.PushNotifier.ACTION_OPEN_OFFICIAL) {
+            id.my.aurely.app.feedback.OfficialChatApi.open.value = true
+        }
         if (intent.action == Intent.ACTION_VIEW) {
             intent.dataString?.let(id.my.aurely.app.friends.Collabs::parseLink)?.let(id.my.aurely.app.friends.Collabs::invited)
             intent.dataString?.let(id.my.aurely.app.friends.Friends::parseLink)?.let { id.my.aurely.app.friends.Friends.screen.value = "person:$it" }

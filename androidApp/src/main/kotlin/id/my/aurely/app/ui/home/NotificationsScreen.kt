@@ -114,6 +114,10 @@ private fun NotificationsScreen(key: String, onClose: () -> Unit) {
                                         Friends.screen.value = route.removePrefix(Friends.ROUTE_PREFIX)
                                         return@MvPill
                                     }
+                                    if (route == id.my.aurely.shared.push.PushPayloadParser.OFFICIAL_ROUTE) {
+                                        id.my.aurely.app.feedback.OfficialChatApi.open.value = true
+                                        return@MvPill
+                                    }
                                     context.startActivity(
                                         Intent(context, MainActivity::class.java)
                                             .setAction(Intent.ACTION_VIEW)

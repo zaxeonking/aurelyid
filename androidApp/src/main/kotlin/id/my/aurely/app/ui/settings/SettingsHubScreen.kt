@@ -105,6 +105,7 @@ fun SettingsHubScreen(
     var flowFor by remember { mutableStateOf<SyncProvider?>(null) }
     var showAccountPage by remember { mutableStateOf(false) }
     var showMyProfile by remember { mutableStateOf(false) }
+    var showFeedback by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(openMyProfileRequest) {
         if (openMyProfileRequest) {
             openMyProfileRequest = false
@@ -116,6 +117,10 @@ fun SettingsHubScreen(
     val authModel = remember(hubContext) { (hubContext.applicationContext as? id.my.aurely.app.AurelyApp)?.accountAuthModel }
     if (showAccountPage && authModel != null) {
         AccountScreen(model = authModel, contentPadding = contentPadding, onUp = { showAccountPage = false }, modifier = modifier)
+        return
+    }
+    if (showFeedback) {
+        FeedbackScreen(contentPadding = contentPadding, onUp = { showFeedback = false }, modifier = modifier)
         return
     }
     val flowProvider = flowFor
@@ -183,7 +188,13 @@ fun SettingsHubScreen(
             onOpenProvider = { p -> if (accountModel != null) flowFor = p else onOpen(SettingsSection.Accounts) },
             modifier = Modifier.mvIn(4),
         )
-        MvSettingsGroup(Modifier.mvIn(5), stringResource(R.string.settings_group_about)) { Legal.forEach { HubRow(it, onOpen) } }
+        MvSettingsGroup(Modifier.mvIn(5), stringResource(R.string.settings_group_about)) {
+            if (id.my.aurely.app.feedback.FeedbackApi.available) {
+                FeedbackRow(R.string.official_chat_title, R.string.official_chat_hint) { id.my.aurely.app.feedback.OfficialChatApi.open.value = true }
+                FeedbackRow(R.string.feedback_title, R.string.feedback_hint) { showFeedback = true }
+            }
+            Legal.forEach { HubRow(it, onOpen) }
+        }
     }
 }
 
@@ -281,6 +292,42 @@ private fun FitOneLineText(
             if (r.hasVisualOverflow && size.value > 9f) size = (size.value * 0.93f).coerceAtLeast(9f).sp
         },
     )
+}
+
+@Composable
+private fun FeedbackRow(
+    title: Int,
+    hint: Int,
+    onClick: () -> Unit,
+) {
+    val c = MvTheme.colors
+    val source = remember { MutableInteractionSource() }
+    val shape = MvTheme.shapes.surface
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .mvPressScale(source)
+                .heightIn(min = MvTheme.dims.touch)
+                .clip(shape)
+                .mvFocusRing(source, shape)
+                .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onClick)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        MvIcon(SettingsIcons.FileText, contentDescription = null, tint = c.ink, size = MvTheme.dims.icon)
+        Column(Modifier.weight(1f)) {
+            BasicText(stringResource(title), style = MvTheme.type.button.copy(color = c.ink))
+            BasicText(
+                stringResource(hint),
+                style = MvTheme.type.caption.copy(color = c.inkMuted),
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+        }
+        MvIcon(MvIcons.ChevronRight, contentDescription = null, tint = c.inkMuted, size = MvTheme.dims.icon)
+    }
 }
 
 @Composable

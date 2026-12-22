@@ -137,6 +137,7 @@ fun AppRoot(
         ) {
         MvOverlayHost {
         id.my.aurely.app.ui.home.NotificationsHost()
+        id.my.aurely.app.ui.settings.OfficialChatHost()
         id.my.aurely.app.ui.friends.FriendsHost()
         id.my.aurely.app.welcome.WelcomeGate(app = app) {
             val nav = rememberMvNavController(NavFeatures.Android, app.sessionSnapshot)

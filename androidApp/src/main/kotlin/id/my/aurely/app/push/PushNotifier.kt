@@ -25,6 +25,8 @@ object PushNotifier {
     const val CH_FRIENDS = "mv_push_friends"
     const val EXTRA_FRIEND = "id.my.aurely.app.extra.FRIEND"
 
+    const val ACTION_OPEN_OFFICIAL = "id.my.aurely.app.OPEN_OFFICIAL"
+
     const val EXTRA_JOIN_ROOM = "id.my.aurely.app.extra.JOIN_ROOM"
 
     fun ensureChannels(context: Context) {
@@ -69,7 +71,11 @@ object PushNotifier {
         }
         val notificationId = inboxKey.hashCode()
         val tap =
-            if (friendFid != null) {
+            if (payload.route == PushPayloadParser.OFFICIAL_ROUTE) {
+                Intent(context, id.my.aurely.app.MainActivity::class.java)
+                    .setAction(ACTION_OPEN_OFFICIAL)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            } else if (friendFid != null) {
                 Intent(context, id.my.aurely.app.MainActivity::class.java)
                     .setAction("id.my.aurely.app.OPEN_FRIEND")
                     .putExtra(EXTRA_FRIEND, friendFid)
