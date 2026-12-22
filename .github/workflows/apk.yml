@@ -1,14 +1,6 @@
 name: Build APK (native)
 
-# PENTING: tidak ada trigger push. Workflow hanya menerima workflow_dispatch
-# dengan build_from_unzip=true, yang dikirim oleh unzip.yml setelah ekstraksi sukses.
 
-# Rilis otomatis app Kotlin: versi dibaca dari VERSION (mis. 6.1.0 -> tag v6.1.0).
-# Rilis baru maupun rilis yang sudah ada selalu berstatus PRA-RILIS.
-# Jika tag sudah ada, APK aurely.apk pada tag tersebut akan diganti.
-# Naikkan VERSION untuk membuat tag baru. versionCode dihitung dari VERSION.
-# Penandatanganan memakai keystore yang sama dengan APK sebelumnya.
-# DOWNGRADE (rollback): jalankan manual dengan input ref (+ opsional version_name/version_code); lihat docs/catatan/CATATAN-downgrade-versi.md.
 on:
   workflow_dispatch:
     inputs:
@@ -49,7 +41,6 @@ jobs:
     env:
       RELEASE_REPO: ${{ github.repository }}
     steps:
-      # Build biasa: ref kosong = commit pemicu. Rollback: bangun sumber lama (ref) dengan kode yang dinaikkan.
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.ref || github.ref }}
@@ -76,8 +67,6 @@ jobs:
           REV="${REV:-0}"
           CODE=$(( ((MAJ * 100 + MIN) * 100 + PAT) * 100 + REV ))
           TAG="v${VERSION}"
-          # ROLLBACK (ref atau version_code diisi): Android menolak memasang versionCode yang tidak lebih tinggi, jadi
-          # sumber/nama lama dibangun dengan kode yang DINAIKKAN. Otomatis = kode tertinggi dari semua rilis + 1.
           if [ -n "$IN_REF$IN_CODE" ]; then
             if [ -n "$IN_CODE" ]; then
               printf '%s' "$IN_CODE" | grep -Eq '^[0-9]+$' || { echo "::error::version_code harus angka (isi: '$IN_CODE')."; exit 1; }
@@ -133,14 +122,19 @@ jobs:
         with:
           gradle-version: ${{ steps.gradle.outputs.version }}
 
-      # Cek update dan tautan bantuan di app selalu menunjuk ke repo ini.
       - name: Arahkan app ke repo ini
         run: |
           sed -i "s|\(UPDATE_REPO: String = \)\"[^\"]*\"|\1\"$GITHUB_REPOSITORY\"|" shared/src/commonMain/kotlin/id/my/aurely/shared/update/AppUpdate.kt
           sed -i "s|\(LEGAL_CONTACT_URL: String = \)\"[^\"]*\"|\1\"https://github.com/$GITHUB_REPOSITORY/issues\"|" shared/src/commonMain/kotlin/id/my/aurely/shared/legal/LegalDocs.kt
 
       - name: Build APK release (belum bertanda tangan)
+        env:
+          BACKUP_API_URL: ${{ vars.BACKUP_API_URL }}
+          TOGETHER_API_URL: ${{ vars.TOGETHER_API_URL }}
         run: |
+          if [ -z "$BACKUP_API_URL" ] || [ -z "$TOGETHER_API_URL" ]; then
+            echo "::warning::Variable BACKUP_API_URL / TOGETHER_API_URL kosong. APK dibuat tanpa server."
+          fi
           for i in 1 2 3; do
             gradle :androidApp:assembleRelease --no-daemon \
               -PMV_VERSION_NAME="${{ steps.ver.outputs.version }}" \
@@ -180,7 +174,6 @@ jobs:
           "$BT/apksigner" verify --print-certs aurely.apk
           rm -f "$RUNNER_TEMP/release.jks"
 
-      # Pemetaan R8: wajib disimpan supaya stack crash terobfuskasi (z03.a, t85.<init>, ...) bisa dibaca lewat retrace.
       - uses: actions/upload-artifact@v4
         continue-on-error: true
         with:
@@ -189,7 +182,6 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
-      # Artifact hanya salinan cadangan; APK utama diunggah ke GitHub Release.
       - uses: actions/upload-artifact@v4
         continue-on-error: true
         with:
