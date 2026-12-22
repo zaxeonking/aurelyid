@@ -136,8 +136,8 @@ jobs:
       # Cek update dan tautan bantuan di app selalu menunjuk ke repo ini.
       - name: Arahkan app ke repo ini
         run: |
-          sed -i "s|\(UPDATE_REPO: String = \)\"[^\"]*\"|\1\"$GITHUB_REPOSITORY\"|" shared/src/commonMain/kotlin/com/musicverse/shared/update/AppUpdate.kt
-          sed -i "s|\(LEGAL_CONTACT_URL: String = \)\"[^\"]*\"|\1\"https://github.com/$GITHUB_REPOSITORY/issues\"|" shared/src/commonMain/kotlin/com/musicverse/shared/legal/LegalDocs.kt
+          sed -i "s|\(UPDATE_REPO: String = \)\"[^\"]*\"|\1\"$GITHUB_REPOSITORY\"|" shared/src/commonMain/kotlin/id/my/aurely/shared/update/AppUpdate.kt
+          sed -i "s|\(LEGAL_CONTACT_URL: String = \)\"[^\"]*\"|\1\"https://github.com/$GITHUB_REPOSITORY/issues\"|" shared/src/commonMain/kotlin/id/my/aurely/shared/legal/LegalDocs.kt
 
       - name: Build APK release (belum bertanda tangan)
         run: |
