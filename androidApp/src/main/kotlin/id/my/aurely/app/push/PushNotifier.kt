@@ -70,7 +70,7 @@ object PushNotifier {
         }
         ensureChannels(context)
         // Chat: satu notifikasi per room (kunci = rute), pesan baru menggantikan yang lama supaya bilah notifikasi tidak penuh.
-        val id = inboxKey.hashCode()
+        val notificationId = inboxKey.hashCode()
         // Notifikasi teman langsung membuka halaman Teman/chat-nya.
         val tap =
             if (friendFid != null) {
@@ -81,7 +81,7 @@ object PushNotifier {
             } else {
                 id.my.aurely.app.notify.NotificationInbox.detailIntent(context, inboxKey)
             }
-        val pending = PendingIntent.getActivity(context, id, tap, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val pending = PendingIntent.getActivity(context, notificationId, tap, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val join =
             payload.room?.let { code ->
                 val intent =
@@ -89,7 +89,7 @@ object PushNotifier {
                         .setAction("id.my.aurely.app.JOIN_ROOM")
                         .putExtra(EXTRA_JOIN_ROOM, code)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                PendingIntent.getActivity(context, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                PendingIntent.getActivity(context, notificationId, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             }
         val n =
             NotificationCompat.Builder(context, channelOf(payload.type))
@@ -112,6 +112,6 @@ object PushNotifier {
                 )
                 .apply { if (join != null) addAction(0, context.getString(R.string.friends_join), join) }
                 .build()
-        context.getSystemService(NotificationManager::class.java)?.notify(payload.type.wire, id, n)
+        context.getSystemService(NotificationManager::class.java)?.notify(payload.type.wire, notificationId, n)
     }
 }

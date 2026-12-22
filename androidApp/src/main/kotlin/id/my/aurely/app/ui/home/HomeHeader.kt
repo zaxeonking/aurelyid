@@ -726,7 +726,6 @@ private fun DrawerProfileRow(
     avatarSize: androidx.compose.ui.unit.Dp,
     startPad: androidx.compose.ui.unit.Dp,
     onClick: () -> Unit,
-    dot: Boolean = false,
 ) {
     val c = MvTheme.colors
     val source = remember { MutableInteractionSource() }
@@ -829,7 +828,7 @@ private fun Modifier.drawerSwipeToClose(
         onDragStopped = { velocity -> onStopped(velocity) },
     )
 
-private class DrawerEntry(val icon: ImageVector, val label: String, val active: Boolean, val muted: Boolean, val section: Int?, val onClick: () -> Unit, val dot: Boolean = false)
+private class DrawerEntry(val icon: ImageVector, val label: String, val active: Boolean, val muted: Boolean, val section: Int?, val dot: Boolean = false, val onClick: () -> Unit)
 
 /** Status geser-tahan laci: butir yang sedang disorot (-1 = tidak ada) dan koordinat tiap butir (untuk pencarian butir di bawah jari). */
 private class DrawerScrub {
@@ -950,6 +949,7 @@ private fun DrawerRow(
     hovered: Boolean = false,
     expand: () -> Float = { 1f },
     onPlaced: (androidx.compose.ui.layout.LayoutCoordinates) -> Unit = {},
+    dot: Boolean = false,
     onClick: () -> Unit,
 ) {
     val c = MvTheme.colors
