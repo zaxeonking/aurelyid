@@ -512,7 +512,7 @@ private fun HomeMenuDrawer(
                 val togetherLabel = stringResource(R.string.together_title)
                 entries.add(
                     minOf(2, entries.size),
-                    DrawerEntry(id.my.aurely.app.ui.player.PlayerIcons.Users, togetherLabel, current == AppRoute.Together, false, null) {
+                    DrawerEntry(id.my.aurely.app.ui.player.PlayerIcons.Headphones, togetherLabel, current == AppRoute.Together, false, null) {
                         val together = (ctx.applicationContext as id.my.aurely.app.AurelyApp).togetherModel
                         if (!together.inSession) together.offerMode(id.my.aurely.app.together.TogetherStartMode.Create)
                         onNavigate(AppRoute.Together)

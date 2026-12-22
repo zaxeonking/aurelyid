@@ -33,6 +33,7 @@ class MainActivity : ComponentActivity() {
         // Tepi-ke-tepi sebelum frame pertama; `MvAppShell` menyetel ulang gaya ikon bilah sistem mengikuti tema.
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        id.my.aurely.app.friends.Friends.start(this)
         // Layar penuh: bilah navigasi sistem disembunyikan (geser dari bawah untuk memunculkan sementara).
         id.my.aurely.app.appearance.MvSystemBars.applyAppDefault(window)
         // Animasi 120 Hz: minta mode layar dengan refresh rate tertinggi sebelum frame pertama.
@@ -82,6 +83,7 @@ class MainActivity : ComponentActivity() {
             ?.let { id.my.aurely.app.friends.Friends.screen.value = it }
         if (intent.action == Intent.ACTION_VIEW) {
             intent.dataString?.let(id.my.aurely.app.friends.Collabs::parseLink)?.let(id.my.aurely.app.friends.Collabs::invited)
+            intent.dataString?.let(id.my.aurely.app.friends.Friends::parseLink)?.let { id.my.aurely.app.friends.Friends.screen.value = "person:$it" }
         }
         intent.getStringExtra(id.my.aurely.app.push.PushNotifier.EXTRA_JOIN_ROOM)?.let {
             id.my.aurely.app.friends.Friends.joinRequest.value = it
@@ -101,7 +103,10 @@ class MainActivity : ComponentActivity() {
         // dikenali di sini lewat parseShareLink (host dibatasi ke situs Aurely). Hanya MEMBUKA layar impor.
         val togetherCode = if (intent.action == Intent.ACTION_VIEW) intent.dataString?.let(::parseTogetherLink) else null
         val route =
-            if (intent.action == Intent.ACTION_VIEW && togetherCode == null && intent.dataString?.let(id.my.aurely.app.friends.Collabs::parseLink) == null) {
+            if (
+                intent.action == Intent.ACTION_VIEW && togetherCode == null && intent.dataString?.let(id.my.aurely.app.friends.Collabs::parseLink) == null &&
+                intent.dataString?.let(id.my.aurely.app.friends.Friends::parseLink) == null
+            ) {
                 intent.dataString?.let { raw ->
                     parseShareLink(raw)?.let { AppRoute.ImportShare(it) } ?: RouteCodec.parse(raw)
                 }

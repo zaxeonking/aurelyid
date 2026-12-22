@@ -30,6 +30,7 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.Source
 import id.my.aurely.app.BuildConfig
 import id.my.aurely.app.firebase.AurelyFirebase
 import java.io.IOException
@@ -83,7 +84,22 @@ data class DirectMessage(
     val atMs: Long,
     val kind: String = "",
     val ref: String = "",
-)
+) {
+    /** Balasan hanya pada pesan teks biasa ([kind] kosong); isinya dititipkan di [ref] supaya rules tidak berubah. */
+    val reply: ReplyTo? by lazy {
+        if (kind.isNotEmpty() || ref.isEmpty()) {
+            null
+        } else {
+            runCatching {
+                val o = JSONObject(ref)
+                ReplyTo(o.getString("mid"), o.getString("from"), o.getString("text"))
+            }.getOrNull()
+        }
+    }
+}
+
+/** Kutipan pesan yang dibalas: id pesan, pengirim aslinya, dan potongan teksnya. */
+data class ReplyTo(val mid: String, val from: String, val text: String)
 
 /**
  * Pertemanan dan chat pribadi di Firestore (`friends`, `friends/{pair}/messages`, `blocks`; lihat firestore.rules).
@@ -131,6 +147,20 @@ object Friends {
         MessageDigest.getInstance("SHA-256").digest("pchat:$uid".toByteArray())
             .joinToString("") { "%02x".format(it.toInt() and 0xff) }.take(12)
 
+    const val LINK_BASE = "https://aurely.my.id/f/"
+
+    /** ID dari tautan teman (isi QR); null = bukan tautan teman. */
+    fun parseLink(raw: String): String? {
+        val text = raw.trim().substringBefore('?').substringBefore('#').trimEnd('/')
+        val id =
+            when {
+                text.startsWith(LINK_BASE) -> text.removePrefix(LINK_BASE)
+                text.startsWith("aurely://f/") -> text.removePrefix("aurely://f/")
+                else -> return null
+            }
+        return id.takeIf(::isCode)
+    }
+
     fun isCode(raw: String): Boolean = raw.length == 12 && raw.all { it in '0'..'9' || it in 'a'..'f' }
 
     private fun pairOf(a: String, b: String) = if (a < b) "${a}_$b" else "${b}_$a"
@@ -145,6 +175,8 @@ object Friends {
         started = true
         app = context.applicationContext as AurelyApp
         shareListening.value = prefs()?.getBoolean(KEY_SHARE, true) ?: true
+        pinned.value = prefs()?.getStringSet(KEY_PINNED, emptySet())?.toSet().orEmpty()
+        muted.value = prefs()?.getStringSet(KEY_MUTED, emptySet())?.toSet().orEmpty()
         runCatching { AurelyFirebase.auth.addAuthStateListener(::onAuth) }
         publishListening()
     }
@@ -199,6 +231,9 @@ object Friends {
         app?.let { Collabs.onAccount(it, fid) }
         if (fid == null) return
         auth.currentUser?.uid?.let { uid -> db().collection("pushTargets").document(fid).set(mapOf("uid" to uid)).addOnFailureListener(::report) }
+        db().collection("handles").document(fid).get(Source.SERVER)
+            .addOnSuccessListener { if (it.getString("username") == null && me.value == fid) claimUsername(usernameChoices(fid)) }
+            .addOnFailureListener { Log.w(TAG, "Username check failed", it) }
         profileReg =
             db().collection("handles").document(fid).addSnapshotListener { snap, error ->
                 if (error != null) return@addSnapshotListener report(error)
@@ -206,7 +241,7 @@ object Friends {
                 profile.value = next
                 // Nama/foto akun bisa berubah: samakan entri publik.
                 val username = next.username
-                if (next.public && username != null) {
+                if (username != null && snap?.metadata?.hasPendingWrites() != true) {
                     db().collection("directory").document(fid)
                         .set(mapOf("username" to username, "name" to myName(), "photo" to myPhoto()))
                         .addOnFailureListener(::report)
@@ -263,6 +298,7 @@ object Friends {
 
     fun markRead(link: FriendLink) {
         val mine = me.value ?: return
+        app?.let { id.my.aurely.app.push.ChatNotification.dismiss(it, link.fid) }
         if (!link.unread) return
         doc(link.pair)
             .update(mapOf("read.$mine" to FieldValue.serverTimestamp(), "delivered.$mine" to FieldValue.serverTimestamp()))
@@ -279,6 +315,84 @@ object Friends {
         }.onFailure { Log.w(TAG, "Delivered mark failed", it) }
     }
 
+    /** Nama dan foto teman untuk notifikasi. Memblokir: panggil di thread latar (juga fungsi di bawahnya). */
+    fun senderInfo(fid: String): Pair<String?, String?> =
+        runCatching {
+            val d = Tasks.await(AurelyFirebase.firestore.collection("directory").document(fid).get(), 4, TimeUnit.SECONDS)
+            d.getString("name")?.takeIf { it.isNotBlank() } to d.getString("photo")?.takeIf { it.startsWith("https://") }
+        }.getOrDefault(null to null)
+
+    /** Pesan dari [fid] yang belum dibaca (id, isi, waktu), urut lama ke baru. */
+    fun unreadFrom(fid: String): List<Triple<String, String, Long>> {
+        if (!isCode(fid)) return emptyList()
+        return runCatching {
+            val mine = AurelyFirebase.auth.currentUser?.uid?.let(::fidOf) ?: return emptyList()
+            val chat = doc(pairOf(mine, fid))
+            val read = timeOf(Tasks.await(chat.get(), 4, TimeUnit.SECONDS), "read.$mine")
+            val task = chat.collection("messages").orderBy("at", Query.Direction.DESCENDING).limit(8).get()
+            Tasks.await(task, 4, TimeUnit.SECONDS).documents
+                .filter { it.getString("from") == fid && timeOf(it, "at") > read }
+                .map { Triple(it.id, it.getString("text").orEmpty().take(200), timeOf(it, "at")) }
+                .reversed()
+        }.onFailure { Log.w(TAG, "Unread messages failed", it) }.getOrDefault(emptyList())
+    }
+
+    fun markReadFromNotification(fid: String) {
+        if (!isCode(fid)) return
+        runCatching {
+            val mine = AurelyFirebase.auth.currentUser?.uid?.let(::fidOf) ?: return
+            val task =
+                doc(pairOf(mine, fid))
+                    .update(mapOf("read.$mine" to FieldValue.serverTimestamp(), "delivered.$mine" to FieldValue.serverTimestamp()))
+            Tasks.await(task, 5, TimeUnit.SECONDS)
+        }.onFailure { Log.w(TAG, "Read mark failed", it) }
+    }
+
+    fun muteFromNotification(context: Context, fid: String) {
+        val store = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val next = store.getStringSet(KEY_MUTED, emptySet()).orEmpty() + fid
+        store.edit().putStringSet(KEY_MUTED, next).apply()
+        muted.value = next
+    }
+
+    /**
+     * Balasan dari notifikasi (app bisa sedang tertutup, jadi tidak memakai [me] atau [links]). Memblokir.
+     * true = sudah sampai di server.
+     */
+    fun replyFromNotification(fid: String, text: String): Boolean {
+        val body = text.trim().take(500)
+        if (!isCode(fid) || body.isEmpty()) return false
+        return runCatching {
+            val mine = AurelyFirebase.auth.currentUser?.uid?.let(::fidOf) ?: return false
+            val pair = pairOf(mine, fid)
+            val batch = AurelyFirebase.firestore.batch()
+            batch.set(
+                doc(pair).collection("messages").document(),
+                buildMap<String, Any> {
+                    put("from", mine)
+                    put("text", body)
+                    put("at", FieldValue.serverTimestamp())
+                },
+            )
+            batch.update(
+                doc(pair),
+                mapOf(
+                    "lastText" to body.take(120),
+                    "lastFrom" to mine,
+                    "lastAt" to FieldValue.serverTimestamp(),
+                    "lastKind" to "",
+                    "lastRef" to "",
+                    "read.$mine" to FieldValue.serverTimestamp(),
+                    "delivered.$mine" to FieldValue.serverTimestamp(),
+                ),
+            )
+            Tasks.await(batch.commit(), 7, TimeUnit.SECONDS)
+            ping(fid)
+            bumpStreak(FriendLink(pair, fid, fid, null, true, false, body, true, 0L), mine)
+            true
+        }.onFailure { Log.w(TAG, "Notification reply failed", it) }.getOrDefault(false)
+    }
+
     private fun report(e: Exception) {
         Log.w(TAG, "Friend operation failed", e)
         failed.value = true
@@ -286,7 +400,7 @@ object Friends {
 
     fun myName(): String {
         val user = AurelyFirebase.auth.currentUser
-        return (user?.displayName?.takeIf { it.isNotBlank() } ?: user?.email?.substringBefore('@') ?: "Aurely User").take(80)
+        return (user?.displayName?.takeIf { it.isNotBlank() } ?: profile.value?.username ?: "Aurely User").take(80)
     }
 
     fun myPhoto(): String =
@@ -326,6 +440,11 @@ object Friends {
     fun remove(link: FriendLink) {
         failed.value = false
         doc(link.pair).delete().addOnFailureListener(::report)
+    }
+
+    fun reject(link: FriendLink) {
+        failed.value = false
+        doc(link.pair).delete().addOnSuccessListener { ping(link.fid) }.addOnFailureListener(::report)
     }
 
     fun block(fid: String, name: String) {
@@ -372,11 +491,20 @@ object Friends {
         messages.value = emptyList()
     }
 
-    fun send(link: FriendLink, text: String): Boolean = post(link, text, "", "")
+    fun send(link: FriendLink, text: String, replyTo: DirectMessage? = null): Boolean {
+        val quote =
+            replyTo?.let {
+                JSONObject()
+                    .put("mid", it.id)
+                    .put("from", if (it.mine) me.value.orEmpty() else link.fid)
+                    .put("text", it.text.take(120))
+                    .toString()
+            }
+        return post(link, text, "", quote.orEmpty())
+    }
 
     /** Kirim lagu yang sedang dipilih di pemutar; false = tidak ada lagu yang bisa dikirim. */
-    fun sendCurrentSong(link: FriendLink): Boolean {
-        val track = app?.playbackHost?.snapshot?.value?.state?.currentTrack ?: return false
+    fun sendTrack(link: FriendLink, track: Track): Boolean {
         val ref = encodeTrack(track) ?: return false
         return post(link, "\uD83C\uDFB5 ${track.title} - ${track.artistText}", "song", ref)
     }
@@ -476,10 +604,8 @@ object Friends {
                 put("from", mine)
                 put("text", body)
                 put("at", FieldValue.serverTimestamp())
-                if (kind.isNotEmpty()) {
-                    put("kind", kind)
-                    put("ref", ref)
-                }
+                if (kind.isNotEmpty()) put("kind", kind)
+                if (ref.isNotEmpty()) put("ref", ref)
             },
         )
         batch.update(
@@ -505,8 +631,8 @@ object Friends {
 
     fun isUsername(raw: String): Boolean = raw.length in 3..20 && raw.all { it in 'a'..'z' || it in '0'..'9' || it == '.' || it == '_' } && !isCode(raw)
 
-    /** Simpan username dan publik/privat sekaligus. [done] = true bila tersimpan; false biasanya username sudah dipakai. */
-    fun saveProfile(username: String, public: Boolean, done: (Boolean) -> Unit) {
+    /** Simpan username; semua akun tampil di Cari teman. [done] = true bila tersimpan; false biasanya username sudah dipakai. */
+    fun saveProfile(username: String, done: (Boolean) -> Unit) {
         val mine = me.value ?: return done(false)
         if (!isUsername(username)) return done(false)
         val old = profile.value?.username
@@ -515,13 +641,105 @@ object Friends {
             batch.set(db().collection("usernames").document(username), mapOf("fid" to mine))
             if (old != null) batch.delete(db().collection("usernames").document(old))
         }
-        batch.set(db().collection("handles").document(mine), mapOf("username" to username, "public" to public))
+        batch.set(db().collection("handles").document(mine), mapOf("username" to username, "public" to true))
         val entry = db().collection("directory").document(mine)
-        if (public) batch.set(entry, mapOf("username" to username, "name" to myName(), "photo" to myPhoto())) else batch.delete(entry)
+        batch.set(entry, mapOf("username" to username, "name" to myName(), "photo" to myPhoto()))
         batch.commit().addOnSuccessListener { done(true) }.addOnFailureListener {
             Log.w(TAG, "Save profile failed", it)
             done(false)
         }
+    }
+
+    /** Username publik [fid] yang benar-benar bisa dicari. Null = belum punya, akun privat, atau gagal dibaca. */
+    fun publicUsername(fid: String, done: (String?) -> Unit) {
+        db().collection("directory").document(fid).get()
+            .addOnSuccessListener { done(it.getString("username")) }
+            .addOnFailureListener { done(null) }
+    }
+
+    /** Pin (per pasangan) dan mute (per ID teman), disimpan di HP ini saja. */
+    val pinned = MutableStateFlow<Set<String>>(emptySet())
+    val muted = MutableStateFlow<Set<String>>(emptySet())
+    private const val KEY_PINNED = "pinned"
+    private const val KEY_MUTED = "muted"
+
+    fun togglePin(pair: String) = toggle(pinned, KEY_PINNED, pair)
+
+    fun toggleMute(fid: String) = toggle(muted, KEY_MUTED, fid)
+
+    private fun toggle(flow: MutableStateFlow<Set<String>>, key: String, value: String) {
+        val next = if (value in flow.value) flow.value - value else flow.value + value
+        flow.value = next
+        prefs()?.edit()?.putStringSet(key, next)?.apply()
+    }
+
+    /** Untuk penerima push, yang bisa jalan sebelum [start]. */
+    fun isMuted(context: Context, fid: String): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getStringSet(KEY_MUTED, emptySet())?.contains(fid) == true
+
+    /** Batas "Clear chat" per pasangan: pesan sampai waktu ini disembunyikan di HP ini saja. */
+    val cleared = MutableStateFlow<Map<String, Long>>(emptyMap())
+
+    fun loadCleared(pair: String) {
+        val at = prefs()?.getLong("clear_$pair", 0L) ?: 0L
+        if (at > 0L) cleared.value = cleared.value + (pair to at)
+    }
+
+    fun clearChat(link: FriendLink) {
+        // Pakai waktu pesan terakhir, bukan jam HP, supaya jam yang meleset tidak menyembunyikan pesan baru.
+        val at = maxOf(link.lastAtMs, messages.value.takeIf { chatFid == link.fid }?.maxOfOrNull { it.atMs } ?: 0L)
+        prefs()?.edit()?.putLong("clear_${link.pair}", at)?.apply()
+        cleared.value = cleared.value + (link.pair to at)
+    }
+
+    /** Poin gelar untuk ditampilkan di chat teman. Gagal (mis. rules belum diperbarui) cukup dicatat. */
+    fun publishPoints(points: Int) {
+        val mine = me.value ?: return
+        db().collection("directory").document(mine).update("points", points)
+            .addOnFailureListener { Log.w(TAG, "Publish points failed", it) }
+    }
+
+    /** Username dan poin gelar pengirim chat, disimpan selama app hidup supaya tiap gelembung tidak membaca ulang. */
+    val infos = MutableStateFlow<Map<String, Pair<String?, Int?>>>(emptyMap())
+    private val infoLoading = HashSet<String>()
+
+    fun requestInfo(fid: String) {
+        if (me.value == null || !isCode(fid) || fid in infos.value || !infoLoading.add(fid)) return
+        db().collection("directory").document(fid).get()
+            .addOnSuccessListener {
+                infoLoading.remove(fid)
+                infos.value = infos.value + (fid to (it.getString("username") to it.getLong("points")?.toInt()))
+            }
+            .addOnFailureListener { infoLoading.remove(fid) }
+    }
+
+    fun publicInfo(fid: String, done: (String?, Int?) -> Unit) {
+        db().collection("directory").document(fid).get()
+            .addOnSuccessListener { done(it.getString("username"), it.getLong("points")?.toInt()) }
+            .addOnFailureListener { done(null, null) }
+    }
+
+    /** Username milik sendiri (publik maupun privat). */
+    fun ownUsername(done: (String?) -> Unit) {
+        val uid = AurelyFirebase.auth.currentUser?.uid ?: return done(null)
+        db().collection("handles").document(fidOf(uid)).get()
+            .addOnSuccessListener { done(it.getString("username")) }
+            .addOnFailureListener { done(null) }
+    }
+
+
+    /** Dari nama akun (bukan email); kalau sudah dipakai, ditambah potongan ID. */
+    private fun usernameChoices(fid: String): List<String> {
+        val base =
+            AurelyFirebase.auth.currentUser?.displayName.orEmpty().lowercase()
+                .filter { it in 'a'..'z' || it in '0'..'9' || it == '.' || it == '_' }.take(14)
+        val named = if (base.length >= 3) listOf(base, base + "." + fid.take(4)) else emptyList()
+        return (named + "user$fid").filter(::isUsername)
+    }
+
+    private fun claimUsername(choices: List<String>) {
+        val next = choices.firstOrNull() ?: return
+        saveProfile(next) { ok -> if (!ok) claimUsername(choices.drop(1)) }
     }
 
     private fun personOf(d: DocumentSnapshot) =
@@ -532,34 +750,17 @@ object Friends {
             photo = d.getString("photo")?.takeIf { it.startsWith("https://") },
         )
 
-    /**
-     * Cari akun. Kosong = daftar akun publik; ID 12 karakter = orang itu; selain itu = awalan username di daftar publik, ditambah
-     * username yang persis sama (akun privat hanya bisa ditemukan lewat username lengkap atau ID, dan tanpa nama/foto).
-     */
+    /** Cari satu akun lewat ID yang persis sama. Tidak ada pencarian nama/username dan tidak ada daftar publik. */
     fun search(raw: String, done: (List<Person>) -> Unit) {
         val mine = me.value ?: return done(emptyList())
-        val q = raw.trim().removePrefix("@").lowercase()
-        val directory = db().collection("directory")
-        val fail = { e: Exception ->
-            report(e)
-            done(emptyList())
-        }
-        if (isCode(q)) {
-            directory.document(q).get().addOnSuccessListener {
-                done(listOf(if (it.exists()) personOf(it) else Person(q, "", "", null)).filter { p -> p.fid != mine })
-            }.addOnFailureListener(fail)
-            return
-        }
-        var query: Query = directory.orderBy("username")
-        if (q.isNotEmpty()) query = query.startAt(q).endAt(q + "\uf8ff")
-        query.limit(30).get().addOnSuccessListener { snap ->
-            val found = snap.documents.map(::personOf).filter { it.fid != mine }
-            if (!isUsername(q) || found.any { it.username == q }) return@addOnSuccessListener done(found)
-            db().collection("usernames").document(q).get().addOnSuccessListener { exact ->
-                val fid = exact.getString("fid")
-                done(if (fid == null || fid == mine) found else listOf(Person(fid, q, "", null)) + found)
-            }.addOnFailureListener(fail)
-        }.addOnFailureListener(fail)
+        val q = raw.trim().lowercase()
+        if (!isCode(q) || q == mine) return done(emptyList())
+        db().collection("directory").document(q).get()
+            .addOnSuccessListener { done(listOf(if (it.exists()) personOf(it) else Person(q, "", "", null))) }
+            .addOnFailureListener { e ->
+                report(e)
+                done(emptyList())
+            }
     }
 
     /** Minta server mengirim notifikasi ke [fid] (isinya diambil server dari Firestore). Gagal = diam. */

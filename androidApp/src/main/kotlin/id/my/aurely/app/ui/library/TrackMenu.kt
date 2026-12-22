@@ -251,6 +251,7 @@ private fun TrackMenuContent(
             id.my.aurely.app.ui.together.TogetherSuggestAction(playlist.tracks, playlist.name, dismiss)
         }
         if (shareSong != null) ShareSongAction(track, shareSong, dismiss)
+        id.my.aurely.app.ui.friends.SendToFriendAction(track, dismiss)
     }
 }
 

@@ -1,3 +1,11 @@
+Aurely 6.0.15
+
+Teman: cari orang baru hanya lewat ID, kode QR, atau tautan, dengan animasi saat kode terbaca. Daftar chat lebih lengkap, "Hapus chat", dan playlist bareng pindah ke halaman Teman.
+
+Notifikasi chat bisa dibalas, ditandai dibaca, atau disenyapkan langsung dari notifikasi.
+
+Pindai QR Listen Together bisa mengambil gambar dari galeri. Di HP bergestur, keluar aplikasi cukup sekali geser.
+
 Aurely 6.0.14
 
 Teman dan chat pribadi: username dan ID, Cari teman, profil publik atau privat, dan notifikasi walau app ditutup.

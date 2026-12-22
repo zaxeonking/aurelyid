@@ -120,7 +120,10 @@ internal fun PublicProfileSheet(
     onBlock: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val profile = (entry as? PublicProfileEntry.Found)?.profile
+    // @ dari server dibuat dari nama tampil, bukan username yang bisa dicari: ganti dengan username asli.
+    var username by remember(line.fromId) { mutableStateOf<String?>(null) }
+    LaunchedEffect(line.fromId) { id.my.aurely.app.friends.Friends.publicUsername(line.fromId) { username = it } }
+    val profile = (entry as? PublicProfileEntry.Found)?.profile?.copy(handle = username)
     ProfileSheet(
         name = profile?.name ?: line.name,
         photoUrl = profile?.avatar ?: line.avatar,
@@ -728,7 +731,9 @@ internal fun rememberOwnProfile(
     val listsFlow = remember(app) { app?.userPlaylistRepository?.playlistsShared ?: kotlinx.coroutines.flow.flowOf(emptyList()) }
     val log by logFlow.collectAsState(emptyList())
     val lists by listsFlow.collectAsState(emptyList())
-    return remember(log, lists, name, photoUrl, installedAt) {
+    var username by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) { id.my.aurely.app.friends.Friends.ownUsername { username = it } }
+    return remember(log, lists, name, photoUrl, installedAt, username) {
         val liked = id.my.aurely.shared.domain.playlist.LIKED_ID
         val zone = java.util.TimeZone.getDefault()
         val s =
@@ -743,7 +748,7 @@ internal fun rememberOwnProfile(
         PublicProfile(
             id = "me",
             name = name,
-            handle = s.handle,
+            handle = username,
             avatar = photoUrl,
             sinceMs = installedAt,
             libSongs = s.libSongs,

@@ -127,6 +127,7 @@ private fun PlayerTrackMenuContent(
                 },
             )
         }
+        id.my.aurely.app.ui.friends.SendToFriendAction(track, dismiss)
         LyricsSourceMenuAction(lyrics = lyrics, track = track)
         LyricsTranslationMenuAction(lyrics = lyrics, track = track)
         MvSheetAction(

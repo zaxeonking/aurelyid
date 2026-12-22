@@ -14,6 +14,7 @@ enum class PushType(val wire: String) {
     ArtistRelease("artist_release"),
     FriendRequest("friend_request"),
     FriendAccept("friend_accept"),
+    FriendReject("friend_reject"),
     FriendMessage("friend_message"),
     ;
 

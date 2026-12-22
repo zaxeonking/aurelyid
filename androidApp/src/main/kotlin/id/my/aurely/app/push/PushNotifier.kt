@@ -55,7 +55,7 @@ object PushNotifier {
             PushType.TogetherChat -> CH_CHAT
             PushType.ShareUpdated -> CH_SHARE
             PushType.ArtistRelease -> CH_ARTIST
-            PushType.FriendRequest, PushType.FriendAccept, PushType.FriendMessage -> CH_FRIENDS
+            PushType.FriendRequest, PushType.FriendAccept, PushType.FriendReject, PushType.FriendMessage -> CH_FRIENDS
         }
 
     fun show(context: Context, payload: PushPayload, messageId: String?) {
@@ -69,6 +69,10 @@ object PushNotifier {
             return
         }
         ensureChannels(context)
+        if (friendFid != null && payload.type == PushType.FriendMessage) {
+            ChatNotification.incoming(context, friendFid, payload.title, payload.body)
+            return
+        }
         // Chat: satu notifikasi per room (kunci = rute), pesan baru menggantikan yang lama supaya bilah notifikasi tidak penuh.
         val notificationId = inboxKey.hashCode()
         // Notifikasi teman langsung membuka halaman Teman/chat-nya.
@@ -106,7 +110,7 @@ object PushNotifier {
                     when (payload.type) {
                         PushType.TogetherInvite -> NotificationCompat.CATEGORY_SOCIAL
                         PushType.TogetherChat, PushType.FriendMessage -> NotificationCompat.CATEGORY_MESSAGE
-                        PushType.FriendRequest, PushType.FriendAccept -> NotificationCompat.CATEGORY_SOCIAL
+                        PushType.FriendRequest, PushType.FriendAccept, PushType.FriendReject -> NotificationCompat.CATEGORY_SOCIAL
                         else -> NotificationCompat.CATEGORY_RECOMMENDATION
                     },
                 )

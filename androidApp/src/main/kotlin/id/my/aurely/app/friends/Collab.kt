@@ -101,6 +101,7 @@ object Collabs {
                 lists.value = snap?.documents?.mapNotNull(::parse).orEmpty().sortedBy { it.name.lowercase() }
             }
         watchPlayback()
+        Mirror.start(app)
     }
 
     fun invited(id: String) {
@@ -130,10 +131,11 @@ object Collabs {
         )
     }
 
-    fun create(name: String) {
+    fun create(name: String, onId: (String) -> Unit = {}, onSaved: () -> Unit = {}) {
         val mine = Friends.me.value ?: return
         val clean = name.trim().take(60).ifEmpty { return }
         val ref = col().document()
+        onId(ref.id)
         ref.set(
             mapOf(
                 "owner" to mine,
@@ -146,7 +148,7 @@ object Collabs {
                 "streak" to 0L,
                 "streakDay" to 0L,
             ),
-        ).addOnFailureListener(::fail)
+        ).addOnSuccessListener { onSaved() }.addOnFailureListener(::fail)
         Friends.screen.value = "collab:${ref.id}"
     }
 
@@ -216,8 +218,8 @@ object Collabs {
         }.addOnFailureListener(::fail)
     }
 
-    private fun keyOf(track: Track): String =
-        MessageDigest.getInstance("SHA-256").digest(track.id.value.toByteArray())
+    fun keyOf(track: Track): String =
+        MessageDigest.getInstance("SHA-256").digest(Mirror.key(track).toByteArray())
             .joinToString("") { "%02x".format(it.toInt() and 0xff) }.take(20)
 
     /** false = tidak ada lagu yang bisa ditambahkan. */

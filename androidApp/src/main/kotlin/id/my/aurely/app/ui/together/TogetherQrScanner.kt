@@ -92,6 +92,7 @@ import id.my.aurely.app.designsystem.MvIcons
 import id.my.aurely.app.designsystem.MvLoadingDots
 import id.my.aurely.app.designsystem.MvTheme
 import id.my.aurely.app.designsystem.mvStrokeIcon
+import id.my.aurely.app.ui.friends.decodeQr
 import id.my.aurely.shared.together.normalizeRoomCode
 import id.my.aurely.shared.together.parseTogetherLink
 import java.util.concurrent.ExecutorService
@@ -172,6 +173,11 @@ private fun ScannerStage(
             if (t >= invalidUntil) invalidUntil = t + INVALID_HINT_MS
         }
     }
+    // QR dari galeri: gambar tanpa QR diteruskan sebagai teks kosong supaya muncul petunjuk "bukan QR room".
+    val gallery =
+        rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+            if (uri != null) handleText(decodeQr(context, uri).orEmpty())
+        }
     // Petunjuk "bukan QR room" hilang sendiri.
     LaunchedEffect(invalidUntil) {
         if (invalidUntil == 0L) return@LaunchedEffect
@@ -224,6 +230,9 @@ private fun ScannerStage(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             when {
+                showInvalid -> Box(Modifier.clip(RoundedCornerShape(50)).background(Color(0xCCB3261E)).padding(horizontal = 16.dp, vertical = 10.dp)) {
+                    BasicText(stringResource(R.string.together_scan_invalid), style = MvTheme.type.bodyMedium.copy(color = Color.White))
+                }
                 !granted && asked -> {
                     BasicText(
                         stringResource(R.string.together_scan_permission),
@@ -245,14 +254,12 @@ private fun ScannerStage(
                     stringResource(R.string.together_scan_unavailable),
                     style = MvTheme.type.bodyMedium.copy(color = Color.White, textAlign = TextAlign.Center),
                 )
-                showInvalid -> Box(Modifier.clip(RoundedCornerShape(50)).background(Color(0xCCB3261E)).padding(horizontal = 16.dp, vertical = 10.dp)) {
-                    BasicText(stringResource(R.string.together_scan_invalid), style = MvTheme.type.bodyMedium.copy(color = Color.White))
-                }
                 else -> {
                     BasicText(stringResource(R.string.together_scan_title), style = MvTheme.type.emptyTitle.copy(color = Color.White, textAlign = TextAlign.Center))
                     BasicText(stringResource(R.string.together_scan_hint), style = MvTheme.type.caption.copy(color = Color.White.copy(alpha = 0.7f), textAlign = TextAlign.Center))
                 }
             }
+            MvButton(text = stringResource(R.string.qr_gallery), onClick = { gallery.launch("image/*") }, variant = MvButtonVariant.Secondary)
         }
     }
 }
@@ -279,7 +286,7 @@ private fun ScannerChip(
 
 /** Latar gelap berlubang (bingkai), empat sudut tebal, dan garis pindai yang naik-turun. Sengaja beda dari bingkai persegi biasa. */
 @Composable
-private fun ScanOverlay(active: Boolean) {
+internal fun ScanOverlay(active: Boolean) {
     val reduce = MvTheme.motion.reduce
     val progress =
         if (active && !reduce) {
@@ -334,7 +341,7 @@ private fun ScanOverlay(active: Boolean) {
 // ========================================================================================== kamera (CameraX)
 
 @Composable
-private fun CameraPreview(
+internal fun CameraPreview(
     onText: (String) -> Unit,
     onCamera: (Camera?) -> Unit,
     onFailed: () -> Unit,

@@ -5,7 +5,6 @@ import android.text.format.DateFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -15,7 +14,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -26,7 +24,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,22 +42,10 @@ internal fun ColumnScope.CollabHome() {
     val c = MvTheme.colors
     val lists by Collabs.lists.collectAsState()
     val pending by Collabs.pending.collectAsState()
-    var name by remember { mutableStateOf("") }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f).clip(MvTheme.shapes.control).background(c.veil(0.08f)).padding(horizontal = 16.dp, vertical = 12.dp)) {
-            if (name.isEmpty()) BasicText(stringResource(R.string.collab_name_hint), style = MvTheme.type.body.copy(color = c.inkMuted))
-            BasicTextField(
-                value = name,
-                onValueChange = { name = it.take(60) },
-                singleLine = true,
-                textStyle = MvTheme.type.body.copy(color = c.ink),
-                cursorBrush = SolidColor(c.accent),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        MvPill(text = stringResource(R.string.collab_create), onClick = { Collabs.create(name); name = "" }, modifier = Modifier.padding(start = 8.dp))
-    }
     LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (lists.isEmpty()) {
+            item { BasicText(stringResource(R.string.collab_empty), style = MvTheme.type.body.copy(color = c.inkMuted)) }
+        }
         pending?.let { id ->
             item { MvPill(text = stringResource(R.string.collab_pending), onClick = { Friends.screen.value = "collab:$id" }) }
         }

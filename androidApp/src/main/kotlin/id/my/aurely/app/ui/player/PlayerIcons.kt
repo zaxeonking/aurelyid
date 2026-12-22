@@ -89,6 +89,13 @@ object PlayerIcons {
             "M16 21 V19 A4 4 0 0 0 12 15 H6 A4 4 0 0 0 2 19 V21 M5 7 A4 4 0 1 0 13 7 A4 4 0 1 0 5 7 " +
                 "M22 21 V19 A4 4 0 0 0 19 15.13 M16 3.13 A4 4 0 0 1 16 10.88",
         )
+    /** Menu Dengar bareng di drawer (padanan lucide headphones); Users tetap untuk Teman. */
+    val Headphones =
+        mvStrokeIcon(
+            "Headphones",
+            "M3 14 H6 A2 2 0 0 1 8 16 V19 A2 2 0 0 1 6 21 H5 A2 2 0 0 1 3 19 V12 A9 9 0 0 1 21 12 V19 " +
+                "A2 2 0 0 1 19 21 H18 A2 2 0 0 1 16 19 V16 A2 2 0 0 1 18 14 H21",
+        )
     val Cast = mvStrokeIcon("Cast", "M2 8 V6 A2 2 0 0 1 4 4 H20 A2 2 0 0 1 22 6 V18 A2 2 0 0 1 20 20 H14 M2 12 A9 9 0 0 1 8 20 M2 16 A5 5 0 0 1 6 20 M2 20 H2.01")
     /** AudioLines dipakai untuk semua pintasan Equalizer di pemutar. */
     val AudioLines = mvStrokeIcon("AudioLines", "M2 10 V14 M6 6 V18 M10 3 V21 M14 8 V16 M18 5 V19 M22 10 V14")

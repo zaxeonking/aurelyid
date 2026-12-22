@@ -1,5 +1,12 @@
 package id.my.aurely.app.ui.together
 
+import id.my.aurely.shared.history.listenerTitleOf
+import id.my.aurely.shared.history.listenerScore
+import id.my.aurely.app.ui.image.tint
+import id.my.aurely.app.ui.friends.TitleBadge
+import id.my.aurely.app.ui.friends.TimeLabel
+import id.my.aurely.app.friends.Friends
+import android.text.format.DateFormat
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -474,6 +481,7 @@ private fun ChatLines(
     LaunchedEffect(atBottom) {
         if (atBottom) unseen = 0
     }
+    PublishMyPoints()
     Box(modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
@@ -485,6 +493,15 @@ private fun ChatLines(
                 val next = lines.getOrNull(index + 1)
                 val first = prev == null || prev.fromId != line.fromId || line.tsMs - prev.tsMs > GROUP_GAP_MS
                 val last = next == null || next.fromId != line.fromId || next.tsMs - line.tsMs > GROUP_GAP_MS
+                Column(Modifier.fillMaxWidth()) {
+                val day = DateFormat.format("dd MMM yyyy", line.tsMs).toString()
+                if (prev == null || DateFormat.format("dd MMM yyyy", prev.tsMs).toString() != day) {
+                    BasicText(
+                        day,
+                        style = MvTheme.type.caption.copy(color = MvTheme.colors.inkFaint, fontWeight = FontWeight.SemiBold),
+                        modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = 8.dp),
+                    )
+                }
                 ChatBubble(
                     line = line,
                     mine = line.fromId == you,
@@ -503,6 +520,7 @@ private fun ChatLines(
                     onBlock = onBlock?.let { f -> { f(line) } },
                     onAvatarClick = onOpenProfile?.let { f -> { f(line) } },
                 )
+                }
             }
         }
         AnimatedVisibility(
@@ -527,7 +545,7 @@ private const val GROUP_GAP_MS = 5 * 60_000L
 
 /** Tombol panah-bawah di sudut kanan-bawah daftar; lencana kecil di pojok kanan-atas = jumlah pesan baru yang belum terlihat. */
 @Composable
-private fun ScrollToLatestButton(
+internal fun ScrollToLatestButton(
     count: Int,
     onClick: () -> Unit,
 ) {
@@ -623,6 +641,13 @@ private fun ChatBubble(
     var armed by remember { mutableStateOf(false) }
     val thresholdPx = with(LocalDensity.current) { SWIPE_REPLY_DP.dp.toPx() }
     val emojiOnly = remember(line) { isEmojiOnly(line) }
+    // Pesan orang lain selalu bergelembung karena memuat nama dan gelar.
+    val bare = emojiOnly && mine
+    val infos by Friends.infos.collectAsState()
+    val signedIn by Friends.me.collectAsState()
+    LaunchedEffect(line.fromId, signedIn) { if (!mine) Friends.requestInfo(line.fromId) }
+    val info = infos[line.fromId]
+    val time = DateFormat.format("HH:mm", line.tsMs).toString()
     val shape =
         remember(mine, lastOfGroup) {
             val big = 16.dp
@@ -664,7 +689,7 @@ private fun ChatBubble(
     val bubbleModifier =
         Modifier
             .widthIn(max = 280.dp)
-            .let { if (emojiOnly) it else it.clip(shape).background(if (mine) c.accent.copy(alpha = 0.22f) else c.veil(0.08f)) }
+            .let { if (bare) it else it.clip(shape).background(if (mine) c.accent.copy(alpha = 0.22f) else c.veil(0.08f)) }
             .let {
                 if (hasMenu) {
                     it.combinedClickable(
@@ -680,36 +705,36 @@ private fun ChatBubble(
                 } else {
                     it
                 }
-            }.let { if (emojiOnly) it else it.padding(horizontal = 12.dp, vertical = 7.dp) }
+            }.let { if (bare) it else it.padding(horizontal = 12.dp, vertical = 7.dp) }
 
     Box(modifier.fillMaxWidth().then(swipe)) {
         if (canReply) {
             SwipeReplyIcon(progress = (drag / thresholdPx).coerceIn(0f, 1f), modifier = Modifier.align(Alignment.CenterStart).padding(start = 4.dp))
         }
         val shift = Modifier.offset { IntOffset(drag.roundToInt(), 0) }
-        if (mine) {
-            Row(Modifier.fillMaxWidth().then(shift), horizontalArrangement = Arrangement.End) {
-                BubbleBody(line, emojiOnly, rooms, onQuoteClick, onJoinRoom, bubbleModifier)
+        Row(
+            Modifier.fillMaxWidth().then(shift),
+            horizontalArrangement = Arrangement.spacedBy(6.dp, if (mine) Alignment.End else Alignment.Start),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            if (mine) TimeLabel(time) else ChatAvatar(line, onClick = onAvatarClick)
+            Box(Modifier.weight(1f, fill = false)) {
+                BubbleBody(
+                    line,
+                    emojiOnly,
+                    rooms,
+                    onQuoteClick,
+                    onJoinRoom,
+                    bubbleModifier,
+                    header =
+                        if (mine) {
+                            null
+                        } else {
+                            { SenderHeader(line.name, info?.first, info?.second, host) }
+                        },
+                )
             }
-        } else {
-            // Obrolan hanya untuk akun: tiap pesan orang lain membawa foto profil (atau inisial) di pesan TERAKHIR kelompoknya
-            // dan nama di pesan PERTAMA kelompoknya; pesan di tengah hanya memberi ruang kosong selebar foto.
-            Row(Modifier.fillMaxWidth().then(shift), horizontalArrangement = Arrangement.Start, verticalAlignment = Alignment.Bottom) {
-                if (lastOfGroup) ChatAvatar(line, onClick = onAvatarClick) else Spacer(Modifier.size(32.dp))
-                Spacer(Modifier.width(8.dp))
-                Column(horizontalAlignment = Alignment.Start) {
-                    if (firstOfGroup) {
-                        BasicText(
-                            line.name,
-                            style = MvTheme.type.caption.copy(color = if (host) c.accent else c.inkMuted, fontWeight = FontWeight.SemiBold),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.widthIn(max = 240.dp).padding(start = 4.dp, bottom = 2.dp),
-                        )
-                    }
-                    BubbleBody(line, emojiOnly, rooms, onQuoteClick, onJoinRoom, bubbleModifier)
-                }
-            }
+            if (!mine) TimeLabel(time)
         }
     }
 
@@ -752,9 +777,11 @@ private fun BubbleBody(
     onQuoteClick: ((String) -> Unit)?,
     onJoinRoom: ((String) -> Unit)?,
     modifier: Modifier,
+    header: (@Composable () -> Unit)? = null,
 ) {
     val c = MvTheme.colors
     Column(modifier) {
+        header?.invoke()
         line.reply?.let { quote ->
             ReplyQuote(
                 name = quote.name,
@@ -788,6 +815,37 @@ private fun BubbleBody(
     }
 }
 
+/** Nama, @username, dan gelar pengirim, sama seperti di chat pribadi. */
+@Composable
+private fun SenderHeader(name: String, username: String?, points: Int?, host: Boolean) {
+    val c = MvTheme.colors
+    val title = points?.let(::listenerTitleOf)
+    Column(Modifier.padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            BasicText(
+                name,
+                style = MvTheme.type.bodyMedium.copy(color = if (host) c.accent else title?.tint() ?: c.ink, fontWeight = FontWeight.Bold),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            username?.let {
+                BasicText("@$it", style = MvTheme.type.caption.copy(color = c.inkFaint), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        title?.let { TitleBadge(it) }
+    }
+}
+
+/** Kirim poin gelarku supaya pengirim lain bisa melihat gelarku. */
+@Composable
+private fun PublishMyPoints() {
+    val own = rememberOwnProfile("", null)
+    val signedIn by Friends.me.collectAsState()
+    val points = listenerScore(own.libSongs, own.totalPlays)
+    LaunchedEffect(points, signedIn) { if (points > 0) Friends.publishPoints(points) }
+}
+
 /** Hanya emoji (maks. 16 karakter), tanpa balasan/lampiran: tampil besar tanpa gelembung. */
 private fun isEmojiOnly(line: TogetherChatMessage): Boolean {
     if (line.attachment != null || line.reply != null) return false
@@ -800,7 +858,7 @@ private fun isEmojiOnly(line: TogetherChatMessage): Boolean {
 
 /** Lingkaran berisi panah balas yang muncul dari tepi kiri saat gelembung digeser; membesar dan menebal sampai ambang tercapai. */
 @Composable
-private fun SwipeReplyIcon(
+internal fun SwipeReplyIcon(
     progress: Float,
     modifier: Modifier = Modifier,
 ) {
@@ -825,7 +883,7 @@ private fun SwipeReplyIcon(
  * tidak ditampilkan. Blokir berwarna merah. Mengetuk di luar menutup.
  */
 @Composable
-private fun ChatMessageMenu(
+internal fun ChatMessageMenu(
     mine: Boolean,
     blockName: String,
     onDismiss: () -> Unit,
@@ -1002,7 +1060,7 @@ private fun ChatAvatar(
 
 /** Kutipan pesan yang dibalas, di dalam gelembung: garis aksen di kiri, nama, lalu teks satu-dua baris. */
 @Composable
-private fun ReplyQuote(
+internal fun ReplyQuote(
     name: String,
     text: String,
     kind: TogetherAttachmentKind?,

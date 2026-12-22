@@ -69,6 +69,7 @@
         <data android:pathPrefix="/p/" />
         <data android:pathPrefix="/t/" />
         <data android:pathPrefix="/c/" />
+        <data android:pathPrefix="/f/" />
       </intent-filter>
     </activity>
 
@@ -311,6 +312,9 @@
       android:exported="false" />
 
     <!-- Tombol Terima/Tambah/Tolak di notifikasi permintaan masuk dan saran lagu Listen Together (host). -->
+    <receiver
+      android:name=".push.ChatNotificationReceiver"
+      android:exported="false" />
     <receiver
       android:name=".together.TogetherRequestActionReceiver"
       android:exported="false" />

@@ -34,6 +34,9 @@ class MvMessagingService : FirebaseMessagingService() {
         // Chat teman yang sedang terbuka di layar tidak perlu notifikasi.
         val openFriend = id.my.aurely.app.friends.Friends.screen.value
         if (payload.type == PushType.FriendMessage && isAppInForeground() && payload.route == PushPayloadParser.FRIEND_ROUTE + openFriend) return
+        // Teman yang di-mute: pesan dan ajakannya tidak memunculkan notifikasi.
+        val chatPush = payload.type == PushType.FriendMessage || payload.type == PushType.TogetherInvite
+        if (chatPush && friend != null && id.my.aurely.app.friends.Friends.isMuted(applicationContext, friend)) return
         PushNotifier.show(applicationContext, payload, message.messageId)
     }
 

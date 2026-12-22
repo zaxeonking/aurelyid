@@ -448,8 +448,19 @@ fun MyPlaylistScreen(
                                                 enabled = tracks.isNotEmpty(),
                                                 onClick = {
                                                     dismiss()
-                                                    share.open(playlist?.name ?: moreTitle, tracks, id)
-                                                    overlays.showSheet(context.getString(R.string.sharelink_sheet_title)) { close -> ShareLinkSheet(share, close) }
+                                                    val name = playlist?.name ?: moreTitle
+                                                    val title = context.getString(R.string.sharelink_sheet_title)
+                                                    val copy = {
+                                                        share.open(name, tracks, id)
+                                                        overlays.showSheet(title) { done -> ShareLinkSheet(share, done) }
+                                                    }
+                                                    if (isPodcastPage) {
+                                                        copy()
+                                                    } else {
+                                                        overlays.showSheet(title) { close ->
+                                                            ShareChoiceSheet(id, name, onCopy = { close(); copy() }, onTogether = close)
+                                                        }
+                                                    }
                                                 },
                                             )
                                         }

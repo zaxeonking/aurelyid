@@ -218,8 +218,18 @@ private fun MineMenu(
                         enabled = count > 0 && tracks.isNotEmpty(),
                         onClick = {
                             dismiss()
-                            share.open(playlist.name, tracks, playlist.id)
-                            overlays.showSheet(shareTitle) { close -> ShareLinkSheet(share, close) }
+                            overlays.showSheet(shareTitle) { close ->
+                                ShareChoiceSheet(
+                                    playlistId = playlist.id,
+                                    name = playlist.name,
+                                    onCopy = {
+                                        close()
+                                        share.open(playlist.name, tracks, playlist.id)
+                                        overlays.showSheet(shareTitle) { done -> ShareLinkSheet(share, done) }
+                                    },
+                                    onTogether = close,
+                                )
+                            }
                         },
                     )
                 }

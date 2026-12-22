@@ -1269,6 +1269,11 @@ private fun RoomPage(
                     leadingIcon = PlayerIcons.Share,
                 )
             }
+            val friendLinks by id.my.aurely.app.friends.Friends.links.collectAsState()
+            if (friendLinks.any { it.accepted }) {
+                BasicText(stringResource(R.string.friends_invite), style = MvTheme.type.label.copy(color = c.inkMuted))
+                id.my.aurely.app.ui.friends.FriendPicker(stringResource(R.string.friends_invite_short)) { id.my.aurely.app.friends.Friends.invite(it) }
+            }
         }
     }
 
@@ -2053,7 +2058,7 @@ internal fun PopupBackBar(onBack: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
-private fun createInviteQrBitmap(value: String): Bitmap? = runCatching {
+internal fun createInviteQrBitmap(value: String): Bitmap? = runCatching {
     val hints = mapOf(EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M, EncodeHintType.MARGIN to 2, EncodeHintType.CHARACTER_SET to "UTF-8")
     val matrix = MultiFormatWriter().encode(value, BarcodeFormat.QR_CODE, 720, 720, hints)
     Bitmap.createBitmap(matrix.width, matrix.height, Bitmap.Config.ARGB_8888).also { bitmap ->

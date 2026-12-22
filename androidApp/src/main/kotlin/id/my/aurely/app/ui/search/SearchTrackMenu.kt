@@ -205,6 +205,7 @@ private fun SearchTrackMenuContent(
             )
         }
         if (shareSong != null) id.my.aurely.app.ui.library.ShareSongAction(track, shareSong, dismiss)
+        id.my.aurely.app.ui.friends.SendToFriendAction(track, dismiss)
         if (speedDial != null) {
             val pins by speedDial.pins.collectAsState()
             val pinned = pins.any { radioTrackKey(it) == radioTrackKey(track) }
