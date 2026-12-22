@@ -128,13 +128,7 @@ jobs:
           sed -i "s|\(LEGAL_CONTACT_URL: String = \)\"[^\"]*\"|\1\"https://github.com/$GITHUB_REPOSITORY/issues\"|" shared/src/commonMain/kotlin/id/my/aurely/shared/legal/LegalDocs.kt
 
       - name: Build APK release (belum bertanda tangan)
-        env:
-          BACKUP_API_URL: ${{ vars.BACKUP_API_URL }}
-          TOGETHER_API_URL: ${{ vars.TOGETHER_API_URL }}
         run: |
-          if [ -z "$BACKUP_API_URL" ] || [ -z "$TOGETHER_API_URL" ]; then
-            echo "::warning::Variable BACKUP_API_URL / TOGETHER_API_URL kosong. APK dibuat tanpa server."
-          fi
           for i in 1 2 3; do
             gradle :androidApp:assembleRelease --no-daemon \
               -PMV_VERSION_NAME="${{ steps.ver.outputs.version }}" \
