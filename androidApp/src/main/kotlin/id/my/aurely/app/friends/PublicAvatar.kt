@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import id.my.aurely.app.AurelyApp
 import id.my.aurely.app.BuildConfig
+import id.my.aurely.app.firebase.AurelyFirebase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
