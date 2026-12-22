@@ -1,5 +1,6 @@
 package id.my.aurely.app
 
+import id.my.aurely.shared.domain.download.downloadKeyOf
 import android.app.Application
 import kotlin.random.asKotlinRandom
 import kotlinx.coroutines.async
@@ -1085,7 +1086,7 @@ class AurelyApp : Application(), SingletonImageLoader.Factory, androidx.work.Con
         val candidates =
             tracks.mapNotNull { t ->
                 val id = podcastVideoIdOf(t) ?: return@mapNotNull null
-                val key = id.my.aurely.shared.domain.download.downloadKeyOf(t)
+                val key = downloadKeyOf(t)
                 if (key in downloaded || offlineVideos.has(id)) null else VideoCandidate(id, key, t.title)
             }.distinctBy { it.key }
         if (candidates.isNotEmpty()) offlineVideos.setWanted(askVideo(candidates))

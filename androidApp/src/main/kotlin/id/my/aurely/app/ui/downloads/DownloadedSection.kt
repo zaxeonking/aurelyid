@@ -1,5 +1,6 @@
 package id.my.aurely.app.ui.downloads
 
+import id.my.aurely.app.ui.rememberTrackPlaylistLabel
 import id.my.aurely.app.designsystem.mvPressScale
 import id.my.aurely.app.designsystem.mvClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -250,7 +251,7 @@ private fun LazyListScope.groupItems(
             onClick = onPlay,
             onLongClick = { onRowMenu(item) },
             active = active,
-            savedIn = id.my.aurely.app.ui.rememberTrackPlaylistLabel(item.track),
+            savedIn = rememberTrackPlaylistLabel(item.track),
             modifier = Modifier.padding(horizontal = (gutter - 8.dp).coerceAtLeast(0.dp)),
             // Sampul berkas lokal dulu (`file://`, hanya bila berkasnya ada); tidak ada = sampul asli lagu dari jaringan; lalu gradien.
             cover = {

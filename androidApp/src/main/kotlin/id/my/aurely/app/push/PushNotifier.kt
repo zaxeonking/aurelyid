@@ -1,5 +1,6 @@
 package id.my.aurely.app.push
 
+import id.my.aurely.app.appearance.AppearancePrefs
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -75,7 +76,7 @@ object PushNotifier {
         val n =
             NotificationCompat.Builder(context, channelOf(payload.type))
                 .setSmallIcon(R.drawable.ic_stat_aurely)
-                .setColor(id.my.aurely.app.appearance.AppearancePrefs.notificationColor(context))
+                .setColor(AppearancePrefs.notificationColor(context))
                 .setContentTitle(payload.title)
                 .setContentText(payload.body)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(payload.body))

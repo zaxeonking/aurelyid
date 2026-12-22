@@ -1,5 +1,9 @@
 package id.my.aurely.app.ui.search
 
+import id.my.aurely.shared.library.sourceSaveNotice
+import id.my.aurely.shared.library.saveSourcePlaylist
+import id.my.aurely.shared.library.noticeForError
+import id.my.aurely.shared.core.result.Outcome
 import id.my.aurely.shared.domain.catalog.Artist
 import id.my.aurely.shared.domain.catalog.Genre
 import id.my.aurely.shared.home.ArtistOpen
@@ -143,12 +147,12 @@ class SearchModel(
          * sama (milik pengguna) tidak dipindahkan, dan album yang sudah dikembalikan ke Playlist tidak ditandai ulang.
          */
         asAlbum: Boolean = false,
-    ) = when (val r = id.my.aurely.shared.library.saveSourcePlaylist(mine, "detail:$id", title, tracks)) {
-        is id.my.aurely.shared.core.result.Outcome.Ok -> {
+    ) = when (val r = saveSourcePlaylist(mine, "detail:$id", title, tracks)) {
+        is Outcome.Ok -> {
             if (asAlbum && !r.value.existed) markAlbum(r.value.playlist.id)
-            id.my.aurely.shared.library.sourceSaveNotice(r.value, album = asAlbum)
+            sourceSaveNotice(r.value, album = asAlbum)
         }
-        is id.my.aurely.shared.core.result.Outcome.Err -> id.my.aurely.shared.library.noticeForError(r.error)
+        is Outcome.Err -> noticeForError(r.error)
     }
 
     /**

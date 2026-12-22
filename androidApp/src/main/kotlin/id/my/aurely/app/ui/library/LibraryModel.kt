@@ -1,5 +1,6 @@
 package id.my.aurely.app.ui.library
 
+import id.my.aurely.shared.library.albumIdsWith
 import id.my.aurely.shared.core.error.StorageHealth
 import id.my.aurely.shared.core.result.Outcome
 import id.my.aurely.shared.domain.history.RecentPlay
@@ -116,7 +117,7 @@ class LibraryModel(
         album: Boolean,
     ) {
         albumLock.withLock {
-            val next = id.my.aurely.shared.library.albumIdsWith(albums.read(), id, album)
+            val next = albumIdsWith(albums.read(), id, album)
             albums.write(next)
             albumIdsState.value = next
         }

@@ -331,7 +331,7 @@ fun MyPlaylistScreen(
     val moreTitle = stringResource(R.string.mypl_more)
     val context = LocalContext.current
     LaunchedEffect(actions.radioNothingFound, model) {
-        actions.radioNothingFound.collect { model.post(id.my.aurely.shared.library.LibraryNotice.RadioNothingFound) }
+        actions.radioNothingFound.collect { model.post(LibraryNotice.RadioNothingFound) }
     }
     LaunchedEffect(playlist?.tracks) {
         // Hanya perlu saat mode pilih aktif; di luar itu tidak ada yang dibuang (hindari memetakan 700+ id tiap perubahan).

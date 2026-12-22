@@ -1,4 +1,4 @@
-Aurely 6.0.12
+Aurely 6.0.13
 
 Seluruh nama lama dihapus. Data lokal, setelan, dan cadangan dari versi sebelumnya tidak terbaca; masuk akun lagi untuk memulihkan yang tersinkron.
 
