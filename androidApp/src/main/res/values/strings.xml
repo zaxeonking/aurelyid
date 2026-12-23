@@ -2352,7 +2352,9 @@
     <string name="logout_no_backup">You do not have a backup yet. Back up first?</string>
     <string name="logout_check_failed">Your data could not be checked. Check your connection, or log out anyway.</string>
     <string name="logout_backup_first">Back up first</string>
-    <string name="logout_anyway">Log out without backup</string>
+    <string name="logout_anyway">Sign out and delete</string>
+    <string name="logout_wipe_note">Signing out removes this account\'s data from this phone. Anything not backed up is lost.</string>
+    <string name="logout_cleared">Signed out. Account data was removed from this phone.</string>
     <string name="logout_backup_failed">Backup failed, so you are still signed in.</string>
     <string name="streak_restore">Restore %1$d-day streak (%2$d left this month)</string>
     <string name="streak_title">Day streak!</string>
@@ -2371,4 +2373,23 @@
   <string name="together_popup_ok">OK</string>
   <string name="admin_title">Admin</string>
   <string name="admin_hint">Notifikasi, masukan, dan chat pengguna</string>
+  <string name="about_title">About Aurely</string>
+  <string name="about_hint">Version, website, and license</string>
+  <string name="about_version">Version %1$s</string>
+  <string name="about_tagline">Listen on your own or together.</string>
+  <string name="about_maker">Made by</string>
+  <string name="about_maker_body">Aurely is built and maintained by an independent developer.</string>
+  <string name="about_check_update">Check for updates</string>
+  <string name="about_report">Report a problem</string>
+  <string name="about_website">Official website</string>
+  <string name="about_source">App source code</string>
+  <string name="about_source_web">Website source code</string>
+  <string name="about_license">License</string>
+  <string name="about_free_note">Aurely is free. Don\'t pay anyone for it, and download it only from aurely.my.id.</string>
+  <string name="about_support">Support the developer</string>
+  <string name="about_alerts">Notifications</string>
+  <string name="about_update_notif">Update notifications</string>
+  <string name="about_update_notif_hint">Tell me when a new version is out</string>
+  <string name="about_crash_report">Crash reports</string>
+  <string name="about_crash_report_hint">If the app crashes, show a notification and copy the details. Nothing is sent automatically.</string>
 </resources>

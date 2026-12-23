@@ -91,6 +91,9 @@ private val Legal =
         HubEntry(SettingsSection.Terms, SettingsIcons.FileText, R.string.settings_hint_terms),
     )
 
+// Supaya kembali dari Cek pembaruan mendarat di halaman Tentang lagi.
+private var returnToAbout = false
+
 internal var openMyProfileRequest by androidx.compose.runtime.mutableStateOf(false)
 
 @Composable
@@ -113,6 +116,7 @@ fun SettingsHubScreen(
             showMyProfile = true
         }
     }
+    var showAbout by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(returnToAbout.also { returnToAbout = false }) }
     var showAdmin by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val adminUid = id.my.aurely.app.feedback.AdminApi.myUid
     var isAdmin by remember(adminUid) { mutableStateOf(false) }
@@ -126,6 +130,18 @@ fun SettingsHubScreen(
     }
     if (showFeedback) {
         FeedbackScreen(contentPadding = contentPadding, onUp = { showFeedback = false }, modifier = modifier)
+        return
+    }
+    if (showAbout) {
+        AboutScreen(
+            contentPadding = contentPadding,
+            onUp = { showAbout = false },
+            onCheckUpdate = {
+                returnToAbout = true
+                onOpen(SettingsSection.Update)
+            },
+            modifier = modifier,
+        )
         return
     }
     if (showAdmin) {
@@ -200,6 +216,7 @@ fun SettingsHubScreen(
             modifier = Modifier.mvIn(4),
         )
         MvSettingsGroup(Modifier.mvIn(5), stringResource(R.string.settings_group_about)) {
+            FeedbackRow(R.string.about_title, R.string.about_hint) { showAbout = true }
             if (id.my.aurely.app.feedback.FeedbackApi.available) {
                 FeedbackRow(R.string.official_chat_title, R.string.official_chat_hint) { id.my.aurely.app.feedback.OfficialChatApi.open.value = true }
                 FeedbackRow(R.string.feedback_title, R.string.feedback_hint) { showFeedback = true }

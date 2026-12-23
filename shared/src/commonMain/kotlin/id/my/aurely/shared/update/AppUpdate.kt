@@ -5,7 +5,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-const val UPDATE_REPO: String = "zaxeonking/aurely"
+const val UPDATE_REPO: String = "zaxeonking/aurelyid"
 
 data class ReleaseInfo(
     val version: String,

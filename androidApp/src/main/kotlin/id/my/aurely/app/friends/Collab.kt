@@ -8,6 +8,7 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.Source
 import id.my.aurely.app.AurelyApp
 import id.my.aurely.app.firebase.AurelyFirebase
 import id.my.aurely.shared.domain.player.PlaybackStatus
@@ -20,9 +21,11 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 
 fun streakDay(nowMs: Long = System.currentTimeMillis()): Long = (nowMs + 25_200_000L) / 86_400_000L
 
@@ -95,6 +98,12 @@ object Collabs {
     private var openReg: ListenerRegistration? = null
     private var tracksReg: ListenerRegistration? = null
     private var playsReg: ListenerRegistration? = null
+    private var friendsReg: ListenerRegistration? = null
+    private var reconciling = false
+
+    // Hanya berisi data yang sudah dipastikan server; null = belum boleh dipakai untuk menghapus apa pun.
+    private val serverLists = MutableStateFlow<List<CollabList>?>(null)
+    private val serverFriends = MutableStateFlow<Set<String>?>(null)
     private var listening = false
     private val scope by lazy { CoroutineScope(SupervisorJob() + Dispatchers.Main) }
 
@@ -144,15 +153,37 @@ object Collabs {
     fun onAccount(app: AurelyApp, fid: String?) {
         this.app = app
         listsReg?.remove()
+        friendsReg?.remove()
+        serverLists.value = null
+        serverFriends.value = null
         close()
         lists.value = emptyList()
         setPending(pending.value ?: prefs()?.getString("pending_collab", null))
         if (fid == null) return
         listsReg =
-            col().whereArrayContains("members", fid).addSnapshotListener { snap, error ->
-                if (error != null) return@addSnapshotListener fail(error)
+            col().whereArrayContains("members", fid).addSnapshotListener(MetadataChanges.INCLUDE) { snap, error ->
+                if (error != null) {
+                    serverLists.value = null
+                    return@addSnapshotListener fail(error)
+                }
                 lists.value = snap?.documents?.mapNotNull(::parse).orEmpty().sortedBy { it.name.lowercase() }
+                serverLists.value = lists.value.takeIf { snap?.metadata?.isFromCache == false && !snap.metadata.hasPendingWrites() }
             }
+        friendsReg =
+            AurelyFirebase.firestore.collection("friends").whereArrayContains("members", fid)
+                .addSnapshotListener(MetadataChanges.INCLUDE) { snap, error ->
+                    if (error != null || snap == null || snap.metadata.isFromCache) {
+                        serverFriends.value = null
+                        return@addSnapshotListener
+                    }
+                    serverFriends.value =
+                        snap.documents
+                            .filter { it.getString("status") == "accepted" && it.getBoolean("unfriended") != true }
+                            .flatMap { (it.get("members") as? List<*>)?.filterIsInstance<String>().orEmpty() }
+                            .filter { it != fid }
+                            .toSet()
+                }
+        watchFriendship()
         watchPlayback()
         Mirror.start(app)
     }
@@ -335,15 +366,19 @@ object Collabs {
             batch.commit().addOnFailureListener(::fail)
         } else {
             close()
-            doc.update(
-                mapOf(
-                    "members" to FieldValue.arrayRemove(mine),
-                    "names.$mine" to FieldValue.delete(),
-                    "photos.$mine" to FieldValue.delete(),
-                    "act.$mine" to FieldValue.delete(),
-                ),
-            ).addOnFailureListener(::fail)
+            quit(list.id, mine)
         }
+    }
+
+    private fun quit(id: String, mine: String) {
+        col().document(id).update(
+            mapOf(
+                "members" to FieldValue.arrayRemove(mine),
+                "names.$mine" to FieldValue.delete(),
+                "photos.$mine" to FieldValue.delete(),
+                "act.$mine" to FieldValue.delete(),
+            ),
+        ).addOnFailureListener(::fail)
     }
 
     /** Hanya pemilik: keluarkan satu anggota. Lagu yang sudah dia tambahkan tetap ada. */
@@ -357,6 +392,74 @@ object Collabs {
                 "act.$fid" to FieldValue.delete(),
             ),
         ).addOnFailureListener(::fail)
+    }
+
+    private fun watchFriendship() {
+        if (reconciling) return
+        reconciling = true
+        scope.launch {
+            combine(serverLists, serverFriends) { l, f -> l to f }.collectLatest { (all, friends) ->
+                if (all == null || friends == null) return@collectLatest
+                // Jeda: dua listener bisa tiba tidak bersamaan.
+                delay(5_000L)
+                val mine = Friends.me.value ?: return@collectLatest
+                all.forEach { list ->
+                    runCatching { reconcile(mine, list, friends) }.onFailure {
+                        if (it is kotlinx.coroutines.CancellationException) throw it
+                        Log.w(TAG, "Unfriend cleanup failed", it)
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun reconcile(mine: String, list: CollabList, friends: Set<String>) {
+        if (list.owner != mine) {
+            // Sudah tidak berteman dengan pemilik: keluar sendiri.
+            if (list.owner !in friends) {
+                if (open.value?.id == list.id) closeScreen(list.id)
+                quit(list.id, mine)
+            }
+            return
+        }
+        val prefs = prefs() ?: return
+        val seenKey = "collab_seen_${list.id}"
+        val current = list.members.filter { it != mine }.toSet()
+        val strangers = current - friends
+        // Anggota yang tadinya ada lalu keluar sendiri karena dia yang meng-unfriend.
+        val goneStrangers = prefs.getStringSet(seenKey, emptySet()).orEmpty() - current - friends
+        if ((strangers.isNotEmpty() || goneStrangers.isNotEmpty()) && (current - strangers).isEmpty()) {
+            dissolve(mine, list)
+            prefs.edit().remove(seenKey).apply()
+        } else {
+            strangers.forEach { kick(list, it) }
+            prefs.edit().putStringSet(seenKey, current - strangers).apply()
+        }
+    }
+
+    private fun closeScreen(id: String) {
+        close()
+        if (Friends.screen.value == "collab:$id") Friends.screen.value = ""
+    }
+
+    /** Tinggal pemilik sendiri: kembali jadi playlist biasa di HP, data bareng di server dihapus. */
+    private suspend fun dissolve(mine: String, list: CollabList) {
+        val app = app ?: return
+        if (!Mirror.detach(app, mine, list)) return
+        val doc = col().document(list.id)
+        val inside =
+            doc.collection("tracks").get(Source.SERVER).await().documents +
+                doc.collection("plays").get(Source.SERVER).await().documents
+        inside.chunked(400).forEach { part ->
+            val batch = AurelyFirebase.firestore.batch()
+            part.forEach { batch.delete(it.reference) }
+            batch.commit().await()
+        }
+        closeScreen(list.id)
+        val batch = AurelyFirebase.firestore.batch()
+        batch.delete(doc.collection("secret").document("link"))
+        batch.delete(doc)
+        batch.commit().await()
     }
 
     private fun watchPlayback() {

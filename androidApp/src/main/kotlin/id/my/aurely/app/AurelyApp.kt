@@ -1243,6 +1243,14 @@ class AurelyApp : Application(), SingletonImageLoader.Factory, androidx.work.Con
             onBeforeDelete = { accountCloudSyncScheduler.stop(); autoBackup.apply(signedIn = false); dataOwner.release() },
             logoutWarning = { logoutWarning() },
             backupBeforeLogout = { backupBeforeLogout() },
+            onLoggedOut = {
+                dataOwner.markLogoutWipe()
+                appScope.launch(kotlinx.coroutines.Dispatchers.Main) {
+                    // Beri waktu Firebase menyimpan status keluar sebelum proses dimatikan.
+                    kotlinx.coroutines.delay(1_500L)
+                    dataOwner.restartForWipe()
+                }
+            },
             passkey = id.my.aurely.app.firebase.PasskeyClient(id.my.aurely.app.BuildConfig.BACKUP_API_URL),
         ).also { model ->
             appScope.launch {
@@ -1360,8 +1368,10 @@ class AurelyApp : Application(), SingletonImageLoader.Factory, androidx.work.Con
                 logger,
                 Thread.getDefaultUncaughtExceptionHandler(),
                 onCrash = { report ->
-                    java.io.File(filesDir, CRASH_REPORT_FILE).writeText(report)
-                    CrashNotifier.post(this)
+                    if (AlertPrefs.crashReport(this)) {
+                        java.io.File(filesDir, CRASH_REPORT_FILE).writeText(report)
+                        CrashNotifier.post(this)
+                    }
                 },
             ),
         )

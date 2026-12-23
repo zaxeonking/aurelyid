@@ -225,8 +225,13 @@ class TogetherModel(
 
     fun skipNext() = host.dispatch(UserAction.Next)
 
+    val guestMuted: StateFlow<Boolean> get() = host.guestMuted
+
+    fun toggleGuestMute() = host.toggleGuestMute()
+
     init {
         scope.launch { controller.status.map { it.locksGuestControls() }.distinctUntilChanged().collect { host.setTransportLocked(it) } }
+        scope.launch { guestLocked.collect { if (!it && host.guestMuted.value) host.toggleGuestMute() } }
         host.setGuestControlSink { event ->
             when (event) {
                 UserAction.Pause -> controller.sendGuestControl("pause")

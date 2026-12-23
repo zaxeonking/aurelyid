@@ -419,7 +419,9 @@
     <string name="logout_no_backup">Kamu belum punya cadangan. Cadangkan dulu?</string>
     <string name="logout_check_failed">Data belum bisa dicek. Periksa koneksi, atau keluar saja.</string>
     <string name="logout_backup_first">Cadangkan dulu</string>
-    <string name="logout_anyway">Keluar tanpa cadangan</string>
+    <string name="logout_anyway">Keluar dan hapus</string>
+    <string name="logout_wipe_note">Keluar akan menghapus data akun dari HP ini. Yang belum dicadangkan akan hilang.</string>
+    <string name="logout_cleared">Sudah keluar. Data akun di HP ini dihapus.</string>
     <string name="logout_backup_failed">Cadangan gagal, jadi kamu masih masuk.</string>
     <string name="streak_restore">Pulihkan streak %1$d hari (sisa %2$d bulan ini)</string>
     <string name="streak_title">Hari beruntun!</string>
@@ -437,4 +439,23 @@
   <string name="together_popup_failed">Room tidak bisa dibuka</string>
   <string name="together_popup_ok">OK</string>
   <string name="together_ended_expired">Room ditutup karena 10 menit tidak ada tamu.</string>
+  <string name="about_title">Tentang Aurely</string>
+  <string name="about_hint">Versi, situs, dan lisensi</string>
+  <string name="about_version">Versi %1$s</string>
+  <string name="about_tagline">Dengar musik, sendiri atau bareng.</string>
+  <string name="about_maker">Pembuat</string>
+  <string name="about_maker_body">Aurely dibuat dan dirawat oleh pengembang independen.</string>
+  <string name="about_check_update">Cek pembaruan</string>
+  <string name="about_report">Laporkan masalah</string>
+  <string name="about_website">Situs resmi</string>
+  <string name="about_source">Kode sumber app</string>
+  <string name="about_source_web">Kode sumber web</string>
+  <string name="about_license">Lisensi</string>
+  <string name="about_free_note">Aurely gratis. Jangan bayar siapa pun untuk app ini, dan unduh hanya dari aurely.my.id.</string>
+  <string name="about_support">Dukung pembuat</string>
+  <string name="about_alerts">Notifikasi</string>
+  <string name="about_update_notif">Notifikasi pembaruan</string>
+  <string name="about_update_notif_hint">Kabari kalau ada versi baru</string>
+  <string name="about_crash_report">Laporan crash</string>
+  <string name="about_crash_report_hint">Kalau app crash, tampilkan notifikasi dan salin detailnya. Tidak dikirim otomatis.</string>
 </resources>

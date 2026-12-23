@@ -544,7 +544,7 @@ private fun SignedInContent(
     ui.logoutAsk?.let { warning ->
         MvConfirmDialog(
             title = stringResource(R.string.logout_ask_title),
-            message = warning,
+            message = warning + "\n\n" + stringResource(R.string.logout_wipe_note),
             confirmText = stringResource(R.string.logout_backup_first),
             dismissText = stringResource(R.string.account_sync_login_cancel),
             onConfirm = { model.confirmLogout(backupFirst = true) },

@@ -16,7 +16,7 @@ private const val SNAPSHOT_PREFIX = "mv:account-sync:snapshot:v1:"
 
 /**
  * Data di HP milik siapa. owner "" = tamu (digabung ke akun yang login), null = belum tercatat
- * (pasang lama). Login akun lain: tandai, mulai ulang app, lalu hapus sebelum apa pun dimuat.
+ * (pasang lama). Logout atau login akun lain: tandai, mulai ulang app, lalu hapus sebelum apa pun dimuat.
  */
 class DataOwner(private val app: AurelyApp) {
     private val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -41,6 +41,11 @@ class DataOwner(private val app: AurelyApp) {
         return other
     }
 
+    /** Logout: hapus data akun di HP, sesudahnya milik tamu. Server dan cadangan tidak disentuh. */
+    fun markLogoutWipe() {
+        prefs.edit().putString(KEY_WIPE_FOR, "").commit()
+    }
+
     /** Akun dihapus: data yang tertinggal dianggap data tamu. */
     fun release() {
         prefs.edit().putString(KEY_OWNER, "").apply()
@@ -57,7 +62,8 @@ class DataOwner(private val app: AurelyApp) {
         val next = prefs.getString(KEY_WIPE_FOR, null) ?: return
         runBlocking { wipe() }
         prefs.edit().putString(KEY_OWNER, next).remove(KEY_WIPE_FOR).commit()
-        Toast.makeText(app, R.string.account_switch_replacing, Toast.LENGTH_LONG).show()
+        val message = if (next.isEmpty()) R.string.logout_cleared else R.string.account_switch_replacing
+        Toast.makeText(app, message, Toast.LENGTH_LONG).show()
     }
 
     private suspend fun wipe() {

@@ -19,6 +19,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
 
 object Mirror {
@@ -27,6 +29,7 @@ object Mirror {
     private var started = false
     private val poke = MutableStateFlow(0)
     private val done = HashMap<String, String>()
+    private val lock = Mutex()
     private val scope by lazy { CoroutineScope(SupervisorJob() + Dispatchers.Main) }
 
     fun key(track: Track): String = "${track.title.trim().lowercase()}|${track.artistText.trim().lowercase()}"
@@ -43,7 +46,7 @@ object Mirror {
                     delay(2_000L)
                     val mine = Friends.me.value ?: return@collect
                     for (list in Collabs.lists.value) {
-                        runCatching { sync(app, mine, list) }.onFailure { Log.w(TAG, "Sync failed", it) }
+                        runCatching { lock.withLock { sync(app, mine, list) } }.onFailure { Log.w(TAG, "Sync failed", it) }
                     }
                 }
         }
@@ -81,6 +84,28 @@ object Mirror {
         }
         Collabs.create(name, onId = { prefs.edit().putString(it, playlistId).apply() }, onSaved = { poke.value++ })
     }
+
+    /**
+     * Pastikan semua lagu playlist bareng ada di playlist lokal, lalu putuskan tautannya
+     * supaya sinkron tidak ikut menghapus lagu lokal saat isi di server dihapus.
+     * false = belum aman, jangan hapus apa pun.
+     */
+    suspend fun detach(app: AurelyApp, mine: String, list: CollabList): Boolean =
+        lock.withLock {
+            val prefs = links(app, mine)
+            if (prefs.getString(list.id, null) == UNLINKED) prefs.edit().remove(list.id).apply()
+            done.remove(list.id)
+            sync(app, mine, list)
+            val localId = prefs.getString(list.id, null)
+            val local = app.userPlaylistRepository.playlists().first().firstOrNull { it.id == localId } ?: return@withLock false
+            val have = local.tracks.map { Collabs.keyOf(it) }.toSet()
+            val remote =
+                AurelyFirebase.firestore.collection("collabs").document(list.id).collection("tracks")
+                    .get(Source.SERVER).await().documents
+            if (remote.any { it.id !in have }) return@withLock false
+            prefs.edit().putString(list.id, UNLINKED).remove("base_${list.id}").apply()
+            true
+        }
 
     private suspend fun sync(app: AurelyApp, mine: String, list: CollabList) {
         val prefs = links(app, mine)

@@ -16,7 +16,7 @@ data class LegalDoc(
     val sections: List<LegalSection>,
 )
 
-const val LEGAL_CONTACT_URL: String = "https://github.com/zaxeonking/aurely/issues"
+const val LEGAL_CONTACT_URL: String = "https://github.com/zaxeonking/aurelyid/issues"
 
 object LegalDocs {
     val Privacy: LegalDoc =

@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import id.my.aurely.app.AlertPrefs
 import id.my.aurely.app.MainActivity
 import id.my.aurely.app.R
 import id.my.aurely.app.appearance.AppearancePrefs
@@ -27,7 +28,7 @@ internal class UpdateNotifier(
         installed: String,
         release: ReleaseInfo,
     ): Boolean {
-        if (!manager.areNotificationsEnabled()) return false
+        if (!AlertPrefs.updateNotif(app) || !manager.areNotificationsEnabled()) return false
         ensureChannel()
         val open =
             PendingIntent.getActivity(
@@ -60,6 +61,8 @@ internal class UpdateNotifier(
             false
         }
     }
+
+    fun cancel() = manager.cancel(NOTIFICATION_ID)
 
     fun clearIfInstalled(installed: String?) {
         if (UpdateNotifyPolicy.isObsolete(installed, lastNotified())) manager.cancel(NOTIFICATION_ID)

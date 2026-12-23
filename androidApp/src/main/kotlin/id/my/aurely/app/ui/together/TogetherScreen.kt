@@ -1539,6 +1539,7 @@ private fun NowPlayingStrip(
     val c = MvTheme.colors
     val motion = MvTheme.motion
     val locked by model.guestLocked.collectAsState()
+    val muted by model.guestMuted.collectAsState()
     val lastBounds = remember { StripBounds() }
     if (!ghost && sheet != null) {
         val trackNow by rememberUpdatedState(track)
@@ -1698,16 +1699,23 @@ private fun NowPlayingStrip(
             }
             if (track != null) {
                 val controlAlpha = if (locked) 0.4f else 1f
-                Row(Modifier.graphicsLayer { alpha = controlAlpha }, verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         Modifier
                             .size(36.dp)
                             .clip(CircleShape)
                             .background(c.veil(0.12f))
-                            .then(if (locked) Modifier else Modifier.mvTap(0.9f, onClick = model::togglePlayPause)),
+                            .mvTap(0.9f, onClick = if (locked) model::toggleGuestMute else model::togglePlayPause),
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (loading) {
+                        if (locked) {
+                            // Tamu: tombol putar jadi speaker, hanya membisukan di HP ini.
+                            MvIcon(
+                                if (muted) PlayerIcons.VolumeX else PlayerIcons.Volume2,
+                                contentDescription = stringResource(if (muted) R.string.together_unmute else R.string.together_mute),
+                                tint = c.ink,
+                            )
+                        } else if (loading) {
                             MvSpinner(color = c.ink, size = 20.dp)
                         } else AnimatedContent(
                             targetState = playing,
@@ -1727,6 +1735,7 @@ private fun NowPlayingStrip(
                     Box(
                         Modifier
                             .size(36.dp)
+                            .graphicsLayer { alpha = controlAlpha }
                             .clip(CircleShape)
                             .then(if (locked) Modifier else Modifier.mvTap(0.88f, onClick = { dir = 1; model.skipNext() })),
                         contentAlignment = Alignment.Center,

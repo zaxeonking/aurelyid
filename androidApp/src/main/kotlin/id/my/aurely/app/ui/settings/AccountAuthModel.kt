@@ -61,6 +61,7 @@ class AccountAuthModel(
     private val passkey: PasskeyClient? = null,
     private val logoutWarning: suspend () -> String? = { null },
     private val backupBeforeLogout: suspend () -> Boolean = { true },
+    private val onLoggedOut: () -> Unit = {},
 ) {
     private val state = MutableStateFlow(AccountAuthUi())
 
@@ -584,6 +585,7 @@ class AccountAuthModel(
         try {
             auth.signOut()
             state.value = AccountAuthUi(message = t(R.string.acct_msg_signed_out), messageOk = true)
+            onLoggedOut()
         } catch (e: Exception) {
             state.update { it.copy(busy = false, message = t(R.string.acct_msg_logout_failed), messageOk = false) }
         }
