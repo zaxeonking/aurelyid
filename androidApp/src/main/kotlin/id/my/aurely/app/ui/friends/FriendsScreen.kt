@@ -1,5 +1,9 @@
 package id.my.aurely.app.ui.friends
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.TextRange
 import id.my.aurely.app.ui.edgeToEdgeDialog
@@ -214,7 +218,7 @@ private fun ColumnScope.FriendList(links: List<FriendLink>) {
     var held by remember { mutableStateOf<String?>(null) }
     val cleared by Friends.cleared.collectAsState()
     LaunchedEffect(friends.map { it.pair }) { friends.forEach { Friends.loadCleared(it.pair) } }
-    val chats = friends.filter { it.lastAtMs > (cleared[it.pair] ?: 0L) }
+    val chats = friends.filter { it.lastAtMs > (cleared[it.pair] ?: 0L) || !Friends.drafts[it.pair]?.first.isNullOrBlank() }
     val listState = rememberLazyListState()
     val fabShown = !listState.canScrollBackward || listState.lastScrolledBackward || !listState.canScrollForward
     val fab by animateFloatAsState(if (fabShown) 1f else 0f, spring(dampingRatio = 0.6f, stiffness = 420f), label = "fab")
@@ -233,10 +237,12 @@ private fun ColumnScope.FriendList(links: List<FriendLink>) {
                 val visible = link.lastAtMs > (cleared[link.pair] ?: 0L)
                 val preview = if (listening) stringResource(R.string.friends_listening, link.playing) else if (!visible) "" else if (Friends.lastHidden(link)) stringResource(R.string.friends_deleted_msg) else link.lastText
                 Box(mvPlace().friendEnter(index).friendScrollFx(listState, link.pair)) {
+                val draft = if (link.chatOff) null else Friends.drafts[link.pair]?.first?.takeIf { it.isNotBlank() }?.replace('\n', ' ')
                 ChatListRow(
                     link = link,
                     preview = preview,
-                    fromMe = !listening && visible && link.lastFromMe && preview.isNotEmpty(),
+                    draft = draft,
+                    fromMe = draft == null && !listening && visible && link.lastFromMe && preview.isNotEmpty(),
                     pinned = link.pair in pinned,
                     onClick = { Friends.screen.value = link.fid },
                     onLongClick = { held = link.pair },
@@ -267,6 +273,7 @@ private fun ColumnScope.FriendList(links: List<FriendLink>) {
 private fun ChatListRow(
     link: FriendLink,
     preview: String,
+    draft: String?,
     fromMe: Boolean,
     pinned: Boolean,
     onClick: () -> Unit,
@@ -316,8 +323,17 @@ private fun ChatListRow(
                     Ticks(link.lastAtMs, link, Modifier)
                     BasicText(stringResource(R.string.friends_you_prefix), style = MvTheme.type.caption.copy(color = c.inkMuted, fontWeight = FontWeight.Bold))
                 }
+                val label = stringResource(R.string.friends_draft)
                 BasicText(
-                    preview,
+                    buildAnnotatedString {
+                        if (draft == null) {
+                            append(preview)
+                        } else {
+                            withStyle(SpanStyle(color = Color(0xFF22C55E), fontWeight = FontWeight.Bold)) { append(label) }
+                            append(" ")
+                            append(draft)
+                        }
+                    },
                     style = MvTheme.type.caption.copy(color = if (link.unread) c.ink else c.inkMuted),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

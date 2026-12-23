@@ -1432,7 +1432,7 @@ class TogetherController(
 
         const val REASON_RESTART: String = "restart"
 
-        private const val QUEUE_BEHIND = 20
+        private const val QUEUE_BEHIND = 4
 
         const val MAX_SUGGESTIONS: Int = 10
         const val MAX_SONG_REQUESTS: Int = 100

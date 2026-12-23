@@ -277,6 +277,7 @@
   <string name="friends_chat_off">Chat dinonaktifkan. Riwayatnya tetap ada.</string>
   <string name="friends_card_song">Lagu</string>
   <string name="friends_card_play">Putar</string>
+  <string name="friends_draft">Draf:</string>
   <string name="friends_unblock">Buka blokir</string>
   <string name="friends_chat">Chat</string>
   <string name="friends_wants">Mau berteman denganmu</string>
@@ -365,6 +366,10 @@
   <string name="friends_deleted_msg">Pesan dihapus</string>
   <string name="collab_people">Anggota</string>
   <string name="collab_add_person">Tambah kolaborator</string>
+  <string name="collab_remove">Keluarkan</string>
+  <string name="collab_stop">Hentikan kolaborasi</string>
+  <string name="collab_quit">Keluar dari kolaborasi</string>
+  <string name="collab_tap_again">Tap lagi untuk yakin</string>
   <string name="collab_owner">Pemilik</string>
   <string name="collab_by">Playlist oleh %1$s</string>
   <string name="collab_invite_hint">Pilih teman untuk diundang. Kolaborator bisa menambah lagu.</string>
@@ -426,4 +431,10 @@
     <string name="streak_title_imlek">Gong Xi Fa Cai!</string>
     <string name="streak_title_lebaran">Selamat Idul Fitri!</string>
     <string name="streak_title_halloween">Selamat Halloween!</string>
+  <string name="together_chat_room_ended">Room sudah berakhir</string>
+  <string name="together_chat_room_ended_hint">Ajakan ini sudah tidak aktif</string>
+  <string name="together_popup_ended">Room berakhir</string>
+  <string name="together_popup_failed">Room tidak bisa dibuka</string>
+  <string name="together_popup_ok">OK</string>
+  <string name="together_ended_expired">Room ditutup karena 10 menit tidak ada tamu.</string>
 </resources>

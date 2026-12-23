@@ -23,6 +23,8 @@ enum class ListenerTitle(val min: Int) {
     val maxSongs: Int? get() = next?.let { it.min - 1 }
 }
 
-fun listenerScore(songs: Int, plays: Int): Int = songs.coerceAtLeast(0) + plays.coerceAtLeast(0)
+// Dijumlah sebagai Long: angka "tak hingga" dari admin tidak boleh meluap jadi minus.
+fun listenerScore(songs: Int, plays: Int): Int =
+    (songs.coerceAtLeast(0).toLong() + plays.coerceAtLeast(0)).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
 
 fun listenerTitleOf(points: Int): ListenerTitle = ListenerTitle.entries.last { points >= it.min }

@@ -147,6 +147,35 @@ fun MvSheetCard(
     }
 }
 
+/** Pop up pemberitahuan dengan satu tombol. */
+@Composable
+fun MvAlertDialog(
+    title: String,
+    message: String,
+    buttonText: String,
+    onDismiss: () -> Unit,
+) {
+    val c = MvTheme.colors
+    Dialog(onDismissRequest = onDismiss) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalMvBackdrop provides null) {
+            Column(
+                modifier =
+                    Modifier
+                        .mvPopIn()
+                        .fillMaxWidth()
+                        .clip(MvTheme.shapes.surface)
+                        .mvPopupSurface(MvTheme.shapes.surface)
+                        .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                BasicText(title, style = MvTheme.type.emptyTitle.copy(color = c.ink), modifier = Modifier.semantics { heading() })
+                BasicText(message, style = MvTheme.type.body.copy(color = c.inkMuted))
+                MvPopupButton(text = buttonText, onClick = onDismiss, variant = MvButtonVariant.Primary, modifier = Modifier.fillMaxWidth())
+            }
+        }
+    }
+}
+
 @Composable
 fun MvConfirmDialog(
     title: String,

@@ -320,7 +320,9 @@ internal fun ColumnScope.Chat(link: FriendLink) {
     // Draf yang baru dipulihkan bukan "sedang mengetik".
     var typed by remember(link.pair) { mutableStateOf(false) }
     SideEffect {
-        if (text.isEmpty() && replyTo == null) Friends.drafts.remove(link.pair) else Friends.drafts[link.pair] = text to replyTo
+        val draft = text to replyTo
+        // Hanya tulis kalau berubah: peta ini dipantau Compose.
+        if (text.isEmpty() && replyTo == null) Friends.drafts.remove(link.pair) else if (Friends.drafts[link.pair] != draft) Friends.drafts[link.pair] = draft
     }
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -677,7 +679,8 @@ private fun MessageRow(
                     ReplyQuote(name = quoteName.orEmpty(), text = quote.text.ifEmpty { stringResource(R.string.friends_deleted_msg) }, kind = null, onClick = { onQuoteClick(quote.mid) })
                 }
                 val song = remember(m.kind, m.ref) { if (m.kind == "song") Friends.decodeTrack(m.ref) else null }
-                if (song == null) BasicText(m.text, style = MvTheme.type.body.copy(color = c.ink))
+                val roomGone = m.kind == "invite" && id.my.aurely.app.ui.together.rememberRoomGone(m.ref)
+                if (song == null && !roomGone) BasicText(m.text, style = MvTheme.type.body.copy(color = c.ink))
                 if (song != null) {
                     ChatMediaCard(
                         header = stringResource(R.string.friends_card_song),

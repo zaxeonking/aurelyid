@@ -3,7 +3,7 @@ import { MAX_TOKEN_CHARS } from './auth.js';
 export const PROTOCOL_VERSION = 1;
 export const MAX_MESSAGE_CHARS = 16000;
 export const MAX_QUEUE = 100;
-export const MAX_MEMBERS = 8;
+export const MAX_MEMBERS = 100;
 export const MAX_NAME = 24;
 export const MAX_ROOM_TITLE = 80;
 export const MAX_CHAT = 300;

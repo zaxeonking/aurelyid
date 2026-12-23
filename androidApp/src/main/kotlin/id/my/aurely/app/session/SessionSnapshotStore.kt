@@ -23,7 +23,6 @@ class SessionSnapshotStore(
     private val writeLock = Any()
     private val dirty = AtomicBoolean(false)
     private val scheduled = AtomicBoolean(false)
-    private var nav: String? = null
     private val ui = LinkedHashMap<String, String>()
     @Volatile private var loaded = false
 
@@ -33,27 +32,15 @@ class SessionSnapshotStore(
             if (loaded) return
             val json = readFile(main) ?: readFile(backup)
             if (json != null) {
-                nav = json.optString("nav").takeIf { it.isNotEmpty() }
                 json.optJSONObject("ui")?.let { o -> o.keys().forEach { k -> ui[k] = o.optString(k) } }
             }
             loaded = true
         }
     }
 
-    fun navText(): String? {
-        preload()
-        return synchronized(lock) { nav }
-    }
-
     fun ui(key: String): String? {
         preload()
         return synchronized(lock) { ui[key] }
-    }
-
-    fun putNav(text: String) {
-        preload()
-        synchronized(lock) { if (nav == text) return; nav = text }
-        markDirty()
     }
 
     fun putUi(key: String, value: String) {
@@ -84,7 +71,6 @@ class SessionSnapshotStore(
                     .put("schema", SCHEMA)
                     .put("versionCode", versionCode)
                     .put("savedAt", System.currentTimeMillis())
-                    .put("nav", nav ?: "")
                     .put("ui", JSONObject(ui as Map<*, *>))
                     .toString()
             }

@@ -1792,7 +1792,7 @@
   <string name="together_ok">OK</string>
   <string name="together_banner_open">Open Listen together</string>
   <string name="together_ended_host_left">The host left. The room is closed.</string>
-  <string name="together_ended_expired">The room has expired.</string>
+  <string name="together_ended_expired">The room closed because nobody joined for 10 minutes.</string>
   <string name="together_ended_kicked">You were removed from the room.</string>
   <string name="together_ended_replaced">This room was opened again on this device, so this connection ended.</string>
   <string name="together_ended_host_stopped">The room closed because the player was stopped.</string>
@@ -2210,6 +2210,7 @@
   <string name="friends_chat_off">Chat is turned off. Your history is kept.</string>
   <string name="friends_card_song">Song</string>
   <string name="friends_card_play">Play</string>
+  <string name="friends_draft">Draft:</string>
   <string name="friends_unblock">Unblock</string>
   <string name="friends_chat">Chat</string>
   <string name="friends_wants">Wants to be your friend</string>
@@ -2298,6 +2299,10 @@
   <string name="friends_deleted_msg">Message deleted</string>
   <string name="collab_people">People</string>
   <string name="collab_add_person">Add collaborator</string>
+  <string name="collab_remove">Remove</string>
+  <string name="collab_stop">Stop collaboration</string>
+  <string name="collab_quit">Leave collaboration</string>
+  <string name="collab_tap_again">Tap again to confirm</string>
   <string name="collab_owner">Owner</string>
   <string name="collab_by">Playlist by %1$s</string>
   <string name="collab_invite_hint">Pick a friend to invite. Collaborators can add songs.</string>
@@ -2359,4 +2364,11 @@
     <string name="streak_title_imlek">Gong Xi Fa Cai!</string>
     <string name="streak_title_lebaran">Eid Mubarak!</string>
     <string name="streak_title_halloween">Happy Halloween!</string>
+  <string name="together_chat_room_ended">Room has ended</string>
+  <string name="together_chat_room_ended_hint">This invite is no longer active</string>
+  <string name="together_popup_ended">Room ended</string>
+  <string name="together_popup_failed">Couldn’t open the room</string>
+  <string name="together_popup_ok">OK</string>
+  <string name="admin_title">Admin</string>
+  <string name="admin_hint">Notifikasi, masukan, dan chat pengguna</string>
 </resources>

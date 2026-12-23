@@ -3,6 +3,7 @@ package id.my.aurely.app.friends
 import android.util.Log
 import id.my.aurely.app.AurelyApp
 import id.my.aurely.app.firebase.AurelyFirebase
+import id.my.aurely.app.roles.Roles
 import id.my.aurely.shared.domain.playlist.LIKED_ID
 import id.my.aurely.shared.history.listenerScore
 import id.my.aurely.shared.together.PublicProfile
@@ -26,7 +27,7 @@ private fun profileDoc(fid: String) = AurelyFirebase.firestore.collection("profi
 internal suspend fun syncOwnProfile(app: AurelyApp) {
     val installedAt = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).firstInstallTime }.getOrDefault(0L)
     var sent: String? = null
-    combine(Friends.me, app.playLogRepository.entries(), app.userPlaylistRepository.playlistsShared, Friends.customPhoto) { fid, log, lists, _ ->
+    combine(Friends.me, app.playLogRepository.entries(), app.userPlaylistRepository.playlistsShared, Friends.customPhoto, Roles.boosts) { fid, log, lists, _, _ ->
         Triple(fid, log, lists)
     }.collectLatest { (fid, log, lists) ->
         if (fid == null) return@collectLatest
@@ -64,9 +65,11 @@ internal suspend fun syncOwnProfile(app: AurelyApp) {
                         .put("plays", s.plays)
                         .put("songs", JSONArray(s.songs.map { JSONObject().put("title", it.title).put("artist", it.artist).put("cover", it.cover).put("count", it.count) }))
                         .put("artists", JSONArray(s.artists.map { JSONObject().put("name", it.name).put("count", it.count).put("img", it.img) }))
-                listenerScore(s.libSongs, s.totalPlays) to json.toString()
+                // Data tetap asli (bonus ditambahkan saat ditampilkan); hanya poin yang ikut bonus.
+                val boost = Roles.boosts.value
+                listenerScore(boost.add(fid, "songs", s.libSongs), boost.add(fid, "plays", s.totalPlays)) to json.toString()
             }
-        val signature = "$fid|$name|$photo|$data"
+        val signature = "$fid|$name|$photo|$points|$data"
         if (signature == sent) return@collectLatest
         profileDoc(fid)
             .set(mapOf("name" to name, "photo" to photo, "points" to points, "data" to data))
@@ -86,7 +89,7 @@ internal fun loadProfile(fid: String, done: (StoredProfile?) -> Unit) {
                     val o = JSONObject(d.getString("data")!!)
                     val name = d.getString("name").orEmpty()
                     val photo = d.getString("photo")?.takeIf { it.startsWith("https://") }
-                    StoredProfile(name, photo, d.getLong("points")?.toInt() ?: 0, parseProfile(fid, name, photo, o))
+                    StoredProfile(name, photo, d.getLong("points")?.toInt() ?: 0, Roles.boosts.value.apply(fid, parseProfile(fid, name, photo, o)))
                 }.getOrNull(),
             )
         }

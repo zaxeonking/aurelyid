@@ -811,7 +811,13 @@ private fun BubbleBody(
                 onClick = if (quote.mid.isNotEmpty() && onQuoteClick != null) ({ onQuoteClick(quote.mid) }) else null,
             )
         }
-        if (line.text.isNotEmpty()) {
+        // Teks bawaan ajakan ikut disembunyikan kalau room-nya sudah berakhir; teks ketikan sendiri tetap.
+        val invite = line.attachment?.takeIf { it.kind == TogetherAttachmentKind.Link }?.let { att -> parseTogetherLink(att.url)?.let { it to att.url } }
+        val staleInvite =
+            invite != null && rememberRoomGone(invite.first) &&
+                (line.text.trim() == stringResource(R.string.together_share_public_text, "").trim() ||
+                    line.text.trim() == stringResource(R.string.together_share_public_text, invite.second).trim())
+        if (line.text.isNotEmpty() && !staleInvite) {
             val style = if (emojiOnly) MvTheme.type.body.copy(color = c.ink, fontSize = 36.sp, lineHeight = 44.sp) else MvTheme.type.body.copy(color = c.ink)
             BasicText(line.text, style = style)
         }
@@ -986,6 +992,21 @@ private fun MenuRow(
     }
 }
 
+/** true kalau room di undangan sudah tidak ada. Dicek ulang tiap menit selama kartunya tampil. */
+@Composable
+internal fun rememberRoomGone(code: String): Boolean {
+    val model = (LocalContext.current.applicationContext as id.my.aurely.app.AurelyApp).togetherModel
+    val gone by model.goneRooms.collectAsState()
+    val dead = code.lowercase() in gone
+    LaunchedEffect(code, dead) {
+        while (!dead) {
+            model.checkRoom(code)
+            kotlinx.coroutines.delay(id.my.aurely.app.together.ROOM_RECHECK_MS)
+        }
+    }
+    return dead
+}
+
 @Composable
 internal fun ChatRoomCard(
     code: String,
@@ -993,6 +1014,18 @@ internal fun ChatRoomCard(
     onJoin: (() -> Unit)?,
     live: Boolean = true,
 ) {
+    if (rememberRoomGone(code)) {
+        ChatMediaCard(
+            header = stringResource(R.string.together_title),
+            coverUrl = null,
+            title = stringResource(R.string.together_chat_room_ended),
+            detail = null,
+            subtitle = stringResource(R.string.together_chat_room_ended_hint),
+            button = "",
+            onClick = null,
+        )
+        return
+    }
     val title = room?.title?.takeIf { it.isNotBlank() } ?: stringResource(R.string.together_chat_room_card_fallback)
     val subtitle =
         when {

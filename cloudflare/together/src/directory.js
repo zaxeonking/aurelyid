@@ -20,7 +20,7 @@ export class PublicRoomDirectory extends DurableObject {
     const title = clean(input?.title, 80) || 'Dengar bersama';
     const description = clean(input?.description, 240);
     const host = clean(input?.host, 24) || 'Host';
-    const listeners = Math.max(0, Math.min(8, Math.trunc(Number(input?.listeners) || 0)));
+    const listeners = Math.max(0, Math.min(100, Math.trunc(Number(input?.listeners) || 0)));
     let cover = '';
     try {
       const parsed = new URL(input?.cover);

@@ -140,7 +140,7 @@ fun AppRoot(
         id.my.aurely.app.ui.settings.OfficialChatHost()
         id.my.aurely.app.ui.friends.FriendsHost()
         id.my.aurely.app.welcome.WelcomeGate(app = app) {
-            val nav = rememberMvNavController(NavFeatures.Android, app.sessionSnapshot)
+            val nav = rememberMvNavController(NavFeatures.Android)
             val (player, playerActions) = rememberShellPlayer(app.playbackHost)
             val miniMode by app.playbackHost.miniMode.mode.collectAsState()
             val fullSheet = rememberPlayerSheetState()

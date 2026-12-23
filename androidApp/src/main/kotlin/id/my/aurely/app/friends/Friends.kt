@@ -1,5 +1,6 @@
 package id.my.aurely.app.friends
 
+import androidx.compose.runtime.mutableStateMapOf
 import id.my.aurely.app.together.PublicTogetherRoom
 import java.util.Date
 import com.google.firebase.Timestamp
@@ -133,7 +134,7 @@ object Friends {
     val joinRequest = MutableStateFlow<String?>(null)
 
     /** Ketikan yang belum dikirim per chat. Hanya di memori: hilang kalau app ditutup. */
-    val drafts = HashMap<String, Pair<String, DirectMessage?>>()
+    val drafts = mutableStateMapOf<String, Pair<String, DirectMessage?>>()
     private var profileReg: ListenerRegistration? = null
     private val http by lazy { OkHttpClient() }
 

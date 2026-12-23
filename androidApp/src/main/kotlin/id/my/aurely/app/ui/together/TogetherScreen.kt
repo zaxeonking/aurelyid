@@ -204,17 +204,26 @@ fun TogetherScreen(
         },
         label = "together-page",
     ) { st ->
-        val message: String? =
-            when (st) {
-                is TogetherStatus.Ended -> endedMessage(st.reason)
-                is TogetherStatus.Failed -> failedMessage(st.code)
-                else -> null
-            }
         when (st) {
-            is TogetherStatus.Idle, is TogetherStatus.Ended, is TogetherStatus.Failed -> StartPage(model, message, contentPadding, up, modifier)
+            is TogetherStatus.Idle, is TogetherStatus.Ended, is TogetherStatus.Failed -> StartPage(model, contentPadding, up, modifier)
             is TogetherStatus.InRoom -> RoomPage(model, st, contentPadding, up, modifier, onOpenQueue, onOpenPlayer, movingCover, sheet)
             else -> PendingPage(model, st, contentPadding, up, modifier)
         }
+    }
+    // Error dan "room berakhir" jadi pop up, muncul di tab mana pun.
+    val problem =
+        when (val s = status) {
+            is TogetherStatus.Ended -> stringResource(R.string.together_popup_ended) to endedMessage(s.reason)
+            is TogetherStatus.Failed -> stringResource(R.string.together_popup_failed) to failedMessage(s.code)
+            else -> null
+        }
+    if (problem != null) {
+        id.my.aurely.app.designsystem.MvAlertDialog(
+            title = problem.first,
+            message = problem.second,
+            buttonText = stringResource(R.string.together_popup_ok),
+            onDismiss = { model.dismiss() },
+        )
     }
 }
 
@@ -328,7 +337,6 @@ private fun PendingPage(
 @Composable
 private fun StartPage(
     model: TogetherModel,
-    message: String?,
     contentPadding: PaddingValues,
     up: () -> Unit,
     modifier: Modifier,
@@ -509,14 +517,6 @@ private fun StartPage(
             style = MvTheme.type.body.copy(color = c.inkMuted, textAlign = TextAlign.Center),
             modifier = Modifier.popIn(key = "start-desc", delayMs = 90, fromScale = 1f, rise = 10.dp),
         )
-        if (message != null) {
-            Spacer(Modifier.height(16.dp))
-            BasicText(
-                message,
-                style = MvTheme.type.caption.copy(color = c.danger, textAlign = TextAlign.Center),
-                modifier = Modifier.popIn(key = message, fromScale = 1f, rise = 6.dp),
-            )
-        }
         Spacer(Modifier.height(20.dp))
         Column(
             Modifier.popIn(key = "start-card", delayMs = 130, fromScale = 0.97f, rise = 14.dp).fillMaxWidth().clip(cardShape).mvSurface(MvSurfaceRole.Raised, cardShape).padding(16.dp),

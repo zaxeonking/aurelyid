@@ -105,7 +105,7 @@ class OkHttpTogetherTransport(
                                     code = code,
                                     title = row.optString("title", "Dengar bersama").take(80),
                                     host = row.optString("host", "Host").take(24),
-                                    listeners = row.optInt("listeners", 0).coerceIn(0, 8),
+                                    listeners = row.optInt("listeners", 0).coerceIn(0, id.my.aurely.shared.together.TOGETHER_MAX_MEMBERS),
                                     coverUrl = row.optString("cover").takeIf { it.startsWith("https://") && it.length <= 2048 },
                                     nowPlaying = row.optString("nowPlaying").trim().takeIf { it.isNotEmpty() }?.take(120),
                                 ),
@@ -116,6 +116,43 @@ class OkHttpTogetherTransport(
             } catch (_: Exception) {
                 null
             }
+        }
+    }
+
+    /** true = room sudah tidak ada, false = masih ada, null = tidak bisa dicek (jaringan). */
+    suspend fun isRoomGone(code: String): Boolean? {
+        if (!isConfigured) return null
+        val room = normalizeRoomCode(code) ?: return true
+        val result = kotlinx.coroutines.CompletableDeferred<Boolean?>()
+        val opened = java.util.concurrent.atomic.AtomicBoolean(false)
+        // Server langsung mengirim "bad_code" untuk room yang tidak ada; room yang ada diam menunggu hello.
+        val socket =
+            client.newWebSocket(
+                Request.Builder().url("$base/v1/together/ws?code=$room").build(),
+                object : WebSocketListener() {
+                    override fun onOpen(webSocket: WebSocket, response: Response) {
+                        opened.set(true)
+                    }
+
+                    override fun onMessage(webSocket: WebSocket, text: String) {
+                        val o = runCatching { JSONObject(text) }.getOrNull()
+                        result.complete(o?.optString("t") == "err" && o.optString("code") == "bad_code")
+                    }
+
+                    override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                        result.complete(if (reason == "bad_code") true else null)
+                    }
+
+                    override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                        result.complete(null)
+                    }
+                },
+            )
+        return try {
+            val answered = kotlinx.coroutines.withTimeoutOrNull(PROBE_TIMEOUT_MS) { listOf(result.await()) }
+            if (answered != null) answered.first() else if (opened.get()) false else null
+        } finally {
+            socket.cancel()
         }
     }
 
@@ -211,5 +248,6 @@ class OkHttpTogetherTransport(
         const val PING_INTERVAL_S = 25L
         const val MAX_CREATE_BODY = 360 * 1024
         const val MAX_CLOSE_REASON = 100
+        const val PROBE_TIMEOUT_MS = 4_000L
     }
 }

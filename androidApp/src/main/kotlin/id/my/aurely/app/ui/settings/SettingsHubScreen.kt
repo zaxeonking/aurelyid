@@ -113,6 +113,10 @@ fun SettingsHubScreen(
             showMyProfile = true
         }
     }
+    var showAdmin by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val adminUid = id.my.aurely.app.feedback.AdminApi.myUid
+    var isAdmin by remember(adminUid) { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(adminUid) { isAdmin = adminUid != null && id.my.aurely.app.feedback.AdminApi.isAdmin() }
     var cardAnimating by remember { mutableStateOf(false) }
     val hubContext = androidx.compose.ui.platform.LocalContext.current
     val authModel = remember(hubContext) { (hubContext.applicationContext as? id.my.aurely.app.AurelyApp)?.accountAuthModel }
@@ -122,6 +126,10 @@ fun SettingsHubScreen(
     }
     if (showFeedback) {
         FeedbackScreen(contentPadding = contentPadding, onUp = { showFeedback = false }, modifier = modifier)
+        return
+    }
+    if (showAdmin) {
+        AdminScreen(contentPadding = contentPadding, onUp = { showAdmin = false }, modifier = modifier)
         return
     }
     val flowProvider = flowFor
@@ -196,6 +204,7 @@ fun SettingsHubScreen(
                 FeedbackRow(R.string.official_chat_title, R.string.official_chat_hint) { id.my.aurely.app.feedback.OfficialChatApi.open.value = true }
                 FeedbackRow(R.string.feedback_title, R.string.feedback_hint) { showFeedback = true }
             }
+            if (isAdmin) FeedbackRow(R.string.admin_title, R.string.admin_hint) { showAdmin = true }
             Legal.forEach { HubRow(it, onOpen) }
         }
     }

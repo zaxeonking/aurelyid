@@ -36,6 +36,8 @@ class MainActivity : ComponentActivity() {
         MvRefreshRate.request(this)
         AppearancePrefs.savedBg(this)?.let { window.setBackgroundDrawable(ColorDrawable(it)) }
         if (savedInstanceState == null) {
+            id.my.aurely.app.friends.Friends.screen.value = null
+            id.my.aurely.app.feedback.OfficialChatApi.open.value = false
             pendingLink = linkFrom(intent)
             openNotification(intent)
         }
@@ -74,7 +76,9 @@ class MainActivity : ComponentActivity() {
             intent.dataString?.let(id.my.aurely.app.friends.Collabs::parseLink)?.let(id.my.aurely.app.friends.Collabs::invited)
             intent.dataString?.let(id.my.aurely.app.friends.Friends::parseLink)?.let { id.my.aurely.app.friends.Friends.screen.value = "person:$it" }
         }
-        intent.getStringExtra(id.my.aurely.app.push.PushNotifier.EXTRA_JOIN_ROOM)?.let {
+        intent.getStringExtra(id.my.aurely.app.push.PushNotifier.EXTRA_JOIN_ROOM)
+            ?.takeIf { intent.getStringExtra(id.my.aurely.app.push.PushNotifier.EXTRA_JOIN_TOKEN) == id.my.aurely.app.push.PushNotifier.joinToken(this) }
+            ?.let {
             id.my.aurely.app.friends.Friends.joinRequest.value = it
         }
         intent.getStringExtra(id.my.aurely.app.notify.NotificationInbox.EXTRA_KEY)?.let {

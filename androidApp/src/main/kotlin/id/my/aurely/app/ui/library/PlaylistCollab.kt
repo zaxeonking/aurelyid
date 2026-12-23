@@ -91,12 +91,14 @@ internal fun PlaylistPeople(collab: CollabList?, onClick: () -> Unit) {
 }
 
 @Composable
-internal fun PeopleSheet(playlistId: String, onAdd: () -> Unit) {
+internal fun PeopleSheet(playlistId: String, onAdd: () -> Unit, onDone: () -> Unit) {
     val c = MvTheme.colors
     val collab = rememberCollab(playlistId)
     val tracks by Collabs.tracks.collectAsState()
     val me by Friends.me.collectAsState()
     val mine = me ?: return
+    // Tindakan yang menunggu tap kedua: fid anggota, atau "" untuk berhenti/keluar.
+    var ask by remember { mutableStateOf<String?>(null) }
     val shared = collab?.id
     DisposableEffect(shared) {
         if (shared != null) Collabs.show(shared)
@@ -114,14 +116,41 @@ internal fun PeopleSheet(playlistId: String, onAdd: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ProfileAvatar(photoUrl = photo, name = name, size = 40.dp, description = name)
-                Column {
+                Column(Modifier.weight(1f)) {
                     BasicText(name, style = MvTheme.type.bodyMedium.copy(color = c.ink))
                     val songs = tracks.count { t -> t.by == it }
                     val role = if (owner) stringResource(R.string.collab_owner) else null
                     val count = if (collab != null) stringResource(R.string.library_track_count, songs) else null
                     BasicText(listOfNotNull(role, count).joinToString(" \u2022 "), style = MvTheme.type.caption.copy(color = c.inkMuted))
                 }
+                if (collab != null && collab.owner == mine && it != mine) {
+                    MvPill(
+                        text = stringResource(if (ask == it) R.string.collab_tap_again else R.string.collab_remove),
+                        onClick = {
+                            if (ask == it) {
+                                Collabs.kick(collab, it)
+                                ask = null
+                            } else {
+                                ask = it
+                            }
+                        },
+                    )
+                }
             }
+        }
+        if (collab != null) {
+            val label = if (collab.owner == mine) R.string.collab_stop else R.string.collab_quit
+            MvSheetAction(
+                label = stringResource(if (ask == "") R.string.collab_tap_again else label),
+                onClick = {
+                    if (ask == "") {
+                        Collabs.leave(collab)
+                        onDone()
+                    } else {
+                        ask = ""
+                    }
+                },
+            )
         }
     }
 }

@@ -86,7 +86,6 @@ import id.my.aurely.shared.together.PublicProfile
 import id.my.aurely.shared.together.PublicProfileEntry
 import id.my.aurely.shared.together.TogetherChatMessage
 import kotlinx.coroutines.launch
-import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -112,7 +111,7 @@ internal fun PublicProfileSheet(
     LaunchedEffect(personId) { id.my.aurely.app.friends.Friends.publicUsername(personId) { username = it } }
     var stored by remember(personId) { mutableStateOf<PublicProfile?>(null) }
     LaunchedEffect(personId) { id.my.aurely.app.friends.loadProfile(personId) { stored = it?.profile } }
-    val profile = ((entry as? PublicProfileEntry.Found)?.profile ?: stored)?.copy(handle = username)
+    val profile = ((entry as? PublicProfileEntry.Found)?.profile?.let { id.my.aurely.app.roles.Roles.boosts.value.apply(personId, it) } ?: stored)?.copy(handle = username)
     ProfileSheet(
         fid = personId,
         name = profile?.name ?: line.name,
@@ -477,17 +476,16 @@ private fun ProfileIdentity(
 @Composable
 private fun ProfileBody(profile: PublicProfile) {
     val c = MvTheme.colors
-    val numbers = remember { NumberFormat.getIntegerInstance() }
     val cardShape = MvTheme.shapes.card
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(24.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             StatTile(
-                number = numbers.format(profile.minutes),
+                number = id.my.aurely.app.roles.statText(profile.minutes),
                 label = stringResource(R.string.together_profile_minutes_label),
                 modifier = Modifier.weight(1f),
             )
             StatTile(
-                number = numbers.format(profile.plays),
+                number = id.my.aurely.app.roles.statText(profile.plays),
                 label = stringResource(R.string.together_profile_plays_label),
                 modifier = Modifier.weight(1f),
             )
@@ -502,9 +500,9 @@ private fun ProfileBody(profile: PublicProfile) {
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MiniTile(numbers.format(profile.uniqueTracks), stringResource(R.string.together_profile_unique_tracks), Modifier.weight(1f))
-            MiniTile(numbers.format(profile.uniqueArtists), stringResource(R.string.together_profile_unique_artists), Modifier.weight(1f))
-            MiniTile("${profile.activeDays}/30", stringResource(R.string.together_profile_active_days), Modifier.weight(1f))
+            MiniTile(id.my.aurely.app.roles.statText(profile.uniqueTracks), stringResource(R.string.together_profile_unique_tracks), Modifier.weight(1f))
+            MiniTile(id.my.aurely.app.roles.statText(profile.uniqueArtists), stringResource(R.string.together_profile_unique_artists), Modifier.weight(1f))
+            MiniTile(if (profile.activeDays == id.my.aurely.app.roles.INFINITE) "\u221E" else "${profile.activeDays}/30", stringResource(R.string.together_profile_active_days), Modifier.weight(1f))
         }
         if (profile.weekly.size == 7 && profile.weekly.any { it > 0 }) {
             val days = remember { weekdayLabels() }
@@ -703,7 +701,9 @@ internal fun rememberOwnProfile(
     val lists by listsFlow.collectAsState(emptyList())
     var username by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { id.my.aurely.app.friends.Friends.ownUsername { username = it } }
-    return remember(log, lists, name, photoUrl, installedAt, username) {
+    val boosts by id.my.aurely.app.roles.Roles.boosts.collectAsState()
+    val myFid by id.my.aurely.app.roles.Roles.myFid.collectAsState()
+    val own = remember(log, lists, name, photoUrl, installedAt, username) {
         val liked = id.my.aurely.shared.domain.playlist.LIKED_ID
         val zone = java.util.TimeZone.getDefault()
         val s =
@@ -739,4 +739,5 @@ internal fun rememberOwnProfile(
             artists = s.artists,
         )
     }
+    return remember(own, boosts, myFid) { boosts.apply(myFid, own) }
 }

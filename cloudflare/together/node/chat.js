@@ -3,6 +3,8 @@ import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const PER_HOUR = 30;
+const MAX_PER_THREAD = 500;
+const MAX_THREADS = 5000;
 const clip = (v) => (typeof v === 'string' ? v.trim().slice(0, 2000) : '');
 
 export function createChatStore(dataDir, { now = () => Date.now() } = {}) {
@@ -22,7 +24,7 @@ export function createChatStore(dataDir, { now = () => Date.now() } = {}) {
 
   function append(uid, from, text) {
     const message = { id: randomBytes(8).toString('hex'), at: now(), from, text };
-    threads.set(uid, [...(threads.get(uid) ?? []), message]);
+    threads.set(uid, [...(threads.get(uid) ?? []), message].slice(-MAX_PER_THREAD));
     save();
     return message;
   }
@@ -38,6 +40,8 @@ export function createChatStore(dataDir, { now = () => Date.now() } = {}) {
       const text = clip(input);
       if (!text) return { status: 400, body: { error: 'empty' } };
       const t = now();
+      if (!threads.has(uid) && threads.size >= MAX_THREADS) return { status: 503, body: { error: 'full' } };
+      if (hits.size > 5000) hits.clear();
       let hit = hits.get(uid);
       if (!hit || t - hit.start >= 3_600_000) hits.set(uid, (hit = { start: t, count: 0 }));
       if (++hit.count > PER_HOUR) return { status: 429, body: { error: 'rate' } };

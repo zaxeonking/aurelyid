@@ -212,7 +212,7 @@ class TogetherProtocolTest {
 
     @Test
     fun rejectsQueueOverLimitAndTooManyMembers() {
-        val items = (0..TOGETHER_MAX_QUEUE).joinToString(",") { """{"id":"i$it","title":"x"}""" }
+        val items = (0..TOGETHER_MAX_QUEUE_IN).joinToString(",") { """{"id":"i$it","title":"x"}""" }
         assertNull(decodeServerMessage("""{"t":"state","seq":1,"track":null,"playing":false,"posMs":0,"queue":[$items]}"""))
         val members = (0..TOGETHER_MAX_MEMBERS).joinToString(",") { """{"id":"m$it","name":"n","role":"guest"}""" }
         assertNull(decodeServerMessage("""{"t":"members","members":[$members]}"""))

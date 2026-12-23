@@ -13,6 +13,7 @@ import { createFriends, fidOf } from './friends.js';
 import { handleAdmin, handleRoles, handleFeedback, handleOfficialChat } from './admin.js';
 import { createChatStore } from './chat.js';
 import { createFeedbackStore } from './feedback.js';
+import { createBoostStore } from './boost.js';
 import backupWorker from './backup-worker.js';
 
 register('./loader.js', import.meta.url);
@@ -130,6 +131,7 @@ export async function start({ port = 8787, host: bind = '127.0.0.1', dataDir = '
   sweepTimer.unref();
   const feedback = createFeedbackStore(resolve(dataDir));
   const chat = createChatStore(resolve(dataDir));
+  const boost = createBoostStore(resolve(dataDir));
   const hits = new Map();
   const invHits = new Map();
   const publicUrl = vars.PUBLIC_URL?.replace(/\/+$/, '');
@@ -242,8 +244,13 @@ export async function start({ port = 8787, host: bind = '127.0.0.1', dataDir = '
 
   const server = createServer(async (req, res) => {
     try {
-      if ((req.url ?? '').split('?')[0] === '/v1/together/roles') return await handleRoles(req, res, { vars });
-      if ((req.url ?? '').startsWith('/v1/together/admin/')) return await handleAdmin(req, res, { uidOf, pusher, vars, feedback, chat });
+      // Undangan lewat HTTP tanpa login: tidak dipakai app, dan bisa disalahgunakan untuk kirim notifikasi palsu.
+      if (new URL(req.url.replace(/^\/+/, '/'), 'http://x').pathname === '/v1/together/invite') {
+        res.writeHead(404, { 'content-type': 'application/json', connection: 'close' }).end('{"err":"not_found"}');
+        return;
+      }
+      if ((req.url ?? '').split('?')[0] === '/v1/together/roles') return await handleRoles(req, res, { vars, boost });
+      if ((req.url ?? '').startsWith('/v1/together/admin/')) return await handleAdmin(req, res, { uidOf, pusher, vars, feedback, chat, boost });
       if ((req.url ?? '').split('?')[0] === '/v1/together/official') return await handleOfficialChat(req, res, { uidOf, chat, vars, pusher });
       if (/^\/v1\/together\/feedback(\/mine)?$/.test((req.url ?? '').split('?')[0])) return await handleFeedback(req, res, { uidOf, feedback, vars });
       const avatar = /^\/v1\/avatar\/p(?:\/([0-9a-f]{12}))?$/.exec((req.url ?? '').split('?')[0]);

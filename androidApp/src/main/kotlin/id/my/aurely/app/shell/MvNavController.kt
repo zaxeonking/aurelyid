@@ -1,9 +1,6 @@
 package id.my.aurely.app.shell
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.snapshotFlow
-import id.my.aurely.app.session.SessionSnapshotStore
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -66,24 +63,14 @@ class MvNavController(
 @Composable
 fun rememberMvNavController(
     features: NavFeatures = NavFeatures.Android,
-    snapshot: SessionSnapshotStore? = null,
-): MvNavController {
-    val nav =
-        rememberSaveable(
-            features,
-            saver =
-                Saver<MvNavController, String>(
-                    save = { it.state.encode() },
-                    restore = { MvNavController(NavState.decode(it, features) ?: NavState(), features) },
-                ),
-        ) {
-            val fromDisk = snapshot?.navText()?.let { NavState.decode(it, features) }?.copy(overlays = emptyList())
-            MvNavController(fromDisk ?: NavState(), features)
-        }
-    if (snapshot != null) {
-        LaunchedEffect(nav, snapshot) {
-            snapshotFlow { nav.state }.collect { snapshot.putNav(it.encode()) }
-        }
+): MvNavController =
+    rememberSaveable(
+        features,
+        saver =
+            Saver<MvNavController, String>(
+                save = { it.state.encode() },
+                restore = { MvNavController(NavState.decode(it, features) ?: NavState(), features) },
+            ),
+    ) {
+        MvNavController(NavState(), features)
     }
-    return nav
-}

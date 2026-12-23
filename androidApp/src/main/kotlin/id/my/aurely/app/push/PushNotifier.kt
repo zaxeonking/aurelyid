@@ -28,6 +28,13 @@ object PushNotifier {
     const val ACTION_OPEN_OFFICIAL = "id.my.aurely.app.OPEN_OFFICIAL"
 
     const val EXTRA_JOIN_ROOM = "id.my.aurely.app.extra.JOIN_ROOM"
+    const val EXTRA_JOIN_TOKEN = "id.my.aurely.app.extra.JOIN_TOKEN"
+
+    /** Rahasia lokal: MainActivity exported, jadi gabung otomatis hanya untuk intent dari notifikasi Aurely sendiri. */
+    fun joinToken(context: android.content.Context): String {
+        val prefs = context.getSharedPreferences("mv_join_guard", android.content.Context.MODE_PRIVATE)
+        return prefs.getString("token", null) ?: java.util.UUID.randomUUID().toString().also { prefs.edit().putString("token", it).apply() }
+    }
 
     fun ensureChannels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -90,6 +97,7 @@ object PushNotifier {
                     Intent(context, id.my.aurely.app.MainActivity::class.java)
                         .setAction("id.my.aurely.app.JOIN_ROOM")
                         .putExtra(EXTRA_JOIN_ROOM, code)
+                        .putExtra(EXTRA_JOIN_TOKEN, joinToken(context))
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 PendingIntent.getActivity(context, notificationId, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             }

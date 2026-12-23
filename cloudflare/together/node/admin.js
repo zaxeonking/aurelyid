@@ -71,16 +71,21 @@ export async function handleOfficialChat(req, res, { uidOf, chat, vars, pusher }
 const fidOf = (uid) => createHash('sha256').update(`pchat:${uid}`).digest('hex').slice(0, 12);
 const uidList = (value) => (value || '').split(',').map((s) => s.trim()).filter(Boolean);
 
-export async function handleRoles(req, res, { vars }) {
+export async function handleRoles(req, res, { vars, boost }) {
   const reply = replier(req, res, vars);
   if (req.method === 'OPTIONS') return reply(204);
   if (req.method !== 'GET') return reply(404, { error: 'not_found' });
   const admin = uidList(vars.ADMIN_UIDS);
   const collaborator = uidList(vars.COLLAB_UIDS).filter((id) => !admin.includes(id));
-  return reply(200, { admin: admin.map(fidOf), collaborator: collaborator.map(fidOf) });
+  const admins = admin.map(fidOf);
+  const fromEnv = collaborator.map(fidOf);
+  if (!boost) return reply(200, { admin: admins, collaborator: fromEnv });
+  const { all, users, collaborators } = boost.read();
+  const merged = [...new Set([...fromEnv, ...collaborators])].filter((id) => !admins.includes(id));
+  return reply(200, { admin: admins, collaborator: merged, stats: { all, users } });
 }
 
-export async function handleAdmin(req, res, { uidOf, pusher, vars, feedback, chat }) {
+export async function handleAdmin(req, res, { uidOf, pusher, vars, feedback, chat, boost }) {
   const reply = replier(req, res, vars);
   if (req.method === 'OPTIONS') return reply(204);
 
@@ -128,6 +133,15 @@ export async function handleAdmin(req, res, { uidOf, pusher, vars, feedback, cha
       }
     }
     return reply(200, { ok: true, message, notified });
+  }
+  if (boost && req.method === 'GET' && path === '/v1/together/admin/boost') {
+    return reply(200, { ...boost.read(), envCollaborators: uidList(vars.COLLAB_UIDS).map(fidOf) });
+  }
+  if (boost && req.method === 'POST' && (path === '/v1/together/admin/boost/stats' || path === '/v1/together/admin/boost/collaborator')) {
+    const { input, error } = await readJson(req);
+    if (error) return reply(error[0], { error: error[1] });
+    const saved = path.endsWith('/stats') ? boost.setStats(input?.fid ?? null, input?.values) : boost.setCollaborator(input?.fid, input?.on === true);
+    return saved ? reply(200, { ok: true }) : reply(400, { error: 'invalid_input' });
   }
   if (req.method !== 'POST' || path !== '/v1/together/admin/push') return reply(404, { error: 'not_found' });
   if (!pusher) return reply(503, { error: 'push_not_configured' });

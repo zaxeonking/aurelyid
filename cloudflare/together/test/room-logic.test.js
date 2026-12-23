@@ -61,7 +61,7 @@ test('pesan sebelum hello: forbidden lalu tutup', () => {
   assert.equal(closes(r)[0].close, 'x');
 });
 
-test('room penuh: anggota ke-9 ditolak, perangkat yang sama masuk lagi tetap boleh', () => {
+test('room penuh: anggota melebihi batas ditolak, perangkat yang sama masuk lagi tetap boleh', () => {
   const room = newRoom();
   for (let i = 0; i < L.maxMembers; i++) room.handle(`c${i}`, hello(`d${i}`), T0 + i, { hostOk: i === 0 });
   const full = room.handle('cx', hello('dx'), T0 + 100);
@@ -203,13 +203,23 @@ test('host tak pernah datang: room kedaluwarsa setelah 10 menit', () => {
   assert.ok(room.tick(T0 + L.firstHostMs).wipe);
 });
 
-test('umur maksimum 12 jam walau host masih ada', () => {
+test('tidak ada umur maksimum selama host masih ada', () => {
   const room = withHostAndGuest();
-  assert.equal(room.nextDeadline(), T0 + L.maxAgeMs);
-  const r = room.tick(T0 + L.maxAgeMs);
+  assert.equal(room.nextDeadline(), null);
+  assert.equal(room.tick(T0 + 48 * 3_600_000).wipe, false);
+});
+
+test('host sendirian 10 menit: room ditutup; tamu masuk membatalkan hitungan', () => {
+  const room = newRoom();
+  room.handle('c1', hello('d1', 'Host'), T0, { hostOk: true });
+  assert.equal(room.nextDeadline(), T0 + L.aloneMs);
+  room.handle('c2', hello('d2'), T0 + 1000);
+  assert.equal(room.nextDeadline(), null);
+  room.disconnect('c2', T0 + 5000);
+  assert.equal(room.tick(T0 + 5000 + L.aloneMs - 1).wipe, false);
+  const r = room.tick(T0 + 5000 + L.aloneMs);
   assert.ok(r.wipe);
   assert.equal(sentTo(r, 'c1', 'closed')[0].reason, 'expired');
-  assert.equal(sentTo(r, 'c2', 'closed')[0].reason, 'expired');
 });
 
 test('dua host mengaku: yang bertoken cocok menang, host lama dicopot', () => {

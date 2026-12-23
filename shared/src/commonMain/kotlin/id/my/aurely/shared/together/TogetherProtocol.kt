@@ -18,9 +18,12 @@ import kotlinx.serialization.json.put
 
 const val TOGETHER_PROTOCOL_VERSION: Int = 1
 
-const val TOGETHER_MAX_MESSAGE_CHARS: Int = 16_000
-const val TOGETHER_MAX_QUEUE: Int = 100
-const val TOGETHER_MAX_MEMBERS: Int = 12
+const val TOGETHER_MAX_MESSAGE_CHARS: Int = 128_000
+const val TOGETHER_MAX_QUEUE: Int = 24
+
+/** Batas terima tetap 100 (sama dengan server), supaya state dari host APK lama tidak ditolak. */
+const val TOGETHER_MAX_QUEUE_IN: Int = 100
+const val TOGETHER_MAX_MEMBERS: Int = 100
 
 const val TOGETHER_MAX_CHAT: Int = 300
 
@@ -631,7 +634,7 @@ internal fun parseState(obj: JsonObject): TogetherState? {
             null
         } else {
             val array = queueElement as? JsonArray ?: return null
-            if (array.size > TOGETHER_MAX_QUEUE) return null
+            if (array.size > TOGETHER_MAX_QUEUE_IN) return null
             array.map { parseTrack(it) ?: return null }
         }
     val index = obj.int("index")?.takeIf { it >= 0 }

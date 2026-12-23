@@ -60,14 +60,16 @@ fun IdentityCard(
     val logFlow = remember(app) { app?.playLogRepository?.entries() ?: flowOf(emptyList()) }
     val playLog by logFlow.collectAsState(emptyList())
     val artist = remember(playLog) { topArtistsOf(playLog, 1).firstOrNull()?.name }
+    val boosts by id.my.aurely.app.roles.Roles.boosts.collectAsState()
+    val myFid by id.my.aurely.app.roles.Roles.myFid.collectAsState()
     IdentityCardContent(
         name = name,
         photoUrl = photoUrl,
         localUri = localUri,
-        songs = tracks.size,
-        playlists = lists.count { it.id != LIKED_ID },
-        likes = likes,
-        plays = playLog.size,
+        songs = boosts.add(myFid, "songs", tracks.size),
+        playlists = boosts.add(myFid, "playlists", lists.count { it.id != LIKED_ID }),
+        likes = boosts.add(myFid, "likes", likes),
+        plays = boosts.add(myFid, "plays", playLog.size),
         topArtist = artist,
         onEdit = onEdit,
         modifier = modifier,
@@ -253,7 +255,7 @@ private fun RoleEqualizer(role: AccountRole) {
 
 @Composable
 private fun Stat(value: Int, label: String, ink: Color, muted: Color) = Column {
-    Text(value.toString(), ink, 15, FontWeight.Bold)
+    Text(id.my.aurely.app.roles.statText(value), ink, 15, FontWeight.Bold)
     Text(label, muted, 11)
 }
 

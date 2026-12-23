@@ -23,10 +23,12 @@ internal object Roles {
     private const val PREFS = "aurely_roles"
     private const val KEY_ADMIN = "admin"
     private const val KEY_COLLAB = "collaborator"
+    private const val KEY_STATS = "stats"
     private const val REFRESH_MS = 5 * 60_000L
 
     val list = MutableStateFlow(RoleList())
     val myFid = MutableStateFlow<String?>(null)
+    val boosts = MutableStateFlow(Boosts())
 
     private val client = OkHttpClient.Builder().callTimeout(20, TimeUnit.SECONDS).build()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -44,6 +46,7 @@ internal object Roles {
                 store.getStringSet(KEY_ADMIN, emptySet())?.toSet().orEmpty(),
                 store.getStringSet(KEY_COLLAB, emptySet())?.toSet().orEmpty(),
             )
+        boosts.value = Boosts.parse(runCatching { JSONObject(store.getString(KEY_STATS, "{}")!!) }.getOrNull())
         refresh(force = true)
         runCatching {
             AurelyFirebase.auth.addAuthStateListener { auth ->
@@ -67,15 +70,22 @@ internal object Roles {
                 client.newCall(Request.Builder().url(url).build()).execute().use { res ->
                     check(res.isSuccessful)
                     val body = JSONObject(res.body!!.string())
-                    RoleList(fids(body.getJSONArray(KEY_ADMIN)), fids(body.getJSONArray(KEY_COLLAB)))
+                    val stats = body.optJSONObject(KEY_STATS)
+                    RoleList(fids(body.getJSONArray(KEY_ADMIN)), fids(body.getJSONArray(KEY_COLLAB))) to stats
                 }
             }.getOrNull()
         if (next == null) {
             fetchedAt = 0L
             return
         }
-        list.value = next
-        prefs?.edit()?.putStringSet(KEY_ADMIN, next.admin)?.putStringSet(KEY_COLLAB, next.collaborator)?.apply()
+        val (roles, stats) = next
+        list.value = roles
+        boosts.value = Boosts.parse(stats)
+        prefs?.edit()
+            ?.putStringSet(KEY_ADMIN, roles.admin)
+            ?.putStringSet(KEY_COLLAB, roles.collaborator)
+            ?.putString(KEY_STATS, stats?.toString() ?: "{}")
+            ?.apply()
     }
 
     private fun fids(array: JSONArray): Set<String> = List(array.length()) { array.getString(it) }.toSet()

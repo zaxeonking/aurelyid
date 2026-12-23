@@ -364,11 +364,15 @@ fun MyPlaylistScreen(
                                         if (!isLikedPlaylistId(id)) {
                                             PlaylistPeople(collab) {
                                                 overlays.showSheet(peopleTitle) { dismiss ->
-                                                    PeopleSheet(id) {
-                                                        dismiss()
-                                                        val name = playlist?.name ?: header.name
-                                                        overlays.showSheet(inviteTitle) { _ -> InviteSheet(id, name, tracks) }
-                                                    }
+                                                    PeopleSheet(
+                                                        id,
+                                                        onAdd = {
+                                                            dismiss()
+                                                            val name = playlist?.name ?: header.name
+                                                            overlays.showSheet(inviteTitle) { _ -> InviteSheet(id, name, tracks) }
+                                                        },
+                                                        onDone = { dismiss() },
+                                                    )
                                                 }
                                             }
                                         }

@@ -35,7 +35,6 @@ import id.my.aurely.app.designsystem.MvTheme
 import id.my.aurely.shared.history.ListenerTitle
 import id.my.aurely.shared.history.listenerScore
 import id.my.aurely.shared.history.listenerTitleOf
-import java.text.NumberFormat
 
 fun ListenerTitle.labelRes(): Int = when (this) {
     ListenerTitle.NewListener -> R.string.idcard_new
@@ -55,7 +54,7 @@ fun ListenerTitle.labelRes(): Int = when (this) {
     ListenerTitle.Infinity -> R.string.idcard_infinity
 }
 
-private fun n(v: Int): String = NumberFormat.getIntegerInstance().format(v)
+private fun n(v: Int): String = id.my.aurely.app.roles.statText(v)
 
 @Composable
 fun ListenerTitleChip(songs: Int, plays: Int, modifier: Modifier = Modifier) {

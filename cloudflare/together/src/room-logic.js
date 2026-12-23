@@ -8,13 +8,13 @@ export const LIMITS = {
     other: { perSec: 2, burst: 6 },
     hostGraceMs: 60_000,
     firstHostMs: 600_000,
-    maxAgeMs: 12 * 3_600_000,
+    aloneMs: 600_000,
     seekJumpMs: 2_000,
     suggest: { perSec: 0.2, burst: 3 },
     ctl: { perSec: 2, burst: 6 },
     maxPending: MAX_PENDING,
     pendingMs: 120_000,
-    maxAdmitted: 32,
+    maxAdmitted: 200,
     maxBanned: 32,
     chat: { perSec: 0.5, burst: 4 },
     chatLog: 20,
@@ -25,7 +25,7 @@ export const LIMITS = {
     suggest: { perSec: 0.5, burst: 5 },
     ctl: { perSec: 2, burst: 6 },
     chat: { perSec: 0.5, burst: 4 },
-    room: { maxMembers: 12, maxAgeMs: 24 * 3_600_000 },
+    room: { maxMembers: MAX_MEMBERS },
   },
 };
 
@@ -121,6 +121,7 @@ export class RoomLogic {
     this.lastSeq = -1;
     this.hostEverJoined = false;
     this.hostLeftAt = null;
+    this.aloneSince = null;
     this.closed = false;
     this.approval = false;
     this.chat = true;
@@ -149,6 +150,7 @@ export class RoomLogic {
     r.lastSeq = Number.isInteger(snap.lastSeq) ? snap.lastSeq : -1;
     r.hostEverJoined = !!snap.hostEverJoined;
     r.hostLeftAt = snap.hostLeftAt ?? null;
+    r.aloneSince = snap.aloneSince ?? null;
     r.approval = snap.approval === true;
     r.accountsOnly = snap.accountsOnly === true;
     r.chat = snap.chat !== false;
@@ -198,6 +200,7 @@ export class RoomLogic {
       createdAt: this.createdAt,
       hostEverJoined: this.hostEverJoined,
       hostLeftAt: this.hostLeftAt,
+      aloneSince: this.aloneSince,
       lastSeq: this.lastSeq,
       state: this.state,
       approval: this.approval,
@@ -317,6 +320,16 @@ export class RoomLogic {
     }
   }
 
+  // Waktu sejak host tinggal sendirian. Permintaan gabung yang menunggu dihitung sebagai ada tamu.
+  #syncAlone(now, r) {
+    if (this.closed || !this.hostEverJoined) return;
+    const hasGuest = [...this.conns.values()].some((m) => m.role !== 'host');
+    if (hasGuest === (this.aloneSince === null)) return;
+    this.aloneSince = hasGuest ? null : now;
+    r.saveRoom = true;
+    r.nextDeadline = this.nextDeadline();
+  }
+
   #done(r) {
     r.nextDeadline = this.nextDeadline();
     return r;
@@ -325,21 +338,29 @@ export class RoomLogic {
   nextDeadline() {
     if (this.closed) return null;
     const l = this.roomLimits();
-    let d = this.createdAt + l.maxAgeMs;
+    // Room tidak punya umur maksimum: hanya ditutup kalau host tidak pernah masuk atau pergi.
+    let d = Infinity;
     if (!this.hostEverJoined) d = Math.min(d, this.createdAt + l.firstHostMs);
     else if (this.hostLeftAt !== null) d = Math.min(d, this.hostLeftAt + l.hostGraceMs);
+    if (this.aloneSince !== null) d = Math.min(d, this.aloneSince + l.aloneMs);
     for (const m of this.conns.values()) if (m.pending) d = Math.min(d, m.joinedAt + l.pendingMs);
-    return d;
+    return Number.isFinite(d) ? d : null;
   }
 
   tick(now) {
+    const r = this.#tick(now);
+    this.#syncAlone(now, r);
+    return r;
+  }
+
+  #tick(now) {
     const r = newResult();
     if (this.closed) return r;
     const l = this.roomLimits();
     let reason = null;
-    if (now - this.createdAt >= l.maxAgeMs) reason = 'expired';
-    else if (!this.hostEverJoined && now - this.createdAt >= l.firstHostMs) reason = 'expired';
+    if (!this.hostEverJoined && now - this.createdAt >= l.firstHostMs) reason = 'expired';
     else if (this.hostEverJoined && this.hostLeftAt !== null && now - this.hostLeftAt >= l.hostGraceMs) reason = 'host_left';
+    else if (this.aloneSince !== null && now - this.aloneSince >= l.aloneMs) reason = 'expired';
     if (reason) {
       this.#closeRoom(reason, r);
       return this.#done(r);
@@ -368,6 +389,12 @@ export class RoomLogic {
   }
 
   disconnect(connId, now) {
+    const r = this.#disconnect(connId, now);
+    this.#syncAlone(now, r);
+    return r;
+  }
+
+  #disconnect(connId, now) {
     const r = newResult();
     const gone = this.conns.get(connId);
     if (this.closed || !gone) return this.#done(r);
@@ -381,7 +408,13 @@ export class RoomLogic {
     return this.#done(r);
   }
 
-  handle(connId, msg, now, { hostOk = false, auth = null, newHostToken = null } = {}) {
+  handle(connId, msg, now, opts = {}) {
+    const r = this.#handle(connId, msg, now, opts);
+    this.#syncAlone(now, r);
+    return r;
+  }
+
+  #handle(connId, msg, now, { hostOk = false, auth = null, newHostToken = null } = {}) {
     const r = newResult();
     if (this.closed) {
       r.send(connId, err('bad_code'));

@@ -56,6 +56,8 @@ sealed interface RoomShareResult {
     data object Failed : RoomShareResult
 }
 
+const val ROOM_RECHECK_MS = 60_000L
+
 class TogetherModel(
     private val host: PlaybackHost,
     settings: KeyValueStore,
@@ -76,6 +78,26 @@ class TogetherModel(
 
     private val publicRoomsLoadedFlow = MutableStateFlow(false)
     val publicRoomsLoaded: StateFlow<Boolean> get() = publicRoomsLoadedFlow
+
+    private val goneRoomsFlow = MutableStateFlow<Set<String>>(emptySet())
+    val goneRooms: StateFlow<Set<String>> get() = goneRoomsFlow
+    private val roomCheckedAt = HashMap<String, Long>()
+
+    /** Dipanggil kartu room di chat. Room yang sudah hilang tidak dicek ulang. */
+    fun checkRoom(code: String) {
+        val key = code.lowercase()
+        if (key in goneRoomsFlow.value) return
+        val now = SystemClock.elapsedRealtime()
+        roomCheckedAt[key]?.let { if (now - it < ROOM_RECHECK_MS / 2) return }
+        roomCheckedAt[key] = now
+        scope.launch {
+            when (togetherTransport.isRoomGone(code)) {
+                true -> goneRoomsFlow.value = goneRoomsFlow.value + key
+                false -> Unit
+                null -> roomCheckedAt.remove(key)
+            }
+        }
+    }
 
     fun refreshPublicRooms() {
         scope.launch {
