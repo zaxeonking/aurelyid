@@ -1,5 +1,6 @@
 package id.my.aurely.app.ui.together
 
+import androidx.compose.ui.layout.layout
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloatAsState
@@ -132,8 +133,18 @@ internal fun TogetherLobby(
                 }
             }
             LobbyTab.PublicChat -> {
-                val shape = RoundedCornerShape(MvTheme.shapes.sheetRadius + 6.dp)
-                Box(Modifier.weight(1f).fillMaxWidth().clip(shape).mvSurface(MvSurfaceRole.Raised, shape)) { publicChat() }
+                // Tanpa bingkai, dan melebar melewati jarak pinggir halaman (16dp) supaya selebar layar.
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .layout { measurable, constraints ->
+                            val side = 16.dp.roundToPx()
+                            val width = constraints.maxWidth + side * 2
+                            val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+                            layout(constraints.maxWidth, placeable.height) { placeable.place(-side, 0) }
+                        },
+                ) { publicChat() }
             }
         }
     }

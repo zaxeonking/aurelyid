@@ -18,7 +18,7 @@ import kotlinx.serialization.json.longOrNull
 
 const val SLEEP_LOG_KEY: String = "mv2:sleep-log:v1"
 
-const val SLEEP_LOG_MAX: Int = 120
+const val SLEEP_LOG_MAX: Int = Int.MAX_VALUE
 
 data class SleepRecord(
     val startedAtMs: Long,
@@ -33,7 +33,10 @@ data class SleepRecord(
 class SleepLog(
     private val store: KeyValueStore,
 ) {
-    private val lock = Mutex()
+    private companion object {
+        // Dipakai bersama: pemutar dan sinkron akun menulis kunci yang sama.
+        val lock = Mutex()
+    }
 
     suspend fun records(): List<SleepRecord> = lock.withLock { read() }
 
@@ -68,6 +71,28 @@ class SleepLog(
             if (list.lastOrNull()?.endedAtMs == null) list.dropLast(1) else list
         }
 
+    /**
+     * Gabungkan catatan dari akun, lalu kembalikan JSON yang layak diunggah.
+     * Timer yang masih jalan tetap lokal (bisa dibatalkan) dan tetap di urutan terakhir.
+     */
+    suspend fun mergeForSync(
+        cloud: String?,
+        nowMs: Long,
+    ): String =
+        lock.withLock {
+            fun running(r: SleepRecord) = r.endedAtMs == null && r.sleepAtMs >= nowMs
+            val local = read()
+            val merged =
+                (local + decode(cloud))
+                    .groupBy { it.startedAtMs }
+                    .values
+                    .map { same -> same.firstOrNull { it.endedAtMs != null } ?: same.first() }
+                    .sortedWith(compareBy<SleepRecord> { running(it) }.thenBy { it.startedAtMs })
+                    .takeLast(SLEEP_LOG_MAX)
+            if (merged != local) store.set(SLEEP_LOG_KEY, write(merged))
+            write(merged.filterNot(::running))
+        }
+
     suspend fun clear() {
         lock.withLock {
             try {
@@ -91,8 +116,10 @@ class SleepLog(
         }
     }
 
-    private suspend fun read(): List<SleepRecord> {
-        val raw = store.get(SLEEP_LOG_KEY) ?: return emptyList()
+    private suspend fun read(): List<SleepRecord> = decode(store.get(SLEEP_LOG_KEY))
+
+    private fun decode(raw: String?): List<SleepRecord> {
+        if (raw == null) return emptyList()
         return try {
             (Json.parseToJsonElement(raw) as? JsonArray).orEmpty().mapNotNull { e ->
                 val o = e as? JsonObject ?: return@mapNotNull null

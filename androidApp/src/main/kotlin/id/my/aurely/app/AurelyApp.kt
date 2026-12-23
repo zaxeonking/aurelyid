@@ -167,6 +167,8 @@ import id.my.aurely.shared.sync.remote.YoutubeMusicLibraryProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
+import id.my.aurely.app.account.backupBeforeLogout
+import id.my.aurely.app.account.logoutWarning
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.tasks.await
@@ -252,23 +254,33 @@ class AurelyApp : Application(), SingletonImageLoader.Factory, androidx.work.Con
 
     val apiEndpoints: ApiEndpoints by lazy { apiEndpointsFromBuildConfig() }
     val apiHttp: ApiHttp by lazy { ApiHttp(createApiHttpClient()) }
+    private val playTimeLog by lazy { id.my.aurely.shared.home.PlayTimeLog(keyValueStore) }
+
     val accountCloudSync: AccountCloudSyncEngine by lazy {
         val fb = id.my.aurely.app.firebase.AurelyFirebase
         AccountCloudSyncEngine(
             api =
                 id.my.aurely.shared.account.sync.FirestoreAccountSyncApi(
-                    id.my.aurely.app.firebase.FirestoreSyncDocStore(fb.firestore, fb.auth),
+                    id.my.aurely.shared.account.sync.ChunkedSyncDocStore(id.my.aurely.app.firebase.FirestoreSyncDocStore(fb.firestore, fb.auth)),
                 ),
             playlists = userPlaylistRepository,
             followedArtists = FollowedArtistStore(keyValueStore),
             settingsStore = keyValueStore,
-            userId = { fb.auth.currentUser?.uid },
+            userId = { fb.auth.currentUser?.uid?.takeIf { dataOwner.allows(it) } },
             nowMs = { systemClock().nowMs() },
             playLogSync =
                 id.my.aurely.shared.account.sync.PlayLogCloudSync(
-                    docs = id.my.aurely.app.firebase.FirestoreSyncDocStore(fb.firestore, fb.auth),
+                    docs = id.my.aurely.shared.account.sync.ChunkedSyncDocStore(id.my.aurely.app.firebase.FirestoreSyncDocStore(fb.firestore, fb.auth)),
                     playLog = playLogRepository,
                     store = keyValueStore,
+                ),
+            historyExtrasSync =
+                id.my.aurely.shared.account.sync.HistoryExtrasCloudSync(
+                    docs = id.my.aurely.shared.account.sync.ChunkedSyncDocStore(id.my.aurely.app.firebase.FirestoreSyncDocStore(fb.firestore, fb.auth)),
+                    library = libraryRepository,
+                    sleepLog = id.my.aurely.shared.domain.player.sleep.SleepLog(keyValueStore),
+                    playTimes = playTimeLog,
+                    nowMs = { systemClock().nowMs() },
                 ),
             onMarksChanged = {
                 libraryModel.reloadPodcasts()
@@ -350,6 +362,7 @@ class AurelyApp : Application(), SingletonImageLoader.Factory, androidx.work.Con
     }
 
     val database: AurelyDb by lazy { createAurelyDb(this) }
+    val dataOwner by lazy { id.my.aurely.app.account.DataOwner(this) }
     val keyValueStore: KeyValueStore by lazy { SqlKeyValueStore(database, systemAppDispatchers()) }
     val legacyImportWriter: LegacyImportWriter by lazy { LegacyImportWriter(database, systemAppDispatchers()) }
 
@@ -554,7 +567,7 @@ class AurelyApp : Application(), SingletonImageLoader.Factory, androidx.work.Con
             listenSignals = id.my.aurely.shared.home.ListenSignalStore(keyValueStore),
             similar = youtubeSimilarSource,
             dislikes = id.my.aurely.shared.domain.player.DislikedTracks(keyValueStore),
-            playTimes = id.my.aurely.shared.home.PlayTimeLog(keyValueStore),
+            playTimes = playTimeLog,
             speedDial = speedDialPins,
             speedDialLinks = speedDialLinks,
             linkMetaSource = id.my.aurely.shared.home.DeezerLinkMetaSource(service, artistSearchSource),
@@ -1227,7 +1240,9 @@ class AurelyApp : Application(), SingletonImageLoader.Factory, androidx.work.Con
             appContext = this,
             onAccountDeleted = { uid -> appScope.launch { profileAvatarStore.remove(uid) } },
             eraseCloudData = id.my.aurely.app.firebase.CloudDataEraser(id.my.aurely.app.BuildConfig.BACKUP_API_URL)::erase,
-            onBeforeDelete = { accountCloudSyncScheduler.stop(); autoBackup.apply(signedIn = false) },
+            onBeforeDelete = { accountCloudSyncScheduler.stop(); autoBackup.apply(signedIn = false); dataOwner.release() },
+            logoutWarning = { logoutWarning() },
+            backupBeforeLogout = { backupBeforeLogout() },
             passkey = id.my.aurely.app.firebase.PasskeyClient(id.my.aurely.app.BuildConfig.BACKUP_API_URL),
         ).also { model ->
             appScope.launch {
@@ -1327,6 +1342,7 @@ class AurelyApp : Application(), SingletonImageLoader.Factory, androidx.work.Con
 
     override fun onCreate() {
         super.onCreate()
+        dataOwner.wipeIfPending()
         id.my.aurely.app.designsystem.MvPerf.init(this)
         pushRegistrar.start()
         AppShortcuts.publish(this)
@@ -1369,6 +1385,15 @@ class AurelyApp : Application(), SingletonImageLoader.Factory, androidx.work.Con
                 if (uid == lastUid) return@addAuthStateListener
                 lastUid = uid
                 appScope.launch(kotlinx.coroutines.Dispatchers.Default) {
+                    if (uid != null && dataOwner.claim(uid)) {
+                        // Tunggu proses login selesai menulis profil sebelum app dimulai ulang.
+                        kotlinx.coroutines.withTimeoutOrNull(15_000L) {
+                            kotlinx.coroutines.delay(500L)
+                            accountAuthModel.ui.first { !it.busy }
+                        }
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { dataOwner.restartForWipe() }
+                        return@launch
+                    }
                     shareService.onAccountChanged()
                     if (uid != null) {
                         launch { runCatching { shareService.pullOwned() } }

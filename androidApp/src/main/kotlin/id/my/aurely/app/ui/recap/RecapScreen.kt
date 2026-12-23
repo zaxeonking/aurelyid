@@ -2,6 +2,8 @@
 
 package id.my.aurely.app.ui.recap
 
+import id.my.aurely.app.designsystem.mvStrokeIcon
+import id.my.aurely.app.designsystem.MvIcon
 import id.my.aurely.app.designsystem.collectAsStateCached
 import kotlinx.coroutines.launch
 import id.my.aurely.app.designsystem.mvAnimatedColor
@@ -59,7 +61,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -430,15 +431,15 @@ internal fun RecapCard(
     )
 }
 
-private fun RecapPersona.glyph(): String =
+internal fun RecapPersona.iconPath(): String =
     when (this) {
-        RecapPersona.Newcomer -> "🌱"
-        RecapPersona.Loyalist -> "💛"
-        RecapPersona.NightOwl -> "🌙"
-        RecapPersona.EarlyBird -> "☀️"
-        RecapPersona.Repeater -> "🔁"
-        RecapPersona.Explorer -> "🧭"
-        RecapPersona.Balanced -> "⚖️"
+        RecapPersona.Newcomer -> "M12 21 V11 M12 14 C7 14 5 11 5 7 C10 7 12 10 12 14 Z M12 11 C12 7 14 4 19 4 C19 9 16 11 12 11 Z"
+        RecapPersona.Loyalist -> "M12 21 L5 14 C3.5 12.5 2 10.8 2 8.5 A5.5 5.5 0 0 1 12 5 A5.5 5.5 0 0 1 22 8.5 C22 10.8 20.5 12.5 19 14 Z"
+        RecapPersona.NightOwl -> "M20 14 A8.5 8.5 0 1 1 10 4 A7 7 0 0 0 20 14 Z"
+        RecapPersona.EarlyBird -> "M12 8 A4 4 0 1 0 12 16 A4 4 0 1 0 12 8 Z M12 2 V4 M12 20 V22 M2 12 H4 M20 12 H22 M5 5 L6.5 6.5 M17.5 17.5 L19 19 M19 5 L17.5 6.5 M6.5 17.5 L5 19"
+        RecapPersona.Repeater -> "M17 2 L21 6 L17 10 M3 11 V9 A3 3 0 0 1 6 6 H21 M7 22 L3 18 L7 14 M21 13 V15 A3 3 0 0 1 18 18 H3"
+        RecapPersona.Explorer -> "M12 2 A10 10 0 1 0 12 22 A10 10 0 1 0 12 2 Z M16 8 L14 14 L8 16 L10 10 Z"
+        RecapPersona.Balanced -> "M12 3 V21 M7 21 H17 M4 7 H20 M4 7 L2 13 A3 3 0 0 0 8 13 Z M20 7 L16 13 A3 3 0 0 0 22 13 L20 7"
     }
 
 private fun RecapPersona.titleRes(): Int =
@@ -475,7 +476,7 @@ private fun PersonaCard(
                 Modifier.size(56.dp).clip(MvTheme.shapes.control).background(c.accentSoft),
                 contentAlignment = Alignment.Center,
             ) {
-                BasicText(persona.glyph(), style = TextStyle(fontSize = 28.sp))
+                MvIcon(remember(persona) { mvStrokeIcon("Persona", persona.iconPath()) }, contentDescription = null, tint = c.ink, size = 30.dp)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 BasicText(stringResource(R.string.recap_persona_label), style = MvTheme.type.caption.copy(color = c.inkMuted))
@@ -874,7 +875,7 @@ private fun FooterActions(
             durationText = duration,
             deltaText = deltaText,
             deltaUp = (deltaPct ?: 0) >= 0,
-            personaGlyph = stats.persona.glyph(),
+            personaIcon = stats.persona.iconPath(),
             personaLabel = stringResource(R.string.recap_card_persona_label),
             personaTitle = persona,
             personaDesc = personaDesc,

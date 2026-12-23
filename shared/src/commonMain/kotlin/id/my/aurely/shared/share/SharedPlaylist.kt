@@ -1,6 +1,5 @@
 package id.my.aurely.shared.share
 
-import id.my.aurely.shared.domain.playlist.MAX_USER_PLAYLIST_TRACKS
 import id.my.aurely.shared.domain.playlist.cleanPlaylistName
 import id.my.aurely.shared.domain.track.Track
 import id.my.aurely.shared.domain.track.TrackId
@@ -15,8 +14,8 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 
-const val MAX_SHARE_TRACKS: Int = MAX_USER_PLAYLIST_TRACKS
-const val MAX_SHARE_PAYLOAD_CHARS: Int = 400_000
+const val MAX_SHARE_TRACKS: Int = Int.MAX_VALUE
+const val MAX_SHARE_PAYLOAD_CHARS: Int = 850_000
 private const val MAX_TEXT = 200
 private const val MAX_URL = 500
 

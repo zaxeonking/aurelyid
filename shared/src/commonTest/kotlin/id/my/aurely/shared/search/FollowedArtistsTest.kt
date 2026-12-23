@@ -30,15 +30,6 @@ class FollowedArtistsTest {
     }
 
     @Test
-    fun followIsCappedAndDropsTheOldest() {
-        var list = emptyList<FollowedArtist>()
-        for (i in 1..MAX_FOLLOWED_ARTISTS + 5) list = followedWith(list, Artist("$i", "A$i", null, 0), i.toLong())
-        assertEquals(MAX_FOLLOWED_ARTISTS, list.size)
-        assertEquals("${MAX_FOLLOWED_ARTISTS + 5}", list.first().artist.id)
-        assertFalse(isFollowing(list, "1"))
-    }
-
-    @Test
     fun toggleFollowsThenUnfollows() {
         val on = toggleFollow(emptyList(), tulus, 5)
         assertTrue(on.following)

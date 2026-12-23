@@ -1,5 +1,6 @@
 package id.my.aurely.app.ui.library
 
+import id.my.aurely.app.designsystem.StreakLabel
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -43,6 +44,7 @@ import id.my.aurely.app.friends.Collabs
 import id.my.aurely.app.friends.Friends
 import id.my.aurely.app.friends.Mirror
 import id.my.aurely.app.friends.shownStreak
+import id.my.aurely.app.friends.streakDay
 import id.my.aurely.app.ui.image.ProfileAvatar
 import id.my.aurely.shared.domain.track.Track
 
@@ -83,7 +85,7 @@ internal fun PlaylistPeople(collab: CollabList?, onClick: () -> Unit) {
         )
         if (collab != null && collab.members.size >= 2) {
             val fire = shownStreak(collab.streak, collab.streakDay)
-            BasicText(if (fire > 0) "\uD83D\uDD25 $fire" else "\uD83D\uDD25", style = MvTheme.type.bodyMedium.copy(color = c.ink))
+            if (fire > 0) StreakLabel(fire, MvTheme.type.bodyMedium.copy(color = c.inkMuted), dim = collab.streakDay < streakDay())
         }
     }
 }

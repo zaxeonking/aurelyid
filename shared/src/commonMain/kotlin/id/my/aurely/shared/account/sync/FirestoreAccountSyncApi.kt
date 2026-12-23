@@ -161,12 +161,7 @@ class FirestoreAccountSyncApi(
             val meta = pendingMeta[docId].orEmpty()
             val text = JsonArray(list.sortedBy { it.lng("position") ?: 0L }).toString()
             val fields: Map<String, Any> =
-                if (text.length > MAX_TRACKS_JSON_CHARS) {
-                    if (failure == null) failure = MvError.BadResponse("account_sync_playlist_too_large")
-                    meta
-                } else {
-                    meta + mapOf<String, Any>("playlistId" to id, "tracksJson" to text, "trackHash" to fnv(text), "trackCount" to list.size.toLong())
-                }
+                meta + mapOf<String, Any>("playlistId" to id, "tracksJson" to text, "trackHash" to fnv(text), "trackCount" to list.size.toLong())
             val old = playlistCache[docId]
             val unchanged = fields.isEmpty() || (old != null && fields.all { (k, v) -> old[k] == v })
             if (!unchanged) {
@@ -236,8 +231,6 @@ class FirestoreAccountSyncApi(
         const val COL_META = "syncMeta"
         const val META_ARTISTS = "artists"
         const val META_SETTINGS = "settings"
-
-        const val MAX_TRACKS_JSON_CHARS = 700_000
 
         private const val EMPTY_TRACKS = "[]"
 

@@ -62,11 +62,6 @@ DELETE FROM recent_play WHERE recent_key NOT IN (
 existsLog:
 SELECT count(*) FROM play_log WHERE at = :at AND track_id = :trackId;
 
-trimLog:
-DELETE FROM play_log WHERE id NOT IN (
-    SELECT id FROM play_log ORDER BY at DESC, id DESC LIMIT :keep
-);
-
 selectRecent:
 SELECT track_id, title, artist_text, album, duration_seconds, cover_url, external_url, isrc,
        played_at, playlist_id, playlist_title

@@ -84,6 +84,8 @@ class AutoBackup(context: Context) : AutoBackupControl {
         gateway: CloudBackupGateway,
     ): RunResult {
         if (state.value.mode == AutoBackupMode.Off || !gateway.configured) return RunResult.Done
+        val uid = id.my.aurely.app.firebase.AurelyFirebase.auth.currentUser?.uid ?: return RunResult.Done
+        if ((app as? id.my.aurely.app.AurelyApp)?.dataOwner?.allows(uid) == false) return RunResult.Done
         val text =
             when (val built = build()) {
                 is Outcome.Ok -> built.value

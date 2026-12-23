@@ -1,6 +1,25 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Pulihkan streak: hanya kalau tepat satu hari terlewat, dengan jatah per bulan (WIB) 1x (3-29), 3x (30-99), 5x (100+).
+    function restoreOk() {
+      let o = resource.data;
+      let n = request.resource.data;
+      let day = int((request.time.toMillis() + 25200000) / 86400000);
+      let s = o.get('streak', 0);
+      let t = request.time + duration.value(7, 'h');
+      let m = t.year() * 12 + t.month();
+      return n.diff(o).affectedKeys().hasOnly(['streak', 'streakDay', 'restores', 'restoreMonth', 'restoreUsed'])
+        && s >= 3 && o.get('streakDay', 0) == day - 2
+        && n.restores == o.get('restores', 0) + 1
+        && n.restoreMonth == m
+        && n.restoreUsed == (o.get('restoreMonth', 0) == m ? o.get('restoreUsed', 0) + 1 : 1)
+        && n.restoreUsed <= (s >= 100 ? 5 : (s >= 30 ? 3 : 1))
+        && ((n.streakDay == day - 1 && n.streak == s)
+          || (n.streakDay == day && n.streak == s + 1
+            && o.act.keys().hasAll(o.members) && o.act.values().hasOnly([day])));
+    }
+
     match /users/{userId} {
       allow read, delete: if request.auth != null && request.auth.uid == userId;
       allow create, update: if request.auth != null && request.auth.uid == userId && request.resource.data.keys().size() <= 40;
@@ -60,8 +79,8 @@ service cloud.firestore {
         return d.keys().hasOnly(shareFields())
           && d.keys().hasAll(shareFields())
           && d.title is string && d.title.size() >= 1 && d.title.size() <= 60
-          && d.tracks is string && d.tracks.size() >= 2 && d.tracks.size() <= 400000
-          && d.count is int && d.count >= 1 && d.count <= 1000
+          && d.tracks is string && d.tracks.size() >= 2 && d.tracks.size() <= 900000
+          && d.count is int && d.count >= 1
           && d.updatedAt == request.time;
       }
 
@@ -216,6 +235,8 @@ service cloud.firestore {
             && request.resource.data.playing[myFid()].text.size() <= 200
             && request.resource.data.playing[myFid()].at == request.time));
 
+      allow update: if isMember(resource.data.members) && resource.data.status == 'accepted' && restoreOk();
+
       allow update: if isMember(resource.data.members)
         && resource.data.status == 'accepted'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['act', 'streak', 'streakDay'])
@@ -248,12 +269,11 @@ service cloud.firestore {
           && request.resource.data.get('ref', '') is string && request.resource.data.get('ref', '').size() <= 1500
           && request.resource.data.from == myFid()
           && request.resource.data.text is string
-          && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 500
+          && request.resource.data.text.size() >= 1
           && request.resource.data.at == request.time
           && !blockedBetween(link().members);
         allow delete: if isMember(link().members) && link().status == 'accepted'
-          && resource.data.from == myFid()
-          && request.time < resource.data.at + duration.value(3, 'm');
+          && resource.data.from == myFid();
         allow update: if isMember(link().members) && link().status == 'accepted'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ref'])
           && resource.data.get('kind', '') == ''
@@ -290,7 +310,6 @@ service cloud.firestore {
         && request.resource.data.streak == 0;
 
       allow update: if request.auth != null && !(myFid() in resource.data.members)
-        && resource.data.members.size() < 10
         && changed().hasOnly(['members', 'names', 'photos'])
         && request.resource.data.members == resource.data.members.concat([myFid()])
         && request.resource.data.names.diff(resource.data.names).affectedKeys().hasOnly([myFid()])
@@ -316,6 +335,8 @@ service cloud.firestore {
             && request.resource.data.act.keys().hasAll(resource.data.members)
             && request.resource.data.act.values().hasOnly([today()])
             && request.resource.data.streak == (resource.data.streakDay == today() - 1 ? resource.data.streak + 1 : 1)));
+
+      allow update: if request.auth != null && myFid() in resource.data.members && restoreOk();
 
       allow delete: if request.auth != null && resource.data.owner == myFid();
 

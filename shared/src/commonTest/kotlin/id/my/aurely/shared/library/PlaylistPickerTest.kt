@@ -1,6 +1,5 @@
 package id.my.aurely.shared.library
 
-import id.my.aurely.shared.domain.playlist.MAX_USER_PLAYLIST_TRACKS
 import id.my.aurely.shared.domain.playlist.TransferResult
 import id.my.aurely.shared.domain.track.Track
 import id.my.aurely.shared.domain.track.TrackId
@@ -47,24 +46,9 @@ class PlaylistPickerTest {
     }
 
     @Test
-    fun fullPlaylistBlocksNewTracksButNotDuplicatesOnly() {
-        val full = mine("a", tracks = many(MAX_USER_PLAYLIST_TRACKS))
-        assertEquals(PickerBlock.Full, addPickerRows(listOf(full), listOf(libTrack(1))).single().block)
-        val existing = many(1)
-        assertEquals(PickerBlock.AlreadyHas, addPickerRows(listOf(full), existing).single().block)
-    }
-
-    @Test
     fun transferRowsDropTheSource() {
         val rows = transferPickerRows(listOf(mine("my-liked"), mine("a"), mine("b")), "a", listOf(libTrack(1)))
         assertEquals(listOf("my-liked", "b"), rows.map { it.playlist.id })
-    }
-
-    @Test
-    fun transferFullBlockedOnlyWhenNothingCanHappen() {
-        val full = mine("a", tracks = many(MAX_USER_PLAYLIST_TRACKS))
-        assertEquals(PickerBlock.Full, transferPickerRows(listOf(full), "x", listOf(libTrack(1))).single().block)
-        assertEquals(PickerBlock.None, transferPickerRows(listOf(full), "x", many(1)).single().block)
     }
 
     @Test

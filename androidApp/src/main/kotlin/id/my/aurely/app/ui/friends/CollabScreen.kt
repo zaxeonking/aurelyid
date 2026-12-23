@@ -1,5 +1,6 @@
 package id.my.aurely.app.ui.friends
 
+import id.my.aurely.app.designsystem.StreakLabel
 import android.content.Intent
 import android.text.format.DateFormat
 import androidx.compose.foundation.background
@@ -34,7 +35,9 @@ import id.my.aurely.app.designsystem.MvTheme
 import id.my.aurely.app.friends.CollabList
 import id.my.aurely.app.friends.Collabs
 import id.my.aurely.app.friends.Friends
+import id.my.aurely.app.friends.restoreLeft
 import id.my.aurely.app.friends.shownStreak
+import id.my.aurely.app.friends.streakDay
 import id.my.aurely.app.ui.image.ProfileAvatar
 
 @Composable
@@ -95,8 +98,10 @@ private fun ColumnScope.Inside(list: CollabList, mine: String) {
                 ProfileTap(it, name, photo) { ProfileAvatar(photoUrl = photo, name = name, size = 32.dp, description = name) }
             }
             val fire = shownStreak(list.streak, list.streakDay)
-            if (fire > 0) BasicText("\uD83D\uDD25 $fire", style = MvTheme.type.bodyMedium.copy(color = c.ink), modifier = Modifier.padding(start = 8.dp))
+            if (fire > 0) StreakLabel(fire, MvTheme.type.bodyMedium.copy(color = c.ink), modifier = Modifier.padding(start = 8.dp), dim = list.streakDay < streakDay())
         }
+        val left = restoreLeft(list.streak, list.streakDay, list.restoreUsed)
+        if (left > 0) MvPill(text = stringResource(R.string.streak_restore, list.streak.toInt(), left.toInt()), onClick = { Collabs.restore(list.id) })
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             MvPill(text = stringResource(R.string.collab_play_all), onClick = { Collabs.playFrom(0) })
             MvPill(text = stringResource(R.string.collab_add), onClick = { noSong = !Collabs.addCurrent(list) })

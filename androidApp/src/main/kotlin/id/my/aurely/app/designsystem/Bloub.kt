@@ -174,17 +174,29 @@ private fun hueShift(c: Color, deg: Float): Color {
 
 private enum class Egg { None, Hop, Wink, Dizzy, Hearts, Party, Sleep }
 
-private enum class Season { None, Santa, Party, Heart, Flag }
+internal enum class Season { None, Santa, Party, Heart, Flag, Imlek, Lebaran, Halloween }
 
-private val currentSeason: Season by lazy {
+// Tanggal kalender bulan (yyyyMMdd). 2027 sesuai kalender libur; 2028-2030 masih perkiraan.
+private val imlekDays = listOf(20270206, 20280126, 20290213, 20300203)
+private val lebaranDays = listOf(20270310, 20280227, 20290215, 20300205)
+
+internal val currentSeason: Season by lazy {
     val c = java.util.Calendar.getInstance()
     val m = c.get(java.util.Calendar.MONTH) + 1
     val d = c.get(java.util.Calendar.DAY_OF_MONTH)
+    fun near(days: List<Int>, before: Int, after: Int) = (-after..before).any { offset ->
+        val x = c.clone() as java.util.Calendar
+        x.add(java.util.Calendar.DAY_OF_MONTH, offset)
+        x.get(java.util.Calendar.YEAR) * 10000 + (x.get(java.util.Calendar.MONTH) + 1) * 100 + x.get(java.util.Calendar.DAY_OF_MONTH) in days
+    }
     when {
+        near(lebaranDays, 1, 3) -> Season.Lebaran
+        near(imlekDays, 1, 2) -> Season.Imlek
         m == 12 && d in 15..26 -> Season.Santa
         (m == 12 && d >= 30) || (m == 1 && d <= 2) -> Season.Party
         m == 2 && d in 13..15 -> Season.Heart
         m == 8 && d in 14..17 -> Season.Flag
+        m == 10 && d in 29..31 -> Season.Halloween
         else -> Season.None
     }
 }
@@ -418,6 +430,27 @@ private fun DrawScope.drawSeason(s: Float, season: Season, body: Color, pal: Blo
             drawRect(Color(0xFFE53935), Offset(0.5f * s, 0.0f), Size(0.2f * s, 0.045f * s))
             drawRect(Color.White, Offset(0.5f * s, 0.045f * s), Size(0.2f * s, 0.045f * s))
             drawRect(body, Offset(0.5f * s, 0.0f), Size(0.2f * s, 0.09f * s), style = Stroke(width = 0.006f * s))
+        }
+        // Lampion di atas kepala.
+        Season.Imlek -> {
+            drawOval(Color(0xFFE53935), Offset(0.36f * s, 0.02f * s), Size(0.28f * s, 0.2f * s))
+            for (y in listOf(0.01f, 0.2f)) drawRect(Color(0xFFFFC93C), Offset(0.43f * s, y * s), Size(0.14f * s, 0.035f * s))
+        }
+        // Peci.
+        Season.Lebaran -> {
+            drawRoundRect(Color(0xFF1F1B2E), Offset(0.31f * s, 0.07f * s), Size(0.38f * s, 0.16f * s), CornerRadius(0.07f * s))
+            drawRect(Color(0xFF2E7D5B), Offset(0.31f * s, 0.18f * s), Size(0.38f * s, 0.035f * s))
+        }
+        // Topi penyihir.
+        Season.Halloween -> {
+            val hat = Path().apply {
+                moveTo(0.35f * s, 0.21f * s)
+                lineTo(0.55f * s, -0.08f * s)
+                lineTo(0.66f * s, 0.21f * s)
+                close()
+            }
+            drawPath(hat, Color(0xFF3B2A5A))
+            drawOval(Color(0xFF3B2A5A), Offset(0.22f * s, 0.18f * s), Size(0.56f * s, 0.08f * s))
         }
         Season.None -> Unit
     }

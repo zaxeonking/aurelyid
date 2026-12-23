@@ -1,5 +1,8 @@
 package id.my.aurely.app.ui.together
 
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.draw.clipToBounds
 import id.my.aurely.app.ui.image.main
 import id.my.aurely.app.ui.image.RoleIcon
 import id.my.aurely.app.roles.rememberRole
@@ -767,6 +770,7 @@ private fun RoomPage(
     var showNewCode by remember { mutableStateOf(false) }
     var songPage by remember { mutableStateOf(false) }
     var publicChat by remember { mutableStateOf(false) }
+    var chatFull by remember { mutableStateOf(false) }
     val requestsAllowed by model.guestRequestsAllowed.collectAsState()
     val hostName = s.members.firstOrNull { it.role == TogetherRole.Host }?.name.orEmpty()
     val roomTitle = s.title.ifBlank { stringResource(R.string.together_room_default_title, hostName.ifBlank { stringResource(R.string.together_role_host) }) }
@@ -824,6 +828,7 @@ private fun RoomPage(
     val pendingForHost = if (isHost) s.requests.size + suggestions.size else 0
 
     BackHandler(enabled = songPage) { songPage = false }
+    BackHandler(enabled = chatFull && !songPage) { chatFull = false }
     AnimatedContent(
         targetState = songPage,
         modifier = Modifier.fillMaxSize(),
@@ -844,16 +849,15 @@ private fun RoomPage(
                 onBack = { songPage = false },
             )
         } else {
-        val imeUp = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+        val ime = WindowInsets.ime
+        val baseBottom = contentPadding.calculateBottomPadding() + 8.dp
         Column(
             modifier
                 .fillMaxSize()
                 .statusBarsPadding()
-                .imePadding()
-                .padding(
-                    top = contentPadding.calculateTopPadding() + 4.dp,
-                    bottom = if (imeUp) 0.dp else contentPadding.calculateBottomPadding() + 8.dp,
-                )
+                // Ambil yang terbesar, supaya jarak bawah berubah mulus mengikuti keyboard.
+                .windowInsetsPadding(ime.union(WindowInsets(bottom = baseBottom)))
+                .padding(top = contentPadding.calculateTopPadding() + 4.dp)
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -918,7 +922,19 @@ private fun RoomPage(
                 }
             }
 
-            if (!imeUp) {
+            // Panel tidak dicabut, hanya menyusut frame demi frame bersama keyboard.
+            Column(
+                Modifier
+                    .clipToBounds()
+                    .layout { measurable, constraints ->
+                        val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+                        val risen = (ime.getBottom(this) - baseBottom.roundToPx()).coerceAtLeast(0)
+                        val hidden = (risen / 180.dp.toPx()).coerceIn(0f, 1f)
+                        val height = (placeable.height * (1f - hidden)).toInt()
+                        layout(placeable.width, height) { placeable.place(0, height - placeable.height) }
+                    },
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
             NowPlayingStrip(
                 model = model,
                 onOpenPlayer = onOpenPlayer,
@@ -932,68 +948,71 @@ private fun RoomPage(
                 modifier = Modifier.popIn(key = "room-player", fromScale = 0.97f, rise = 12.dp),
             )
 
-            val notes =
-                buildList {
-                    if (s.weakConnection) add(stringResource(R.string.together_weak) to true)
-                    if (!isHost && unavailable) add(stringResource(R.string.together_unavailable) to false)
-                    if (!isHost && outOfSync) add(stringResource(R.string.together_out_of_sync_hint) to false)
-                    if (!isHost && s.approval) add(stringResource(R.string.together_approval_guest_hint) to false)
-                }
-            notes.forEach { (text, error) ->
-                key(text) {
-                    BasicText(
-                        text,
-                        style = MvTheme.type.caption.copy(color = if (error) c.danger else c.inkMuted),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.popIn(key = text, fromScale = 1f, rise = 6.dp),
-                    )
-                }
-            }
-
-            RoomPill(
-                label = stringResource(R.string.together_up_next),
-                icon = PlayerIcons.ListMusic,
-                onClick = { if (queueView != null) onOpenQueue() },
-                enabled = queueView != null,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            if (isHost) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RoomPill(stringResource(R.string.together_add_song), LibraryIcons.Plus, onClick = { songPage = true }, modifier = Modifier.weight(1f))
-                    RoomPill(stringResource(R.string.together_requests_chip), PlayerIcons.Users, onClick = { showManage = true }, badge = pendingForHost, modifier = Modifier.weight(1f))
-                }
-                RoomPill(stringResource(R.string.together_invite), PlayerIcons.Share, onClick = { showInvite = true }, modifier = Modifier.fillMaxWidth())
-            } else {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (requestsAllowed) {
-                        RoomPill(stringResource(R.string.together_request_song), LibraryIcons.Plus, onClick = { songPage = true }, modifier = Modifier.weight(1f))
+            // Chat diperbesar: sisakan judul room dan player saja.
+            if (!chatFull) {
+                val notes =
+                    buildList {
+                        if (s.weakConnection) add(stringResource(R.string.together_weak) to true)
+                        if (!isHost && unavailable) add(stringResource(R.string.together_unavailable) to false)
+                        if (!isHost && outOfSync) add(stringResource(R.string.together_out_of_sync_hint) to false)
+                        if (!isHost && s.approval) add(stringResource(R.string.together_approval_guest_hint) to false)
                     }
-                    RoomPill(stringResource(R.string.together_invite), PlayerIcons.Share, onClick = { showInvite = true }, modifier = Modifier.weight(1f))
+                notes.forEach { (text, error) ->
+                    key(text) {
+                        BasicText(
+                            text,
+                            style = MvTheme.type.caption.copy(color = if (error) c.danger else c.inkMuted),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.popIn(key = text, fromScale = 1f, rise = 6.dp),
+                        )
+                    }
                 }
-            }
 
-            val ordered = s.members.sortedBy { if (it.role == TogetherRole.Host) 0 else 1 }
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val slot = 64.dp
-                val maxSlots = (maxWidth / slot).toInt().coerceAtLeast(2)
-                val overflow = ordered.size > maxSlots
-                val shown = if (overflow) ordered.take(maxSlots - 1) else ordered
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(0.dp)) {
-                    shown.forEachIndexed { i, m ->
-                        val manageable = isHost && m.role != TogetherRole.Host && m.id != s.you
-                        key(m.id) {
-                            MemberAvatar(
-                                member = m,
-                                isYou = m.id == s.you,
-                                onClick = if (manageable) ({ expanded = if (expanded == m.id) null else m.id }) else null,
-                                modifier = Modifier.popIn(key = m.id, delayMs = minOf(i, 6) * 45, fromScale = 0.7f),
-                                compact = true,
-                            )
+                RoomPill(
+                    label = stringResource(R.string.together_up_next),
+                    icon = PlayerIcons.ListMusic,
+                    onClick = { if (queueView != null) onOpenQueue() },
+                    enabled = queueView != null,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (isHost) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        RoomPill(stringResource(R.string.together_add_song), LibraryIcons.Plus, onClick = { songPage = true }, modifier = Modifier.weight(1f))
+                        RoomPill(stringResource(R.string.together_requests_chip), PlayerIcons.Users, onClick = { showManage = true }, badge = pendingForHost, modifier = Modifier.weight(1f))
+                    }
+                    RoomPill(stringResource(R.string.together_invite), PlayerIcons.Share, onClick = { showInvite = true }, modifier = Modifier.fillMaxWidth())
+                } else {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (requestsAllowed) {
+                            RoomPill(stringResource(R.string.together_request_song), LibraryIcons.Plus, onClick = { songPage = true }, modifier = Modifier.weight(1f))
                         }
+                        RoomPill(stringResource(R.string.together_invite), PlayerIcons.Share, onClick = { showInvite = true }, modifier = Modifier.weight(1f))
                     }
-                    if (overflow) {
-                        MoreMembersBubble(count = ordered.size - shown.size, onClick = { showMembers = true })
+                }
+
+                val ordered = s.members.sortedBy { if (it.role == TogetherRole.Host) 0 else 1 }
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val slot = 64.dp
+                    val maxSlots = (maxWidth / slot).toInt().coerceAtLeast(2)
+                    val overflow = ordered.size > maxSlots
+                    val shown = if (overflow) ordered.take(maxSlots - 1) else ordered
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(0.dp)) {
+                        shown.forEachIndexed { i, m ->
+                            val manageable = isHost && m.role != TogetherRole.Host && m.id != s.you
+                            key(m.id) {
+                                MemberAvatar(
+                                    member = m,
+                                    isYou = m.id == s.you,
+                                    onClick = if (manageable) ({ expanded = if (expanded == m.id) null else m.id }) else null,
+                                    modifier = Modifier.popIn(key = m.id, delayMs = minOf(i, 6) * 45, fromScale = 0.7f),
+                                    compact = true,
+                                )
+                            }
+                        }
+                        if (overflow) {
+                            MoreMembersBubble(count = ordered.size - shown.size, onClick = { showMembers = true })
+                        }
                     }
                 }
             }
@@ -1011,6 +1030,8 @@ private fun RoomPage(
                 ChatTabPills(
                     publicSelected = publicChat,
                     onSelect = { publicChat = it },
+                    expanded = chatFull,
+                    onToggleExpand = { chatFull = !chatFull },
                     modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 10.dp),
                 )
                 if (!publicChat) {
@@ -1769,6 +1790,8 @@ private fun MoreMembersBubble(count: Int, onClick: () -> Unit) {
 private fun ChatTabPills(
     publicSelected: Boolean,
     onSelect: (Boolean) -> Unit,
+    expanded: Boolean,
+    onToggleExpand: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = MvTheme.colors
@@ -1795,6 +1818,18 @@ private fun ChatTabPills(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
+        val label = stringResource(if (expanded) R.string.together_chat_collapse else R.string.together_chat_expand)
+        Box(
+            Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(c.veil(0.08f))
+                .mvTap(0.92f, onClick = onToggleExpand)
+                .semantics { role = Role.Button; contentDescription = label },
+            contentAlignment = Alignment.Center,
+        ) {
+            MvIcon(if (expanded) ChatShrinkIcon else ChatExpandIcon, contentDescription = null, tint = c.ink, size = 18.dp)
         }
     }
 }
@@ -2100,3 +2135,6 @@ private fun TogetherBackButton(
         MvIcon(SearchIcons.ArrowLeft, contentDescription = stringResource(R.string.nav_back_to, stringResource(R.string.nav_home)), tint = c.ink)
     }
 }
+
+private val ChatExpandIcon = id.my.aurely.app.designsystem.mvStrokeIcon("ChatExpand", "M15 3 L21 3 L21 9 M9 21 L3 21 L3 15 M21 3 L14 10 M3 21 L10 14")
+private val ChatShrinkIcon = id.my.aurely.app.designsystem.mvStrokeIcon("ChatShrink", "M4 14 L10 14 L10 20 M20 10 L14 10 L14 4 M14 10 L21 3 M3 21 L10 14")

@@ -37,6 +37,7 @@ class AccountCloudSyncEngine(
     private val userId: suspend () -> String?,
     private val nowMs: () -> Long,
     private val playLogSync: PlayLogCloudSync? = null,
+    private val historyExtrasSync: HistoryExtrasCloudSync? = null,
     private val onMarksChanged: suspend () -> Unit = {},
 ) {
     private val lock = Mutex()
@@ -243,6 +244,12 @@ class AccountCloudSyncEngine(
                 is Outcome.Ok -> Unit
             }
         }
+        historyExtrasSync?.let {
+            when (val r = it.sync()) {
+                is Outcome.Err -> return r
+                is Outcome.Ok -> Unit
+            }
+        }
 
         return Outcome.Ok(
             AccountCloudSyncReport(
@@ -374,7 +381,7 @@ class AccountCloudSyncEngine(
     private fun JsonObject.int(key: String): Int = this[key]?.jsonPrimitive?.intOrNull ?: 0
     private fun JsonObject.boolean(key: String): Boolean? = this[key]?.jsonPrimitive?.booleanOrNull
 
-    private companion object {
+    companion object {
         const val SETTINGS_SNAPSHOT_KEY = "mv:account-sync:settings-snapshot:v1"
         const val SNAPSHOT_KEY_PREFIX = "mv:account-sync:snapshot:v1:"
         const val MARKS_BASE_PREFIX = "mv2:account-marks-base:v1:"

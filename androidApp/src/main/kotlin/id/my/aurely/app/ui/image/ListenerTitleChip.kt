@@ -108,7 +108,7 @@ private fun RoleRow(role: AccountRole, owned: Boolean) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             RolePill(role, Modifier.padding(start = 24.dp).rolePillFlair(role), large = true)
             BasicText(
-                if (owned) stringResource(R.string.role_owned) else "\uD83D\uDD12 " + stringResource(R.string.role_locked),
+                if (owned) stringResource(R.string.role_owned) else stringResource(R.string.role_locked),
                 style = MvTheme.type.caption.copy(color = Color.White.copy(alpha = 0.75f)),
             )
         }

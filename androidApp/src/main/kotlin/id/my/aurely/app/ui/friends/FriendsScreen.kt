@@ -1,5 +1,10 @@
 package id.my.aurely.app.ui.friends
 
+import id.my.aurely.app.designsystem.MvIcons
+import id.my.aurely.app.designsystem.StreakLabel
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Animatable
 import id.my.aurely.app.ui.image.RolePill
 import id.my.aurely.app.roles.rememberRole
 import id.my.aurely.app.designsystem.MvButtonVariant
@@ -78,6 +83,7 @@ import id.my.aurely.app.friends.FriendLink
 import id.my.aurely.app.friends.Friends
 import id.my.aurely.app.friends.Person
 import id.my.aurely.app.friends.shownStreak
+import id.my.aurely.app.friends.streakDay
 import id.my.aurely.app.shell.ShellIcons
 import id.my.aurely.app.ui.image.ProfileAvatar
 import id.my.aurely.app.ui.player.PlayerIcons
@@ -90,18 +96,27 @@ fun FriendsHost() {
     val context = LocalContext.current
     LaunchedEffect(Unit) { Friends.start(context) }
     val screen by Friends.screen.collectAsState()
-    screen?.let { FriendsDialog(it) }
+    val reduce = MvTheme.motion.reduce
+    val offset = remember { Animatable(1f) }
+    var shown by remember { mutableStateOf<String?>(null) }
+    SideEffect { screen?.let { shown = it } }
+    LaunchedEffect(screen != null) {
+        val goal = if (screen != null) 0f else 1f
+        if (reduce) offset.snapTo(goal) else offset.animateTo(goal, tween(260, easing = FastOutSlowInEasing))
+        if (goal == 1f) shown = null
+    }
+    (screen ?: shown)?.let { target -> FriendsDialog(target) { offset.value } }
     FriendProfileHost()
 }
 
 @Composable
-private fun FriendsDialog(target: String) {
+private fun FriendsDialog(target: String, offset: () -> Float) {
     val density = LocalDensity.current
     val links by Friends.links.collectAsState()
     val chat = links.firstOrNull { it.fid == target && it.accepted }
     val collabId = target.takeIf { it.startsWith("collab:") }?.removePrefix("collab:")
     val back = {
-        Friends.screen.value =
+        if (Friends.screen.value != null) Friends.screen.value =
             when {
                 links.any { it.accepted && target == "person:" + it.fid } -> ""
                 target == "requests" || target == "qr" || target.startsWith("person:") -> "find"
@@ -116,12 +131,20 @@ private fun FriendsDialog(target: String) {
                 it.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                 WindowCompat.setDecorFitsSystemWindows(it, false)
                 it.setDimAmount(0f)
+                it.setWindowAnimations(0)
             }
         }
         CompositionLocalProvider(LocalDensity provides density) {
             val c = MvTheme.colors
             val failed by Friends.failed.collectAsState()
-            Column(Modifier.fillMaxSize().background(c.bg).systemBarsPadding().imePadding()) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { translationX = offset() * size.width }
+                    .background(c.bg)
+                    .systemBarsPadding()
+                    .imePadding(),
+            ) {
                 if (chat != null) {
                     ChatHeader(chat, back)
                 } else {
@@ -265,18 +288,18 @@ private fun ChatListRow(
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.weight(1f)) {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     BasicText(
-                        (if (pinned) "\uD83D\uDCCC " else "") + link.name,
+                        link.name,
                         style = MvTheme.type.bodyMedium.copy(color = c.ink, fontWeight = FontWeight.Bold),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
+                    if (fire > 0) StreakLabel(fire, MvTheme.type.bodyMedium.copy(color = c.inkMuted), dim = link.streakDay < streakDay())
+                    if (pinned) MvIcon(MvIcons.Pin, contentDescription = null, tint = c.inkMuted, size = 14.dp)
                 }
                 if (link.lastAtMs > 0) BasicText(chatTime(link.lastAtMs), style = MvTheme.type.caption.copy(color = c.inkFaint))
-            }
-            info?.first?.let {
-                BasicText("@$it", style = MvTheme.type.caption.copy(color = c.inkFaint), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Row(
                 Modifier.padding(vertical = 3.dp),
@@ -284,7 +307,6 @@ private fun ChatListRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 AccountBadge(link.fid, title)
-                if (fire > 0) BasicText("\uD83D\uDD25 $fire", style = MvTheme.type.caption.copy(color = c.ink))
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (fromMe) {
@@ -411,11 +433,11 @@ internal fun Ticks(atMs: Long, link: FriendLink, modifier: Modifier) {
     val c = MvTheme.colors
     val read = link.readAtMs >= atMs
     val delivered = read || link.deliveredAtMs >= atMs
-    BasicText(
-        if (delivered) "\u2713\u2713" else "\u2713",
-        style = MvTheme.type.caption.copy(color = if (read) c.ink else c.inkFaint),
-        modifier = modifier,
-    )
+    val tint = if (read) c.ink else c.inkFaint
+    Box(modifier) {
+        MvIcon(MvIcons.Check, contentDescription = null, tint = tint, size = 14.dp)
+        if (delivered) MvIcon(MvIcons.Check, contentDescription = null, modifier = Modifier.padding(start = 5.dp), tint = tint, size = 14.dp)
+    }
 }
 
 private const val LISTENING_FRESH_MS = 15 * 60_000L

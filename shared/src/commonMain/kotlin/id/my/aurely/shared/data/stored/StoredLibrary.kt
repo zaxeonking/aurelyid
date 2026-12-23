@@ -21,7 +21,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
 
 const val STORAGE_VERSION = 1
-const val MAX_SAVED_PLAYLISTS = 30
+const val MAX_SAVED_PLAYLISTS = Int.MAX_VALUE
 
 data class StoredRead<T>(
     val items: List<T>,

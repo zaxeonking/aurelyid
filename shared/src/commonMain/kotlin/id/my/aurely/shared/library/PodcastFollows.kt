@@ -23,7 +23,7 @@ import kotlinx.serialization.json.put
 
 const val PODCAST_FOLLOWS_KEY = "mv:podcastFollows:v1"
 
-const val MAX_PODCAST_FOLLOWS = 100
+const val MAX_PODCAST_FOLLOWS = Int.MAX_VALUE
 
 const val MAX_SEEN_PER_FOLLOW = 600
 

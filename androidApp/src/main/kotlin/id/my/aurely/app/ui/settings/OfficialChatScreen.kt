@@ -1,7 +1,6 @@
 package id.my.aurely.app.ui.settings
 
 import android.text.format.DateUtils
-import android.view.ViewGroup
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,9 +20,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,16 +32,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.view.WindowCompat
 import id.my.aurely.app.R
+import id.my.aurely.app.ui.SlideInPage
 import id.my.aurely.app.designsystem.MvButton
 import id.my.aurely.app.designsystem.MvIconButton
 import id.my.aurely.app.designsystem.MvSurfaceRole
@@ -64,20 +56,8 @@ private const val REFRESH_MS = 10_000L
 @Composable
 fun OfficialChatHost() {
     val open by OfficialChatApi.open.collectAsState()
-    if (!open) return
-    val density = LocalDensity.current
     val close = { OfficialChatApi.open.value = false }
-    Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        val view = LocalView.current
-        SideEffect {
-            (view.parent as? DialogWindowProvider)?.window?.let {
-                it.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                WindowCompat.setDecorFitsSystemWindows(it, false)
-                it.setDimAmount(0f)
-            }
-        }
-        CompositionLocalProvider(LocalDensity provides density) { OfficialChatScreen(close) }
-    }
+    SlideInPage(open = open, onBack = close) { OfficialChatScreen(close) }
 }
 
 @Composable

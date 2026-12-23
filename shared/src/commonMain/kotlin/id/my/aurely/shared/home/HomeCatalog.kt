@@ -94,7 +94,6 @@ data class ShelfDef(
     val source: ShelfSource,
     val layout: ShelfLayout = ShelfLayout.Row,
     val subtitle: String? = null,
-    val emoji: String? = null,
     val tags: List<String> = emptyList(),
 )
 
@@ -117,7 +116,6 @@ val HOME_SHELVES: List<ShelfDef> =
                 listOf("the hits 10s", "lagu lama sakitnya sama", "pop indonesia", "the hits 00s"),
                 1,
             ),
-            emoji = "🫶",
             tags = listOf("pop"),
         ),
         ShelfDef("community", "Trending community playlists", ShelfSource.ChartPlaylists, ShelfLayout.Magazine),
@@ -139,7 +137,6 @@ val HOME_SHELVES: List<ShelfDef> =
             "indie",
             "Indie Corner",
             ShelfSource.Playlists(listOf("indo indie", "indo indie on repeat", "hujan senja", "folk indonesia"), 1),
-            emoji = "🎧",
             tags = listOf("indie", "folk", "acoustic"),
         ),
         ShelfDef("quick-picks", "Quick picks", ShelfSource.ChartTracks(0, 12), ShelfLayout.Chart),

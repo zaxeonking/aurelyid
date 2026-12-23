@@ -202,7 +202,7 @@ export async function start({ port = 8787, host: bind = '127.0.0.1', dataDir = '
 
   async function handleBackup(req, res) {
     const reply = (status, obj) => res.writeHead(status, { 'content-type': 'application/json', connection: 'close' }).end(JSON.stringify(obj));
-    const limit = Math.max(Number(backupEnv.MAX_BACKUP_BYTES || 10485760), Number(backupEnv.MAX_AVATAR_BYTES || 6291456)) + 4096;
+    const limit = Math.max(Number(backupEnv.MAX_BACKUP_BYTES || 104857600), Number(backupEnv.MAX_AVATAR_BYTES || 6291456)) + 4096;
     if (Number(req.headers['content-length'] || 0) > limit) return reply(413, { error: 'too_large' });
     const chunks = [];
     let size = 0;
@@ -258,7 +258,7 @@ export async function start({ port = 8787, host: bind = '127.0.0.1', dataDir = '
           let size = 0;
           for await (const chunk of req) {
             size += chunk.length;
-            if (size > 400_000) {
+            if (size > 1_000_000) {
               res.writeHead(413, { 'content-type': 'application/json', connection: 'close' }).end('{"ok":false,"error":"too_large"}');
               return;
             }

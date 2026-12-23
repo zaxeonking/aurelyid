@@ -1,5 +1,7 @@
 package id.my.aurely.app.ui.together
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.layout.layout
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.foundation.gestures.scrollBy
 import id.my.aurely.shared.history.listenerTitleOf
@@ -464,6 +466,17 @@ private fun ChatLines(
     }
     // Pesan lama tersimpan tanpa foto: pinjam dari pesan lain milik pengirim yang sama.
     val avatarByFrom = remember(lines) { lines.mapNotNull { l -> l.avatar?.let { l.fromId to it } }.toMap() }
+    // Kepala tiap tumpukan, supaya bubble lanjutan selebar bubble paling atas.
+    val leaders = remember(lines) {
+        var lead: TogetherChatMessage? = null
+        lines.mapIndexed { i, l ->
+            val p = lines.getOrNull(i - 1)
+            val starts = p == null || p.fromId != l.fromId || l.tsMs - p.tsMs > GROUP_GAP_MS ||
+                DateFormat.format("dd MMM yyyy", p.tsMs).toString() != DateFormat.format("dd MMM yyyy", l.tsMs).toString()
+            if (starts) lead = l
+            lead ?: l
+        }
+    }
     Box(modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
@@ -494,6 +507,7 @@ private fun ChatLines(
                     host = hostId != null && line.fromId == hostId,
                     firstOfGroup = first,
                     lastOfGroup = last,
+                    leader = leaders.getOrNull(index) ?: line,
                     rooms = rooms,
                     modifier = Modifier.padding(top = if (index == 0) 0.dp else if (first) 10.dp else 2.dp),
                     onReply = { onReply(line) },
@@ -527,6 +541,13 @@ private fun ChatLines(
 }
 
 private const val GROUP_GAP_MS = 5 * 60_000L
+
+/** Ikut menentukan lebar, tapi tingginya nol, tidak digambar, dan tidak bisa diketuk. */
+internal fun Modifier.widthOnly(): Modifier =
+    clearAndSetSemantics {}.layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        layout(placeable.width, 0) {}
+    }
 
 @Composable
 internal fun ScrollToLatestButton(
@@ -600,6 +621,7 @@ private fun ChatBubble(
     host: Boolean,
     firstOfGroup: Boolean,
     lastOfGroup: Boolean,
+    leader: TogetherChatMessage,
     rooms: Map<String, PublicTogetherRoom>,
     onReply: () -> Unit,
     onQuoteClick: (String) -> Unit,
@@ -714,6 +736,17 @@ private fun ChatBubble(
                     } else {
                         null
                     },
+                    ghost = if (firstOfGroup) {
+                        null
+                    } else {
+                        {
+                            Column(Modifier.widthOnly()) {
+                                SenderHeader(leader.fid ?: leader.fromId, leader.name, info?.first, info?.second, host, null) {}
+                                leader.reply?.let { ReplyQuote(name = it.name, text = it.text, kind = it.kind, onClick = null) }
+                                BasicText(leader.text, style = MvTheme.type.body)
+                            }
+                        }
+                    },
                 )
             }
             if (!mine) {
@@ -764,10 +797,12 @@ private fun BubbleBody(
     onJoinRoom: ((String) -> Unit)?,
     modifier: Modifier,
     header: (@Composable () -> Unit)? = null,
+    ghost: (@Composable () -> Unit)? = null,
 ) {
     val c = MvTheme.colors
     Column(modifier) {
         header?.invoke()
+        ghost?.invoke()
         line.reply?.let { quote ->
             ReplyQuote(
                 name = quote.name,

@@ -80,6 +80,7 @@ fun isBackupOverwriteKey(key: String): Boolean = key in BACKUP_OVERWRITE_KEYS
 
 fun isBackupKey(key: String): Boolean =
     key !in BACKUP_EXCLUDED &&
+        !key.startsWith("mv:account-sync:playlog-snapshot:") &&
         (
             BACKUP_PREFIXES.any { key.startsWith(it) } || isBackupMv2Key(key)
         )

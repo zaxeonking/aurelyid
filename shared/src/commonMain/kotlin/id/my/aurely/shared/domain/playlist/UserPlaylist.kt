@@ -5,8 +5,8 @@ import id.my.aurely.shared.domain.track.Track
 import id.my.aurely.shared.domain.track.extractSpotifyTrackId
 import id.my.aurely.shared.search.PODCAST_TRACK_PREFIX
 
-const val MAX_USER_PLAYLISTS = 100
-const val MAX_USER_PLAYLIST_TRACKS = 1000
+const val MAX_USER_PLAYLISTS = Int.MAX_VALUE
+const val MAX_USER_PLAYLIST_TRACKS = Int.MAX_VALUE
 const val MAX_USER_PLAYLIST_NAME = 60
 
 const val USER_PLAYLIST_ID_PREFIX = "my-"

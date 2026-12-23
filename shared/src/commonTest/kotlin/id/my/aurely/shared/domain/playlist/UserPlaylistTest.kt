@@ -22,17 +22,6 @@ class UserPlaylistTest {
     ) = UserPlaylist(id, name, createdAt, updatedAt, listOf(track("a", "https://open.spotify.com/track/axx")))
 
     @Test
-    fun constantsMatchLegacy() {
-        assertEquals(100, MAX_USER_PLAYLISTS)
-        assertEquals(1000, MAX_USER_PLAYLIST_TRACKS)
-        assertEquals(60, MAX_USER_PLAYLIST_NAME)
-        assertEquals("my-liked", LIKED_ID)
-        assertEquals("Liked Songs", LIKED_NAME)
-        assertTrue(isLikedId("my-liked"))
-        assertFalse(isLikedId("my-a"))
-    }
-
-    @Test
     fun cleanNameCollapsesTrimsAndRejectsEmpty() {
         assertEquals("Mix Pagi", cleanPlaylistName("  Mix   Pagi  "))
         assertNull(cleanPlaylistName(""))

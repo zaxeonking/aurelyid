@@ -64,6 +64,8 @@ data class FriendLink(
     val streak: Long = 0L,
     val streakDay: Long = 0L,
     val typingAtMs: Long = 0L,
+    val restores: Long = 0L,
+    val restoreUsed: Long = 0L,
 ) {
     val unread: Boolean get() = accepted && !lastFromMe && lastAtMs > myReadAtMs
 }
@@ -114,7 +116,7 @@ object Friends {
     private val scope by lazy { CoroutineScope(SupervisorJob() + Dispatchers.Main) }
     private const val PREFS = "mv_friends"
     private const val KEY_SHARE = "share_listening"
-    private const val MAX_SHARE_FRIENDS = 50
+    private const val MAX_SHARE_FRIENDS = Int.MAX_VALUE
 
     val shareListening = MutableStateFlow(true)
 
@@ -281,6 +283,8 @@ object Friends {
             sharingMine = d.get("playing.$mine") != null,
             streak = d.getLong("streak") ?: 0L,
             streakDay = d.getLong("streakDay") ?: 0L,
+            restores = d.getLong("restores") ?: 0L,
+            restoreUsed = restoreUsed(d.getLong("restoreMonth"), d.getLong("restoreUsed")),
         )
     }
 
@@ -344,7 +348,7 @@ object Friends {
     }
 
     fun replyFromNotification(fid: String, text: String): Boolean {
-        val body = text.trim().take(500)
+        val body = text.trim()
         if (!isCode(fid) || body.isEmpty()) return false
         return runCatching {
             val mine = AurelyFirebase.auth.currentUser?.uid?.let(::fidOf) ?: return false
@@ -366,11 +370,13 @@ object Friends {
                     "lastAt" to FieldValue.serverTimestamp(),
                     "lastKind" to "",
                     "lastRef" to "",
-                    "read.$mine" to FieldValue.serverTimestamp(),
-                    "delivered.$mine" to FieldValue.serverTimestamp(),
                 ),
             )
             Tasks.await(batch.commit(), 7, TimeUnit.SECONDS)
+            // Terpisah: rules menolak lastText dan read/delivered dalam satu tulisan.
+            doc(pair)
+                .update(mapOf("read.$mine" to FieldValue.serverTimestamp(), "delivered.$mine" to FieldValue.serverTimestamp()))
+                .addOnFailureListener { Log.w(TAG, "Read mark failed", it) }
             ping(fid)
             bumpStreak(FriendLink(pair, fid, fid, null, true, false, body, true, 0L), mine)
             true
@@ -455,8 +461,25 @@ object Friends {
         val mine = me.value ?: return
         closeChat()
         chatFid = link.fid
+        chatLimit = CHAT_PAGE
+        listenChat(link, mine)
+    }
+
+    /** Dipanggil saat gulir mendekati pesan tertua: muat satu halaman lagi. */
+    fun loadOlder(link: FriendLink) {
+        val mine = me.value ?: return
+        if (chatFid != link.fid || messages.value.size < chatLimit) return
+        chatLimit += CHAT_PAGE
+        chatReg?.remove()
+        listenChat(link, mine)
+    }
+
+    private const val CHAT_PAGE = 100L
+    private var chatLimit = CHAT_PAGE
+
+    private fun listenChat(link: FriendLink, mine: String) {
         chatReg =
-            doc(link.pair).collection("messages").orderBy("at", Query.Direction.DESCENDING).limit(100)
+            doc(link.pair).collection("messages").orderBy("at", Query.Direction.DESCENDING).limit(chatLimit)
                 .addSnapshotListener { snap, error ->
                     if (error != null) return@addSnapshotListener report(error)
                     messages.value =
@@ -503,7 +526,7 @@ object Friends {
         edit?.apply()
     }
 
-    const val DELETE_ALL_WINDOW_MS = 3 * 60_000L
+    const val DELETE_ALL_WINDOW_MS = Long.MAX_VALUE / 4
 
     private val quoteRef = Regex("""^\{"mid":"[A-Za-z0-9]{1,40}","from":"[0-9a-f]{12}","text":.*\}$""", RegexOption.DOT_MATCHES_ALL)
 
@@ -541,7 +564,7 @@ object Friends {
 
     fun sendTrack(link: FriendLink, track: Track): Boolean {
         val ref = encodeTrack(track) ?: return false
-        return post(link, "\uD83C\uDFB5 ${track.title} - ${track.artistText}", "song", ref)
+        return post(link, "${track.title} - ${track.artistText}", "song", ref)
     }
 
     fun encodeTrack(track: Track): String? {
@@ -583,6 +606,8 @@ object Friends {
         post(link, "Ngajak bikin playlist bareng: $name", "collab", collabId)
     }
 
+    fun restore(link: FriendLink) = restoreStreak(doc(link.pair))
+
     private fun bumpStreak(link: FriendLink, mine: String) {
         val ref = doc(link.pair)
         AurelyFirebase.firestore.runTransaction { tx ->
@@ -591,7 +616,7 @@ object Friends {
             if (d.getLong("act.$mine") != today) {
                 val update = hashMapOf<String, Any>("act.$mine" to today)
                 val last = d.getLong("streakDay") ?: 0L
-                if (last != today && d.getLong("act.${link.fid}") == today) {
+                if (restoreLeft(d.getLong("streak") ?: 0L, last, restoreUsed(d.getLong("restoreMonth"), d.getLong("restoreUsed"))) == 0L && last != today && d.getLong("act.${link.fid}") == today) {
                     update["streak"] = if (last == today - 1) (d.getLong("streak") ?: 0L) + 1 else 1L
                     update["streakDay"] = today
                 }
@@ -626,7 +651,7 @@ object Friends {
 
     private fun post(link: FriendLink, text: String, kind: String, ref: String): Boolean {
         val mine = me.value ?: return false
-        val body = text.trim().take(500)
+        val body = text.trim()
         if (body.isEmpty()) return false
         failed.value = false
         val batch = AurelyFirebase.firestore.batch()

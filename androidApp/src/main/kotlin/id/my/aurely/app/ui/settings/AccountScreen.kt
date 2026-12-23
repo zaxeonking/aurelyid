@@ -541,6 +541,19 @@ private fun SignedInContent(
     if (ui.busy) {
         BasicText(stringResource(R.string.acct_please_wait), style = MvTheme.type.caption.copy(color = c.inkMuted), modifier = Modifier.padding(top = 2.dp))
     }
+    ui.logoutAsk?.let { warning ->
+        MvConfirmDialog(
+            title = stringResource(R.string.logout_ask_title),
+            message = warning,
+            confirmText = stringResource(R.string.logout_backup_first),
+            dismissText = stringResource(R.string.account_sync_login_cancel),
+            onConfirm = { model.confirmLogout(backupFirst = true) },
+            onDismiss = model::cancelLogout,
+            danger = false,
+            extraText = stringResource(R.string.logout_anyway),
+            onExtra = { model.confirmLogout(backupFirst = false) },
+        )
+    }
     if (confirmDelete) {
         MvConfirmDialog(
             title = stringResource(R.string.account_delete_title),

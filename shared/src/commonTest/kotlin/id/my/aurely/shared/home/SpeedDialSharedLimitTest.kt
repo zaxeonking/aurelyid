@@ -38,59 +38,6 @@ class SpeedDialSharedLimitTest {
         }
 
     @Test
-    fun limitCountsStoredPinsOfTheOtherKindBeforeItIsRestored() =
-        runTest {
-            val store = InMemoryKeyValueStore()
-            val (pins0, links0) = pair(store)
-            (1..SPEED_DIAL_MAX_PINS - 1).forEach { links0.toggle(link(it)) }
-            assertEquals(PinResult.Pinned, pins0.toggle(homeTrack("one")))
-            val (pins, links) = pair(store)
-            assertEquals(PinResult.Full, pins.toggle(homeTrack("two", artist = "B")))
-            assertEquals(PinResult.Full, links.toggle(link(500)))
-        }
-
-    @Test
-    fun parallelPinsNeverExceedTheLimit() =
-        runTest {
-            val (pins, links) = pair()
-            val jobs =
-                (1..40).map { n ->
-                    async { if (n % 2 == 0) pins.toggle(homeTrack("p$n", artist = "A$n")) else links.toggle(link(n)) }
-                }
-            jobs.awaitAll()
-            assertEquals(SPEED_DIAL_MAX_PINS, pins.read().size + links.links.value.size)
-        }
-
-    @Test
-    fun oldDataAboveTheNewLimitIsKeptButNothingNewIsAdded() =
-        runTest {
-            val store = InMemoryKeyValueStore()
-            val (pins0, _) = pair(store)
-            (1..SPEED_DIAL_MAX_PINS).forEach { pins0.toggle(homeTrack("t$it", artist = "A$it")) }
-            store.set(SPEED_DIAL_LINKS_KEY, linksText((1..5).map { link(it) }))
-            val (pins, links) = pair(store)
-            pins.restore()
-            links.restore()
-            assertEquals(SPEED_DIAL_MAX_PINS, pins.pins.value.size)
-            assertEquals(5, links.links.value.size)
-            assertEquals(PinResult.Full, links.toggle(link(77)))
-            assertEquals(PinResult.Unpinned, links.toggle(link(1)))
-        }
-
-    @Test
-    fun linksTakeTilesFromTheSameBudgetAsSongs() {
-        val empty = HomeFeed(emptyList(), emptyList(), emptyList(), emptyList())
-        val quick = RecSection(QUICK_PICKS_SECTION_ID, "Quick picks", null, (1..40).map { homeTrack("q$it", artist = "A$it") })
-        val feed = empty.copy(sections = listOf(quick))
-        val links = (1..10).map { link(it) }
-        val block = homeBlocks(feed, hasRecent = false, speedDialPins = emptyList(), speedDialLinks = links)[0] as HomeBlock.SpeedDial
-        assertEquals(SPEED_DIAL_TILE_LIMIT, block.links.size + block.tracks.size)
-        val pinned = (1..SPEED_DIAL_MAX_PINS - 10).map { homeTrack("p$it", artist = "P$it") }
-        val full = homeBlocks(feed, hasRecent = false, speedDialPins = pinned, speedDialLinks = links)[0] as HomeBlock.SpeedDial
-        assertEquals(pinned.size, full.tracks.size)
-    }
-
-    @Test
     fun surpriseCanLandOnEveryKindOfTile() {
         val tracks = listOf(homeTrack("a"))
         val links = listOf(link(1, LinkKind.Mine), link(2, LinkKind.Saved), link(3, LinkKind.Artist), link(4, LinkKind.Album), link(5, LinkKind.Playlist))

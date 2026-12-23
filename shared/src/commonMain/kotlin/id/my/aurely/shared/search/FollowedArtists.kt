@@ -1,5 +1,7 @@
 package id.my.aurely.shared.search
 
+import id.my.aurely.shared.home.PLAYTIME_KEY
+import id.my.aurely.shared.home.mergePlayTimeRaw
 import id.my.aurely.shared.data.storage.KeyValueStore
 import id.my.aurely.shared.domain.catalog.Artist
 import kotlinx.serialization.json.Json
@@ -13,7 +15,7 @@ import kotlinx.serialization.json.put
 
 const val ARTIST_FOLLOWED_KEY = "mv:artistFollowed:v1"
 
-const val MAX_FOLLOWED_ARTISTS = 500
+const val MAX_FOLLOWED_ARTISTS = Int.MAX_VALUE
 
 data class FollowedArtist(
     val artist: Artist,
@@ -136,7 +138,7 @@ class FollowedArtistStore(
 
 const val ARTIST_FOLLOW_SEEN_KEY = "mv:artistFollowSeen:v1"
 
-const val MAX_FOLLOW_SEEN = 5000
+const val MAX_FOLLOW_SEEN = Int.MAX_VALUE
 
 fun isRemoteArtistId(id: String): Boolean = id.startsWith("spotify:") || id.startsWith("ytmusic:")
 
@@ -230,5 +232,6 @@ fun mergeFollowKeyRaw(
             FollowSeenStore.encode(
                 (FollowSeenStore.parse(existingRaw) + FollowSeenStore.parse(incomingRaw)).toList().takeLast(MAX_FOLLOW_SEEN).toSet(),
             )
+        PLAYTIME_KEY -> mergePlayTimeRaw(existingRaw, incomingRaw)
         else -> null
     }

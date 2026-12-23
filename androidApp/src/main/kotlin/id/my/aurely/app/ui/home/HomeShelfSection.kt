@@ -66,7 +66,6 @@ fun HomeShelfSection(
         HomeSectionTitle(
             title = def.title,
             subtitle = def.subtitle,
-            emoji = def.emoji,
             modifier = Modifier.padding(horizontal = gutter),
         )
         val motion = MvTheme.motion

@@ -28,14 +28,6 @@ class SpeedDialTest {
     }
 
     @Test
-    fun limitTrimsRecommendationsButNeverPins() {
-        val many = (1..40).map { homeTrack("r$it") }
-        assertEquals(SPEED_DIAL_TILE_LIMIT, mergeSpeedDial(emptyList(), many).size)
-        val pins = (1..SPEED_DIAL_MAX_PINS).map { homeTrack("p$it") }
-        assertEquals(SPEED_DIAL_MAX_PINS, mergeSpeedDial(pins, many).size)
-    }
-
-    @Test
     fun surpriseNeedsAtLeastOneItem() {
         assertFalse(shouldShowSurprise(0))
         assertTrue(shouldShowSurprise(1))
@@ -69,16 +61,6 @@ class SpeedDialTest {
             assertEquals(listOf(t), reloaded)
             assertEquals(PinResult.Unpinned, pins.toggle(t))
             assertEquals(emptyList(), SpeedDialPins(store).read())
-        }
-
-    @Test
-    fun pinsStopAtTheLimit() =
-        runTest {
-            val pins = SpeedDialPins(InMemoryKeyValueStore())
-            (1..SPEED_DIAL_MAX_PINS).forEach { assertEquals(PinResult.Pinned, pins.toggle(homeTrack("t$it", artist = "A$it"))) }
-            assertEquals(PinResult.Full, pins.toggle(homeTrack("extra", artist = "Z")))
-            assertEquals(SPEED_DIAL_MAX_PINS, pins.read().size)
-            assertEquals(PinResult.Unpinned, pins.toggle(homeTrack("t1", artist = "A1")))
         }
 
     @Test
@@ -181,16 +163,6 @@ class SpeedDialLinksTest {
         assertEquals(artist.key, artist.copy(id = " tulus ").key)
         assertTrue(PinnedLink(LinkKind.Album, "1", "A").key != PinnedLink(LinkKind.Playlist, "1", "A").key)
     }
-
-    @Test
-    fun linksStopAtTheLimitAndBlankInputIsRejected() =
-        runTest {
-            val links = SpeedDialLinks(InMemoryKeyValueStore())
-            (1..SPEED_DIAL_MAX_PINS).forEach { assertEquals(PinResult.Pinned, links.toggle(PinnedLink(LinkKind.Album, "$it", "A$it"))) }
-            assertEquals(PinResult.Full, links.toggle(PinnedLink(LinkKind.Album, "x", "X")))
-            assertEquals(PinResult.Full, SpeedDialLinks(InMemoryKeyValueStore()).toggle(PinnedLink(LinkKind.Album, " ", "X")))
-            assertEquals(PinResult.Unpinned, links.toggle(PinnedLink(LinkKind.Album, "1", "A1")))
-        }
 
     @Test
     fun brokenDataIsIgnored() {

@@ -66,7 +66,6 @@ fun HomeSectionTitle(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
-    emoji: String? = null,
     onClick: (() -> Unit)? = null,
 ) {
     val c = MvTheme.colors
@@ -89,7 +88,7 @@ fun HomeSectionTitle(
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             BasicText(
-                text = if (emoji != null) "$title $emoji" else title,
+                text = title,
                 style = MvTheme.type.homeSection.copy(color = c.ink),
                 modifier = Modifier.weight(1f, fill = false).semantics { heading() },
             )

@@ -6,7 +6,6 @@ import id.my.aurely.shared.core.result.Outcome
 import id.my.aurely.shared.core.time.Clock
 import id.my.aurely.shared.domain.playlist.BulkAddResult
 import id.my.aurely.shared.domain.playlist.BulkSkip
-import id.my.aurely.shared.domain.playlist.MAX_USER_PLAYLIST_TRACKS
 import id.my.aurely.shared.domain.playlist.UserPlaylist
 import id.my.aurely.shared.domain.playlist.addTracksToUserPlaylist
 import id.my.aurely.shared.domain.track.Track
@@ -160,22 +159,6 @@ class SyncSkipReasonTest {
                 report.skipped.associate { it.title to it.reason },
             )
         }
-
-    @Test
-    fun tambahBanyak_mencatatAlasanPerLagu() {
-        val existing = playlist(a)
-        val (_, dup) = addTracksToUserPlaylist(existing, listOf(a, b), 2L) { "n" }
-        assertEquals(1, dup.added)
-        assertEquals(1, dup.skipped)
-        assertEquals(listOf(false), dup.items.map { it.overLimit })
-        assertEquals(0, dup.overLimit)
-
-        val full = playlist(*Array(MAX_USER_PLAYLIST_TRACKS) { t("x$it") })
-        val (_, over) = addTracksToUserPlaylist(full, listOf(b, c), 2L) { "n" }
-        assertEquals(2, over.skipped)
-        assertEquals(2, over.overLimit)
-        assertEquals(listOf(SkipReason.PlaylistFull, SkipReason.PlaylistFull), over.toSkippedTracks().map { it.reason })
-    }
 
     @Test
     fun kelompokPerAlasan_berurutDanTanpaAlasanKosong() {

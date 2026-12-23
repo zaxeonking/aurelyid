@@ -1,5 +1,8 @@
 package id.my.aurely.app.ui.friends
 
+import id.my.aurely.app.designsystem.MvIcons
+import id.my.aurely.app.designsystem.StreakLabel
+import id.my.aurely.app.ui.together.widthOnly
 import androidx.compose.foundation.layout.width
 import id.my.aurely.app.ui.image.RolePill
 import id.my.aurely.app.roles.rememberRole
@@ -74,6 +77,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -94,7 +98,9 @@ import id.my.aurely.app.friends.Collabs
 import id.my.aurely.app.friends.DirectMessage
 import id.my.aurely.app.friends.FriendLink
 import id.my.aurely.app.friends.Friends
+import id.my.aurely.app.friends.restoreLeft
 import id.my.aurely.app.friends.shownStreak
+import id.my.aurely.app.friends.streakDay
 import id.my.aurely.app.shell.ShellIcons
 import id.my.aurely.app.ui.image.ProfileAvatar
 import id.my.aurely.app.ui.image.TierIcon
@@ -124,6 +130,8 @@ internal fun ChatHeader(link: FriendLink, onBack: () -> Unit) {
     var menu by remember(link.fid) { mutableStateOf(false) }
     LaunchedEffect(link.fid) { Friends.publicUsername(link.fid) { username = it } }
     val fire = shownStreak(link.streak, link.streakDay)
+    var replayStreak by remember(link.fid) { mutableStateOf(false) }
+    StreakCelebrationGate(link.fid, link.name, fire, link.streakDay - link.streak - link.restores, replayStreak) { replayStreak = false }
     Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MvIconButton(ShellIcons.ArrowLeft, stringResource(R.string.action_close), onClick = onBack)
@@ -132,12 +140,18 @@ internal fun ChatHeader(link: FriendLink, onBack: () -> Unit) {
                 ProfileAvatar(photoUrl = link.photo, name = link.name, size = 42.dp, description = link.name)
             }
             Column(Modifier.weight(1f).clickable(onClick = openProfile)) {
-                BasicText(link.name, style = MvTheme.type.sectionTitle.copy(color = c.ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val sub = listOfNotNull(username?.let { "@$it" } ?: "#${link.fid}", if (fire > 0) "\uD83D\uDD25 $fire" else null).joinToString("  ")
-                BasicText(sub, style = MvTheme.type.caption.copy(color = c.inkMuted), maxLines = 1)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    BasicText(link.name, Modifier.weight(1f, fill = false), style = MvTheme.type.sectionTitle.copy(color = c.ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (fire > 0) StreakLabel(fire, MvTheme.type.bodyMedium.copy(color = c.inkMuted), Modifier.clickable { replayStreak = true }, dim = link.streakDay < streakDay())
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    BasicText(username?.let { "@$it" } ?: "#${link.fid}", style = MvTheme.type.caption.copy(color = c.inkMuted), maxLines = 1)
+                }
             }
             MvIconButton(PlayerIcons.MoreVertical, stringResource(R.string.together_chat_message_options), onClick = { menu = !menu })
         }
+        val left = restoreLeft(link.streak, link.streakDay, link.restoreUsed)
+        if (left > 0) MvPill(text = stringResource(R.string.streak_restore, link.streak.toInt(), left.toInt()), onClick = { Friends.restore(link) })
         if (menu) FriendSheet(link, onDismiss = { menu = false }, onRemoved = { Friends.screen.value = "" })
     }
 }
@@ -368,6 +382,23 @@ internal fun ColumnScope.Chat(link: FriendLink) {
     }
     val openedAt = remember(link.pair) { System.currentTimeMillis() }
     val popped = remember(link.pair) { mutableSetOf<String>() }
+    // Kepala tiap tumpukan, supaya bubble lanjutan selebar bubble paling atas.
+    val leaders = remember(newestFirst) {
+        var lead: DirectMessage? = null
+        var prev: DirectMessage? = null
+        newestFirst.asReversed().associate { m ->
+            val p = prev
+            val starts = p == null || p.mine != m.mine || m.atMs - p.atMs > 5 * 60_000L ||
+                DateFormat.format("dd MMM yyyy", p.atMs).toString() != DateFormat.format("dd MMM yyyy", m.atMs).toString()
+            if (starts) lead = m
+            prev = m
+            m.id to (lead ?: m)
+        }
+    }
+    LaunchedEffect(link.pair, messages.size) {
+        snapshotFlow { list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
+            .collect { if (messages.isNotEmpty() && it >= messages.size - 10) Friends.loadOlder(link) }
+    }
     Box(Modifier.weight(1f).fillMaxWidth()) {
         LazyColumn(
             Modifier.fillMaxSize().padding(horizontal = 12.dp),
@@ -403,6 +434,7 @@ internal fun ColumnScope.Chat(link: FriendLink) {
                         self,
                         myFid.orEmpty(),
                         firstOfGroup = first,
+                        leader = leaders[m.id] ?: m,
                         onReply = { replyTo = m },
                         onQuoteClick = { mid ->
                             val at = newestFirst.indexOfFirst { it.id == mid }
@@ -455,12 +487,12 @@ internal fun ColumnScope.Chat(link: FriendLink) {
                 )
                 BasicText(target.text, style = MvTheme.type.caption.copy(color = c.inkMuted), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            BasicText("\u2715", style = MvTheme.type.body.copy(color = c.inkMuted), modifier = Modifier.clickable { replyTo = null }.padding(10.dp))
+            MvIcon(MvIcons.Close, contentDescription = null, modifier = Modifier.clickable { replyTo = null }.padding(10.dp), tint = c.inkMuted, size = 18.dp)
         }
     }
     val sendScale by animateFloatAsState(if (text.isBlank()) 0.86f else 1f, spring(dampingRatio = 0.45f, stiffness = 500f), label = "send")
     Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Field(text, stringResource(R.string.together_chat_input_hint), Modifier.weight(1f)) { text = it.take(500) }
+        Field(text, stringResource(R.string.together_chat_input_hint), Modifier.weight(1f)) { text = it }
         Box(
             Modifier
                 .padding(start = 8.dp)
@@ -493,6 +525,7 @@ private fun MessageRow(
     self: Speaker,
     myFid: String,
     firstOfGroup: Boolean,
+    leader: DirectMessage,
     onReply: () -> Unit,
     onQuoteClick: (String) -> Unit,
 ) {
@@ -536,6 +569,28 @@ private fun MessageRow(
                 },
             )
         }
+    val head: @Composable () -> Unit = {
+        val sender = if (m.mine) self else who
+        val senderFid = if (m.mine) myFid else link.fid
+        val title = sender.points?.let(::listenerTitleOf)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            BasicText(
+                sender.name,
+                style = MvTheme.type.bodyMedium.copy(color = title?.tint() ?: c.accent, fontWeight = FontWeight.Bold),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false).profileTap(senderFid, sender.name, sender.photo) { menuOpen = true },
+            )
+            BasicText(
+                sender.username?.let { "@$it" } ?: "#$senderFid",
+                style = MvTheme.type.caption.copy(color = c.inkFaint),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.profileTap(senderFid, sender.name, sender.photo) { menuOpen = true },
+            )
+        }
+        AccountBadge(senderFid, title)
+    }
     val quoteName = m.reply?.let { if (it.from == link.fid) link.name else stringResource(R.string.friends_you) }
     Box(Modifier.fillMaxWidth().then(swipe)) {
     SwipeReplyIcon(progress = (drag / thresholdPx).coerceIn(0f, 1f), modifier = Modifier.align(Alignment.CenterStart).padding(start = 4.dp))
@@ -568,30 +623,15 @@ private fun MessageRow(
                         onClick = { if (m.kind == "song") Friends.playSong(m.ref) },
                     )
                     .padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                if (firstOfGroup) {
-                    val sender = if (m.mine) self else who
-                    val senderFid = if (m.mine) myFid else link.fid
-                    val title = sender.points?.let(::listenerTitleOf)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        BasicText(
-                            sender.name,
-                            style = MvTheme.type.bodyMedium.copy(color = title?.tint() ?: c.accent, fontWeight = FontWeight.Bold),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false).profileTap(senderFid, sender.name, sender.photo) { menuOpen = true },
-                        )
-                        BasicText(
-                            sender.username?.let { "@$it" } ?: "#$senderFid",
-                            style = MvTheme.type.caption.copy(color = c.inkFaint),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.profileTap(senderFid, sender.name, sender.photo) { menuOpen = true },
-                        )
+                if (!firstOfGroup) {
+                    Column(Modifier.widthOnly(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        head()
+                        BasicText(leader.text, style = MvTheme.type.body)
                     }
-                    AccountBadge(senderFid, title)
                 }
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                if (firstOfGroup) head()
                 m.reply?.let { quote ->
                     ReplyQuote(name = quoteName.orEmpty(), text = quote.text.ifEmpty { stringResource(R.string.friends_deleted_msg) }, kind = null, onClick = { onQuoteClick(quote.mid) })
                 }
@@ -610,6 +650,7 @@ private fun MessageRow(
                             Friends.screen.value = null
                         },
                     )
+                }
                 }
             }
             if (!m.mine) TimeLabel(time)

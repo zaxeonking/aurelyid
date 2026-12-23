@@ -1,5 +1,7 @@
 package id.my.aurely.app.ui.recap
 
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.graphics.asAndroidPath
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -42,7 +44,7 @@ class RecapCardInput(
     val durationText: String,
     val deltaText: String?,
     val deltaUp: Boolean,
-    val personaGlyph: String,
+    val personaIcon: String,
     val personaLabel: String,
     val personaTitle: String,
     val personaDesc: String,
@@ -252,7 +254,12 @@ private fun renderRecapCard(
     val gcy = panel.centerY()
     c.drawCircle(gcx, gcy, 80f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = withAlpha(Color.BLACK, 70) })
     c.drawCircle(gcx, gcy, 80f, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 4f; color = pal.accent })
-    c.drawText(input.personaGlyph, gcx, gcy + 38f, paint(104f, "sans-serif", Color.WHITE, 0f, Paint.Align.CENTER))
+    val icon = PathParser().parsePathString(input.personaIcon).toPath().asAndroidPath()
+    c.save()
+    c.translate(gcx - 48f, gcy - 48f)
+    c.scale(4f, 4f)
+    c.drawPath(icon, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND; color = Color.WHITE })
+    c.restore()
     val tx = gcx + 80f + 40f
     val textW = panel.right - 36f - tx
     c.drawText(input.personaLabel.uppercase(), tx, panel.top + 62f, paint(28f, "sans-serif-medium", withAlpha(pal.accent, 255), 0.22f))

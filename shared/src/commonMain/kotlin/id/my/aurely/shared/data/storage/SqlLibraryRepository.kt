@@ -13,7 +13,6 @@ import id.my.aurely.shared.data.dto.parseJsonText
 import id.my.aurely.shared.data.dto.stringOrNull
 import id.my.aurely.shared.data.stored.MAX_SAVED_PLAYLISTS
 import id.my.aurely.shared.db.AurelyDb
-import id.my.aurely.shared.domain.history.MAX_PLAY_LOG_ENTRIES
 import id.my.aurely.shared.domain.history.MAX_RECENT_PLAYS
 import id.my.aurely.shared.domain.history.PlayLogEntry
 import id.my.aurely.shared.domain.history.RecentPlay
@@ -164,8 +163,50 @@ class SqlLibraryRepository(
 
     override suspend fun clearRecent(): AppResult<Unit> =
         guarded {
-            withContext(dispatchers.io) { db.historyQueries.deleteAllRecent() }
+            withContext(dispatchers.io) {
+                db.transaction {
+                    db.historyQueries.deleteAllRecent()
+                    db.kvQueries.upsert(RECENT_CLEARED_KEY, clock.nowMs().toString())
+                }
+            }
             Outcome.Ok(Unit)
+        }
+
+    override suspend fun mergeRecent(
+        incoming: List<RecentPlay>,
+        clearedAtMs: Long,
+    ): AppResult<Pair<List<RecentPlay>, Long>> =
+        guarded {
+            withContext(dispatchers.io) {
+                db.transactionWithResult<AppResult<Pair<List<RecentPlay>, Long>>> {
+                    val q = db.historyQueries
+                    val localCleared = db.kvQueries.selectValue(RECENT_CLEARED_KEY).executeAsOneOrNull()?.toLongOrNull() ?: 0L
+                    val cut = maxOf(localCleared, clearedAtMs)
+                    val local =
+                        q.selectRecent { trackId, title, artist, album, dur, cover, external, isrc, playedAt, listId, listTitle ->
+                            RecentPlay(trackOf(trackId, title, artist, album, dur, cover, external, isrc), playedAt, listId, listTitle)
+                        }.executeAsList()
+                    val merged =
+                        (local + incoming)
+                            .filter { it.playedAt > cut }
+                            .sortedByDescending { it.playedAt }
+                            .distinctBy { recentKey(it.track) }
+                            .take(MAX_RECENT_PLAYS)
+                    if (merged.map { recentKey(it.track) to it.playedAt } != local.map { recentKey(it.track) to it.playedAt }) {
+                        q.deleteAllRecent()
+                        for ((position, r) in merged.withIndex()) {
+                            val t = r.track
+                            q.insertRecent(
+                                recentKey(t), position.toLong(), t.id.value, t.title, t.artistText, t.album,
+                                t.durationSeconds?.toLong(), t.coverUrl, t.externalUrl, t.isrc,
+                                r.playedAt, r.playlistId, r.playlistTitle,
+                            )
+                        }
+                    }
+                    if (cut > localCleared) db.kvQueries.upsert(RECENT_CLEARED_KEY, cut.toString())
+                    Outcome.Ok(merged to cut)
+                }
+            }
         }
 
     override suspend fun prefs(): LibraryPrefs =
@@ -189,6 +230,8 @@ class SqlLibraryRepository(
             Outcome.Ok(Unit)
         }
 }
+
+private const val RECENT_CLEARED_KEY = "mv:recent-cleared-at:v1"
 
 internal const val LIBRARY_PREFS_KEY = "aurely:library-prefs:v1"
 
@@ -216,7 +259,6 @@ class SqlPlayLogRepository(
                         entry.at, entry.fromNativeJournal, t.id.value, t.title, t.artistText, t.album,
                         t.durationSeconds?.toLong(), t.coverUrl, t.externalUrl, t.isrc,
                     )
-                    db.historyQueries.trimLog(MAX_PLAY_LOG_ENTRIES.toLong())
                 }
             }
             Outcome.Ok(Unit)
@@ -233,7 +275,6 @@ class SqlPlayLogRepository(
                             t.durationSeconds?.toLong(), t.coverUrl, t.externalUrl, t.isrc,
                         )
                     }
-                    db.historyQueries.trimLog(MAX_PLAY_LOG_ENTRIES.toLong())
                 }
             }
             Outcome.Ok(Unit)

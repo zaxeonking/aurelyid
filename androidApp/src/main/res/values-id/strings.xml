@@ -390,4 +390,24 @@
     <string name="role_collaborator">Collaborator</string>
     <string name="role_owned">Badge ini punya kamu</string>
     <string name="role_locked">Terkunci. Hanya tim Aurely yang bisa memberikan</string>
+    <string name="together_chat_expand">Perbesar chat</string>
+    <string name="together_chat_collapse">Perkecil chat</string>
+    <string name="account_switch_replacing">Akun berbeda: data di HP ini diganti.</string>
+    <string name="logout_ask_title">Cek data sebelum keluar</string>
+    <string name="logout_differs">Belum ada di cadangan: %1$s. Cadangkan dulu?</string>
+    <string name="logout_no_backup">Kamu belum punya cadangan. Cadangkan dulu?</string>
+    <string name="logout_check_failed">Data belum bisa dicek. Periksa koneksi, atau keluar saja.</string>
+    <string name="logout_backup_first">Cadangkan dulu</string>
+    <string name="logout_anyway">Keluar tanpa cadangan</string>
+    <string name="logout_backup_failed">Cadangan gagal, jadi kamu masih masuk.</string>
+    <string name="streak_restore">Pulihkan streak %1$d hari (sisa %2$d bulan ini)</string>
+    <string name="streak_title">Hari beruntun!</string>
+    <string name="streak_message">Kamu dan %1$s chat %2$d hari berturut-turut.</string>
+    <string name="streak_title_christmas">Selamat Natal!</string>
+    <string name="streak_title_newyear">Selamat Tahun Baru!</string>
+    <string name="streak_title_valentine">Selamat Valentine!</string>
+    <string name="streak_title_independence">Dirgahayu Indonesia!</string>
+    <string name="streak_title_imlek">Gong Xi Fa Cai!</string>
+    <string name="streak_title_lebaran">Selamat Idul Fitri!</string>
+    <string name="streak_title_halloween">Selamat Halloween!</string>
 </resources>

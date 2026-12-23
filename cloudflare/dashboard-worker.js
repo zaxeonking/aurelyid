@@ -612,7 +612,7 @@ export default {
       const uid = await requireUser(request, env);
       const key = keyFor(uid);
       if (request.method === 'POST') {
-        const maxBytes = Number(env.MAX_BACKUP_BYTES || 10485760);
+        const maxBytes = Number(env.MAX_BACKUP_BYTES || 104857600);
         const declared = Number(request.headers.get('Content-Length') || 0);
         if (declared > maxBytes) return json({ error: 'backup_too_large', maxBytes }, 413, corsHeaders);
         const body = await request.arrayBuffer();

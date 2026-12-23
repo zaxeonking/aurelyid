@@ -13,12 +13,6 @@ class RecentKeyTest {
     ) = recentKey(Track(TrackId("x"), title, artists, "", null, null, url, null))
 
     @Test
-    fun constantsMatchLegacy() {
-        assertEquals(20, MAX_RECENT_PLAYS)
-        assertEquals(1500, MAX_PLAY_LOG_ENTRIES)
-    }
-
-    @Test
     fun spotifyTrackIdWinsOverTitleAndArtist() {
         assertEquals("abc123", key("https://open.spotify.com/track/abc123?si=1", title = "Zed"))
         assertEquals("abc123", key("https://OPEN.spotify.com/track/abc123"))

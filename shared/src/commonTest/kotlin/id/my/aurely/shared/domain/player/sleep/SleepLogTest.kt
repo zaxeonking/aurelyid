@@ -84,17 +84,6 @@ class SleepLogTest {
             assertEquals(5 * hour, log.records().single().sleepAtMs)
         }
 
-    @Test
-    fun capsAtMaxRecords() =
-        runTest {
-            val log = SleepLog(InMemoryKeyValueStore())
-            repeat(SLEEP_LOG_MAX + 5) {
-                log.started(15, null, it * 1000L)
-                log.fired(null, it * 1000L + 1)
-            }
-            assertEquals(SLEEP_LOG_MAX, log.records().size)
-        }
-
     private fun night(
         daysAgo: Int,
         atHour: Int,

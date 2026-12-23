@@ -3,6 +3,7 @@ package id.my.aurely.app.friends
 import android.content.Context
 import android.util.Log
 import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.MetadataChanges
@@ -27,6 +28,38 @@ fun streakDay(nowMs: Long = System.currentTimeMillis()): Long = (nowMs + 25_200_
 
 fun shownStreak(count: Long, day: Long): Long = if (count >= 3 && day >= streakDay() - 1) count else 0
 
+/** Nomor bulan menurut WIB: tahun * 12 + bulan (1-12). */
+fun restoreMonth(): Long {
+    val now = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("GMT+07:00"))
+    return now.get(java.util.Calendar.YEAR) * 12L + now.get(java.util.Calendar.MONTH) + 1
+}
+
+/** Jatah yang sudah dipakai bulan ini. */
+fun restoreUsed(month: Long?, used: Long?): Long = if (month == restoreMonth()) used ?: 0L else 0L
+
+/** Jatah pulihkan per bulan; harus sama dengan `restoreOk` di firestore.rules. */
+fun restoreQuota(count: Long): Long = if (count >= 100) 5 else if (count >= 30) 3 else 1
+
+/** Sisa jatah kalau streak bisa dipulihkan sekarang (tepat satu hari terlewat), selain itu 0. */
+fun restoreLeft(count: Long, day: Long, used: Long): Long =
+    if (count >= 3 && day == streakDay() - 2) (restoreQuota(count) - used).coerceAtLeast(0) else 0
+
+fun restoreStreak(ref: DocumentReference) {
+    AurelyFirebase.firestore.runTransaction { tx ->
+        val d = tx.get(ref)
+        val count = d.getLong("streak") ?: 0L
+        val used = restoreUsed(d.getLong("restoreMonth"), d.getLong("restoreUsed"))
+        val total = d.getLong("restores") ?: 0L
+        val today = streakDay()
+        if (restoreLeft(count, d.getLong("streakDay") ?: 0L, used) > 0) {
+            val act = (d.get("act") as? Map<*, *>).orEmpty()
+            val done = (d.get("members") as? List<*>).orEmpty().all { act[it] == today }
+            tx.update(ref, mapOf("streak" to if (done) count + 1 else count, "streakDay" to if (done) today else today - 1, "restores" to total + 1, "restoreMonth" to restoreMonth(), "restoreUsed" to used + 1))
+        }
+        null
+    }.addOnFailureListener { Log.w("Streak", "Restore failed", it) }
+}
+
 data class CollabList(
     val id: String,
     val owner: String,
@@ -37,6 +70,8 @@ data class CollabList(
     val keys: List<String>,
     val streak: Long,
     val streakDay: Long,
+    val restores: Long = 0L,
+    val restoreUsed: Long = 0L,
 )
 
 data class CollabTrack(val key: String, val by: String, val data: String, val atMs: Long, val track: Track)
@@ -46,7 +81,7 @@ data class CollabPlay(val id: String, val by: String, val title: String, val atM
 object Collabs {
     private const val TAG = "MvCollab"
     const val LINK_BASE = "https://aurely.my.id/c/"
-    const val MAX_MEMBERS = 10
+    const val MAX_MEMBERS = Int.MAX_VALUE
     private val ID_RE = Regex("^[A-Za-z0-9]{20}$")
 
     val lists = MutableStateFlow<List<CollabList>>(emptyList())
@@ -89,7 +124,7 @@ object Collabs {
         setPending(pending.value ?: prefs()?.getString("pending_collab", null))
         if (fid == null) return
         listsReg =
-            col().whereArrayContains("members", fid).limit(30).addSnapshotListener { snap, error ->
+            col().whereArrayContains("members", fid).addSnapshotListener { snap, error ->
                 if (error != null) return@addSnapshotListener fail(error)
                 lists.value = snap?.documents?.mapNotNull(::parse).orEmpty().sortedBy { it.name.lowercase() }
             }
@@ -121,6 +156,8 @@ object Collabs {
             keys = (d.get("keys") as? List<*>)?.filterIsInstance<String>().orEmpty(),
             streak = d.getLong("streak") ?: 0L,
             streakDay = d.getLong("streakDay") ?: 0L,
+            restores = d.getLong("restores") ?: 0L,
+            restoreUsed = restoreUsed(d.getLong("restoreMonth"), d.getLong("restoreUsed")),
         )
     }
 
@@ -283,6 +320,8 @@ object Collabs {
         }
     }
 
+    fun restore(id: String) = restoreStreak(col().document(id))
+
     private fun record(id: String, mine: String, title: String) {
         val doc = col().document(id)
         doc.collection("plays").add(mapOf("by" to mine, "title" to title.take(200), "at" to FieldValue.serverTimestamp()))
@@ -295,7 +334,7 @@ object Collabs {
             if (act[mine] != today) {
                 val update = hashMapOf<String, Any>("act.$mine" to today)
                 val last = d.getLong("streakDay") ?: 0L
-                if (members.size >= 2 && last != today && members.all { it == mine || act[it] == today }) {
+                if (restoreLeft(d.getLong("streak") ?: 0L, last, restoreUsed(d.getLong("restoreMonth"), d.getLong("restoreUsed"))) == 0L && members.size >= 2 && last != today && members.all { it == mine || act[it] == today }) {
                     update["streak"] = if (last == today - 1) (d.getLong("streak") ?: 0L) + 1 else 1L
                     update["streakDay"] = today
                 }

@@ -41,6 +41,12 @@ interface LibraryRepository {
 
     suspend fun clearRecent(): AppResult<Unit>
 
+    /** Gabungkan riwayat dari akun. Yang diputar sebelum `clearedAtMs` dibuang. */
+    suspend fun mergeRecent(
+        incoming: List<RecentPlay>,
+        clearedAtMs: Long,
+    ): AppResult<Pair<List<RecentPlay>, Long>> = Outcome.Ok(incoming to clearedAtMs)
+
     suspend fun prefs(): LibraryPrefs
 
     suspend fun setPrefs(prefs: LibraryPrefs): AppResult<Unit>

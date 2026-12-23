@@ -13,7 +13,7 @@ const val SEARCH_HISTORY_KEY = "aurely:search-history:v1"
 
 const val PODCAST_SEARCH_HISTORY_KEY = "mv:podcastSearchHistory:v1"
 
-const val MAX_SEARCH_HISTORY = 20
+const val MAX_SEARCH_HISTORY = Int.MAX_VALUE
 
 private const val MIN_RECORDED_LENGTH = 2
 private const val MAX_RECORDED_LENGTH = 80

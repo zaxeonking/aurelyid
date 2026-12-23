@@ -5,7 +5,7 @@ import { join } from 'node:path';
 export const CODE_RE = /^a[2-9a-hjkmnp-z]{9}$/;
 const ALPHABET = '23456789abcdefghjkmnpqrstuvwxyz';
 export const TTL_MS = 30 * 24 * 3_600_000;
-export const MAX_TRACKS_BYTES = 380_000;
+export const MAX_TRACKS_BYTES = 900_000;
 const LIMITS = { save: 20, update: 60, revoke: 60 };
 
 const sha = (s) => createHash('sha256').update(s).digest('hex');
@@ -46,7 +46,6 @@ export function createShareStore(dataDir, { now = () => Date.now(), onUpdate } =
     const tracks = body?.tracks;
     if (!Array.isArray(tracks)) return fail('invalid_tracks');
     if (tracks.length === 0) return fail('empty');
-    if (tracks.length > 1000) return fail('too_large');
     const text = JSON.stringify(tracks);
     if (Buffer.byteLength(text) > MAX_TRACKS_BYTES) return fail('too_large');
     return { title, tracks };

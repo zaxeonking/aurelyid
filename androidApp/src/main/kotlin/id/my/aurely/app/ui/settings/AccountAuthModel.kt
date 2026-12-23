@@ -43,6 +43,7 @@ data class AccountAuthUi(
     val profileLoading: Boolean = false,
     val passkey: PasskeyStatus = PasskeyStatus.Unavailable,
     val creatingPasskey: Boolean = false,
+    val logoutAsk: String? = null,
 )
 
 enum class PasskeyStatus { Unavailable, NotSet, Active }
@@ -58,6 +59,8 @@ class AccountAuthModel(
     private val eraseCloudData: suspend (idToken: String) -> Unit = {},
     private val onBeforeDelete: () -> Unit = {},
     private val passkey: PasskeyClient? = null,
+    private val logoutWarning: suspend () -> String? = { null },
+    private val backupBeforeLogout: suspend () -> Boolean = { true },
 ) {
     private val state = MutableStateFlow(AccountAuthUi())
 
@@ -540,25 +543,49 @@ class AccountAuthModel(
         }
     }
 
+    /** Cek dulu apakah ada data yang belum dicadangkan; kalau ada, tanya pengguna. */
     fun logout() {
         scope.launch {
             state.update { it.copy(busy = true, message = null) }
-
-            try {
-                auth.signOut()
-                state.value = AccountAuthUi(
-                    message = t(R.string.acct_msg_signed_out),
-                    messageOk = true,
-                )
+            val warning = try {
+                logoutWarning()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                state.update {
-                    it.copy(
-                        busy = false,
-                        message = t(R.string.acct_msg_logout_failed),
-                        messageOk = false,
-                    )
-                }
+                t(R.string.logout_check_failed)
             }
+            if (warning == null) signOutNow() else state.update { it.copy(busy = false, logoutAsk = warning) }
+        }
+    }
+
+    fun confirmLogout(backupFirst: Boolean) {
+        scope.launch {
+            state.update { it.copy(busy = true, message = null, logoutAsk = null) }
+            val ready = try {
+                !backupFirst || backupBeforeLogout()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                false
+            }
+            if (ready) {
+                signOutNow()
+            } else {
+                state.update { it.copy(busy = false, message = t(R.string.logout_backup_failed), messageOk = false) }
+            }
+        }
+    }
+
+    fun cancelLogout() {
+        state.update { it.copy(logoutAsk = null) }
+    }
+
+    private fun signOutNow() {
+        try {
+            auth.signOut()
+            state.value = AccountAuthUi(message = t(R.string.acct_msg_signed_out), messageOk = true)
+        } catch (e: Exception) {
+            state.update { it.copy(busy = false, message = t(R.string.acct_msg_logout_failed), messageOk = false) }
         }
     }
 

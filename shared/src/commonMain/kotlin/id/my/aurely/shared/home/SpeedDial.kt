@@ -15,9 +15,9 @@ const val SPEED_DIAL_KEY = "mv2:speed-dial:v1"
 
 const val SPEED_DIAL_SURPRISE_KEY = "mv2:speed-dial-surprise:v1"
 
-const val SPEED_DIAL_MAX_PINS = 27
+const val SPEED_DIAL_MAX_PINS = Int.MAX_VALUE
 
-const val SPEED_DIAL_TILE_LIMIT = SPEED_DIAL_MAX_PINS - 1
+const val SPEED_DIAL_TILE_LIMIT = 26
 
 const val SPEED_DIAL_MIN_TO_SHOW = 4
 

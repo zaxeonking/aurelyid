@@ -40,15 +40,6 @@ class SharedPlaylistTest {
     }
 
     @Test
-    fun daftarDipotongDiBatasJumlah() {
-        val many = (1..MAX_SHARE_TRACKS + 5).map { track("t$it") }
-        val prepared = prepareForShare("Besar", many)
-        assertNotNull(prepared)
-        assertEquals(MAX_SHARE_TRACKS, prepared.playlist.tracks.size)
-        assertTrue(prepared.truncated)
-    }
-
-    @Test
     fun episodePodcastMembawaRef() {
         val prepared = prepareForShare("Podcast", listOf(track("ytpod:abc123", url = null)))
         assertNotNull(prepared)

@@ -2,7 +2,6 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const MAX_PER_THREAD = 200;
 const PER_HOUR = 30;
 const clip = (v) => (typeof v === 'string' ? v.trim().slice(0, 2000) : '');
 
@@ -23,7 +22,7 @@ export function createChatStore(dataDir, { now = () => Date.now() } = {}) {
 
   function append(uid, from, text) {
     const message = { id: randomBytes(8).toString('hex'), at: now(), from, text };
-    threads.set(uid, [...(threads.get(uid) ?? []), message].slice(-MAX_PER_THREAD));
+    threads.set(uid, [...(threads.get(uid) ?? []), message]);
     save();
     return message;
   }

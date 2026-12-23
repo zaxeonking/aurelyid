@@ -27,7 +27,6 @@ test('validasi isi dan kode', () => {
   assert.equal(store.handle('save', { title: 'x'.repeat(61), tracks }, 'a').error, 'invalid_title');
   assert.equal(store.handle('save', { title: 'x', tracks: 'no' }, 'a').error, 'invalid_tracks');
   assert.equal(store.handle('save', { title: 'x', tracks: [] }, 'a').error, 'empty');
-  assert.equal(store.handle('save', { title: 'x', tracks: new Array(1001).fill({ t: 'a' }) }, 'a').error, 'too_large');
   assert.equal(store.handle('get', { code: '../etc/passwd' }, 'a').error, 'invalid_code');
   assert.equal(store.handle('get', { code: 'a234567893' }, 'a').error, 'not_found');
   done();

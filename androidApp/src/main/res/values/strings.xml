@@ -852,7 +852,7 @@
   <string name="backup_cloud_uploaded">Cloud backup saved (%1$d KB).</string>
   <string name="backup_cloud_need_login">Sign in with Google in Settings &gt; Accounts first.</string>
   <string name="backup_cloud_none">There is no cloud backup for this account yet.</string>
-  <string name="backup_cloud_too_large">The backup is too large for cloud storage (limit 10 MB). Use a file backup instead.</string>
+  <string name="backup_cloud_too_large">The backup is too large for cloud storage (limit 100 MB). Use a file backup instead.</string>
   <string name="backup_cloud_failed">Cloud backup failed. Check your connection and try again.</string>
   <string name="legal_updated">Last updated %1$s</string>
   <string name="legal_contact">Contact</string>
@@ -2323,4 +2323,24 @@
     <string name="role_collaborator">Collaborator</string>
     <string name="role_owned">You have this badge</string>
     <string name="role_locked">Locked. Only the Aurely team can grant it</string>
+    <string name="together_chat_expand">Enlarge chat</string>
+    <string name="together_chat_collapse">Shrink chat</string>
+    <string name="account_switch_replacing">Different account: the data on this phone is being replaced.</string>
+    <string name="logout_ask_title">Check your data before logging out</string>
+    <string name="logout_differs">Not in your backup yet: %1$s. Back it up first?</string>
+    <string name="logout_no_backup">You do not have a backup yet. Back up first?</string>
+    <string name="logout_check_failed">Your data could not be checked. Check your connection, or log out anyway.</string>
+    <string name="logout_backup_first">Back up first</string>
+    <string name="logout_anyway">Log out without backup</string>
+    <string name="logout_backup_failed">Backup failed, so you are still signed in.</string>
+    <string name="streak_restore">Restore %1$d-day streak (%2$d left this month)</string>
+    <string name="streak_title">Day streak!</string>
+    <string name="streak_message">You and %1$s have chatted %2$d days in a row.</string>
+    <string name="streak_title_christmas">Merry Christmas!</string>
+    <string name="streak_title_newyear">Happy New Year!</string>
+    <string name="streak_title_valentine">Happy Valentine\'s Day!</string>
+    <string name="streak_title_independence">Happy Independence Day!</string>
+    <string name="streak_title_imlek">Gong Xi Fa Cai!</string>
+    <string name="streak_title_lebaran">Eid Mubarak!</string>
+    <string name="streak_title_halloween">Happy Halloween!</string>
 </resources>

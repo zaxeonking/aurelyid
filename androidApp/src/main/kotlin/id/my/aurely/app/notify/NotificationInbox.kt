@@ -15,7 +15,7 @@ data class InboxItem(val key: String, val title: String, val body: String, val r
 object NotificationInbox {
     private const val PREFS = "mv_inbox"
     private const val KEY = "items"
-    private const val MAX = 50
+    private const val MAX = Int.MAX_VALUE
     private const val KEY_CLEARED = "cleared_at"
     private val state = MutableStateFlow<List<InboxItem>>(emptyList())
     const val EXTRA_KEY = "id.my.aurely.app.extra.NOTIFICATION_KEY"

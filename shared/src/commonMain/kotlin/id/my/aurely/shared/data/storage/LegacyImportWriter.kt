@@ -10,7 +10,6 @@ import id.my.aurely.shared.db.AurelyDb
 import id.my.aurely.shared.search.ARTIST_FOLLOWED_KEY
 import id.my.aurely.shared.search.ARTIST_FOLLOW_SEEN_KEY
 import id.my.aurely.shared.search.mergeFollowKeyRaw
-import id.my.aurely.shared.domain.history.MAX_PLAY_LOG_ENTRIES
 import id.my.aurely.shared.domain.history.MAX_RECENT_PLAYS
 import id.my.aurely.shared.domain.history.PlayLogEntry
 import id.my.aurely.shared.domain.history.RecentPlay
@@ -74,11 +73,11 @@ class LegacyImportWriter(
         guarded {
             withContext(dispatchers.io) {
                 db.transactionWithResult<Outcome<LegacyImportWrite, MvError>> {
-                    if (db.kvQueries.selectValue(LEGACY_IMPORT_MARKER_KEY).executeAsOneOrNull() != null) {
+                    if (db.kvQueries.readValue(LEGACY_IMPORT_MARKER_KEY) != null) {
                         return@transactionWithResult Outcome.Ok(LegacyImportWrite.AlreadyImported)
                     }
                     val counts = writeAll(result)
-                    db.kvQueries.upsert(LEGACY_IMPORT_MARKER_KEY, nowMs.toString())
+                    db.kvQueries.writeValue(LEGACY_IMPORT_MARKER_KEY, nowMs.toString())
                     Outcome.Ok(LegacyImportWrite.Written(counts))
                 }
             }
@@ -92,7 +91,7 @@ class LegacyImportWriter(
             withContext(dispatchers.io) {
                 db.transactionWithResult<Outcome<LegacyMergeCounts, MvError>> {
                     val counts = mergeAll(result)
-                    db.kvQueries.upsert(LEGACY_MERGE_LAST_KEY, nowMs.toString())
+                    db.kvQueries.writeValue(LEGACY_MERGE_LAST_KEY, nowMs.toString())
                     Outcome.Ok(counts)
                 }
             }
@@ -128,9 +127,9 @@ class LegacyImportWriter(
         var raw = 0
         for (group in listOf(result.settings, result.flags, result.derived)) {
             for ((key, value) in group) {
-                val existing = if (key == ARTIST_FOLLOWED_KEY || key == ARTIST_FOLLOW_SEEN_KEY) db.kvQueries.selectValue(key).executeAsOneOrNull() else null
+                val existing = if (key == ARTIST_FOLLOWED_KEY || key == ARTIST_FOLLOW_SEEN_KEY) db.kvQueries.readValue(key) else null
                 val merged = existing?.let { mergeFollowKeyRaw(key, it, value) }
-                db.kvQueries.upsert(key, merged ?: value)
+                db.kvQueries.writeValue(key, merged ?: value)
                 raw++
             }
         }
@@ -303,20 +302,19 @@ class LegacyImportWriter(
             insertLog(entry)
             addedLog++
         }
-        if (addedLog > 0) history.trimLog(MAX_PLAY_LOG_ENTRIES.toLong())
 
         var addedRaw = 0
         for (group in listOf(result.settings, result.flags, result.derived)) {
             for ((key, value) in group) {
-                val existing = db.kvQueries.selectValue(key).executeAsOneOrNull()
+                val existing = db.kvQueries.readValue(key)
                 if (existing != null) {
                     val merged = mergeFollowKeyRaw(key, existing, value) ?: continue
                     if (merged == existing) continue
-                    db.kvQueries.upsert(key, merged)
+                    db.kvQueries.writeValue(key, merged)
                     addedRaw++
                     continue
                 }
-                db.kvQueries.upsert(key, value)
+                db.kvQueries.writeValue(key, value)
                 addedRaw++
             }
         }
