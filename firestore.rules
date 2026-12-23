@@ -108,6 +108,19 @@ service cloud.firestore {
       return hashing.sha256('pchat:' + request.auth.uid).toHexString().lower()[0:12];
     }
 
+    // Status online/latar belakang: hanya teman yang diterima yang bisa membaca.
+    match /presence/{fid} {
+      function pair() { return myFid() < fid ? myFid() + '_' + fid : fid + '_' + myFid(); }
+      allow get: if request.auth != null && (fid == myFid()
+        || (get(/databases/$(database)/documents/friends/$(pair())).data.status == 'accepted'
+          && !exists(/databases/$(database)/documents/blocks/$(fid)/list/$(myFid()))));
+      allow create, update: if request.auth != null && fid == myFid()
+        && request.resource.data.keys().hasOnly(['state', 'at'])
+        && request.resource.data.state in ['on', 'bg']
+        && request.resource.data.at == request.time;
+      allow delete: if request.auth != null && fid == myFid();
+    }
+
     match /usernames/{name} {
       allow get: if false;
       allow create: if request.auth != null && name.matches('^[\\p{L}\\p{Mn}\\p{Mc}\\p{Nd}._]{3,20}$')
@@ -256,7 +269,26 @@ service cloud.firestore {
         && request.resource.data.get('typing', {}).diff(resource.data.get('typing', {})).affectedKeys().hasOnly([myFid()])
         && (!(myFid() in request.resource.data.get('typing', {})) || request.resource.data.typing[myFid()] == request.time);
 
-      allow delete: if isMember(resource.data.members);
+      // Unfriend: tanda ini membuka penghapusan semua pesan, lalu dokumennya dihapus.
+      allow update: if isMember(resource.data.members)
+        && resource.data.status == 'accepted'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['unfriended'])
+        && request.resource.data.unfriended == true
+        && resource.data.get('blockedBy', []).toSet().difference([myFid()].toSet()).size() == 0;
+
+      // Blokir: masing-masing hanya bisa menambah/menghapus dirinya sendiri di blockedBy.
+      allow update: if isMember(resource.data.members)
+        && resource.data.status == 'accepted'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['blockedBy', 'playing', 'typing'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasAny(['blockedBy'])
+        && request.resource.data.get('blockedBy', []).toSet().difference(resource.data.get('blockedBy', []).toSet()).hasOnly([myFid()])
+        && resource.data.get('blockedBy', []).toSet().difference(request.resource.data.get('blockedBy', []).toSet()).hasOnly([myFid()])
+        && onlyMine('playing') && onlyMine('typing')
+        && resource.data.get('unfriended', false) == false;
+
+      // Yang diblokir tidak bisa menghapus pertemanan beserta akses riwayatnya.
+      allow delete: if isMember(resource.data.members)
+        && resource.data.get('blockedBy', []).toSet().difference([myFid()].toSet()).size() == 0;
 
       match /messages/{message} {
         function link() {
@@ -264,16 +296,18 @@ service cloud.firestore {
         }
         allow read: if isMember(link().members) && link().status == 'accepted';
         allow create: if isMember(link().members) && link().status == 'accepted'
-          && request.resource.data.keys().hasOnly(['from', 'text', 'at', 'kind', 'ref'])
+          && request.resource.data.keys().hasOnly(['from', 'text', 'at', 'kind', 'ref', 'card'])
+          && request.resource.data.get('card', '') is string && request.resource.data.get('card', '').size() <= 1000
           && request.resource.data.get('kind', '') in ['', 'song', 'invite', 'collab']
           && request.resource.data.get('ref', '') is string && request.resource.data.get('ref', '').size() <= 1500
           && request.resource.data.from == myFid()
           && request.resource.data.text is string
           && request.resource.data.text.size() >= 1
           && request.resource.data.at == request.time
+          && link().get('unfriended', false) == false
           && !blockedBetween(link().members);
         allow delete: if isMember(link().members) && link().status == 'accepted'
-          && resource.data.from == myFid();
+          && (resource.data.from == myFid() || link().get('unfriended', false) == true);
         allow update: if isMember(link().members) && link().status == 'accepted'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ref'])
           && resource.data.get('kind', '') == ''
@@ -295,7 +329,9 @@ service cloud.firestore {
       function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
       function friendOfOwner() {
         return get(/databases/$(database)/documents/friends/$(me() < resource.data.owner
-          ? me() + '_' + resource.data.owner : resource.data.owner + '_' + me())).data.status == 'accepted';
+          ? me() + '_' + resource.data.owner : resource.data.owner + '_' + me())).data.status == 'accepted'
+          && get(/databases/$(database)/documents/friends/$(me() < resource.data.owner
+            ? me() + '_' + resource.data.owner : resource.data.owner + '_' + me())).data.get('blockedBy', []).size() == 0;
       }
       function today() { return int((request.time.toMillis() + 25200000) / 86400000); }
 
@@ -310,7 +346,11 @@ service cloud.firestore {
         && request.resource.data.streak == 0;
 
       allow update: if request.auth != null && !(myFid() in resource.data.members)
-        && changed().hasOnly(['members', 'names', 'photos'])
+        && changed().hasOnly(['members', 'names', 'photos', 'joins'])
+        && request.resource.data.get('joins', {}).diff(resource.data.get('joins', {})).affectedKeys().hasOnly([myFid()])
+        && (!exists(/databases/$(database)/documents/collabs/$(id)/secret/link)
+          || request.resource.data.get('joins', {}).get(myFid(), '')
+            == get(/databases/$(database)/documents/collabs/$(id)/secret/link).data.code)
         && request.resource.data.members == resource.data.members.concat([myFid()])
         && request.resource.data.names.diff(resource.data.names).affectedKeys().hasOnly([myFid()])
         && request.resource.data.photos.diff(resource.data.photos).affectedKeys().hasOnly([myFid()])
@@ -338,7 +378,28 @@ service cloud.firestore {
 
       allow update: if request.auth != null && myFid() in resource.data.members && restoreOk();
 
+      // Pemilik mengeluarkan satu anggota.
+      allow update: if request.auth != null && resource.data.owner == myFid()
+        && changed().hasOnly(['members', 'names', 'photos', 'act'])
+        && request.resource.data.members.size() == resource.data.members.size() - 1
+        && resource.data.members.hasAll(request.resource.data.members)
+        && resource.data.owner in request.resource.data.members
+        && request.resource.data.names.diff(resource.data.names).affectedKeys()
+          .hasOnly(resource.data.members.removeAll(request.resource.data.members))
+        && request.resource.data.photos.diff(resource.data.photos).affectedKeys()
+          .hasOnly(resource.data.members.removeAll(request.resource.data.members));
+
       allow delete: if request.auth != null && resource.data.owner == myFid();
+
+      // Kode link undangan: hanya anggota yang bisa membaca, hanya pemilik yang mengganti.
+      match /secret/{doc} {
+        function parent() { return get(/databases/$(database)/documents/collabs/$(id)).data; }
+        allow read: if request.auth != null && myFid() in parent().members;
+        allow create, update: if request.auth != null && parent().owner == myFid()
+          && request.resource.data.keys().hasOnly(['code'])
+          && request.resource.data.code is string && request.resource.data.code.size() == 20;
+        allow delete: if request.auth != null && parent().owner == myFid();
+      }
 
       match /tracks/{key} {
         function parent() { return get(/databases/$(database)/documents/collabs/$(id)).data; }

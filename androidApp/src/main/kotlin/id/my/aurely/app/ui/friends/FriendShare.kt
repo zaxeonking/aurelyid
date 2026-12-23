@@ -57,7 +57,7 @@ internal fun FriendPicker(action: String, onPick: (FriendLink) -> Unit) {
         Modifier.fillMaxWidth().heightIn(max = 320.dp).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        links.filter { it.accepted }.forEach { link ->
+        links.filter { it.accepted && !it.chatOff }.forEach { link ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 ProfileTap(link.fid, link.name, link.photo) {
                     ProfileAvatar(photoUrl = link.photo, name = link.name, size = 36.dp, description = link.name)

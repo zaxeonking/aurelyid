@@ -1,5 +1,6 @@
 package id.my.aurely.app.ui.home
 
+import androidx.compose.foundation.layout.statusBars
 import id.my.aurely.app.designsystem.mvPressScale
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -350,8 +351,9 @@ private fun HomeMenuDrawer(
     val avatarPadDp = ((railW - 20.dp - avatarSizeDp) / 2).coerceAtLeast(0.dp)
     val leftPx = anchorPx.left - dialogOrigin.x - with(density) { (10.dp + avatarPadDp).toPx() }
     val topPx = anchorPx.top - dialogOrigin.y - with(density) { (PANEL_PAD_V_DP.dp + (PROFILE_ROW_DP.dp - avatarSizeDp) / 2).toPx() }
-    val leftDp = with(density) { leftPx.toDp() }
-    val topDp = with(density) { topPx.toDp() }
+    val leftDp = with(density) { leftPx.toDp() }.coerceAtLeast(0.dp)
+    val statusTop = with(density) { WindowInsets.statusBars.getTop(this).toDp() }
+    val topDp = with(density) { topPx.toDp() }.coerceAtLeast(statusTop)
     val screenW = (LocalConfiguration.current.screenWidthDp * ctx.resources.displayMetrics.density / density.density).dp
     val expandedW = minOf(PANEL_MAX_WIDTH_DP.dp, screenW - leftDp - 24.dp).coerceAtLeast(railW)
 

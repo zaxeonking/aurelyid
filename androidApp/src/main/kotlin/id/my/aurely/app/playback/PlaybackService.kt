@@ -139,6 +139,7 @@ class PlaybackService : Service() {
             host.dispatchSystem(UserAction.Pause)
             shutdown()
         }
+        id.my.aurely.app.friends.PresenceWorker.check(this)
         super.onTaskRemoved(rootIntent)
     }
 

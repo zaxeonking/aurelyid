@@ -1,5 +1,8 @@
 package id.my.aurely.app.friends
 
+import id.my.aurely.app.together.PublicTogetherRoom
+import java.util.Date
+import com.google.firebase.Timestamp
 import android.content.Context
 import android.util.Log
 import com.google.android.gms.tasks.Tasks
@@ -66,7 +69,13 @@ data class FriendLink(
     val typingAtMs: Long = 0L,
     val restores: Long = 0L,
     val restoreUsed: Long = 0L,
+    val blockedBy: List<String> = emptyList(),
+    val createdAtMs: Long = 0L,
+    /** Sudah di-unfriend, pesannya sedang dihapus. */
+    val ending: Boolean = false,
 ) {
+    /** Salah satu pihak memblokir: riwayat tetap bisa dibaca, chat dikunci. */
+    val chatOff: Boolean get() = blockedBy.isNotEmpty()
     val unread: Boolean get() = accepted && !lastFromMe && lastAtMs > myReadAtMs
 }
 
@@ -83,6 +92,7 @@ data class DirectMessage(
     val atMs: Long,
     val kind: String = "",
     val ref: String = "",
+    val card: String = "",
 ) {
     val reply: ReplyTo? by lazy {
         if (kind.isNotEmpty() || ref.isEmpty()) {
@@ -121,6 +131,9 @@ object Friends {
     val shareListening = MutableStateFlow(true)
 
     val joinRequest = MutableStateFlow<String?>(null)
+
+    /** Ketikan yang belum dikirim per chat. Hanya di memori: hilang kalau app ditutup. */
+    val drafts = HashMap<String, Pair<String, DirectMessage?>>()
     private var profileReg: ListenerRegistration? = null
     private val http by lazy { OkHttpClient() }
 
@@ -191,7 +204,7 @@ object Friends {
                 val track = snap.state.currentTrack
                 if (track == null || snap.state.status != PlaybackStatus.Playing) "" else "${track.title} - ${track.artistText}".take(200)
             }.distinctUntilChanged()
-        val friends = links.map { list -> list.filter { it.accepted }.take(MAX_SHARE_FRIENDS).map { it.pair } }.distinctUntilChanged()
+        val friends = links.map { list -> list.filter { it.accepted && !it.chatOff }.take(MAX_SHARE_FRIENDS).map { it.pair } }.distinctUntilChanged()
         scope.launch {
             val sent = HashMap<String, String>()
             combine(song, friends, shareListening) { s, f, on -> (if (on) s else "") to f }.collectLatest { (text, pairs) ->
@@ -217,11 +230,13 @@ object Friends {
         profileReg?.remove()
         profile.value = null
         closeChat()
+        drafts.clear()
         links.value = emptyList()
         blocked.value = emptyMap()
         if (me.value != null) screen.value = null
         me.value = fid
         app?.let { Collabs.onAccount(it, fid) }
+        Presence.onAccount(fid)
         if (fid == null) return
         auth.currentUser?.uid?.let { uid -> db().collection("pushTargets").document(fid).set(mapOf("uid" to uid)).addOnFailureListener(::report) }
         db().collection("handles").document(fid).get(Source.SERVER)
@@ -243,7 +258,10 @@ object Friends {
             AurelyFirebase.firestore.collection("friends").whereArrayContains("members", fid)
                 .addSnapshotListener { snap, error ->
                     if (error != null) return@addSnapshotListener report(error)
-                    val list = snap?.documents?.mapNotNull { parse(it, fid) }.orEmpty().sortedByDescending { it.lastAtMs }
+                    val all = snap?.documents?.mapNotNull { parse(it, fid) }.orEmpty()
+                    // Penghapusan yang terputus (app ditutup, offline) dilanjutkan di sini.
+                    if (snap?.metadata?.hasPendingWrites() == false) all.filter { it.ending }.forEach { purge(it.pair) }
+                    val list = all.filter { !it.ending }.sortedByDescending { it.lastAtMs }
                     links.value = list
                     list.filter { it.unread && it.lastAtMs > it.myDeliveredAtMs }.forEach {
                         doc(it.pair).update("delivered.$fid", FieldValue.serverTimestamp())
@@ -285,6 +303,9 @@ object Friends {
             streakDay = d.getLong("streakDay") ?: 0L,
             restores = d.getLong("restores") ?: 0L,
             restoreUsed = restoreUsed(d.getLong("restoreMonth"), d.getLong("restoreUsed")),
+            blockedBy = (d.get("blockedBy") as? List<*>)?.filterIsInstance<String>().orEmpty(),
+            createdAtMs = timeOf(d, "createdAt"),
+            ending = d.getBoolean("unfriended") == true,
         )
     }
 
@@ -435,7 +456,40 @@ object Friends {
 
     fun remove(link: FriendLink) {
         failed.value = false
-        doc(link.pair).delete().addOnFailureListener(::report)
+        if (!link.accepted) {
+            doc(link.pair).delete().addOnFailureListener(::report)
+            return
+        }
+        // Unfriend: tandai dulu (rules baru mengizinkan hapus pesan dua pihak), lalu hapus semuanya.
+        links.value = links.value.filter { it.pair != link.pair }
+        drafts.remove(link.pair)
+        doc(link.pair).update("unfriended", true)
+            .addOnSuccessListener { purge(link.pair) }
+            .addOnFailureListener(::report)
+    }
+
+    private val purging = HashSet<String>()
+
+    /** Hapus pesan per 400 sampai habis, baru dokumen pertemanannya. */
+    private fun purge(pair: String) {
+        if (!purging.add(pair)) return
+        fun stop(e: Exception) {
+            purging.remove(pair)
+            Log.w(TAG, "Purge failed", e)
+        }
+        fun next() {
+            doc(pair).collection("messages").limit(400).get(Source.SERVER)
+                .addOnSuccessListener { snap ->
+                    if (snap.isEmpty) {
+                        doc(pair).delete().addOnSuccessListener { purging.remove(pair) }.addOnFailureListener(::stop)
+                    } else {
+                        val batch = AurelyFirebase.firestore.batch()
+                        snap.documents.forEach { batch.delete(it.reference) }
+                        batch.commit().addOnSuccessListener { next() }.addOnFailureListener(::stop)
+                    }
+                }.addOnFailureListener(::stop)
+        }
+        next()
     }
 
     fun reject(link: FriendLink) {
@@ -448,13 +502,32 @@ object Friends {
         failed.value = false
         val batch = AurelyFirebase.firestore.batch()
         batch.set(blockDoc(mine, fid), mapOf("name" to name.take(80)))
-        links.value.firstOrNull { it.fid == fid }?.let { batch.delete(doc(it.pair)) }
+        links.value.firstOrNull { it.fid == fid }?.let {
+            if (it.accepted) {
+                // Satu update: playing dan typing ikut dibersihkan (rules blockedBy mengizinkannya).
+                batch.update(
+                    doc(it.pair),
+                    mapOf(
+                        "blockedBy" to FieldValue.arrayUnion(mine),
+                        "playing.$mine" to FieldValue.delete(),
+                        "typing.$mine" to FieldValue.delete(),
+                    ),
+                )
+            } else {
+                batch.delete(doc(it.pair))
+            }
+        }
         batch.commit().addOnFailureListener(::report)
     }
 
     fun unblock(fid: String) {
         val mine = me.value ?: return
-        blockDoc(mine, fid).delete().addOnFailureListener(::report)
+        val batch = AurelyFirebase.firestore.batch()
+        batch.delete(blockDoc(mine, fid))
+        links.value.firstOrNull { it.fid == fid && mine in it.blockedBy }?.let {
+            batch.update(doc(it.pair), "blockedBy", FieldValue.arrayRemove(mine))
+        }
+        batch.commit().addOnFailureListener(::report)
     }
 
     fun openChat(link: FriendLink) {
@@ -479,7 +552,9 @@ object Friends {
 
     private fun listenChat(link: FriendLink, mine: String) {
         chatReg =
-            doc(link.pair).collection("messages").orderBy("at", Query.Direction.DESCENDING).limit(chatLimit)
+            doc(link.pair).collection("messages")
+                .whereGreaterThan("at", Timestamp(Date(link.createdAtMs)))
+                .orderBy("at", Query.Direction.DESCENDING).limit(chatLimit)
                 .addSnapshotListener { snap, error ->
                     if (error != null) return@addSnapshotListener report(error)
                     messages.value =
@@ -492,6 +567,7 @@ object Friends {
                                 at?.toDate()?.time ?: 0L,
                                 it.getString("kind").orEmpty(),
                                 it.getString("ref").orEmpty(),
+                                card = it.getString("card").orEmpty(),
                             )
                         }.reversed()
                 }
@@ -551,6 +627,7 @@ object Friends {
     }
 
     fun send(link: FriendLink, text: String, replyTo: DirectMessage? = null): Boolean {
+        if (link.chatOff) return false
         val quote =
             replyTo?.let {
                 JSONObject()
@@ -626,6 +703,33 @@ object Friends {
         }.addOnFailureListener { Log.w(TAG, "Streak failed", it) }
     }
 
+    /** Potret lagu yang sedang diputar, untuk kartu undangan. */
+    private fun roomCard(): String {
+        val track = app?.playbackHost?.snapshot?.value?.state?.currentTrack ?: return ""
+        return JSONObject()
+            .put("title", track.title.take(80))
+            .put("artist", track.artistText.take(80))
+            .put("cover", track.coverUrl?.takeIf { it.startsWith("https://") && it.length <= 600 }.orEmpty())
+            .put("host", myName().take(24))
+            .toString()
+            .takeIf { it.length <= 1000 }
+            .orEmpty()
+    }
+
+    fun decodeRoomCard(code: String, card: String): PublicTogetherRoom? =
+        runCatching {
+            val o = JSONObject(card)
+            val title = o.getString("title")
+            PublicTogetherRoom(
+                code = code,
+                title = title,
+                host = o.optString("host"),
+                listeners = 0,
+                coverUrl = o.optString("cover").takeIf { it.startsWith("https://") },
+                nowPlaying = listOf(title, o.optString("artist")).filter { it.isNotBlank() }.joinToString(" \u00B7 "),
+            )
+        }.getOrNull()
+
     fun invite(link: FriendLink) {
         val model = app?.togetherModel ?: return
         failed.value = false
@@ -644,12 +748,12 @@ object Friends {
             if (code == null) {
                 failed.value = true
             } else {
-                post(link, "Ngajak Dengar Bareng", "invite", code)
+                post(link, "Ngajak Dengar Bareng", "invite", code, roomCard())
             }
         }
     }
 
-    private fun post(link: FriendLink, text: String, kind: String, ref: String): Boolean {
+    private fun post(link: FriendLink, text: String, kind: String, ref: String, card: String = ""): Boolean {
         val mine = me.value ?: return false
         val body = text.trim()
         if (body.isEmpty()) return false
@@ -663,6 +767,7 @@ object Friends {
                 put("at", FieldValue.serverTimestamp())
                 if (kind.isNotEmpty()) put("kind", kind)
                 if (ref.isNotEmpty()) put("ref", ref)
+                if (card.isNotEmpty()) put("card", card)
             },
         )
         batch.update(

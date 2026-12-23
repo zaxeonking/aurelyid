@@ -134,7 +134,13 @@ internal fun InviteSheet(playlistId: String, name: String, tracks: List<Track>) 
     val links by Friends.links.collectAsState()
     val collab = rememberCollab(playlistId)
     var sent by remember { mutableStateOf(emptySet<String>()) }
-    fun link(): String? = Mirror.ensure(app, playlistId, name)?.let { Collabs.LINK_BASE + it }
+    // Playlist yang baru dibuat belum punya kode, jadi tidak perlu dibaca dari server.
+    fun withRef(use: (String) -> Unit): Boolean {
+        val fresh = collab == null
+        val id = Mirror.ensure(app, playlistId, name) ?: return false
+        if (fresh) use(id) else Collabs.refFor(id, use)
+        return true
+    }
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(
@@ -152,13 +158,10 @@ internal fun InviteSheet(playlistId: String, name: String, tracks: List<Track>) 
             BasicText(stringResource(R.string.collab_no_friends), style = MvTheme.type.body.copy(color = c.inkMuted))
         }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            links.filter { it.accepted && it.fid !in collab?.members.orEmpty() }.forEach { friend ->
+            links.filter { it.accepted && !it.chatOff && it.fid !in collab?.members.orEmpty() }.forEach { friend ->
                 Column(
                     Modifier.width(72.dp).clickable(enabled = friend.fid !in sent) {
-                        Mirror.ensure(app, playlistId, name)?.let {
-                            Friends.sendCollab(friend, it, name)
-                            sent = sent + friend.fid
-                        }
+                        if (withRef { Friends.sendCollab(friend, it, name) }) sent = sent + friend.fid
                     },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -177,16 +180,16 @@ internal fun InviteSheet(playlistId: String, name: String, tracks: List<Track>) 
             MvPill(
                 text = stringResource(R.string.collab_copy_link),
                 onClick = {
-                    link()?.let {
-                        (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText(name, it))
+                    withRef { ref ->
+                        (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText(name, Collabs.LINK_BASE + ref))
                     }
                 },
             )
             MvPill(
                 text = stringResource(R.string.collab_share_link),
                 onClick = {
-                    link()?.let {
-                        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, it)
+                    withRef { ref ->
+                        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, Collabs.LINK_BASE + ref)
                         context.startActivity(Intent.createChooser(send, null))
                     }
                 },

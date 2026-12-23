@@ -1,5 +1,9 @@
 package id.my.aurely.app.ui.friends
 
+import id.my.aurely.app.ui.together.ChatRoomCard
+import id.my.aurely.app.ui.together.ChatMediaCard
+import id.my.aurely.app.AurelyApp
+import id.my.aurely.app.ui.edgeToEdgeDialog
 import id.my.aurely.app.designsystem.MvIcons
 import id.my.aurely.app.designsystem.StreakLabel
 import id.my.aurely.app.ui.together.widthOnly
@@ -36,7 +40,6 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import android.content.ClipboardManager
 import android.content.Context
-import android.view.ViewGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -51,8 +54,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.view.WindowCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -130,14 +131,18 @@ internal fun ChatHeader(link: FriendLink, onBack: () -> Unit) {
     var menu by remember(link.fid) { mutableStateOf(false) }
     LaunchedEffect(link.fid) { Friends.publicUsername(link.fid) { username = it } }
     val fire = shownStreak(link.streak, link.streakDay)
+    val presence = rememberPresence(link.fid)
     var replayStreak by remember(link.fid) { mutableStateOf(false) }
     StreakCelebrationGate(link.fid, link.name, fire, link.streakDay - link.streak - link.restores, replayStreak) { replayStreak = false }
     Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MvIconButton(ShellIcons.ArrowLeft, stringResource(R.string.action_close), onClick = onBack)
             val openProfile = { profileTarget.value = ProfileTarget(link.fid, link.name, link.photo) }
-            Box(Modifier.clip(CircleShape).clickable(onClick = openProfile)) {
-                ProfileAvatar(photoUrl = link.photo, name = link.name, size = 42.dp, description = link.name)
+            Box {
+                Box(Modifier.clip(CircleShape).clickable(onClick = openProfile)) {
+                    ProfileAvatar(photoUrl = link.photo, name = link.name, size = 42.dp, description = link.name)
+                }
+                if (!link.chatOff) PresenceDot(presence, Modifier.align(Alignment.BottomEnd))
             }
             Column(Modifier.weight(1f).clickable(onClick = openProfile)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -145,13 +150,13 @@ internal fun ChatHeader(link: FriendLink, onBack: () -> Unit) {
                     if (fire > 0) StreakLabel(fire, MvTheme.type.bodyMedium.copy(color = c.inkMuted), Modifier.clickable { replayStreak = true }, dim = link.streakDay < streakDay())
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    BasicText(username?.let { "@$it" } ?: "#${link.fid}", style = MvTheme.type.caption.copy(color = c.inkMuted), maxLines = 1)
+                    BasicText(username?.let { "@$it" } ?: "#${link.fid}", style = MvTheme.type.caption.copy(color = c.inkMuted), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 }
             }
             MvIconButton(PlayerIcons.MoreVertical, stringResource(R.string.together_chat_message_options), onClick = { menu = !menu })
         }
         val left = restoreLeft(link.streak, link.streakDay, link.restoreUsed)
-        if (left > 0) MvPill(text = stringResource(R.string.streak_restore, link.streak.toInt(), left.toInt()), onClick = { Friends.restore(link) })
+        if (left > 0 && !link.chatOff) MvPill(text = stringResource(R.string.streak_restore, link.streak.toInt(), left.toInt()), onClick = { Friends.restore(link) })
         if (menu) FriendSheet(link, onDismiss = { menu = false }, onRemoved = { Friends.screen.value = "" })
     }
 }
@@ -178,11 +183,7 @@ internal fun FriendSheet(link: FriendLink, onDismiss: () -> Unit, onRemoved: () 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val view = LocalView.current
         SideEffect {
-            (view.parent as? DialogWindowProvider)?.window?.let {
-                it.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                WindowCompat.setDecorFitsSystemWindows(it, false)
-                it.setDimAmount(0f)
-            }
+            view.edgeToEdgeDialog()
         }
         CompositionLocalProvider(LocalDensity provides density) {
             val c = MvTheme.colors
@@ -221,7 +222,8 @@ internal fun FriendSheet(link: FriendLink, onDismiss: () -> Unit, onRemoved: () 
                             onDismiss()
                             profileTarget.value = ProfileTarget(link.fid, link.name, link.photo)
                         }
-                        SheetRow(UnfriendIcon, stringResource(R.string.friends_unfriend)) { askUnfriend = true }
+                        // Yang diblokir tidak bisa menghapus pertemanan (ditolak rules).
+                        if (link.blockedBy.all { it == Friends.me.value }) SheetRow(UnfriendIcon, stringResource(R.string.friends_unfriend)) { askUnfriend = true }
                     }
                     SheetGroup {
                         SheetRow(PinIcon, stringResource(if (link.pair in pinned) R.string.friends_unpin else R.string.friends_pin)) {
@@ -241,8 +243,10 @@ internal fun FriendSheet(link: FriendLink, onDismiss: () -> Unit, onRemoved: () 
                     }
                     SheetGroup {
                         SheetRow(ClearIcon, stringResource(R.string.friends_clear)) { askClear = true }
-                        SheetRow(BlockIcon, stringResource(R.string.friends_block)) {
-                            Friends.block(link.fid, link.name)
+                        val blockedList by Friends.blocked.collectAsState()
+                        val isBlocked = link.fid in blockedList
+                        SheetRow(BlockIcon, stringResource(if (isBlocked) R.string.friends_unblock else R.string.friends_block)) {
+                            if (isBlocked) Friends.unblock(link.fid) else Friends.block(link.fid, link.name)
                             onDismiss()
                             onRemoved()
                         }
@@ -311,8 +315,13 @@ private fun SheetRow(icon: ImageVector, label: String, onClick: () -> Unit) {
 internal fun ColumnScope.Chat(link: FriendLink) {
     val c = MvTheme.colors
     val messages by Friends.messages.collectAsState()
-    var text by remember(link.pair) { mutableStateOf("") }
-    var replyTo by remember(link.pair) { mutableStateOf<DirectMessage?>(null) }
+    var text by remember(link.pair) { mutableStateOf(Friends.drafts[link.pair]?.first.orEmpty()) }
+    var replyTo by remember(link.pair) { mutableStateOf(Friends.drafts[link.pair]?.second) }
+    // Draf yang baru dipulihkan bukan "sedang mengetik".
+    var typed by remember(link.pair) { mutableStateOf(false) }
+    SideEffect {
+        if (text.isEmpty() && replyTo == null) Friends.drafts.remove(link.pair) else Friends.drafts[link.pair] = text to replyTo
+    }
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
     DisposableEffect(link.pair) {
@@ -454,10 +463,10 @@ internal fun ColumnScope.Chat(link: FriendLink) {
     fun stopTyping() {
         if (typingSent[0] == 0L) return
         typingSent[0] = 0L
-        Friends.setTyping(link, false)
+        if (!link.chatOff) Friends.setTyping(link, false)
     }
     LaunchedEffect(link.pair, text) {
-        if (text.isBlank()) return@LaunchedEffect stopTyping()
+        if (!typed || text.isBlank() || link.chatOff) return@LaunchedEffect stopTyping()
         val now = System.currentTimeMillis()
         if (now - typingSent[0] >= 2_500) {
             typingSent[0] = now
@@ -475,7 +484,19 @@ internal fun ColumnScope.Chat(link: FriendLink) {
         }
         theyType = false
     }
-    MvReveal(theyType) { TypingDots() }
+    MvReveal(theyType && !link.chatOff) { TypingDots() }
+    if (link.chatOff) {
+        val blocked by Friends.blocked.collectAsState()
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            BasicText(stringResource(R.string.friends_chat_off), Modifier.weight(1f), style = MvTheme.type.caption.copy(color = c.inkMuted))
+            if (link.fid in blocked) MvPill(text = stringResource(R.string.friends_unblock), onClick = { Friends.unblock(link.fid) })
+        }
+        return
+    }
     replyTo?.let { target ->
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -492,7 +513,10 @@ internal fun ColumnScope.Chat(link: FriendLink) {
     }
     val sendScale by animateFloatAsState(if (text.isBlank()) 0.86f else 1f, spring(dampingRatio = 0.45f, stiffness = 500f), label = "send")
     Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Field(text, stringResource(R.string.together_chat_input_hint), Modifier.weight(1f)) { text = it }
+        Field(text, stringResource(R.string.together_chat_input_hint), Modifier.weight(1f), cursorAtEnd = true) {
+            typed = true
+            text = it
+        }
         Box(
             Modifier
                 .padding(start = 8.dp)
@@ -514,6 +538,30 @@ internal fun ColumnScope.Chat(link: FriendLink) {
             MvIcon(SendIcon, contentDescription = stringResource(R.string.together_chat_send), tint = c.bg, size = 22.dp)
         }
     }
+}
+
+/** Undangan room: data langsung kalau room-nya publik, kalau tidak potret saat diundang. */
+@Composable
+private fun InviteCard(m: DirectMessage) {
+    val model = (LocalContext.current.applicationContext as AurelyApp).togetherModel
+    val rooms by model.publicRooms.collectAsState()
+    LaunchedEffect(m.ref) { model.refreshPublicRooms() }
+    val live = rooms.firstOrNull { it.code.equals(m.ref, ignoreCase = true) }
+    val snapshot = remember(m.card) { Friends.decodeRoomCard(m.ref, m.card) }
+    ChatRoomCard(
+        code = m.ref,
+        room = live ?: snapshot,
+        live = live != null,
+        onJoin =
+            if (m.mine) {
+                null
+            } else {
+                {
+                    Friends.joinRequest.value = m.ref
+                    Friends.screen.value = null
+                }
+            },
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -581,13 +629,6 @@ private fun MessageRow(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false).profileTap(senderFid, sender.name, sender.photo) { menuOpen = true },
             )
-            BasicText(
-                sender.username?.let { "@$it" } ?: "#$senderFid",
-                style = MvTheme.type.caption.copy(color = c.inkFaint),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.profileTap(senderFid, sender.name, sender.photo) { menuOpen = true },
-            )
         }
         AccountBadge(senderFid, title)
     }
@@ -612,7 +653,7 @@ private fun MessageRow(
             Column(
                 Modifier
                     .weight(1f, fill = false)
-                    .widthIn(max = 260.dp)
+                    .widthIn(max = if (m.kind == "song" || m.kind == "invite") 280.dp else 260.dp)
                     .clip(RoundedCornerShape(18.dp))
                     .background(if (m.mine) c.accent.copy(alpha = 0.22f) else c.veil(0.08f))
                     .combinedClickable(
@@ -635,22 +676,23 @@ private fun MessageRow(
                 m.reply?.let { quote ->
                     ReplyQuote(name = quoteName.orEmpty(), text = quote.text.ifEmpty { stringResource(R.string.friends_deleted_msg) }, kind = null, onClick = { onQuoteClick(quote.mid) })
                 }
-                BasicText(m.text, style = MvTheme.type.body.copy(color = c.ink))
-                if (m.kind == "song") {
-                    BasicText(stringResource(R.string.friends_tap_play), style = MvTheme.type.caption.copy(color = c.inkMuted))
+                val song = remember(m.kind, m.ref) { if (m.kind == "song") Friends.decodeTrack(m.ref) else null }
+                if (song == null) BasicText(m.text, style = MvTheme.type.body.copy(color = c.ink))
+                if (song != null) {
+                    ChatMediaCard(
+                        header = stringResource(R.string.friends_card_song),
+                        coverUrl = song.coverUrl,
+                        title = song.title,
+                        detail = song.artistText.takeIf { it.isNotBlank() },
+                        subtitle = song.album,
+                        button = stringResource(R.string.friends_card_play),
+                        onClick = { Friends.playSong(m.ref) },
+                    )
                 }
                 if (m.kind == "collab" && !m.mine) {
                     MvPill(text = stringResource(R.string.collab_open), onClick = { Collabs.invited(m.ref) })
                 }
-                if (m.kind == "invite" && !m.mine) {
-                    MvPill(
-                        text = stringResource(R.string.friends_join),
-                        onClick = {
-                            Friends.joinRequest.value = m.ref
-                            Friends.screen.value = null
-                        },
-                    )
-                }
+                if (m.kind == "invite") InviteCard(m)
                 }
             }
             if (!m.mine) TimeLabel(time)

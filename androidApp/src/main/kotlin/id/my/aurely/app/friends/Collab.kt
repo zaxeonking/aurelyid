@@ -105,7 +105,12 @@ object Collabs {
         Friends.failed.value = true
     }
 
+    private val expiredState = MutableStateFlow<String?>(null)
+    val expired: kotlinx.coroutines.flow.StateFlow<String?> get() = expiredState
+
+    /** Hasilnya "id" atau "id?k=kode" (kode ada sesudah link pernah direset). */
     fun parseLink(raw: String): String? {
+        val code = raw.substringBefore('#').substringAfter("?k=", "").substringBefore('&').takeIf { ID_RE.matches(it) }
         val text = raw.substringBefore('?').substringBefore('#').trimEnd('/')
         val id =
             when {
@@ -113,7 +118,27 @@ object Collabs {
                 text.startsWith("aurely://c/") -> text.removePrefix("aurely://c/")
                 else -> return null
             }
-        return id.takeIf { ID_RE.matches(it) }
+        if (!ID_RE.matches(id)) return null
+        return if (code == null) id else "$id?k=$code"
+    }
+
+    private fun secret(id: String) = col().document(id).collection("secret").document("link")
+
+    /** Isi link/undangan yang berlaku sekarang. */
+    fun refFor(id: String, onRef: (String) -> Unit) {
+        secret(id).get()
+            .addOnSuccessListener { d ->
+                val code = d.getString("code").orEmpty()
+                onRef(if (code.isEmpty()) id else "$id?k=$code")
+            }
+            .addOnFailureListener(::fail)
+    }
+
+    /** Hanya pemilik. Link dan undangan lama tidak bisa dipakai gabung lagi. */
+    fun resetLink(id: String, onDone: () -> Unit) {
+        secret(id).set(mapOf("code" to col().document().id))
+            .addOnSuccessListener { onDone() }
+            .addOnFailureListener(::fail)
     }
 
     fun onAccount(app: AurelyApp, fid: String?) {
@@ -132,8 +157,12 @@ object Collabs {
         Mirror.start(app)
     }
 
-    fun invited(id: String) {
+    fun invited(ref: String) {
+        val id = ref.substringBefore("?k=")
         if (!ID_RE.matches(id)) return
+        val code = ref.substringAfter("?k=", "")
+        prefs()?.edit()?.putString("collab_code_$id", code)?.apply()
+        expiredState.value = null
         setPending(id)
         Friends.screen.value = "collab:$id"
     }
@@ -190,6 +219,15 @@ object Collabs {
                 val list = snap?.let(::parse)
                 open.value = list
                 val mine = Friends.me.value
+                if (list != null && mine !in list.members && tracksReg != null) {
+                    // Dikeluarkan saat halaman terbuka: berhenti membaca isi playlist.
+                    tracksReg?.remove()
+                    playsReg?.remove()
+                    tracksReg = null
+                    playsReg = null
+                    tracks.value = emptyList()
+                    plays.value = emptyList()
+                }
                 if (list != null && mine in list.members && tracksReg == null && snap?.metadata?.hasPendingWrites() == false) {
                     if (pending.value == id) setPending(null)
                     listenInside(id)
@@ -235,16 +273,21 @@ object Collabs {
 
     fun join(list: CollabList) {
         val mine = Friends.me.value ?: return
-        col().document(list.id).update(
-            mapOf(
-                "members" to FieldValue.arrayUnion(mine),
-                "names.$mine" to Friends.myName(),
-                "photos.$mine" to Friends.myPhoto(),
-            ),
-        ).addOnSuccessListener {
+        val code = prefs()?.getString("collab_code_${list.id}", "").orEmpty()
+        val update = hashMapOf<String, Any>(
+            "members" to FieldValue.arrayUnion(mine),
+            "names.$mine" to Friends.myName(),
+            "photos.$mine" to Friends.myPhoto(),
+        )
+        if (code.isNotEmpty()) update["joins.$mine"] = code
+        col().document(list.id).update(update).addOnSuccessListener {
             setPending(null)
             show(list.id)
-        }.addOnFailureListener(::fail)
+        }.addOnFailureListener { e ->
+            val denied = (e as? com.google.firebase.firestore.FirebaseFirestoreException)?.code ==
+                com.google.firebase.firestore.FirebaseFirestoreException.Code.PERMISSION_DENIED
+            if (denied) expiredState.value = list.id else fail(e)
+        }
     }
 
     fun keyOf(track: Track): String =
@@ -286,6 +329,7 @@ object Collabs {
             val batch = AurelyFirebase.firestore.batch()
             tracks.value.forEach { batch.delete(doc.collection("tracks").document(it.key)) }
             plays.value.forEach { batch.delete(doc.collection("plays").document(it.id)) }
+            batch.delete(doc.collection("secret").document("link"))
             batch.delete(doc)
             close()
             batch.commit().addOnFailureListener(::fail)
@@ -300,6 +344,19 @@ object Collabs {
                 ),
             ).addOnFailureListener(::fail)
         }
+    }
+
+    /** Hanya pemilik: keluarkan satu anggota. Lagu yang sudah dia tambahkan tetap ada. */
+    fun kick(list: CollabList, fid: String) {
+        if (list.owner != Friends.me.value || fid == list.owner) return
+        col().document(list.id).update(
+            mapOf(
+                "members" to FieldValue.arrayRemove(fid),
+                "names.$fid" to FieldValue.delete(),
+                "photos.$fid" to FieldValue.delete(),
+                "act.$fid" to FieldValue.delete(),
+            ),
+        ).addOnFailureListener(::fail)
     }
 
     private fun watchPlayback() {

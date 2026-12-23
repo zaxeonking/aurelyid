@@ -1353,6 +1353,7 @@ class AurelyApp : Application(), SingletonImageLoader.Factory, androidx.work.Con
                 pushRegistrar.syncArtistTopics(list.map { it.artist.name })
             }
         }
+        id.my.aurely.app.friends.Presence.register(this)
         registerActivityLifecycleCallbacks(ActivityForegroundCallbacks({ playbackHost }, onStopped = { sessionSnapshot.flushNow() }))
         Thread.setDefaultUncaughtExceptionHandler(
             RedactingCrashHandler(

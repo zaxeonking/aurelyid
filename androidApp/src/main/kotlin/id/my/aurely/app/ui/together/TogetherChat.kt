@@ -851,9 +851,6 @@ private fun SenderHeader(fid: String, name: String, username: String?, points: I
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false).then(tap),
             )
-            username?.let {
-                BasicText("@$it", style = MvTheme.type.caption.copy(color = c.inkFaint), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = tap)
-            }
         }
         AccountBadge(fid, title)
     }
@@ -990,33 +987,54 @@ private fun MenuRow(
 }
 
 @Composable
-private fun ChatRoomCard(
+internal fun ChatRoomCard(
     code: String,
     room: PublicTogetherRoom?,
     onJoin: (() -> Unit)?,
+    live: Boolean = true,
 ) {
-    val c = MvTheme.colors
     val title = room?.title?.takeIf { it.isNotBlank() } ?: stringResource(R.string.together_chat_room_card_fallback)
     val subtitle =
-        if (room != null) {
-            stringResource(R.string.together_chat_room_card_listening, "@" + room.host, room.listeners)
-        } else {
-            stringResource(R.string.together_chat_room_card_code, code.uppercase())
+        when {
+            room == null -> stringResource(R.string.together_chat_room_card_code, code.uppercase())
+            // Potret saat diundang: jumlah pendengar tidak ditampilkan karena sudah basi.
+            !live -> "@" + room.host
+            else -> stringResource(R.string.together_chat_room_card_listening, "@" + room.host, room.listeners)
         }
+    ChatMediaCard(
+        header = stringResource(R.string.together_title),
+        coverUrl = room?.coverUrl,
+        title = title,
+        detail = room?.nowPlaying,
+        subtitle = subtitle,
+        button = stringResource(R.string.together_join),
+        onClick = onJoin,
+    )
+}
+
+/** Kartu lagu / room, dipakai public chat dan chat pribadi. */
+@Composable
+internal fun ChatMediaCard(
+    header: String,
+    coverUrl: String?,
+    title: String,
+    detail: String?,
+    subtitle: String,
+    button: String,
+    onClick: (() -> Unit)?,
+) {
+    val c = MvTheme.colors
     Column(Modifier.fillMaxWidth().widthIn(min = 220.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             MvIcon(HeadphonesIcon, contentDescription = null, tint = c.inkMuted, size = 14.dp)
             Spacer(Modifier.width(6.dp))
-            BasicText(
-                stringResource(R.string.together_title),
-                style = MvTheme.type.caption.copy(color = c.inkMuted, fontWeight = FontWeight.SemiBold),
-            )
+            BasicText(header, style = MvTheme.type.caption.copy(color = c.inkMuted, fontWeight = FontWeight.SemiBold))
         }
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)).background(c.veil(0.12f)), contentAlignment = Alignment.Center) {
-                if (room?.coverUrl != null) {
-                    RemoteImage(url = room.coverUrl, modifier = Modifier.fillMaxSize(), onError = {})
+                if (coverUrl != null) {
+                    RemoteImage(url = coverUrl, modifier = Modifier.fillMaxSize(), onError = {})
                 } else {
                     MvIcon(HeadphonesIcon, contentDescription = null, tint = c.inkMuted, size = 22.dp)
                 }
@@ -1024,26 +1042,25 @@ private fun ChatRoomCard(
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 BasicText(title, style = MvTheme.type.bodyMedium.copy(color = c.ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                room?.nowPlaying?.let { playing ->
-                    BasicText(playing, style = MvTheme.type.caption.copy(color = c.ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                detail?.let {
+                    BasicText(it, style = MvTheme.type.caption.copy(color = c.ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 BasicText(subtitle, style = MvTheme.type.caption.copy(color = c.inkMuted), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        if (onJoin != null) {
+        if (onClick != null) {
             Spacer(Modifier.height(10.dp))
-            val joinLabel = stringResource(R.string.together_join)
             Box(
                 Modifier
                     .fillMaxWidth()
                     .height(36.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(c.veil(0.10f))
-                    .mvTap(0.97f, onClick = onJoin)
-                    .semantics { contentDescription = joinLabel },
+                    .mvTap(0.97f, onClick = onClick)
+                    .semantics { contentDescription = button },
                 contentAlignment = Alignment.Center,
             ) {
-                BasicText(joinLabel, style = MvTheme.type.bodyMedium.copy(color = c.ink))
+                BasicText(button, style = MvTheme.type.bodyMedium.copy(color = c.ink))
             }
         }
     }

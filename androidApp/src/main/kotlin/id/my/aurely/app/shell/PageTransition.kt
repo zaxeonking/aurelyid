@@ -117,6 +117,10 @@ private fun AnimatedContentTransitionScope<PageEntry>.pageSpec(): ContentTransfo
             closesToCard ->
                 (scaleIn(ReturnEase, initialScale = 0.92f) + fadeIn(ReturnEase, initialAlpha = 0.45f)) togetherWith ExitTransition.None
             !ANIMATE_TAB_SWITCH && isMainTab(from.route) && isMainTab(to.route) -> instant()
+            // Settings: halaman lama hilang dulu baru yang baru muncul, supaya tidak tumpang tindih.
+            from.route is AppRoute.Settings || to.route is AppRoute.Settings ->
+                (slideInHorizontally(NavSlide) { if (forward) it / 10 else -it / 10 } + fadeIn(tween(220, delayMillis = 90))) togetherWith
+                    fadeOut(tween(90))
             else ->
                 (slideInHorizontally(NavSlide) { if (forward) it / 8 else -it / 8 } + fadeIn(NavFade)) togetherWith
                     (slideOutHorizontally(NavSlide) { if (forward) -it / 8 else it / 8 } + fadeOut(NavFade))

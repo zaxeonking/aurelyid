@@ -1,7 +1,8 @@
 package id.my.aurely.app.ui.together
 
+import androidx.compose.ui.window.DialogWindowProvider
+import id.my.aurely.app.ui.edgeToEdgeDialog
 import id.my.aurely.app.roles.rememberRole
-import android.view.ViewGroup
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -67,10 +68,8 @@ import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
-import androidx.core.view.WindowCompat
 import id.my.aurely.app.designsystem.MvOverlayHost
 import id.my.aurely.app.R
 import id.my.aurely.app.designsystem.MvIcon
@@ -162,7 +161,7 @@ internal fun ProfileSheet(
     val dismissPx = with(density) { DISMISS_DRAG_DP.dp.toPx() }
     var sheetY by remember { mutableFloatStateOf(offscreenPx) }
     var closing by remember { mutableStateOf(false) }
-    val motion = remember { spring<Float>(dampingRatio = 0.9f, stiffness = 420f) }
+    val motion = remember { spring<Float>(dampingRatio = 1f, stiffness = 320f) }
 
     suspend fun animateTo(
         target: Float,
@@ -192,7 +191,11 @@ internal fun ProfileSheet(
         if (target < 0f) close() else animateTo(target, velocity)
     }
 
-    LaunchedEffect(Unit) { animateTo(0f) }
+    // Tunggu frame pertama selesai digambar, supaya animasi tidak meloncat saat isi kartu masih disusun.
+    LaunchedEffect(Unit) {
+        id.my.aurely.app.designsystem.awaitFirstDraw()
+        animateTo(0f)
+    }
 
     val nested =
         remember(peekPx) {
@@ -253,12 +256,8 @@ internal fun ProfileSheet(
     ) {
         val view = LocalView.current
         SideEffect {
-            val window = (view.parent as? DialogWindowProvider)?.window
-            if (window != null) {
-                window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                WindowCompat.setDecorFitsSystemWindows(window, false)
-                window.setDimAmount(0f)
-            }
+            view.edgeToEdgeDialog()
+            (view.parent as? DialogWindowProvider)?.window?.setWindowAnimations(0)
         }
         val scrim = (1f - sheetY / offscreenPx).coerceIn(0f, 1f)
         val noRipple = remember { MutableInteractionSource() }

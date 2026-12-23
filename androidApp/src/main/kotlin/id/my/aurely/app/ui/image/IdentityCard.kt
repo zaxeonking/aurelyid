@@ -1,5 +1,7 @@
 package id.my.aurely.app.ui.image
 
+import id.my.aurely.app.designsystem.mvStrokeIcon
+import id.my.aurely.app.designsystem.MvIcon
 import kotlin.math.sin
 import kotlin.math.PI
 import id.my.aurely.app.roles.rememberMyRole
@@ -34,6 +36,8 @@ import id.my.aurely.shared.history.listenerTitleOf
 import id.my.aurely.shared.home.topArtistsOf
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+
+private val EditIcon = mvStrokeIcon("IdentityEdit", "M4 20 L4 16 L16 4 L20 8 L8 20 Z M13 7 L17 11")
 
 @Composable
 fun IdentityCard(
@@ -201,8 +205,11 @@ fun IdentityCardContent(
                     } else if (fx >= 1) {
                         TitleMedallion(title, Modifier.align(Alignment.TopEnd).offset(x = 14.dp, y = (-10).dp))
                     }
-                    if (onEdit != null) Text("✎", Ink, 14, FontWeight.Bold,
-                        Modifier.align(Alignment.BottomEnd).clip(CircleShape).background(editBg).clickable(onClickLabel = editLabel, onClick = onEdit).padding(horizontal = 9.dp, vertical = 4.dp))
+                    if (onEdit != null) Box(
+                        Modifier.align(Alignment.BottomEnd).clip(CircleShape).background(editBg).clickable(onClickLabel = editLabel, onClick = onEdit).padding(7.dp),
+                    ) {
+                        MvIcon(EditIcon, contentDescription = editLabel, tint = Ink, size = 16.dp)
+                    }
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(name.ifBlank { stringResource(R.string.idcard_name) }, if (name.isBlank()) Muted else Ink, 24, FontWeight.Bold)

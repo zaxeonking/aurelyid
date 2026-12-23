@@ -64,8 +64,10 @@ private fun Invitation(list: CollabList) {
     val links by Friends.links.collectAsState()
     val link = links.firstOrNull { it.fid == list.owner }
     val owner = list.names[list.owner].orEmpty()
+    val expired by Collabs.expired.collectAsState()
     Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         BasicText(stringResource(R.string.collab_invited, owner, list.name), style = MvTheme.type.body.copy(color = c.ink))
+        if (expired == list.id) BasicText(stringResource(R.string.collab_link_expired), style = MvTheme.type.caption.copy(color = c.danger))
         when {
             list.members.size >= Collabs.MAX_MEMBERS -> BasicText(stringResource(R.string.collab_full), style = MvTheme.type.caption.copy(color = c.inkMuted))
             link?.accepted == true -> MvPill(text = stringResource(R.string.friends_join), onClick = { Collabs.join(list) })
@@ -89,6 +91,10 @@ private fun ColumnScope.Inside(list: CollabList, mine: String) {
     var history by remember { mutableStateOf(false) }
     var inviting by remember { mutableStateOf(false) }
     var noSong by remember { mutableStateOf(false) }
+    var resetAsk by remember { mutableStateOf(false) }
+    var resetDone by remember { mutableStateOf(false) }
+    var managing by remember { mutableStateOf(false) }
+    var kickAsk by remember { mutableStateOf<String?>(null) }
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -112,12 +118,48 @@ private fun ColumnScope.Inside(list: CollabList, mine: String) {
             MvPill(
                 text = stringResource(R.string.collab_share_link),
                 onClick = {
-                    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, Collabs.LINK_BASE + list.id)
-                    context.startActivity(Intent.createChooser(send, null))
+                    Collabs.refFor(list.id) { ref ->
+                        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, Collabs.LINK_BASE + ref)
+                        context.startActivity(Intent.createChooser(send, null))
+                    }
                 },
             )
-            links.filter { it.accepted && it.fid !in list.members }.take(5).forEach { friend ->
-                MvPill(text = stringResource(R.string.collab_send_to, friend.name), onClick = { Friends.sendCollab(friend, list.id, list.name); inviting = false })
+            links.filter { it.accepted && !it.chatOff && it.fid !in list.members }.take(5).forEach { friend ->
+                MvPill(text = stringResource(R.string.collab_send_to, friend.name), onClick = { Collabs.refFor(list.id) { Friends.sendCollab(friend, it, list.name) }; inviting = false })
+            }
+            if (list.owner == mine) {
+                MvPill(
+                    text = stringResource(if (resetAsk) R.string.collab_reset_confirm else R.string.collab_reset_link),
+                    onClick = {
+                        if (resetAsk) {
+                            resetAsk = false
+                            Collabs.resetLink(list.id) { resetDone = true }
+                        } else {
+                            resetAsk = true
+                            resetDone = false
+                        }
+                    },
+                )
+                if (resetDone) BasicText(stringResource(R.string.collab_reset_done), style = MvTheme.type.caption.copy(color = c.inkMuted))
+            }
+        }
+        if (list.owner == mine && list.members.size > 1) {
+            MvPill(text = stringResource(R.string.collab_members), onClick = { managing = !managing; kickAsk = null })
+            if (managing) {
+                list.members.filter { it != list.owner }.forEach { fid ->
+                    val name = list.names[fid].orEmpty()
+                    MvPill(
+                        text = stringResource(if (kickAsk == fid) R.string.collab_kick_confirm else R.string.collab_kick, name),
+                        onClick = {
+                            if (kickAsk == fid) {
+                                Collabs.kick(list, fid)
+                                kickAsk = null
+                            } else {
+                                kickAsk = fid
+                            }
+                        },
+                    )
+                }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

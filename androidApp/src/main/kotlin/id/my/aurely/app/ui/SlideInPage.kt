@@ -1,6 +1,5 @@
 package id.my.aurely.app.ui
 
-import android.view.ViewGroup
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -21,7 +20,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.view.WindowCompat
 import id.my.aurely.app.designsystem.MvTheme
 
 /** Halaman penuh yang masuk dan keluar dengan geser solid, sama seperti Friends. */
@@ -45,12 +43,8 @@ internal fun SlideInPage(
     Dialog(onDismissRequest = onBack, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val view = LocalView.current
         SideEffect {
-            (view.parent as? DialogWindowProvider)?.window?.let {
-                it.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                WindowCompat.setDecorFitsSystemWindows(it, false)
-                it.setDimAmount(0f)
-                it.setWindowAnimations(0)
-            }
+            view.edgeToEdgeDialog()
+            (view.parent as? DialogWindowProvider)?.window?.setWindowAnimations(0)
         }
         CompositionLocalProvider(LocalDensity provides density) {
             Box(Modifier.fillMaxSize().graphicsLayer { translationX = offset.value * size.width }) { content() }
