@@ -163,7 +163,7 @@ private fun OfficialChatScreen(onClose: () -> Unit) {
                 Modifier
                     .weight(1f)
                     .heightIn(min = 48.dp, max = 140.dp)
-                    .mvSurface(MvSurfaceRole.Raised, MvTheme.shapes.control, solid = true)
+                    .mvSurface(MvSurfaceRole.Raised, MvTheme.shapes.card, solid = true)
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {

@@ -37,6 +37,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import id.my.aurely.app.R
+import id.my.aurely.app.designsystem.MvBlockCompactTitle
 import id.my.aurely.app.designsystem.MvButton
 import id.my.aurely.app.designsystem.MvChip
 import id.my.aurely.app.designsystem.MvSurfaceRole
@@ -77,6 +78,7 @@ internal fun FeedbackScreen(
     val signedIn = FeedbackApi.signedIn
 
     BackHandler(onBack = onUp)
+    MvBlockCompactTitle()
     LaunchedEffect(reload, signedIn) {
         history = if (signedIn) FeedbackApi.mine() ?: history else emptyList()
     }
@@ -100,8 +102,8 @@ internal fun FeedbackScreen(
             FeedbackKind.entries.forEach { MvChip(stringResource(it.label), selected = kind == it, onClick = { kind = it }) }
         }
         if (kind == FeedbackKind.Review) {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                (1..5).forEach { value -> MvChip("$value \u2605", selected = rating == value, onClick = { rating = value }) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                (1..5).forEach { value -> MvChip("$value \u2605", selected = rating == value, onClick = { rating = value }, modifier = Modifier.weight(1f)) }
             }
         }
         FeedbackField(
@@ -192,7 +194,7 @@ private fun FeedbackField(
         Modifier
             .fillMaxWidth()
             .heightIn(min = if (multiline) 140.dp else 48.dp)
-            .mvSurface(MvSurfaceRole.Raised, MvTheme.shapes.control, solid = true)
+            .mvSurface(MvSurfaceRole.Raised, if (multiline) MvTheme.shapes.card else MvTheme.shapes.control, solid = true)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         contentAlignment = if (multiline) Alignment.TopStart else Alignment.CenterStart,
     ) {

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 const TYPES = new Set(['announcement', 'artist_release', 'share_updated', 'together_invite', 'together_chat', 'friend_request', 'friend_accept', 'friend_reject', 'friend_message']);
 
 function corsHeaders(req, vars) {
@@ -65,6 +66,18 @@ export async function handleOfficialChat(req, res, { uidOf, chat, vars, pusher }
     }
   }
   return reply(out.status, out.body);
+}
+
+const fidOf = (uid) => createHash('sha256').update(`pchat:${uid}`).digest('hex').slice(0, 12);
+const uidList = (value) => (value || '').split(',').map((s) => s.trim()).filter(Boolean);
+
+export async function handleRoles(req, res, { vars }) {
+  const reply = replier(req, res, vars);
+  if (req.method === 'OPTIONS') return reply(204);
+  if (req.method !== 'GET') return reply(404, { error: 'not_found' });
+  const admin = uidList(vars.ADMIN_UIDS);
+  const collaborator = uidList(vars.COLLAB_UIDS).filter((id) => !admin.includes(id));
+  return reply(200, { admin: admin.map(fidOf), collaborator: collaborator.map(fidOf) });
 }
 
 export async function handleAdmin(req, res, { uidOf, pusher, vars, feedback, chat }) {

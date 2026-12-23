@@ -10,7 +10,7 @@ import { createHost, installGlobals } from './platform.js';
 import { createPusher, sameSecret } from './push.js';
 import { createShareStore } from './share.js';
 import { createFriends, fidOf } from './friends.js';
-import { handleAdmin, handleFeedback, handleOfficialChat } from './admin.js';
+import { handleAdmin, handleRoles, handleFeedback, handleOfficialChat } from './admin.js';
 import { createChatStore } from './chat.js';
 import { createFeedbackStore } from './feedback.js';
 import backupWorker from './backup-worker.js';
@@ -84,6 +84,8 @@ export async function start({ port = 8787, host: bind = '127.0.0.1', dataDir = '
   const env = {
     FIREBASE_PROJECT_ID: vars.FIREBASE_PROJECT_ID ?? '',
     BLOCKED_UIDS: vars.BLOCKED_UIDS ?? '',
+    ADMIN_UIDS: vars.ADMIN_UIDS ?? '',
+    COLLAB_UIDS: vars.COLLAB_UIDS ?? '',
     PUSH_URL: vars.PUSH_URL ?? '',
     PUSH_SECRET: vars.PUSH_SECRET ?? '',
     CREATE_LIMITER: rateLimiter(3, 60_000),
@@ -240,6 +242,7 @@ export async function start({ port = 8787, host: bind = '127.0.0.1', dataDir = '
 
   const server = createServer(async (req, res) => {
     try {
+      if ((req.url ?? '').split('?')[0] === '/v1/together/roles') return await handleRoles(req, res, { vars });
       if ((req.url ?? '').startsWith('/v1/together/admin/')) return await handleAdmin(req, res, { uidOf, pusher, vars, feedback, chat });
       if ((req.url ?? '').split('?')[0] === '/v1/together/official') return await handleOfficialChat(req, res, { uidOf, chat, vars, pusher });
       if (/^\/v1\/together\/feedback(\/mine)?$/.test((req.url ?? '').split('?')[0])) return await handleFeedback(req, res, { uidOf, feedback, vars });

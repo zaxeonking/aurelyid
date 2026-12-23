@@ -53,6 +53,7 @@ private fun FriendProfileSheet(target: ProfileTarget) {
     val name = profile?.name?.ifBlank { null } ?: target.name
     val photo = profile?.avatar ?: target.photo
     ProfileSheet(
+        fid = target.fid,
         name = name,
         photoUrl = photo,
         localUri = null,

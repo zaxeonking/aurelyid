@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import id.my.aurely.shared.sync.SyncProvider
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -165,7 +166,9 @@ fun SettingsHubScreen(
         )
         if (showMyProfile) {
             val myName = me?.name.orEmpty()
+            val myFid by id.my.aurely.app.roles.Roles.myFid.collectAsState()
             id.my.aurely.app.ui.together.ProfileSheet(
+                fid = myFid,
                 name = myName,
                 photoUrl = me?.photoUrl,
                 localUri = me?.localAvatar,

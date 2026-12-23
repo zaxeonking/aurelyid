@@ -166,6 +166,7 @@ data class TogetherMember(
     val face: String? = null,
     val muted: Boolean = false,
     val caps: Set<String> = emptySet(),
+    val fid: String? = null,
 )
 
 val TOGETHER_CLIENT_CAPS: List<String> = listOf("ready", "hs", "vol", "restart")
@@ -704,6 +705,8 @@ private fun parseReactions(element: JsonElement?): Map<String, List<String>> {
     return out
 }
 
+private const val FID_LENGTH = 12
+
 private fun parseChatLine(o: JsonObject): TogetherChatMessage? {
     val attachment = parseChatAttachment(o["att"])
     val text = o.text("text")?.trim().orEmpty()
@@ -718,6 +721,7 @@ private fun parseChatLine(o: JsonObject): TogetherChatMessage? {
         attachment = attachment,
         reply = parseChatQuote(o["re"]),
         reactions = parseReactions(o["reacts"]),
+        fid = o.text("fid")?.takeIf { it.length == FID_LENGTH },
         avatar = o.text("avatar")?.takeIf { it.startsWith("https://") && it.length <= MAX_URL },
         face = o.text("face")?.takeIf { it.length <= TOGETHER_MAX_FACE && it.none { ch -> ch.code < 32 || ch.code == 127 } },
     )
@@ -740,6 +744,7 @@ private fun parseMembers(element: JsonElement?): List<TogetherMember>? {
             face = o.text("face")?.takeIf { it.length <= TOGETHER_MAX_FACE && it.none { ch -> ch.code < 32 || ch.code == 127 } },
             muted = o.bool("muted") == true,
             caps = parseCaps(o["caps"]),
+            fid = o.text("fid")?.takeIf { it.length == FID_LENGTH },
         )
     }
 }

@@ -1,5 +1,7 @@
 package id.my.aurely.app.ui.friends
 
+import id.my.aurely.app.ui.image.RolePill
+import id.my.aurely.app.roles.rememberRole
 import id.my.aurely.app.designsystem.MvButtonVariant
 import id.my.aurely.app.designsystem.MvButton
 import id.my.aurely.app.designsystem.mvTap
@@ -275,7 +277,7 @@ private fun ChatListRow(
                 if (link.lastAtMs > 0) BasicText(chatTime(link.lastAtMs), style = MvTheme.type.caption.copy(color = c.inkFaint))
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                title?.let { TitleBadge(it) }
+                AccountBadge(link.fid, title)
                 info?.first?.let {
                     BasicText(
                         "@$it",
@@ -392,6 +394,7 @@ private fun PersonRow(
         }
         Column(Modifier.weight(1f)) {
             BasicText(name, style = MvTheme.type.bodyMedium.copy(color = c.ink), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.profileTap(fid, name, photo, onLongClick))
+            rememberRole(fid)?.let { RolePill(it) }
             if (subtitle.isNotEmpty()) {
                 BasicText(
                     subtitle,

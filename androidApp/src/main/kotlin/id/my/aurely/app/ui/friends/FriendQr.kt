@@ -1,5 +1,7 @@
 package id.my.aurely.app.ui.friends
 
+import id.my.aurely.app.ui.image.RolePill
+import id.my.aurely.app.roles.rememberRole
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -269,6 +271,7 @@ internal fun ColumnScope.FriendPerson(fid: String, links: List<FriendLink>) {
             ProfileAvatar(photoUrl = found.photo, name = found.label, size = 88.dp, description = found.label)
         }
         BasicText(found.label, style = MvTheme.type.sectionTitle.copy(color = c.ink), modifier = Modifier.profileTap(fid, found.label, found.photo))
+        rememberRole(fid)?.let { RolePill(it, large = true) }
         if (found.username.isNotBlank()) BasicText("@${found.username}", style = MvTheme.type.caption.copy(color = c.inkMuted), modifier = Modifier.profileTap(fid, found.label, found.photo))
         val link = links.firstOrNull { it.fid == fid }
         when {

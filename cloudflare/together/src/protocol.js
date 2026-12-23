@@ -403,6 +403,7 @@ export const publicMember = (m, muted = false) => ({
   name: m.name,
   role: m.role,
   acct: !!m.uid,
+  ...(m.fid ? { fid: m.fid } : {}),
   ...(muted ? { muted: true } : {}),
   ...(m.avatar ? { avatar: m.avatar } : {}),
   ...(m.face ? { face: m.face } : {}),

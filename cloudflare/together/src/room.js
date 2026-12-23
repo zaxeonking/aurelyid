@@ -27,6 +27,10 @@ function sendWs(ws, text) {
   }
 }
 
+function roleUids(env) {
+  return new Set(`${env?.ADMIN_UIDS ?? ''},${env?.COLLAB_UIDS ?? ''}`.split(',').map((s) => s.trim()).filter(Boolean));
+}
+
 export function blockedUids(env) {
   const raw = typeof env?.BLOCKED_UIDS === 'string' ? env.BLOCKED_UIDS : '';
   return new Set(raw.split(/[\s,]+/).filter(Boolean));
@@ -241,6 +245,9 @@ export class Room extends DurableObject {
         closeWs(ws, 1008, 'auth');
         return;
       }
+    }
+    if (auth && roleUids(this.env).has(auth.uid)) {
+      auth = { ...auth, fid: (await sha256Hex(`pchat:${auth.uid}`)).slice(0, 12) };
     }
     if (auth && blockedUids(this.env).has(auth.uid)) {
       sendWs(ws, JSON.stringify({ t: 'closed', reason: 'blocked' }));

@@ -31,6 +31,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         id.my.aurely.app.friends.Friends.start(this)
+        id.my.aurely.app.roles.Roles.start(this)
         id.my.aurely.app.appearance.MvSystemBars.applyAppDefault(window)
         MvRefreshRate.request(this)
         AppearancePrefs.savedBg(this)?.let { window.setBackgroundDrawable(ColorDrawable(it)) }
@@ -103,6 +104,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         resumed = true
+        id.my.aurely.app.roles.Roles.refresh()
         MvRefreshRate.request(this)
     }
 

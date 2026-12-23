@@ -147,6 +147,7 @@ data class TogetherChatMessage(
     val reactions: Map<String, List<String>> = emptyMap(),
     val avatar: String? = null,
     val face: String? = null,
+    val fid: String? = null,
 )
 
 enum class TogetherAttachmentKind { Image, Link }

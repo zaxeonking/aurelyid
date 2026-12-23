@@ -1,5 +1,6 @@
 package id.my.aurely.app.ui.together
 
+import id.my.aurely.app.roles.rememberRole
 import android.view.ViewGroup
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
@@ -107,12 +108,14 @@ internal fun PublicProfileSheet(
     onBlock: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var username by remember(line.fromId) { mutableStateOf<String?>(null) }
-    LaunchedEffect(line.fromId) { id.my.aurely.app.friends.Friends.publicUsername(line.fromId) { username = it } }
-    var stored by remember(line.fromId) { mutableStateOf<PublicProfile?>(null) }
-    LaunchedEffect(line.fromId) { id.my.aurely.app.friends.loadProfile(line.fromId) { stored = it?.profile } }
+    val personId = line.fid ?: line.fromId
+    var username by remember(personId) { mutableStateOf<String?>(null) }
+    LaunchedEffect(personId) { id.my.aurely.app.friends.Friends.publicUsername(personId) { username = it } }
+    var stored by remember(personId) { mutableStateOf<PublicProfile?>(null) }
+    LaunchedEffect(personId) { id.my.aurely.app.friends.loadProfile(personId) { stored = it?.profile } }
     val profile = ((entry as? PublicProfileEntry.Found)?.profile ?: stored)?.copy(handle = username)
     ProfileSheet(
+        fid = personId,
         name = profile?.name ?: line.name,
         photoUrl = profile?.avatar ?: line.avatar,
         localUri = null,
@@ -126,7 +129,7 @@ internal fun PublicProfileSheet(
         friendAction = {
             if (canBlock) {
                 id.my.aurely.app.ui.friends.FriendAction(
-                    fid = line.fromId,
+                    fid = personId,
                     name = profile?.name ?: line.name,
                     photo = profile?.avatar ?: line.avatar,
                     onBlocked = onBlock,
@@ -138,6 +141,7 @@ internal fun PublicProfileSheet(
 
 @Composable
 internal fun ProfileSheet(
+    fid: String?,
     name: String,
     photoUrl: String?,
     localUri: String?,
@@ -305,6 +309,7 @@ internal fun ProfileSheet(
                                     likes = profile.libLikes,
                                     plays = profile.totalPlays,
                                     topArtist = profile.topArtist,
+                                    role = rememberRole(fid),
                                     onEdit = onEdit?.let { edit ->
                                         {
                                             edit()
@@ -324,6 +329,7 @@ internal fun ProfileSheet(
                             }
                         } else {
                             ProfileIdentity(name = name, photoUrl = photoUrl, localUri = localUri, face = face, profile = null)
+                            rememberRole(fid)?.let { id.my.aurely.app.ui.image.RolePill(it, Modifier.padding(top = 10.dp)) }
                         }
                         friendAction()
                         Spacer(Modifier.height(20.dp))

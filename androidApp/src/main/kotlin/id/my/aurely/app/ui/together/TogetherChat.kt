@@ -5,7 +5,7 @@ import androidx.compose.foundation.gestures.scrollBy
 import id.my.aurely.shared.history.listenerTitleOf
 import id.my.aurely.shared.history.listenerScore
 import id.my.aurely.app.ui.image.tint
-import id.my.aurely.app.ui.friends.TitleBadge
+import id.my.aurely.app.ui.friends.AccountBadge
 import id.my.aurely.app.ui.friends.TimeLabel
 import id.my.aurely.app.friends.Friends
 import android.text.format.DateFormat
@@ -697,7 +697,7 @@ private fun ChatBubble(
                     onQuoteClick,
                     onJoinRoom,
                     bubbleModifier,
-                    header = { SenderHeader(line.name, info?.first, info?.second, host, if (mine) null else onAvatarClick) { menuOpen = true } },
+                    header = { SenderHeader(line.fid ?: line.fromId, line.name, info?.first, info?.second, host, if (mine) null else onAvatarClick) { menuOpen = true } },
                 )
             }
             if (mine) ChatAvatar(line, localUri = selfPhoto) else TimeLabel(time)
@@ -781,7 +781,7 @@ private fun BubbleBody(
 
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
-private fun SenderHeader(name: String, username: String?, points: Int?, host: Boolean, onOpen: (() -> Unit)?, onLongClick: () -> Unit) {
+private fun SenderHeader(fid: String, name: String, username: String?, points: Int?, host: Boolean, onOpen: (() -> Unit)?, onLongClick: () -> Unit) {
     val tap = if (onOpen != null) Modifier.combinedClickable(onClick = onOpen, onLongClick = onLongClick) else Modifier
     val c = MvTheme.colors
     val title = points?.let(::listenerTitleOf)
@@ -798,7 +798,7 @@ private fun SenderHeader(name: String, username: String?, points: Int?, host: Bo
                 BasicText("@$it", style = MvTheme.type.caption.copy(color = c.inkFaint), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = tap)
             }
         }
-        title?.let { TitleBadge(it) }
+        AccountBadge(fid, title)
     }
 }
 

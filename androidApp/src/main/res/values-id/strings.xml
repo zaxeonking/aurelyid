@@ -386,4 +386,8 @@
   <string name="official_chat_too_many">Terlalu banyak pesan. Coba lagi nanti.</string>
   <string name="official_chat_blocked">Kamu tidak bisa mengirim pesan.</string>
   <string name="official_chat_send_failed">Pesan gagal terkirim. Coba lagi.</string>
+    <string name="role_admin">Admin</string>
+    <string name="role_collaborator">Collaborator</string>
+    <string name="role_owned">Badge ini punya kamu</string>
+    <string name="role_locked">Terkunci. Hanya tim Aurely yang bisa memberikan</string>
 </resources>

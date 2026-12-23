@@ -229,6 +229,7 @@ export class RoomLogic {
       ...(m.face ? { face: m.face } : {}),
       ...(m.caps && m.caps.length > 0 ? { caps: m.caps } : {}),
       ...(m.uid ? { uid: m.uid } : {}),
+      ...(m.fid ? { fid: m.fid } : {}),
       ...(m.avatar ? { avatar: m.avatar } : {}),
     };
   }
@@ -243,6 +244,7 @@ export class RoomLogic {
       face: m.face,
       caps: m.caps,
       uid: m.uid,
+      fid: m.fid,
       avatar: m.avatar,
       role: m.role,
       pending: !!m.pending,
@@ -491,7 +493,7 @@ export class RoomLogic {
         r.close(previous.connId, 1000, 'replaced');
       }
       const waitingMember = this.#fresh(
-        { connId, id: previous?.id ?? this.makeId(), deviceId: msg.deviceId, name: msg.name, face: msg.face, caps: msg.caps, uid, avatar, role: 'guest', pending: true },
+        { connId, id: previous?.id ?? this.makeId(), deviceId: msg.deviceId, name: msg.name, face: msg.face, caps: msg.caps, uid, fid: auth?.fid, avatar, role: 'guest', pending: true },
         now,
       );
       this.conns.set(connId, waitingMember);
@@ -525,7 +527,7 @@ export class RoomLogic {
         r.saveRoom = true;
       }
     }
-    const joined = this.#fresh({ connId, id: previous?.id ?? this.makeId(), deviceId: msg.deviceId, name: msg.name, face: msg.face, caps: msg.caps, uid, avatar, role }, now);
+    const joined = this.#fresh({ connId, id: previous?.id ?? this.makeId(), deviceId: msg.deviceId, name: msg.name, face: msg.face, caps: msg.caps, uid, fid: auth?.fid, avatar, role }, now);
     this.conns.set(connId, joined);
     if (role === 'guest' && !keys.every((k) => this.admitted.includes(k))) {
       for (const k of keys) this.#remember(this.admitted, k, this.limits.maxAdmitted);
@@ -772,6 +774,7 @@ export class RoomLogic {
       n: this.chatSeq,
       mid,
       from: member.id,
+      ...(member.fid ? { fid: member.fid } : {}),
       name: member.name,
       text,
       ...(att ? { att } : {}),

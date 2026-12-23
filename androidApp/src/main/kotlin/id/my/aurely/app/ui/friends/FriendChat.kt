@@ -1,5 +1,7 @@
 package id.my.aurely.app.ui.friends
 
+import id.my.aurely.app.ui.image.RolePill
+import id.my.aurely.app.roles.rememberRole
 import id.my.aurely.app.designsystem.mvTap
 import id.my.aurely.app.designsystem.mvPlace
 import id.my.aurely.app.designsystem.MvReveal
@@ -579,7 +581,7 @@ private fun MessageRow(
                         modifier = Modifier.profileTap(senderFid, sender.name, sender.photo) { menuOpen = true },
                     )
                 }
-                title?.let { TitleBadge(it) }
+                AccountBadge(senderFid, title)
                 m.reply?.let { quote ->
                     ReplyQuote(name = quoteName.orEmpty(), text = quote.text.ifEmpty { stringResource(R.string.friends_deleted_msg) }, kind = null, onClick = { onQuoteClick(quote.mid) })
                 }
@@ -670,6 +672,12 @@ private fun DeleteConfirm(title: Int, body: Int, confirm: Int, onConfirm: () -> 
         onConfirm = onConfirm,
         onDismiss = onDismiss,
     )
+}
+
+@Composable
+internal fun AccountBadge(fid: String?, title: ListenerTitle?) {
+    val role = rememberRole(fid)
+    if (role != null) RolePill(role) else title?.let { TitleBadge(it) }
 }
 
 @Composable

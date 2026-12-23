@@ -1,5 +1,7 @@
 package id.my.aurely.app.ui.image
 
+import id.my.aurely.app.roles.rememberMyRole
+import id.my.aurely.app.roles.AccountRole
 import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -82,11 +84,48 @@ fun ListenerTitleChip(songs: Int, plays: Int, modifier: Modifier = Modifier) {
 }
 
 @Composable
+internal fun RoleChip(role: AccountRole, songs: Int, plays: Int, modifier: Modifier = Modifier) {
+    val overlays = LocalMvOverlays.current
+    val sheetTitle = stringResource(R.string.lt_sheet_title)
+    RolePill(
+        role,
+        modifier.clip(CircleShape).clickable(onClickLabel = stringResource(R.string.lt_open_label)) {
+            overlays.showSheet(sheetTitle) { ListenerTitleSheet(songs, plays) }
+        },
+        large = true,
+    )
+}
+
+@Composable
+private fun RoleRow(role: AccountRole, owned: Boolean) {
+    val c = MvTheme.colors
+    val shape = RoundedCornerShape(18.dp)
+    Row(
+        Modifier.fillMaxWidth().clip(shape)
+            .background(Brush.horizontalGradient(listOf(role.main.copy(alpha = if (owned) 0.24f else 0.05f), Color.Transparent)), shape)
+            .border(1.dp, role.main.copy(alpha = if (owned) 0.7f else 0.14f), shape)
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RoleEmblem(role, 56.dp, Modifier.alpha(if (owned) 1f else 0.4f))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            BasicText(stringResource(role.labelRes()), style = MvTheme.type.bodyMedium.copy(color = if (owned) role.main else c.inkMuted, fontWeight = FontWeight.Bold))
+            BasicText(
+                if (owned) stringResource(R.string.role_owned) else "\uD83D\uDD12 " + stringResource(R.string.role_locked),
+                style = MvTheme.type.caption.copy(color = c.inkMuted),
+            )
+        }
+    }
+}
+
+@Composable
 fun TitleHistoryCard(songs: Int, plays: Int, modifier: Modifier = Modifier) {
     val points = listenerScore(songs, plays)
     val title = listenerTitleOf(points)
     val c = MvTheme.colors
-    val tint = title.tint()
+    val role = rememberMyRole()
+    val tint = role?.main ?: title.tint()
     val overlays = LocalMvOverlays.current
     val sheetTitle = stringResource(R.string.lt_sheet_title)
     val shape = RoundedCornerShape(18.dp)
@@ -102,9 +141,9 @@ fun TitleHistoryCard(songs: Int, plays: Int, modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TierIcon(title, 56.dp)
+        if (role != null) RoleEmblem(role, 56.dp) else TierIcon(title, 56.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            BasicText(stringResource(title.labelRes()), style = MvTheme.type.bodyMedium.copy(color = c.ink, fontWeight = FontWeight.Bold))
+            BasicText(stringResource(role?.labelRes() ?: title.labelRes()), style = MvTheme.type.bodyMedium.copy(color = c.ink, fontWeight = FontWeight.Bold))
             BasicText(stringResource(R.string.lt_points_count, n(points)), style = MvTheme.type.caption.copy(color = c.inkMuted))
         }
         BasicText("›", style = MvTheme.type.pageTitle.copy(color = c.inkMuted))
@@ -150,6 +189,8 @@ fun ListenerTitleSheet(songs: Int, plays: Int) {
         }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             ListenerTitle.entries.forEach { t -> TitleRow(t, points, current = t == cur) }
+            val mine = rememberMyRole()
+            AccountRole.entries.forEach { RoleRow(it, owned = it == mine) }
         }
     }
 }

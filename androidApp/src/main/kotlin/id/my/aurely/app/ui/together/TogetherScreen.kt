@@ -1,5 +1,8 @@
 package id.my.aurely.app.ui.together
 
+import id.my.aurely.app.ui.image.main
+import id.my.aurely.app.ui.image.RoleIcon
+import id.my.aurely.app.roles.rememberRole
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.navigationBars
@@ -1985,7 +1988,15 @@ private fun MemberAvatar(
                     )
                 }
             }
-            if (member.acct) AccountBadge(Modifier.align(Alignment.BottomEnd))
+            val rank = rememberRole(member.fid)
+            if (rank != null) {
+                Box(
+                    Modifier.align(Alignment.BottomEnd).size(22.dp).clip(CircleShape).background(Color(0xFF16091F)).border(1.5.dp, rank.main, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) { RoleIcon(rank, 18.dp) }
+            } else if (member.acct) {
+                AccountBadge(Modifier.align(Alignment.BottomEnd))
+            }
             if (member.muted) MutedBadge(Modifier.align(Alignment.BottomStart))
         }
         BasicText(

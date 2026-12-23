@@ -2319,4 +2319,8 @@
   <string name="official_chat_too_many">Too many messages. Try again later.</string>
   <string name="official_chat_blocked">You can’t send messages.</string>
   <string name="official_chat_send_failed">Message not sent. Try again.</string>
+    <string name="role_admin">Admin</string>
+    <string name="role_collaborator">Collaborator</string>
+    <string name="role_owned">You have this badge</string>
+    <string name="role_locked">Locked. Only the Aurely team can grant it</string>
 </resources>
