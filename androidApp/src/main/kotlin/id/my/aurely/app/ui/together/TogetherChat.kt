@@ -447,7 +447,8 @@ private fun ChatLines(
         if (atBottom) unseen = 0
     }
     val selfInfo = rememberSelfInfo()
-    val selfPhoto = id.my.aurely.app.ui.image.rememberAccountProfile()?.localAvatar
+    val selfAccount = id.my.aurely.app.ui.image.rememberAccountProfile()
+    val selfPhoto = selfAccount?.localAvatar
     LaunchedEffect(listState) {
         var height = 0
         var atEnd = true
@@ -461,6 +462,8 @@ private fun ChatLines(
             }
         }
     }
+    // Pesan lama tersimpan tanpa foto: pinjam dari pesan lain milik pengirim yang sama.
+    val avatarByFrom = remember(lines) { lines.mapNotNull { l -> l.avatar?.let { l.fromId to it } }.toMap() }
     Box(modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
@@ -470,7 +473,8 @@ private fun ChatLines(
             itemsIndexed(lines) { index, line ->
                 val prev = lines.getOrNull(index - 1)
                 val next = lines.getOrNull(index + 1)
-                val first = prev == null || prev.fromId != line.fromId || line.tsMs - prev.tsMs > GROUP_GAP_MS
+                val first = prev == null || prev.fromId != line.fromId || line.tsMs - prev.tsMs > GROUP_GAP_MS ||
+                    DateFormat.format("dd MMM yyyy", prev.tsMs) != DateFormat.format("dd MMM yyyy", line.tsMs)
                 val last = next == null || next.fromId != line.fromId || next.tsMs - line.tsMs > GROUP_GAP_MS
                 Column(Modifier.fillMaxWidth()) {
                 val day = DateFormat.format("dd MMM yyyy", line.tsMs).toString()
@@ -482,10 +486,11 @@ private fun ChatLines(
                     )
                 }
                 ChatBubble(
-                    line = line,
+                    line = if (line.avatar != null) line else line.copy(avatar = avatarByFrom[line.fromId]),
                     mine = line.fromId == you,
                     selfInfo = selfInfo,
                     selfPhoto = selfPhoto,
+                    selfRemotePhoto = selfAccount?.photoUrl,
                     host = hostId != null && line.fromId == hostId,
                     firstOfGroup = first,
                     lastOfGroup = last,
@@ -591,6 +596,7 @@ private fun ChatBubble(
     mine: Boolean,
     selfInfo: Pair<String?, Int?>,
     selfPhoto: String?,
+    selfRemotePhoto: String?,
     host: Boolean,
     firstOfGroup: Boolean,
     lastOfGroup: Boolean,
@@ -688,7 +694,13 @@ private fun ChatBubble(
             horizontalArrangement = Arrangement.spacedBy(6.dp, if (mine) Alignment.End else Alignment.Start),
             verticalAlignment = Alignment.Bottom,
         ) {
-            if (mine) TimeLabel(time) else ChatAvatar(line, onClick = onAvatarClick)
+            if (mine) {
+                TimeLabel(time)
+            } else if (firstOfGroup) {
+                ChatAvatar(line, Modifier.align(Alignment.Top), onClick = onAvatarClick)
+            } else {
+                Spacer(Modifier.width(32.dp))
+            }
             Box(Modifier.weight(1f, fill = false)) {
                 BubbleBody(
                     line,
@@ -697,10 +709,20 @@ private fun ChatBubble(
                     onQuoteClick,
                     onJoinRoom,
                     bubbleModifier,
-                    header = { SenderHeader(line.fid ?: line.fromId, line.name, info?.first, info?.second, host, if (mine) null else onAvatarClick) { menuOpen = true } },
+                    header = if (firstOfGroup) {
+                        { SenderHeader(line.fid ?: line.fromId, line.name, info?.first, info?.second, host, if (mine) null else onAvatarClick) { menuOpen = true } }
+                    } else {
+                        null
+                    },
                 )
             }
-            if (mine) ChatAvatar(line, localUri = selfPhoto) else TimeLabel(time)
+            if (!mine) {
+                TimeLabel(time)
+            } else if (firstOfGroup) {
+                ChatAvatar(line.copy(avatar = line.avatar ?: selfRemotePhoto), Modifier.align(Alignment.Top), localUri = selfPhoto)
+            } else {
+                Spacer(Modifier.width(32.dp))
+            }
         }
     }
 

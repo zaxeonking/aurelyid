@@ -89,7 +89,7 @@ internal fun RoleChip(role: AccountRole, songs: Int, plays: Int, modifier: Modif
     val sheetTitle = stringResource(R.string.lt_sheet_title)
     RolePill(
         role,
-        modifier.clip(CircleShape).clickable(onClickLabel = stringResource(R.string.lt_open_label)) {
+        modifier.rolePillFlair(role).clip(CircleShape).clickable(onClickLabel = stringResource(R.string.lt_open_label)) {
             overlays.showSheet(sheetTitle) { ListenerTitleSheet(songs, plays) }
         },
         large = true,
@@ -98,22 +98,18 @@ internal fun RoleChip(role: AccountRole, songs: Int, plays: Int, modifier: Modif
 
 @Composable
 private fun RoleRow(role: AccountRole, owned: Boolean) {
-    val c = MvTheme.colors
-    val shape = RoundedCornerShape(18.dp)
     Row(
-        Modifier.fillMaxWidth().clip(shape)
-            .background(Brush.horizontalGradient(listOf(role.main.copy(alpha = if (owned) 0.24f else 0.05f), Color.Transparent)), shape)
-            .border(1.dp, role.main.copy(alpha = if (owned) 0.7f else 0.14f), shape)
-            .padding(horizontal = 10.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        Modifier.fillMaxWidth().padding(vertical = 6.dp).roleCardDecor(role)
+            .padding(horizontal = 10.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RoleEmblem(role, 56.dp, Modifier.alpha(if (owned) 1f else 0.4f))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            BasicText(stringResource(role.labelRes()), style = MvTheme.type.bodyMedium.copy(color = if (owned) role.main else c.inkMuted, fontWeight = FontWeight.Bold))
+        RoleEmblem(role, 96.dp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            RolePill(role, Modifier.padding(start = 24.dp).rolePillFlair(role), large = true)
             BasicText(
                 if (owned) stringResource(R.string.role_owned) else "\uD83D\uDD12 " + stringResource(R.string.role_locked),
-                style = MvTheme.type.caption.copy(color = c.inkMuted),
+                style = MvTheme.type.caption.copy(color = Color.White.copy(alpha = 0.75f)),
             )
         }
     }

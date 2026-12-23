@@ -53,6 +53,72 @@ internal fun Modifier.roleCardDecor(role: AccountRole): Modifier {
         }
 }
 
+/** Sayap di kiri label dan cincin orbit yang mengelilinginya, sesuai desain kartu. */
+@Composable
+internal fun Modifier.rolePillFlair(role: AccountRole): Modifier {
+    val time = rememberFxTime()
+    return drawWithContent {
+        val t = time.value
+        val u = size.height / 54f
+        // Kepakan dua kali selama 1,2 detik, diulang tiap 4 detik.
+        val phase = t % 4f
+        val flap = if (phase < 1.2f) sin(phase / 1.2f * 4f * PI.toFloat()) * 16f else sin(t * 2f) * 2f
+        listOf(false, true).forEach { right ->
+            scale(if (right) -1f else 1f, 1f, center) {
+                rotate(flap, Offset(20f * u, size.height / 2)) {
+                    repeat(3) { k ->
+                        val wing = Path().apply {
+                            moveTo(20f * u, (14f + k * 13f) * u)
+                            lineTo((-28f + k * 12f) * u, (-16f + k * 20f) * u)
+                            lineTo((-22f + k * 15f) * u, (14f + k * 17f) * u)
+                            lineTo(20f * u, (29f + k * 9f) * u)
+                            close()
+                        }
+                        drawPath(wing, role.main, alpha = 0.95f - k * 0.2f)
+                    }
+                }
+            }
+        }
+        wingFeathers(role, phase, u)
+        drawContent()
+        rotate(-7f + sin(t * 1.2f) * 2f, center) {
+            val rx = size.width * 0.6f
+            val ry = 36f * u
+            val ring = Path().apply {
+                addOval(androidx.compose.ui.geometry.Rect(center.x - rx, center.y - ry, center.x + rx, center.y + ry))
+            }
+            movingDash(ring, role.main.copy(alpha = 0.55f), 2f * u, 390f, 90f, -(t * 200f) % 480f)
+        }
+    }
+}
+
+/** Bulu rontok dari samping sayap, hanya sesudah kepakan. */
+private fun DrawScope.wingFeathers(role: AccountRole, phase: Float, u: Float) {
+    repeat(6) { k ->
+        val p = (phase - 0.2f - k * 0.13f) / 1.7f
+        if (p <= 0f || p >= 1f) return@repeat
+        val side = if (k % 2 == 0) -1f else 1f
+        val edge = if (k % 2 == 0) 0f else size.width
+        val x = edge + side * (8f + (k / 2) * 8f) * u + sin(p * 3f * PI.toFloat() + k) * 6f * u
+        val y = size.height * 0.35f + p * 70f * u
+        val alpha = sin(p * PI.toFloat()).coerceIn(0f, 1f) * 0.85f
+        translate(x, y) {
+            rotate(sin(p * 4f * PI.toFloat() + k) * 45f, Offset.Zero) {
+                scale(0.8f * u, Offset.Zero) {
+                    val feather = Path().apply {
+                        moveTo(0f, -10f)
+                        quadraticTo(7f, -3f, 0f, 9f)
+                        quadraticTo(-7f, -3f, 0f, -10f)
+                        close()
+                    }
+                    drawPath(feather, role.light, alpha = alpha)
+                    drawLine(role.main, Offset(0f, -8f), Offset(0f, 13f), strokeWidth = 1f, alpha = alpha)
+                }
+            }
+        }
+    }
+}
+
 private fun DrawScope.cardBackground(role: AccountRole, t: Float) {
     val w = size.width
     val h = size.height
@@ -96,3 +162,4 @@ private fun DrawScope.cardBackground(role: AccountRole, t: Float) {
     }
     drawPath(beam, Color.White, alpha = 0.07f)
 }
+

@@ -180,7 +180,7 @@ fun IdentityCardContent(
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Text("Aurely", Ink, 16, FontWeight.Bold)
-                if (role != null) RoleChip(role, songs, plays) else ListenerTitleChip(songs, plays)
+                if (role != null) RoleChip(role, songs, plays, Modifier.padding(end = 14.dp)) else ListenerTitleChip(songs, plays)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 val box = RoundedCornerShape(20.dp)
@@ -197,11 +197,7 @@ fun IdentityCardContent(
                         }
                     }
                     if (role != null) {
-                        Box(
-                            Modifier.align(Alignment.TopEnd).offset(x = 12.dp, y = (-10).dp).size(36.dp)
-                                .clip(CircleShape).background(Color(0xFF16091F)).border(2.dp, Violet, CircleShape),
-                            contentAlignment = Alignment.Center,
-                        ) { RoleIcon(role, 28.dp) }
+                        RoleEmblem(role, 64.dp, Modifier.align(Alignment.TopEnd).offset(x = 16.dp, y = (-18).dp))
                     } else if (fx >= 1) {
                         TitleMedallion(title, Modifier.align(Alignment.TopEnd).offset(x = 14.dp, y = (-10).dp))
                     }

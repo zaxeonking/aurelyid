@@ -197,6 +197,7 @@ export class PublicChatLogic {
       from: member.id,
       name: member.name,
       text,
+      ...(member.avatar ? { avatar: member.avatar } : {}),
       ...(att ? { att } : {}),
       ...(ref ? { re: quoteOf(ref) } : {}),
       ts: now,

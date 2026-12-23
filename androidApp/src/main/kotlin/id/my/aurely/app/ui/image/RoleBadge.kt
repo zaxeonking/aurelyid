@@ -171,9 +171,10 @@ internal fun RoleEmblem(role: AccountRole, size: Dp, modifier: Modifier = Modifi
 
 @Composable
 internal fun RoleIcon(role: AccountRole, size: Dp, modifier: Modifier = Modifier) {
+    val time = rememberFxTime()
     Canvas(modifier.size(size)) {
-        val u = this.size.width / 100f
-        translate(this.size.width / 2, this.size.height / 2) { scale(u, Offset.Zero) { roleIcon(role) } }
+        val u = this.size.width / 232f
+        translate(this.size.width / 2, this.size.height / 2 + 12f * u) { scale(u, Offset.Zero) { emblem(role, time.value) } }
     }
 }
 
@@ -196,7 +197,7 @@ internal fun RolePill(role: AccountRole, modifier: Modifier = Modifier, large: B
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RoleIcon(role, if (large) 22.dp else 16.dp)
+        RoleIcon(role, if (large) 34.dp else 24.dp)
         BasicText(
             stringResource(role.labelRes()),
             style = TextStyle(color = Color.White, fontSize = if (large) 13.sp else 11.sp, fontWeight = FontWeight.Bold),

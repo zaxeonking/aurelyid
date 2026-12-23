@@ -271,22 +271,19 @@ private fun ChatListRow(
                         style = MvTheme.type.bodyMedium.copy(color = c.ink, fontWeight = FontWeight.Bold),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.profileTap(link.fid, link.name, link.photo, onLongClick),
                     )
                 }
                 if (link.lastAtMs > 0) BasicText(chatTime(link.lastAtMs), style = MvTheme.type.caption.copy(color = c.inkFaint))
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            info?.first?.let {
+                BasicText("@$it", style = MvTheme.type.caption.copy(color = c.inkFaint), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Row(
+                Modifier.padding(vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 AccountBadge(link.fid, title)
-                info?.first?.let {
-                    BasicText(
-                        "@$it",
-                        style = MvTheme.type.caption.copy(color = c.inkFaint),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false).profileTap(link.fid, link.name, link.photo, onLongClick),
-                    )
-                }
                 if (fire > 0) BasicText("\uD83D\uDD25 $fire", style = MvTheme.type.caption.copy(color = c.ink))
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

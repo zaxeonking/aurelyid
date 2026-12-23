@@ -1,5 +1,6 @@
 package id.my.aurely.app.ui.friends
 
+import androidx.compose.foundation.layout.width
 import id.my.aurely.app.ui.image.RolePill
 import id.my.aurely.app.roles.rememberRole
 import id.my.aurely.app.designsystem.mvTap
@@ -372,14 +373,17 @@ internal fun ColumnScope.Chat(link: FriendLink) {
             Modifier.fillMaxSize().padding(horizontal = 12.dp),
             state = list,
             reverseLayout = true,
-            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom),
+            verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.Bottom),
         ) {
             itemsIndexed(newestFirst, key = { _, m -> m.id }) { index, m ->
                 val day = DateFormat.format("dd MMM yyyy", m.atMs).toString()
                 val older = newestFirst.getOrNull(index + 1)
                 val fresh = remember(m.id) { m.atMs >= openedAt - 2_000 && popped.add(m.id) }
+                // Menumpuk selama belum dipotong lawan bicara, lewat 5 menit, atau ganti hari.
+                val first = older == null || older.mine != m.mine || m.atMs - older.atMs > 5 * 60_000L ||
+                    DateFormat.format("dd MMM yyyy", older.atMs).toString() != day
                 Column(
-                    mvPlace().fillMaxWidth().friendEnter(
+                    mvPlace().fillMaxWidth().padding(top = if (first) 8.dp else 0.dp).friendEnter(
                         y = if (fresh) 28 else 10,
                         scale = if (fresh) 0.6f else 0.97f,
                         origin = TransformOrigin(if (m.mine) 1f else 0f, 1f),
@@ -398,6 +402,7 @@ internal fun ColumnScope.Chat(link: FriendLink) {
                         them,
                         self,
                         myFid.orEmpty(),
+                        firstOfGroup = first,
                         onReply = { replyTo = m },
                         onQuoteClick = { mid ->
                             val at = newestFirst.indexOfFirst { it.id == mid }
@@ -487,6 +492,7 @@ private fun MessageRow(
     who: Speaker,
     self: Speaker,
     myFid: String,
+    firstOfGroup: Boolean,
     onReply: () -> Unit,
     onQuoteClick: (String) -> Unit,
 ) {
@@ -541,8 +547,10 @@ private fun MessageRow(
             if (m.mine) {
                 Ticks(m.atMs, link, Modifier)
                 TimeLabel(time)
+            } else if (!firstOfGroup) {
+                Box(Modifier.width(34.dp))
             } else {
-                Box(Modifier.clip(CircleShape).clickable { profileTarget.value = ProfileTarget(link.fid, who.name, who.photo) }) {
+                Box(Modifier.align(Alignment.Top).clip(CircleShape).clickable { profileTarget.value = ProfileTarget(link.fid, who.name, who.photo) }) {
                     ProfileAvatar(photoUrl = who.photo, name = who.name, size = 34.dp, description = who.name)
                 }
             }
@@ -562,26 +570,28 @@ private fun MessageRow(
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                val sender = if (m.mine) self else who
-                val senderFid = if (m.mine) myFid else link.fid
-                val title = sender.points?.let(::listenerTitleOf)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    BasicText(
-                        sender.name,
-                        style = MvTheme.type.bodyMedium.copy(color = title?.tint() ?: c.accent, fontWeight = FontWeight.Bold),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false).profileTap(senderFid, sender.name, sender.photo) { menuOpen = true },
-                    )
-                    BasicText(
-                        sender.username?.let { "@$it" } ?: "#$senderFid",
-                        style = MvTheme.type.caption.copy(color = c.inkFaint),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.profileTap(senderFid, sender.name, sender.photo) { menuOpen = true },
-                    )
+                if (firstOfGroup) {
+                    val sender = if (m.mine) self else who
+                    val senderFid = if (m.mine) myFid else link.fid
+                    val title = sender.points?.let(::listenerTitleOf)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        BasicText(
+                            sender.name,
+                            style = MvTheme.type.bodyMedium.copy(color = title?.tint() ?: c.accent, fontWeight = FontWeight.Bold),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false).profileTap(senderFid, sender.name, sender.photo) { menuOpen = true },
+                        )
+                        BasicText(
+                            sender.username?.let { "@$it" } ?: "#$senderFid",
+                            style = MvTheme.type.caption.copy(color = c.inkFaint),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.profileTap(senderFid, sender.name, sender.photo) { menuOpen = true },
+                        )
+                    }
+                    AccountBadge(senderFid, title)
                 }
-                AccountBadge(senderFid, title)
                 m.reply?.let { quote ->
                     ReplyQuote(name = quoteName.orEmpty(), text = quote.text.ifEmpty { stringResource(R.string.friends_deleted_msg) }, kind = null, onClick = { onQuoteClick(quote.mid) })
                 }
