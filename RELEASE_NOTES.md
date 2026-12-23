@@ -1,9 +1,10 @@
+Aurely 6.1.2
+
+Chat dari Aurely: ngobrol langsung dengan tim Aurely dari Pengaturan > Tentang. Perlu masuk akun. Kalau ada pesan baru, kamu dapat notifikasi.
+
 Aurely 6.1.1
 
 Kirim saran, ulasan, atau laporan bug langsung dari Pengaturan. Kalau sudah masuk akun, balasannya muncul di halaman yang sama.
-
-
-Chat dari Aurely: ngobrol langsung dengan tim Aurely dari Pengaturan > Tentang. Perlu masuk akun. Kalau ada pesan baru, kamu dapat notifikasi.
 
 Aurely 6.1.0
 

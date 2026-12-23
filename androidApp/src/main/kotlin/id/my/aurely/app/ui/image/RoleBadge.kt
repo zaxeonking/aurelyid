@@ -26,7 +26,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -47,8 +46,6 @@ internal fun AccountRole.labelRes(): Int = when (this) {
     AccountRole.Admin -> R.string.role_admin
     AccountRole.Collaborator -> R.string.role_collaborator
 }
-
-private fun svg(data: String): Path = PathParser().parsePathString(data).toPath()
 
 private val NotePath = svg("M-13 17V-25L0 -10L27 -30V11H20V-14L0 1L-6 -7V17Z")
 private val PeoplePath = svg("M-42 22Q-42 7 -27 7T-13 22ZM13 22Q13 7 27 7T42 22ZM-21 25Q-21 2 0 2T21 25Z")
